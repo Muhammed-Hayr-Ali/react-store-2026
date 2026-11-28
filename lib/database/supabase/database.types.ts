@@ -290,33 +290,6 @@ export type Database = {
         }
         Relationships: []
       }
-      phone_otps: {
-        Row: {
-          code: string
-          created_at: string | null
-          expires_at: string
-          id: string
-          phone_number: string
-          used: boolean | null
-        }
-        Insert: {
-          code: string
-          created_at?: string | null
-          expires_at: string
-          id?: string
-          phone_number: string
-          used?: boolean | null
-        }
-        Update: {
-          code?: string
-          created_at?: string | null
-          expires_at?: string
-          id?: string
-          phone_number?: string
-          used?: boolean | null
-        }
-        Relationships: []
-      }
       product_images: {
         Row: {
           alt_text: string | null
@@ -783,16 +756,28 @@ export type Database = {
       seed_50_non_featured_products_ar: { Args: never; Returns: number }
       seed_admin_role: { Args: never; Returns: undefined }
       seed_supermarket_categories: { Args: never; Returns: number }
-      upsert_exchange_rate: {
-        Args: {
-          p_buy_rate: number
-          p_city: string
-          p_currency: string
-          p_sell_rate: number
-          p_store_rate?: number
-        }
-        Returns: undefined
-      }
+      upsert_exchange_rate:
+        | {
+            Args: {
+              p_buy_rate: number
+              p_city: string
+              p_currency: string
+              p_sell_rate: number
+              p_store_rate?: number
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_buy_rate: number
+              p_city: string
+              p_currency: string
+              p_sell_rate: number
+              p_source_updated_at?: string
+              p_store_rate?: number
+            }
+            Returns: undefined
+          }
       verify_and_use_reset_token: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
