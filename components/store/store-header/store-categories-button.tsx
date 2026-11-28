@@ -1,3 +1,9 @@
+/**
+ * @file components/store/header/store-categories-button.tsx
+ * @type Client Component
+ * @description زر ونافذة التصنيفات في رأس المتجر. "عرض الكل" يفتح /categories/[slug]، والتصنيف الفرعي يفتح /category/[slug].
+ */
+
 "use client"
 
 import * as React from "react"
@@ -56,6 +62,7 @@ export function StoreCategoriesButton({
   const activeTitle = activeCategory
     ? getCategoryTitle(activeCategory.name, activeCategory.name_ar)
     : ""
+  // "عرض الكل": منتجات التصنيف الرئيسي مع كل تصنيفاته الفرعية
   const activeHref = activeCategory
     ? `${APP_ROUTES.CATEGORIES}/${activeCategory.slug}`
     : APP_ROUTES.CATEGORIES
@@ -244,7 +251,8 @@ export function StoreCategoriesButton({
                             return (
                               <li key={sub.id} className="min-w-0">
                                 <Link
-                                  href={`${APP_ROUTES.CATEGORIES}/${activeCategory.slug}/${sub.slug}`}
+                                  // منتجات هذا التصنيف الفرعي فقط
+                                  href={`${APP_ROUTES.CATEGORY}/${sub.slug}`}
                                   onClick={close}
                                   title={subTitle}
                                   className={cn(

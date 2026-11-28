@@ -1,6 +1,7 @@
 /**
- * @file lib/actions/store/queries/get-category-data.ts
- * @description Retrieves a single category by its id or slug with robust Next.js unstable_cache support.
+ * @file lib/actions/store/queries/get_category_by_filter.ts
+ * @type Server Action
+ * @description تجلب تصنيفاً واحداً حسب id أو slug مع تخزين مؤقت عبر unstable_cache.
  */
 
 "use server"

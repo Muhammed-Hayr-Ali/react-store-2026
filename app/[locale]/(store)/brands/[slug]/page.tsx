@@ -1,98 +1,69 @@
 /**
  * @file app/[locale]/(store)/brands/[slug]/page.tsx
- * @description Brand storefront page displaying filtered products with infinite scroll support and dynamic metadata.
+ * @type Server Component
+ * @description صفحة البراند: تجلب التصنيف حسب slug واللغة، وتولّد الميتا داتا، وتقرأ طريقة العرض من الكوكيز.
  */
 
+import { cache } from "react"
 import { notFound } from "next/navigation"
 import { cookies } from "next/headers"
 import { APP_CONFIG, COOKIES_KEYS, PRODUCT_MODE } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getFilteredProducts } from "@/lib/actions/store/queries/get_filtered_products"
-import BrandClientWrapper from "@/components/store/client-wrapper/brand-client-wrapper"
-import { getBrandByFilter } from "@/lib/actions/store/queries/get_brand_by_filter"
+import { getCategoryByFilter } from "@/lib/actions/store/queries/get_category_by_filter"
+import { CategoryProducts } from "@/components/store/product-grid/category-products"
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
 }
 
+// دالة مشتركة بين الميتا داتا والصفحة: جلب التصنيف وترجمته
+const getLocalizedCategory = cache(async (slug: string, locale: string) => {
+  const result = await getCategoryByFilter({ categorySlug: slug })
+  if (!result.success || !result.data) return null
 
+  const category = result.data
+  const isArabic = locale === "ar"
+
+  return {
+    id: category.id,
+    // استخدام Fallback (إذا لم تتوفر الترجمة العربية، يعرض النص الأصلي)
+    name: (isArabic && category.name_ar) || category.name,
+    description:
+      (isArabic && category.description_ar) ||
+      category.description ||
+      (isArabic ? "الوصف غير متوفر" : "Description not available"),
+  }
+})
 
 export async function generateMetadata({ params }: PageProps) {
-
-  
   const { slug, locale } = await params
-  const result = await getBrandByFilter({ brandSlug: slug })
-
-  let name
-  let description
-
-  if (result.success && result.data) {
-    const brand = result.data
-
-    name = locale === "ar" ? brand.name_ar || brand.name : brand.name
-
-    description =
-      locale === "ar"
-        ? brand.description_ar || brand.description || "الوصف غير متوفر"
-        : brand.description || "Description not available"
-  }
+  const category = await getLocalizedCategory(slug, locale)
 
   return createMetadata({
     siteName: APP_CONFIG.NAME,
-    title: name ?? "unknown",
-    description: description,
+    title: category?.name ?? "unknown",
+    description: category?.description ?? "unknown",
   })
 }
 
 export default async function Page({ params }: PageProps) {
   const { slug, locale } = await params
+  const category = await getLocalizedCategory(slug, locale)
 
-  const result = await getBrandByFilter({ brandSlug: slug })
+  if (!category) notFound()
 
-  if (!result.success || !result.data) {
-    return notFound()
-  }
-
-  const brand = result.data
-
-  // استخدام Fallback (إذا لم تتوفر الترجمة العربية، يعرض النص الأصلي)
-  const name = locale === "ar" ? brand.name_ar || brand.name : brand.name
-
-  const description =
-    locale === "ar"
-        ? brand.description_ar || brand.description || "الوصف غير متوفر"
-        : brand.description || "Description not available"
-
-  const brandId = result.data.id
-
-  // 2. جلب الكوكيز لتحديد طريقة عرض الشبكة أو القائمة
+  // طريقة العرض المحفوظة في الكوكيز
   const cookieStore = await cookies()
-  const viewModeCookie = cookieStore.get(COOKIES_KEYS.PRODUCT_MODE)?.value
-
   const viewMode =
-    viewModeCookie === PRODUCT_MODE.LIST ? PRODUCT_MODE.LIST : PRODUCT_MODE.GRID
-
-  const QUERY = brandId
-  const PAGE_LIMIT = 12
-  const PAGE_NUMBER = 1
-  const ACTIVE_ONLY = true
-
-  // 3. جلب المنتجات الأولية للعلامة التجارية
-  const productsResult = await getFilteredProducts({
-    brandId: QUERY,
-    limit: PAGE_LIMIT,
-    page: PAGE_NUMBER,
-    activeOnly: ACTIVE_ONLY,
-  })
-
-  const initialProducts = productsResult.success ? productsResult.data : []
+    cookieStore.get(COOKIES_KEYS.PRODUCT_MODE)?.value === PRODUCT_MODE.LIST
+      ? PRODUCT_MODE.LIST
+      : PRODUCT_MODE.GRID
 
   return (
-    <BrandClientWrapper
-      id={brandId}
-      name={name}
-      description={description}
-      initialProducts={initialProducts}
+    <CategoryProducts
+      categoryId={category.id}
+      name={category.name}
+      description={category.description}
       viewMode={viewMode}
     />
   )

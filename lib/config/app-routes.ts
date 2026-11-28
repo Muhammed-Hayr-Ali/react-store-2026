@@ -14,6 +14,7 @@ export const APP_ROUTES = {
   PRIVACY: "/privacy",
   NEWSLETTER_UNSUBSCRIBE: "/unsubscribe",
   CATEGORIES: "/categories",
+  CATEGORY: "/category",
   COLLECTIONS: {
     NEWEST: "/explore?sort=newest",
     FEATURED: "/explore?featured=true",

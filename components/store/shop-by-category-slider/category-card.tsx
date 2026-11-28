@@ -27,7 +27,7 @@ export function CategoryCard({ category, isRtl }: CategoryCardProps) {
 
   return (
     <Link
-      href={`/category/${category.slug}`}
+      href={`/categories/${category.slug}`}
       draggable={false}
       className={cn(
         "group/cat flex flex-col gap-4 rounded-xl sm:rounded-2xl",

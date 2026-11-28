@@ -1,146 +1,24 @@
-"use client"
-
 /**
- * @file components/store/wishlist/wishlist-product-card.tsx
- * @description Wishlist product card component supporting both vertical and horizontal layouts, fully clickable with server-confirmed removal and refined styling.
+ * @file components/store/product-grid/product-card.tsx
+ * @type مشترك (Server / Client)
+ * @description بطاقة المنتج في وضعي الشبكة والقائمة: الصورة والخصم والاسم والتقييم والسعر والأزرار.
  */
 
-import * as React from "react"
+import { StarIcon } from "lucide-react"
 import { Link } from "@/i18n/navigation"
-import { useTranslations } from "next-intl"
-import {
-  ShoppingCartIcon,
-  Loader2Icon,
-  StarIcon,
-  HeartIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { AddToCartButton } from "./add-to-cart-button"
+import { HeartButton } from "./heart-button"
+import { ProductPrice } from "./product-price"
+import type { SimpliProduct, ViewMode } from "./types"
 
-import { Button } from "@/components/ui/button"
-import { useCurrency } from "@/lib/context/currency-context"
-import { useCart } from "@/lib/context/cart-context"
-import { useWishlist } from "@/lib/context/wishlist-context"
-import { toast } from "sonner"
-import { AspectRatio } from "@/components/ui/aspect-ratio"
+export type { SimpliProduct } from "./types"
 
-export interface SimpliProduct {
-  id: string
-  name: string
-  slug: string
-  description?: string | null
-  variantId: string | null
-  price: number | null
-  compareAtPrice?: number | null
-  imageUrl?: string | null
-  imageAlt?: string | null
-  rating: number
-  reviewCount: number
-  categoryId: string
-  categorySlug: string
-  brandId: string
-  brandSlug: string
-}
-
-interface WishlistProductCardProps {
+interface ProductCardProps {
   product: SimpliProduct
-  viewMode?: "grid" | "list"
-  onRemove?: (productId: string) => void
+  viewMode?: ViewMode
   showHeartButton?: boolean
   showCartButton?: boolean
-}
-
-// Heart button to remove an item from the wishlist
-function HeartButton({ productId }: { productId: string }) {
-  const t = useTranslations("Wishlist")
-  const { toggleWishlist } = useWishlist()
-  const [isRemoving, setIsRemoving] = React.useState(false)
-
-  const handleRemoveFromWishlist = async (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation() // منع انتقال النقر للرابط الرئيسي
-    try {
-      setIsRemoving(true)
-      const result = await toggleWishlist(productId)
-      if (!result.success) {
-        if (result.error === "AUTH_REQUIRED") {
-          toast(t("AUTH_REQUIRED_TITLE"))
-        } else {
-          toast(t("GENERAL_ERROR"))
-        }
-      }
-    } finally {
-      setIsRemoving(false)
-    }
-  }
-  return (
-    <button
-      type="button"
-      disabled={isRemoving}
-      onClick={handleRemoveFromWishlist}
-      className="group flex size-7 items-center justify-center rounded-full bg-background/80 text-destructive shadow-xs backdrop-blur-md transition-colors hover:bg-destructive hover:text-white"
-      aria-label={t("REMOVE_FROM_WISHLIST", {
-        default: "Remove from wishlist",
-      })}
-    >
-      {isRemoving ? (
-        <LoaderCircleIcon
-          fill="none"
-          className="size-3.5 animate-spin text-destructive transition-colors group-hover:text-white"
-        />
-      ) : (
-        <HeartIcon className="size-3.5 fill-destructive text-destructive transition-colors group-hover:fill-white group-hover:text-white" />
-      )}
-    </button>
-  )
-}
-
-// Add item to cart button
-function AddToCartButton({
-  productId,
-  price,
-  variantId,
-}: {
-  productId: string
-  price: number | null
-  variantId: string | null
-}) {
-  const { addItem } = useCart()
-  const [isLoading, setIsLoading] = React.useState(false)
-
-  const handleAddToCart = async (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation() // منع انتقال النقر للرابط الرئيسي
-
-    if (!price || !variantId) return
-
-    try {
-      setIsLoading(true)
-
-      await addItem({
-        product_id: productId,
-        variant_id: variantId,
-        quantity: 1,
-      })
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  return (
-    <Button
-      size="icon-xs"
-      className="relative rounded-full bg-foreground shadow-xs transition-transform active:scale-95"
-      aria-label="Add to cart"
-      disabled={isLoading}
-      onClick={handleAddToCart}
-    >
-      {isLoading && (
-        <Loader2Icon className="absolute size-6 animate-spin stroke-1 text-primary" />
-      )}
-      <PlusIcon />
-    </Button>
-  )
 }
 
 export function ProductCard({
@@ -148,126 +26,44 @@ export function ProductCard({
   viewMode = "grid",
   showHeartButton = false,
   showCartButton = true,
-}: WishlistProductCardProps) {
-  const { formatRawPrice, currentCurrency } = useCurrency()
-  const hasDiscount =
-    product.compareAtPrice && product.compareAtPrice > (product.price ?? 0)
-  const discountPercentage = hasDiscount
-    ? Math.round(
-        ((product.compareAtPrice! - product.price!) / product.compareAtPrice!) *
-          100
-      )
-    : null
+}: ProductCardProps) {
+  const isList = viewMode === "list"
+  const { price } = product
 
-  // ==================== 1. التصميم الأفقي (Horizontal Layout) ====================
-  if (viewMode === "list") {
-    return (
-      <Link
-        href={`/product/${product.slug}`}
-        className="group/card flex items-center gap-3 overflow-hidden rounded-2xl bg-muted/50 p-2.5 transition-all duration-300 hover:bg-muted/40"
-      >
-        {/* Image Container */}
-        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-background/50 sm:size-24">
-          <AspectRatio
-            ratio={1 / 1}
-            className="flex w-full items-center justify-center"
-          >
-            {product.imageUrl ? (
-              <img
-                src={product.imageUrl}
-                alt={product.imageAlt || product.name}
-                className="size-full object-cover object-center transition-transform duration-500 group-hover/card:scale-105"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
-                No image
-              </div>
-            )}
-          </AspectRatio>
-          {/* Discount Badge */}
-          {discountPercentage && (
-            <span className="absolute inset-e-1.5 top-1.5 rounded-full bg-background/80 px-1.5 py-0.5 text-[9px] font-medium text-destructive backdrop-blur-md">
-              -{discountPercentage}%
-            </span>
-          )}
-        </div>
+  const compareAtPrice =
+    price !== null &&
+    product.compareAtPrice != null &&
+    product.compareAtPrice > price
+      ? product.compareAtPrice
+      : null
 
-        {/* Content Area */}
-        <div className="flex flex-1 flex-col justify-between py-0.5">
-          <div className="space-y-0.5">
-            <h3 className="line-clamp-1 text-xs font-medium text-foreground transition-colors group-hover/card:text-primary sm:text-sm">
-              {product.name}
-            </h3>
+  const discount =
+    price !== null && compareAtPrice !== null
+      ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
+      : 0
 
-            {/* الوصف */}
-            {product.description && (
-              <></>
-              // <p className="line-clamp-1 text-[11px] text-muted-foreground/80">
-              //   {product.description}
-              // </p>
-            )}
-
-            {/* Ratings */}
-            {product.reviewCount > 0 && (
-              <div className="flex items-center gap-1 pt-0.5 text-[10px] text-muted-foreground">
-                <StarIcon className="size-2.5 fill-amber-500 text-amber-500" />
-                <span className="font-medium text-foreground">
-                  {product.rating}
-                </span>
-                <span className="text-muted-foreground/70">
-                  ({product.reviewCount})
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Price & Action Row */}
-          <div className="flex items-center justify-between pt-1.5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xs font-semibold text-foreground sm:text-sm">
-                {product.price !== null ? formatRawPrice(product.price) : "—"}{" "}
-                {currentCurrency.symbol}
-              </span>
-
-              {hasDiscount && product.compareAtPrice !== null && (
-                <span className="text-[10px] text-destructive line-through">
-                  {formatRawPrice(product.compareAtPrice ?? 0)}{" "}
-                  {currentCurrency.symbol}
-                </span>
-              )}
-            </div>
-            <div className="flex space-x-2">
-              {/* زر القلب للإزالة */}
-              {showHeartButton && <HeartButton productId={product.id} />}
-
-              {showCartButton && (
-                <AddToCartButton
-                  productId={product.id}
-                  price={product.price}
-                  variantId={product.variantId}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      </Link>
-    )
-  }
-
-  // ==================== 2. التصميم العامودي (Vertical Layout - Default) ====================
   return (
-    <Link
-      href={`/product/${product.slug}`}
-      className="group/card flex flex-col overflow-hidden px-0.5 pb-1.5 transition-all duration-300 hover:bg-muted/40"
+    <article
+      className={cn(
+        "group/card relative flex overflow-hidden transition-all duration-300",
+        isList
+          ? "items-center gap-3 rounded-2xl bg-muted/50 p-2.5 hover:bg-muted/40"
+          : "flex-col px-0.5 pb-1.5 hover:bg-muted/40"
+      )}
     >
-      {/* Image Container */}
-      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-muted">
+      {/* الصورة */}
+      <div
+        className={cn(
+          "relative aspect-square overflow-hidden rounded-xl",
+          isList ? "size-20 shrink-0 bg-background/50 sm:size-24" : "w-full bg-muted"
+        )}
+      >
         {product.imageUrl ? (
           <img
             src={product.imageUrl}
             alt={product.imageAlt || product.name}
+            loading="lazy"
             className="size-full object-cover object-center transition-transform duration-500 group-hover/card:scale-105"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-[11px] text-muted-foreground">
@@ -275,72 +71,58 @@ export function ProductCard({
           </div>
         )}
 
-        {/* Discount Badge */}
-        {discountPercentage && (
-          <span className="absolute inset-s-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md">
-            -{discountPercentage}%
+        {discount > 0 && (
+          <span className="absolute inset-s-1.5 top-1.5 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md">
+            -{discount}%
           </span>
         )}
       </div>
 
-      {/* Content Area */}
-      <div className="mt-2 flex flex-1 flex-col justify-between gap-2 px-1">
-        <div className="space-y-1">
-          {/* اسم المنتج */}
-          <div className="flex items-center justify-between">
-            <h3 className="line-clamp-1 text-xs font-semibold text-muted-foreground transition-colors group-hover/card:text-primary sm:text-sm">
+      {/* المحتوى */}
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col justify-between gap-2",
+          isList ? "py-0.5" : "mt-2 px-1"
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="line-clamp-1 text-xs font-semibold text-foreground transition-colors group-hover/card:text-primary sm:text-sm">
+            {/* الرابط يغطي البطاقة كاملة عبر after */}
+            <Link
+              href={`/product/${product.slug}`}
+              className="after:absolute after:inset-0"
+            >
               {product.name}
-            </h3>
-            {product.reviewCount > 0 && (
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <StarIcon className="size-3 fill-amber-500 text-amber-500" />
-                <span className="font-medium text-foreground">
-                  {product.rating.toFixed(1)}
-                </span>
-              </div>
-            )}
-          </div>
-          {/* الوصف */}
-          {product.description && (
-            <></>
-            // <p className="line-clamp-1 text-[11px] text-muted-foreground/80">
-            //   {product.description}
-            // </p>
-          )}
+            </Link>
+          </h3>
 
-          {/* التقييمات والنجوم */}
+          {product.reviewCount > 0 && (
+            <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <StarIcon className="size-3 fill-amber-500 text-amber-500" />
+              <span className="font-medium text-foreground">
+                {product.rating.toFixed(1)}
+              </span>
+              {isList && <span>({product.reviewCount})</span>}
+            </div>
+          )}
         </div>
 
-        {/* Price & Action Row */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-baseline gap-1.5">
-            {/* السعر الحالي */}
-            <span className="text-sm font-semibold text-foreground sm:text-sm">
-              {currentCurrency.symbol}
-              {product.price !== null ? formatRawPrice(product.price) : "—"}
-            </span>
+        <div className="flex items-center justify-between gap-2">
+          <ProductPrice price={price} compareAtPrice={compareAtPrice} />
 
-            {/* السعر القديم */}
-            {hasDiscount && product.compareAtPrice !== null && (
-              <span className="text-[11px] text-destructive line-through">
-                {formatRawPrice(product.compareAtPrice ?? 0)}{" "}
-                {currentCurrency.symbol}
-              </span>
-            )}
-          </div>
-
-          <div className="flex gap-2">
+          {/* z-10 لتبقى الأزرار فوق رابط البطاقة */}
+          <div className="relative z-10 flex gap-2">
             {showHeartButton && <HeartButton productId={product.id} />}
             {showCartButton && (
               <AddToCartButton
                 productId={product.id}
-                price={product.price}
+                price={price}
                 variantId={product.variantId}
               />
-            )}{" "}
+            )}
           </div>
         </div>
       </div>
-    </Link>
+    </article>
   )
 }
