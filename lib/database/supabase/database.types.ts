@@ -296,7 +296,7 @@ export type Database = {
           created_at: string | null
           expires_at: string
           id: string
-          phone: string
+          phone_number: string
           used: boolean | null
         }
         Insert: {
@@ -304,7 +304,7 @@ export type Database = {
           created_at?: string | null
           expires_at: string
           id?: string
-          phone: string
+          phone_number: string
           used?: boolean | null
         }
         Update: {
@@ -312,7 +312,7 @@ export type Database = {
           created_at?: string | null
           expires_at?: string
           id?: string
-          phone?: string
+          phone_number?: string
           used?: boolean | null
         }
         Relationships: []
@@ -755,6 +755,7 @@ export type Database = {
       get_admin_users_list: {
         Args: { p_search?: string; p_status?: string }
         Returns: {
+          avatar: string
           ban_reason: string
           banned_at: string
           created_at: string
@@ -763,7 +764,6 @@ export type Database = {
           id: string
           last_name: string
           phone: string
-          avatar: string
           roles: string[]
           status: string
         }[]
@@ -785,37 +785,22 @@ export type Database = {
       seed_supermarket_categories: { Args: never; Returns: number }
       upsert_exchange_rate: {
         Args: {
+          p_buy_rate: number
           p_city: string
-          p_currency_code: string
-          p_raw_buy: number
-          p_raw_sell: number
-          p_source_updated_at?: string
-          p_unit?: string
+          p_currency: string
+          p_sell_rate: number
+          p_store_rate?: number
         }
-        Returns: {
-          city: string
-          currency_code: string
-          fetched_at: string
-          id: string
-          raw_buy: number
-          raw_sell: number
-          source_updated_at: string | null
-          store_rate: number | null
-          unit: string
-          updated_at: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "exchange_rates"
-          isOneToOne: true
-          isSetofReturn: false
-        }
+        Returns: undefined
       }
       verify_and_use_reset_token: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
       flash_sale_discount_type:
-        "percentage" | "fixed_amount" | "fixed_price" | "none"
+        | "percentage"
+        | "fixed_amount"
+        | "fixed_price"
+        | "none"
       report_status: "pending" | "under_review" | "resolved" | "dismissed"
       report_target_type: "product" | "review" | "technical_issue" | "general"
     }
@@ -860,7 +845,8 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -884,7 +870,8 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -908,7 +895,8 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }

@@ -5,9 +5,9 @@ export const dynamic = "force-dynamic"
 
 export async function GET(request: Request) {
   try {
-    // 1. التحقق من مفتاح الحماية الخاص بـ Vercel Cron
+    // 1. التحقق من مفتاح الحماية الخاص بـ Cron
     const authHeader = request.headers.get("authorization")
-    const cronSecret = process.env.CRON_SECRET
+    const cronSecret = process.env.EXCHANGE_RATE_CRON_SECRET
 
     if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json(
@@ -18,25 +18,28 @@ export async function GET(request: Request) {
 
     // 2. التحقق من متغيرات البيئة المطلوبة
     const apiUrl = process.env.EXCHANGE_RATE_API_URL
-    const apiKey = process.env.EXCHANGE_RATE_API_KEY
+    const apiKey =
+      process.env.SP_TODAY_API_KEY ?? process.env.EXCHANGE_RATE_API_KEY
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-    if (!apiUrl || !supabaseUrl || !serviceRoleKey) {
+    if (!apiUrl || !apiKey || !supabaseUrl || !serviceRoleKey) {
       return NextResponse.json(
         { ok: false, error: "Missing required environment variables" },
         { status: 500 }
       )
     }
 
-    // 3. جلب سعر الصرف من المصدر الخارجي
+    // 3. جلب سعر الصرف من SPToday باستخدام X-API-Key
     const url = new URL(apiUrl)
     if (!url.searchParams.has("unit")) {
       url.searchParams.set("unit", "new")
     }
 
     const res = await fetch(url.toString(), {
-      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
+      headers: {
+        "X-API-Key": apiKey,
+      },
       cache: "no-store",
     })
 
@@ -49,20 +52,25 @@ export async function GET(request: Request) {
 
     const payload = await res.json()
 
-    // استخراج بيانات دمشق (سواء كانت الاستجابة مصفوفة أو كائناً)
+    // 4. استخراج بيانات دمشق ووقت التحديث من المصدر
+    const damascusFromCities =
+      payload?.data?.currency?.cities?.damascus ??
+      payload?.data?.cities?.damascus ??
+      payload?.currency?.cities?.damascus
+
     const ratesList = Array.isArray(payload)
       ? payload
       : Array.isArray(payload?.data)
         ? payload.data
-        : [payload]
+        : []
 
-    const damascusRate =
-      ratesList.find(
-        (item: Record<string, unknown>) =>
-          String(item?.city ?? item?.governorate ?? item?.region ?? "")
-            .toLowerCase()
-            .includes("damascus")
-      ) ?? ratesList[0]
+    const damascusFromList = ratesList.find((item: Record<string, unknown>) =>
+      String(item?.city ?? item?.governorate ?? item?.region ?? "")
+        .toLowerCase()
+        .includes("damascus")
+    )
+
+    const damascusRate = damascusFromCities ?? damascusFromList
 
     const buyRate = Number(damascusRate?.buy ?? damascusRate?.buy_rate ?? 0)
     const sellRate = Number(damascusRate?.sell ?? damascusRate?.sell_rate ?? 0)
@@ -74,10 +82,26 @@ export async function GET(request: Request) {
       )
     }
 
+    const rawUpdatedAt =
+      payload?.data?.currency?.updated_at ??
+      payload?.data?.updated_at ??
+      damascusRate?.updated_at ??
+      payload?.updated_at
+
+    const parsedDate =
+      typeof rawUpdatedAt === "string" || typeof rawUpdatedAt === "number"
+        ? new Date(rawUpdatedAt)
+        : null
+
+    const sourceUpdatedAt =
+      parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? parsedDate.toISOString()
+        : null
+
     const effectiveRate = sellRate || buyRate
     const storeRate = Math.ceil(effectiveRate)
 
-    // 4. تحديث قاعدة البيانات في Supabase عبر Service Role
+    // 5. تحديث قاعدة البيانات في Supabase عبر Service Role
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     })
@@ -88,6 +112,7 @@ export async function GET(request: Request) {
       p_buy_rate: buyRate,
       p_sell_rate: sellRate,
       p_store_rate: storeRate,
+      p_source_updated_at: sourceUpdatedAt,
     })
 
     if (rpcError) {
@@ -103,6 +128,7 @@ export async function GET(request: Request) {
       buy_rate: buyRate,
       sell_rate: sellRate,
       store_rate: storeRate,
+      source_updated_at: sourceUpdatedAt,
     })
   } catch (error) {
     return NextResponse.json(
