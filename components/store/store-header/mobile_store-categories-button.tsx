@@ -1,3 +1,9 @@
+/**
+ * @file components/store/header/mobile_store-categories-button.tsx
+ * @type Client Component
+ * @description زر وقائمة تصنيفات الجوال. "عرض الكل" يفتح /categories/[slug]، والتصنيف الفرعي يفتح /category/[slug].
+ */
+
 "use client"
 
 import * as React from "react"
@@ -178,7 +184,8 @@ export function MobileStoreCategoriesButton({
           {categories.map((category) => {
             const isOpen = openId === category.id
             const title = getCategoryTitle(category.name, category.name_ar)
-            const href = `${APP_ROUTES.CATEGORIES}/${category.slug}`
+            // "عرض الكل": منتجات التصنيف الرئيسي مع كل تصنيفاته الفرعية
+            const viewAllHref = `${APP_ROUTES.CATEGORIES}/${category.slug}`
             const panelId = `${baseId}-${category.id}`
 
             return (
@@ -239,7 +246,7 @@ export function MobileStoreCategoriesButton({
                     <div className="flex items-start gap-2.5 border-t border-border/50 p-3">
                       {/* صورة التصنيف بنسبة 1:1 */}
                       <Link
-                        href={href}
+                        href={viewAllHref}
                         onClick={close}
                         // رابط مكرر لزر "عرض الكل"
                         tabIndex={-1}
@@ -273,7 +280,8 @@ export function MobileStoreCategoriesButton({
                             (sub: StoreSubcategory) => (
                               <Link
                                 key={sub.id}
-                                href={`${href}/${sub.slug}`}
+                                // منتجات هذا التصنيف الفرعي فقط
+                                href={`${APP_ROUTES.CATEGORY}/${sub.slug}`}
                                 onClick={close}
                                 className={compactChipClass}
                               >
@@ -291,7 +299,7 @@ export function MobileStoreCategoriesButton({
 
                         {/* عرض الكل في نهاية القائمة */}
                         <Link
-                          href={href}
+                          href={viewAllHref}
                           onClick={close}
                           className={cn(
                             compactChipClass,

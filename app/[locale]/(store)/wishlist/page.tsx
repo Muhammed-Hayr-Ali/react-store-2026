@@ -11,7 +11,6 @@ import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
 import { getWishlistProducts } from "@/lib/actions/wishlists"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { redirect } from "next/navigation"
-import { ProductGrid } from "@/components/store/product-grid/product-grid"
 import { SimpliProduct } from "@/components/store/product-grid/product-card"
 
 // توليد الميتا داتا ديناميكياً باستخدام مفترس الترجمة الخاص بالـ Wishlist
@@ -52,15 +51,7 @@ export default async function WishlistPage() {
 
   return (
     <div className="w-full flex-1 px-4 sm:px-6 lg:px-8">
-      <ProductGrid
-        name={t("PAGE_TITLE")}
-        description=""
-        viewMode={viewMode}
-        hasError={!result.success}
-        initialProducts={initialProducts}
-        showHeartButton
-        hasAction={false}
-      />
+    
     </div>
   )
 }
