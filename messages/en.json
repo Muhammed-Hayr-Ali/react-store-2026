@@ -340,6 +340,15 @@
     "PAGE_DESC": "Explore all available products in {category}",
     "NO_PRODUCTS": "No products available in this category."
   },
+  "CategoryProducts": {
+    "empty": "No products found",
+    "error": "Could not load products, please try again",
+    "retry": "Retry",
+    "previous": "Previous",
+    "next": "Next",
+    "noImage": "No image",
+    "pagination": "Pagination"
+  },
   "CategoriesManagement": {
     "META_TITLE": "Categories Management",
     "META_DESCRIPTION": "Create, organize, and manage the categories shown in your store.",

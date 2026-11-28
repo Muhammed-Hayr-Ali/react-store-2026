@@ -5,33 +5,11 @@
  */
 
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
 import { getCategoryBySlug } from "@/lib/actions/store/queries/get_category_by_slug"
 import { getCategoryTreeProducts } from "@/lib/actions/store/queries/get_category_tree_products"
 import { ProductCard } from "./product-card"
-
-// ==================== النصوص ====================
-
-const TEXT = {
-  ar: {
-    empty: "لا توجد منتجات",
-    error: "تعذر تحميل المنتجات، حاول مرة أخرى",
-    retry: "إعادة المحاولة",
-    previous: "السابق",
-    next: "التالي",
-    noImage: "لا توجد صورة",
-    pagination: "التنقل بين الصفحات",
-  },
-  en: {
-    empty: "No products found",
-    error: "Could not load products, please try again",
-    retry: "Retry",
-    previous: "Previous",
-    next: "Next",
-    noImage: "No image",
-    pagination: "Pagination",
-  },
-}
 
 function Message({
   children,
@@ -67,14 +45,17 @@ export async function Categories({
   locale,
   page = 1,
 }: CategoriesProps) {
+  const t = await getTranslations({
+    locale,
+    namespace: "CategoryProducts",
+  })
   const isArabic = locale === "ar"
-  const text = isArabic ? TEXT.ar : TEXT.en
   const basePath = `/categories/${slug}`
   const retryHref = `/${locale}${basePath}?page=${page}`
 
   const errorMessage = (
-    <Message href={retryHref} action={text.retry}>
-      {text.error}
+    <Message href={retryHref} action={t("retry")}>
+      {t("error")}
     </Message>
   )
 
@@ -103,14 +84,14 @@ export async function Categories({
       </header>
 
       {result.products.length === 0 ? (
-        <Message>{text.empty}</Message>
+        <Message>{t("empty")}</Message>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
           {result.products.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
-              noImageText={text.noImage}
+              noImageText={t("noImage")}
             />
           ))}
         </div>
@@ -118,18 +99,18 @@ export async function Categories({
 
       {(page > 1 || result.hasNext) && (
         <nav
-          aria-label={text.pagination}
+          aria-label={t("pagination")}
           className="flex items-center justify-center gap-4 py-6 text-sm"
         >
           {page > 1 && (
             <Link href={`${basePath}?page=${page - 1}`} className="rounded-full border px-4 py-2">
-              {text.previous}
+              {t("previous")}
             </Link>
           )}
           <span className="text-muted-foreground">{page}</span>
           {result.hasNext && (
             <Link href={`${basePath}?page=${page + 1}`} className="rounded-full border px-4 py-2">
-              {text.next}
+              {t("next")}
             </Link>
           )}
         </nav>
