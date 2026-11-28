@@ -40,11 +40,7 @@ interface CategoriesProps {
   page?: number
 }
 
-export async function Categories({
-  slug,
-  locale,
-  page = 1,
-}: CategoriesProps) {
+export async function Categories({ slug, locale, page = 1 }: CategoriesProps) {
   const t = await getTranslations({
     locale,
     namespace: "CategoryProducts",
@@ -103,13 +99,19 @@ export async function Categories({
           className="flex items-center justify-center gap-4 py-6 text-sm"
         >
           {page > 1 && (
-            <Link href={`${basePath}?page=${page - 1}`} className="rounded-full border px-4 py-2">
+            <Link
+              href={`${basePath}?page=${page - 1}`}
+              className="rounded-full border px-4 py-2"
+            >
               {t("previous")}
             </Link>
           )}
           <span className="text-muted-foreground">{page}</span>
           {result.hasNext && (
-            <Link href={`${basePath}?page=${page + 1}`} className="rounded-full border px-4 py-2">
+            <Link
+              href={`${basePath}?page=${page + 1}`}
+              className="rounded-full border px-4 py-2"
+            >
               {t("next")}
             </Link>
           )}

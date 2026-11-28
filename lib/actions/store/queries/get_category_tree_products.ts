@@ -7,7 +7,7 @@
 "use server"
 
 import { unstable_cache } from "next/cache"
-import type { CategoryProduct } from "@/components/store/categories/types"
+import type { CategoryProduct } from "@/components/store/categories-slug-products/types"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createPublicServerClient } from "@/lib/database/supabase/public"
 
