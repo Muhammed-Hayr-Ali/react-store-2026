@@ -5,7 +5,7 @@
 
 import type { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
-import type { SimpliProduct } from "@/lib/actions/store/queries/get_filtered_products"
+import type { SimpliProduct } from "@/lib/actions/store/get-latest-products/get-latest-products"
 import type { FeaturedProductItem } from "@/lib/actions/store/get-featured-products/types"
 
 export type SliderTranslations = ReturnType<

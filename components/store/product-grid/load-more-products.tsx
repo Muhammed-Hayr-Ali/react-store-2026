@@ -10,7 +10,7 @@ import * as React from "react"
 import { useTranslations } from "next-intl"
 import { Loader2Icon, RotateCcwIcon } from "lucide-react"
 
-import { getFilteredProducts } from "@/lib/actions/store/queries/get_filtered_products"
+import { getFilteredProducts } from "@/lib/actions/store/get-latest-products/get-latest-products"
 import { Button } from "@/components/ui/button"
 import { ProductCard } from "./product-card"
 import { PRODUCTS_PAGE_SIZE, type SimpliProduct, type ViewMode } from "./types"

@@ -13,7 +13,7 @@ import { ImageIcon, StarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/lib/context/currency-context"
-import type { SimpliProduct } from "@/lib/actions/store/queries/get_filtered_products"
+import type { SimpliProduct } from "@/lib/actions/store/get-latest-products/get-latest-products"
 
 interface ProductCardProps {
   product: SimpliProduct

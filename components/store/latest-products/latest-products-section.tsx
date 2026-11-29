@@ -8,12 +8,12 @@ import { getTranslations } from "next-intl/server"
 import { ArrowRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { getFilteredProducts } from "@/lib/actions/store/queries/get_filtered_products"
 import { ProductCard } from "./product-card"
 import {
   LATEST_PRODUCTS_GRID_CLASS,
   LATEST_PRODUCTS_LIMIT,
 } from "./latest-products-grid"
+import { getLatestProducts } from "@/lib/actions/store/get-latest-products/get-latest-products"
 
 interface LatestProductsSectionProps {
   /** رابط صفحة كل المنتجات. لا يظهر زر "عرض الكل" دون تمريره */
@@ -24,7 +24,7 @@ export async function LatestProductsSection({
   viewAllHref,
 }: LatestProductsSectionProps) {
   // الدالة ترتب حسب created_at تنازلياً
-  const result = await getFilteredProducts({ limit: LATEST_PRODUCTS_LIMIT })
+  const result = await getLatestProducts({ limit: LATEST_PRODUCTS_LIMIT })
 
   // الخطأ مسجل في الخادم داخل الدالة، ونخفي القسم حتى لا تتأثر بقية الصفحة
   if (!result.success || !result.data?.length) return null

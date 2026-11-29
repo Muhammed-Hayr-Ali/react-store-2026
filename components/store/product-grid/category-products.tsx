@@ -4,7 +4,7 @@
  * @description تجلب الصفحة الأولى من المنتجات، وتعرض العنوان والوصف والشبكة أو حالتي الخطأ والفراغ.
  */
 
-import { getFilteredProducts } from "@/lib/actions/store/queries/get_filtered_products"
+import { getFilteredProducts } from "@/lib/actions/store/get-latest-products/get-latest-products"
 import { LoadMoreProducts } from "./load-more-products"
 import { ProductGrid } from "./product-grid"
 import { EmptyList, ErrorList } from "./product-states"

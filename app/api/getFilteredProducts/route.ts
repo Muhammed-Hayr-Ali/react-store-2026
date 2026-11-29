@@ -1,4 +1,4 @@
-import { getFilteredProducts } from "@/lib/actions/store/queries/get_filtered_products"
+import { getFilteredProducts } from "@/lib/actions/store/get-latest-products/get-latest-products"
 import { NextResponse } from "next/server"
 
 // 1. GET: لجلب جميع التقييمات مع بيانات العميل والمنتج المرتبط
