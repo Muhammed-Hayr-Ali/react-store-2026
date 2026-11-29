@@ -18,59 +18,49 @@ export function LatestProductsSkeleton({
   showViewAll = false,
 }: LatestProductsSkeletonProps) {
   return (
-    <div aria-hidden="true" className="space-y-4 sm:space-y-6">
+    <div aria-hidden="true" className="space-y-6 sm:space-y-10">
       {/* الترويسة */}
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
           {/* العنوان */}
-          <div className="flex h-7 items-center sm:h-8">
-            <Skeleton className="h-5 w-40 sm:h-6 sm:w-48" />
+          <div className="flex h-8 items-center sm:h-10">
+            <Skeleton className="h-6 w-44 sm:h-8 sm:w-64" />
           </div>
           {/* الوصف */}
-          <div className="flex h-5 items-center">
-            <Skeleton className="h-3.5 w-64 max-w-full" />
+          <div className="flex h-5 items-center sm:h-6">
+            <Skeleton className="h-3.5 w-64 max-w-full sm:h-4 sm:w-80" />
           </div>
         </div>
 
-        {showViewAll && <Skeleton className="h-8 w-24 shrink-0" />}
+        {showViewAll && <Skeleton className="h-5 w-20 shrink-0 sm:h-6" />}
       </div>
 
       {/* شبكة المنتجات */}
       <ul className={LATEST_PRODUCTS_GRID_CLASS}>
         {Array.from({ length: LATEST_PRODUCTS_LIMIT }, (_, index) => (
           <li key={index} className="min-w-0">
-            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex h-full flex-col">
               {/* الصورة */}
-              <Skeleton className="aspect-square w-full rounded-none" />
+              <Skeleton className="aspect-square w-full rounded-3xl" />
 
-              <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
-                {/* الماركة أو التصنيف */}
-                <div className="flex h-4 items-center">
-                  <Skeleton className="h-3 w-1/3" />
-                </div>
+              <div className="flex flex-1 flex-col px-1 pt-3 sm:pt-4">
+                {/* حالة المنتج: الخصم أو النفاد */}
+                <div className="h-4" />
 
                 {/* اسم المنتج: سطران */}
-                <div>
-                  <div className="flex h-5 items-center">
+                <div className="mt-1">
+                  <div className="flex h-5 items-center sm:h-6">
                     <Skeleton className="h-3.5 w-full" />
                   </div>
-                  <div className="flex h-5 items-center">
+                  <div className="flex h-5 items-center sm:h-6">
                     <Skeleton className="h-3.5 w-2/3" />
                   </div>
                 </div>
 
-                {/* التقييم */}
-                <div className="flex h-4 items-center gap-1">
-                  <Skeleton className="size-3.5 shrink-0 rounded-full" />
-                  <Skeleton className="h-3 w-12" />
-                </div>
-
-                {/* السعر والسعر القديم */}
-                <div className="mt-auto flex flex-wrap items-center gap-x-2 pt-1">
-                  <div className="flex h-6 items-center">
-                    <Skeleton className="h-4 w-16" />
-                  </div>
-                  <Skeleton className="h-3 w-10" />
+                {/* السعر وزر السلة */}
+                <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="size-9 shrink-0 rounded-full" />
                 </div>
               </div>
             </div>

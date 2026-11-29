@@ -3,11 +3,10 @@
  * @description Server component displaying the newest store products in a responsive grid.
  */
 
-import Link from "next/link"
 import { getTranslations } from "next-intl/server"
-import { ArrowRightIcon } from "lucide-react"
+import { ChevronRightIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { Link } from "@/i18n/navigation"
 import { ProductCard } from "./product-card"
 import {
   LATEST_PRODUCTS_GRID_CLASS,
@@ -23,10 +22,8 @@ interface LatestProductsSectionProps {
 export async function LatestProductsSection({
   viewAllHref,
 }: LatestProductsSectionProps) {
-  // الدالة ترتب حسب created_at تنازلياً
   const result = await getLatestProducts({ limit: LATEST_PRODUCTS_LIMIT })
 
-  // الخطأ مسجل في الخادم داخل الدالة، ونخفي القسم حتى لا تتأثر بقية الصفحة
   if (!result.success || !result.data?.length) return null
 
   const t = await getTranslations("LatestProducts")
@@ -34,31 +31,33 @@ export async function LatestProductsSection({
   return (
     <section
       aria-labelledby="latest-products-title"
-      className="space-y-4 sm:space-y-6"
+      className="space-y-6 sm:space-y-10"
     >
-      <div className="flex items-end justify-between gap-4">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="space-y-1.5 sm:space-y-2">
+          {/* تقارب الأحرف للإنجليزية فقط: يفسد اتصال الحروف العربية */}
           <h2
             id="latest-products-title"
-            className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+            className="text-2xl font-semibold text-foreground sm:text-4xl ltr:tracking-tight"
           >
             {t("SECTION_TITLE")}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground sm:text-base">
             {t("SECTION_DESCRIPTION")}
           </p>
         </div>
 
         {viewAllHref && (
-          <Button asChild variant="ghost" size="sm" className="shrink-0">
-            <Link href={viewAllHref}>
-              {t("VIEW_ALL_BUTTON")}
-              <ArrowRightIcon
-                aria-hidden="true"
-                className="size-4 rtl:rotate-180"
-              />
-            </Link>
-          </Button>
+          <Link
+            href={viewAllHref}
+            className="group inline-flex shrink-0 items-center gap-0.5 rounded-sm text-sm text-primary outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring sm:text-base"
+          >
+            {t("VIEW_ALL_BUTTON")}
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+            />
+          </Link>
         )}
       </div>
 

@@ -2,21 +2,24 @@
 
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card with image, stock/discount badges, localized brand, rating and currency-converted price. The whole card links to the product page.
+ * @description Product card with default image, stock/discount label, wishlist toggle, cart/quick-shop action, and currency-converted price.
  */
 
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { ImageIcon, StarIcon } from "lucide-react"
+import { HeartIcon, ImageIcon, Loader2Icon, PlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/lib/context/currency-context"
-import type { SimpliProduct } from "@/lib/actions/store/get-latest-products/get-latest-products"
+import { useCart } from "@/lib/context/cart-context"
+import { useWishlist } from "@/lib/context/wishlist-context"
+import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
+import { QuickShopPicker } from "./quick-shop-picker"
 
 interface ProductCardProps {
-  product: SimpliProduct
+  product: LatestProductsItem
 }
 
 export function ProductCard({ product }: ProductCardProps) {
@@ -24,119 +27,199 @@ export function ProductCard({ product }: ProductCardProps) {
   const locale = useLocale()
   const format = useFormatter()
   const { formatPrice } = useCurrency()
+  const { addItem, isPending: isCartPending } = useCart()
+  const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
+  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
+    null
+  )
+
+  const isRtl = locale.startsWith("ar")
   const productHref = `/product/${product.slug}`
-  const isArabic = locale.startsWith("ar")
 
-  // الماركة أولاً ثم التصنيف، مع الرجوع للاسم الأساسي إن غاب العربي
-  const brandName = (isArabic && product.brandNameAr) || product.brandName
-  const categoryName =
-    (isArabic && product.categoryNameAr) || product.categoryName
-  const eyebrow = brandName || categoryName
+  const imageUrl = product.default_image_url?.trim() || null
+  const showImage = imageUrl !== null && failedImageUrl !== imageUrl
 
-  const { price, compareAtPrice, inStock } = product
+  const hasVariants = product.product_variants.length > 0
+  const stockSources = hasVariants ? product.product_variants : [product]
+  const inStock = stockSources.some(
+    (item) => !item.track_inventory || item.stock_quantity > 0
+  )
+
+  const { price, compare_at_price: compareAtPrice } = product
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
   const discountPercent = hasDiscount
-    ? Math.round((1 - price / compareAtPrice) * 100)
+    ? Math.floor(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0
 
+  const wishlisted = isInWishlist(product.id)
+  const wishlistBusy = isWishlistPending(product.id)
+
+  const handleWishlistClick = async (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (wishlistBusy) return
+    await toggleWishlist(product.id)
+  }
+
+  const handleDirectAddToCart = async (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!inStock || isCartPending) return
+    await addItem({
+      product_id: product.id,
+      quantity: 1,
+    })
+  }
+
+  const cartButtonAriaLabel = hasVariants
+    ? isRtl
+      ? `اختيار خيارات ${product.name}`
+      : `Select options for ${product.name}`
+    : isRtl
+      ? `إضافة ${product.name} إلى السلة`
+      : `Add ${product.name} to cart`
+
+  const wishlistButtonAriaLabel = wishlisted
+    ? isRtl
+      ? `إزالة ${product.name} من المفضلة`
+      : `Remove ${product.name} from wishlist`
+    : isRtl
+      ? `إضافة ${product.name} إلى المفضلة`
+      : `Add ${product.name} to wishlist`
+
+  const cartButtonNode = (
+    <button
+      type="button"
+      disabled={!inStock || isCartPending}
+      onClick={hasVariants ? undefined : handleDirectAddToCart}
+      aria-label={cartButtonAriaLabel}
+      aria-busy={isCartPending}
+      className={cn(
+        "relative z-20 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground motion-reduce:transition-none",
+        !hasVariants && "pointer-events-auto"
+      )}
+    >
+      {isCartPending ? (
+        <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
+      ) : (
+        <PlusIcon aria-hidden="true" className="size-4.5" />
+      )}
+    </button>
+  )
+
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
-      <div className="relative aspect-square overflow-hidden bg-muted">
-        {product.imageUrl ? (
+    <article className="group relative flex h-full flex-col">
+      {/* الحلقة تظهر حول البطاقة عند التركيز على رابط المنتج من لوحة المفاتيح */}
+      <div className="relative aspect-square overflow-hidden rounded-3xl bg-muted/60 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
+        {showImage ? (
           <Image
-            src={product.imageUrl}
-            alt={product.imageAlt || product.name}
+            src={imageUrl}
+            alt={product.name}
             fill
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
+            onError={() => setFailedImageUrl(imageUrl)}
             className={cn(
-              "object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none",
-              !inStock && "opacity-50 grayscale"
+              "object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
+              !inStock && "opacity-40 grayscale"
             )}
           />
         ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground/40">
-            <ImageIcon aria-hidden="true" className="size-10" />
+          <div className="flex size-full items-center justify-center text-muted-foreground/30">
+            <ImageIcon aria-hidden="true" className="size-10 stroke-1" />
           </div>
         )}
 
-        {/* شارة واحدة: نفاد المخزون أهم من الخصم */}
-        {!inStock ? (
-          <span className="absolute inset-s-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[11px] font-medium text-foreground">
-            {t("OUT_OF_STOCK_BADGE")}
-          </span>
-        ) : discountPercent > 0 ? (
-          <span className="absolute inset-s-2 top-2 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-semibold text-white">
-            {t("DISCOUNT_BADGE", {
-              percent: format.number(discountPercent / 100, {
-                style: "percent",
-              }),
-            })}
-          </span>
-        ) : null}
+        {/* زر القلب للمفضلة */}
+        <button
+          type="button"
+          aria-pressed={wishlisted}
+          aria-busy={wishlistBusy}
+          aria-label={wishlistButtonAriaLabel}
+          disabled={wishlistBusy}
+          onClick={handleWishlistClick}
+          className={cn(
+            "absolute inset-e-2.5 top-2.5 z-20 flex size-9 items-center justify-center rounded-full bg-background/70 text-foreground/70 outline-none backdrop-blur-md transition hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:opacity-60 motion-reduce:transition-none",
+            wishlisted && "text-destructive hover:text-destructive"
+          )}
+        >
+          <HeartIcon
+            aria-hidden="true"
+            className={cn("size-4", wishlisted && "fill-current")}
+          />
+        </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
-        {eyebrow && (
-          <p className="truncate text-xs text-muted-foreground">{eyebrow}</p>
-        )}
+      <div className="flex flex-1 flex-col px-1 pt-3 sm:pt-4">
+        {/* سطر واحد: نفاد المخزون أهم من الخصم. ارتفاعه ثابت لتتحاذى البطاقات */}
+        <p
+          className={cn(
+            "h-4 truncate text-xs leading-4 font-medium",
+            inStock ? "text-destructive" : "text-muted-foreground"
+          )}
+        >
+          {!inStock
+            ? t("OUT_OF_STOCK_BADGE")
+            : discountPercent > 0
+              ? t("DISCOUNT_BADGE", {
+                  percent: format.number(discountPercent / 100, {
+                    style: "percent",
+                  }),
+                })
+              : null}
+        </p>
 
-        <h3 className="line-clamp-2 min-h-10 text-sm leading-5 font-medium text-foreground">
+        <h3 className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 font-medium text-foreground sm:min-h-12 sm:text-base sm:leading-6">
           {/* after يمدّ مساحة النقر لتشمل البطاقة كلها */}
           <Link
             href={productHref}
             className="outline-none after:absolute after:inset-0 after:z-10"
           >
-            <bdi>{product.name}</bdi>
+            <bdi>{product.name.trim()}</bdi>
           </Link>
         </h3>
 
-        {/* ارتفاع ثابت حتى تتحاذى الأسعار بين البطاقات */}
-        <div className="flex h-4 items-center gap-1 text-xs text-muted-foreground">
-          {product.reviewCount > 0 && (
-            <>
-              <StarIcon
-                aria-hidden="true"
-                className="size-3.5 fill-amber-400 text-amber-400"
-              />
-              <span aria-hidden="true" className="tabular-nums">
-                <span className="font-medium text-foreground">
-                  {format.number(product.rating, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  })}
-                </span>{" "}
-                ({format.number(product.reviewCount)})
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {price == null ? (
+              <span className="text-sm text-muted-foreground">
+                {t("PRICE_UNAVAILABLE")}
               </span>
-              <span className="sr-only">
-                {t("RATING_SUMMARY", {
-                  rating: product.rating,
-                  count: product.reviewCount,
-                })}
-              </span>
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <span className="text-sm font-semibold text-foreground tabular-nums sm:text-base">
+                  <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
+                  <bdi>{formatPrice(price)}</bdi>
+                </span>
+                {hasDiscount && (
+                  <del className="text-xs text-muted-foreground tabular-nums">
+                    <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
+                    <bdi>{formatPrice(compareAtPrice)}</bdi>
+                  </del>
+                )}
+              </>
+            )}
+          </div>
 
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          {price == null ? (
-            <span className="text-sm text-muted-foreground">
-              {t("PRICE_UNAVAILABLE")}
-            </span>
+          {hasVariants && inStock ? (
+            <div className="relative z-20 shrink-0">
+              <QuickShopPicker
+                productId={product.id}
+                productName={product.name.trim()}
+                product={product}
+                isRtl={isRtl}
+                formatPrice={formatPrice}
+              >
+                {cartButtonNode}
+              </QuickShopPicker>
+            </div>
           ) : (
-            <>
-              <span className="text-base font-bold text-foreground tabular-nums">
-                <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                <bdi>{formatPrice(price)}</bdi>
-              </span>
-              {hasDiscount && (
-                <del className="text-xs text-muted-foreground tabular-nums">
-                  <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
-                  <bdi>{formatPrice(compareAtPrice)}</bdi>
-                </del>
-              )}
-            </>
+            cartButtonNode
           )}
         </div>
       </div>

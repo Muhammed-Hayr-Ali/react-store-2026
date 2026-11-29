@@ -46,10 +46,8 @@ export function FeaturedHeroSliderClient({
   const count = slides.length
   const hasMultiple = count > 1
 
-  // الأسعار مخزنة بسنتات الدولار، والسياق يتولى التحويل والتنسيق
   const { formatPrice } = useCurrency()
 
-  /* --------------------------------- Embla ---------------------------------- */
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: true,
     align: "start",
@@ -68,9 +66,7 @@ export function FeaturedHeroSliderClient({
     }
   }, [emblaApi])
 
-  /* ----------------------------- التشغيل التلقائي ---------------------------- */
   const reducedMotion = usePrefersReducedMotion()
-  // null = لم يختر المستخدم بعد، فنتبع إعداد الجهاز
   const [userPaused, setUserPaused] = React.useState<boolean | null>(null)
   const isStopped = userPaused ?? reducedMotion
 
@@ -79,8 +75,6 @@ export function FeaturedHeroSliderClient({
   const [isDragging, setIsDragging] = React.useState(false)
   const [isOffscreen, setIsOffscreen] = React.useState(false)
   const [isTabHidden, setIsTabHidden] = React.useState(false)
-
-  // منتقي الخيارات مفتوح: لا ننتقل لشريحة أخرى أثناء الاختيار
   const [isPickerOpen, setIsPickerOpen] = React.useState(false)
 
   const isPaused =
@@ -95,6 +89,7 @@ export function FeaturedHeroSliderClient({
   const sectionRef = React.useRef<HTMLElement>(null)
   const animationsRef = React.useRef<Animation[]>([])
   const isPausedRef = React.useRef(isPaused)
+  isPausedRef.current = isPaused
 
   React.useEffect(() => {
     if (!emblaApi) return
@@ -126,11 +121,9 @@ export function FeaturedHeroSliderClient({
     }
   }, [hasMultiple])
 
-  // مؤشر التقدم هو المؤقت نفسه: عند اكتماله ننتقل للشريحة التالية
   React.useEffect(() => {
     if (!emblaApi || !hasMultiple) return
 
-    // للمؤشر نسختان (جوال وشاشة كبيرة) ويظهر أحدهما حسب العرض، فنحرّكهما معاً
     const bars = sectionRef.current?.querySelectorAll<HTMLElement>(
       "[data-slider-progress]"
     )
@@ -155,7 +148,6 @@ export function FeaturedHeroSliderClient({
   }, [emblaApi, selectedIndex, hasMultiple])
 
   React.useEffect(() => {
-    isPausedRef.current = isPaused
     for (const animation of animationsRef.current) {
       if (animation.playState === "finished") continue
       if (isPaused) animation.pause()
@@ -165,7 +157,6 @@ export function FeaturedHeroSliderClient({
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (!emblaApi) return
-    // أحداث React تصعد من الـ Portal، فنتجاهل ما يأتي من منتقي الخيارات
     if (!event.currentTarget.contains(event.target as Node)) return
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
     event.preventDefault()
@@ -183,11 +174,9 @@ export function FeaturedHeroSliderClient({
       aria-label={t("region")}
       dir={isRtl ? "rtl" : "ltr"}
       onKeyDown={handleKeyDown}
-      // الهوامش الجانبية مسؤولية الحاوية الأم
       className="w-full"
     >
       <div
-        // الإيقاف المؤقت عند مرور الفأرة أو تركيز لوحة المفاتيح
         onPointerEnter={(e) => e.pointerType === "mouse" && setIsHovered(true)}
         onPointerLeave={() => setIsHovered(false)}
         onFocus={(e) => setHasFocus(e.target.matches(":focus-visible"))}

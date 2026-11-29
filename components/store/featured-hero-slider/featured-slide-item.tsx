@@ -47,11 +47,9 @@ export function FeaturedSlideItem({
 }: FeaturedSlideItemProps) {
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const { details } = slide
-  // صورة المنتج الرئيسية دائماً، وليست صور المتغيرات
   const imageUrl = slide.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedUrl !== imageUrl
 
-  // الوصف قد يحتوي وسوم HTML
   const description = details?.description
     ?.replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
@@ -62,7 +60,7 @@ export function FeaturedSlideItem({
   const brandName = (isRtl && details?.brandNameAr) || details?.brandName
   const categoryName =
     (isRtl && details?.categoryNameAr) || details?.categoryName
-  // مع المتغيرات يكفي توفر أحدها، والمنتج البسيط يعتمد على مخزونه
+
   const stockSources =
     slide.product_variants.length > 0 ? slide.product_variants : [slide]
   const inStock = stockSources.some(
@@ -70,7 +68,6 @@ export function FeaturedSlideItem({
   )
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
-  // التقريب للأسفل حتى لا نعلن خصماً أكبر من الحقيقي
   const discount = hasDiscount
     ? Math.floor(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0
@@ -91,8 +88,6 @@ export function FeaturedSlideItem({
       className="min-w-0 flex-[0_0_100%] ps-3"
     >
       <article className="group/card relative isolate flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-linear-to-br from-muted/70 via-background to-primary/10 md:min-h-96 md:flex-row lg:min-h-104">
-        {/* رابط يغطي البطاقة كاملة. يجب أن يبقى ابناً مباشراً لـ article:
-            العناصر التي عليها translate تحصر الطبقات المطلقة داخلها */}
         <Link
           href={productHref}
           draggable={false}
@@ -105,9 +100,7 @@ export function FeaturedSlideItem({
           )}
         />
 
-        {/* الصورة: أعلى البطاقة على الجوال، وفي الجهة المقابلة للنص على الشاشات الأكبر */}
         <div className="relative aspect-16/10 w-full shrink-0 md:order-2 md:aspect-auto md:w-1/2">
-          {/* هالة ناعمة خلف المنتج */}
           <div
             aria-hidden="true"
             className="absolute inset-[12%] -z-10 rounded-full bg-primary/15 blur-3xl"
@@ -143,7 +136,6 @@ export function FeaturedSlideItem({
           )}
         </div>
 
-        {/* المعلومات */}
         <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-2.5 p-5 text-start md:order-1 md:gap-3 md:p-8 lg:gap-4 lg:p-12">
           <p
             className={cn(
@@ -217,7 +209,6 @@ export function FeaturedSlideItem({
           <div
             className={cn(
               revealClass(isActive),
-              // z-20 فوق رابط البطاقة، والمساحة الفارغة تمرر النقر إليه
               "pointer-events-none relative z-20 mt-auto flex w-full flex-wrap items-center justify-between gap-3 delay-200 md:mt-2 md:w-auto md:justify-start md:gap-6"
             )}
           >

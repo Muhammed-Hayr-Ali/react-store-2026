@@ -118,7 +118,6 @@ export function QuickShopPicker({
   const { addItem, isPending } = useCart()
   const [open, setOpen] = React.useState(false)
 
-  // إذا أزيل المنتقي وهو مفتوح (مثلاً بعد نفاد المخزون) نستأنف السلايدر
   React.useEffect(() => () => onOpenChange?.(false), [onOpenChange])
 
   const variants = product.product_variants
@@ -129,15 +128,21 @@ export function QuickShopPicker({
     [variants]
   )
 
+  const [trackedProductId, setTrackedProductId] = React.useState(productId)
   const [selectedId, setSelectedId] = React.useState<string>(defaultId)
   const [quantity, setQuantity] = React.useState<number>(1)
+
+  if (trackedProductId !== productId) {
+    setTrackedProductId(productId)
+    setSelectedId(defaultId)
+    setQuantity(1)
+  }
 
   const activeId = variants.some((v) => v.id === selectedId)
     ? selectedId
     : defaultId
   const selectedVariant = variants.find((v) => v.id === activeId)
 
-  // العنصر المباع: المتغير المختار، أو المنتج نفسه إن كان بسيطاً
   const sellable = selectedVariant ?? product
   const isOutOfStock = isOut(sellable)
   const maxStock = getMaxQuantity(sellable)
@@ -167,13 +172,14 @@ export function QuickShopPicker({
   const pickerBody = (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4">
       {isSimple ? (
-        // المنتج البسيط: ملخص السعر ثم الكمية مباشرة
         <div className="flex items-center gap-3">
           {product.default_image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={product.default_image_url}
               alt={productName}
+              loading="lazy"
+              decoding="async"
               className="size-14 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-0.5"
             />
           )}
@@ -208,7 +214,9 @@ export function QuickShopPicker({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={label}
+                    alt={`${productName} — ${label}`}
+                    loading="lazy"
+                    decoding="async"
                     className="size-11 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-0.5"
                   />
                 )}
@@ -246,7 +254,6 @@ export function QuickShopPicker({
         </div>
       )}
 
-      {/* شريط الكمية وزر الإضافة للسلة */}
       <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
         <div className="inline-flex h-10 items-center rounded-full border border-border bg-muted/40 p-1">
           <button
@@ -307,12 +314,10 @@ export function QuickShopPicker({
       ? "اختر الخيار المناسب"
       : "Select an option"
 
-  // isMobile تكون false على الخادم وأثناء الـ hydration، فـ document متاح هنا
   if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
         <BottomSheetTrigger asChild>{children}</BottomSheetTrigger>
-        {/* Portal إلى body حتى لا يقصّ السلايدر اللوحة (overflow و transform) */}
         {createPortal(
           <BottomSheetContent ariaLabel={productName}>
             <BottomSheetHeader>

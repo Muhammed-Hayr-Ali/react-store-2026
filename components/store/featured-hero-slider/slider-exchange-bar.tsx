@@ -148,7 +148,6 @@ export function SliderExchangeBar({
   )
 
   const renderSourcePopover = () => (
-    // Popover وليس HoverCard، لأن HoverCard لا يفتح باللمس
     <Popover>
       <PopoverTrigger asChild>
         <button
@@ -181,6 +180,24 @@ export function SliderExchangeBar({
     </Popover>
   )
 
+  const renderBuyPrice = () => (
+    <span className="text-muted-foreground">
+      {t("buy")}{" "}
+      <bdi className="text-foreground tabular-nums">
+        {formatRateNumber(rateRow!.raw_buy)}
+      </bdi>
+    </span>
+  )
+
+  const renderSellPrice = () => (
+    <span className="text-muted-foreground">
+      {t("sell")}{" "}
+      <bdi className="font-semibold text-foreground tabular-nums">
+        {formatRateNumber(rateRow!.raw_sell)}
+      </bdi>
+    </span>
+  )
+
   return (
     <div className="mt-3">
       {/* الشاشات الكبيرة: صف واحد */}
@@ -195,31 +212,17 @@ export function SliderExchangeBar({
         {rateRow && (
           <div className="ms-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span className="text-foreground">{t("currencyPair")}</span>
-
-            <span className="text-muted-foreground">
-              {t("buy")}{" "}
-              <bdi className="text-foreground tabular-nums">
-                {formatRateNumber(rateRow.raw_buy)}
-              </bdi>
-            </span>
-
-            <span className="text-muted-foreground">
-              {t("sell")}{" "}
-              <bdi className="font-semibold text-foreground tabular-nums">
-                {formatRateNumber(rateRow.raw_sell)}
-              </bdi>
-            </span>
-
+            {renderBuyPrice()}
+            {renderSellPrice()}
             {updatedLabel && (
               <span className="text-muted-foreground">{updatedLabel}</span>
             )}
-
             {renderSourcePopover()}
           </div>
         )}
       </div>
 
-      {/* الشاشات الصغيرة: تحكم، خط، سعر الصرف، خط، آخر تحديث وإشارة الاستفهام، ثم خط */}
+      {/* الشاشات الصغيرة */}
       <div className="flex flex-col sm:hidden">
         {hasMultiple && (
           <div className="flex items-center justify-between">
@@ -237,19 +240,8 @@ export function SliderExchangeBar({
               <span className="text-foreground">{t("currencyPair")}</span>
 
               <div className="flex items-center gap-3">
-                <span className="text-muted-foreground">
-                  {t("buy")}{" "}
-                  <bdi className="text-foreground tabular-nums">
-                    {formatRateNumber(rateRow.raw_buy)}
-                  </bdi>
-                </span>
-
-                <span className="text-muted-foreground">
-                  {t("sell")}{" "}
-                  <bdi className="font-semibold text-foreground tabular-nums">
-                    {formatRateNumber(rateRow.raw_sell)}
-                  </bdi>
-                </span>
+                {renderBuyPrice()}
+                {renderSellPrice()}
               </div>
             </div>
 
