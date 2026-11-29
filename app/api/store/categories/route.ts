@@ -1,11 +1,12 @@
-import { getAllCategories } from "@/lib/actions/store/queries/get-all-categories"
+import { getAllCategories } from "@/lib/actions/store/get-all-categories/get-all-categories"
 import { NextRequest, NextResponse } from "next/server"
- 
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const rawLimit = searchParams.get("limit")
   const parsedLimit = rawLimit ? Number.parseInt(rawLimit, 10) : 0
-  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 0
+  const limit =
+    Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 0
 
   const result = await getAllCategories({ limit })
 

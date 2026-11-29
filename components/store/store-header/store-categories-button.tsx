@@ -16,7 +16,7 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import type {
   SimplifiedRootCategory,
   StoreSubcategory,
-} from "@/lib/actions/store/queries/get-all-categories"
+} from "@/lib/actions/store/get-all-categories/types"
 import {
   LargeDialog,
   LargeDialogContent,

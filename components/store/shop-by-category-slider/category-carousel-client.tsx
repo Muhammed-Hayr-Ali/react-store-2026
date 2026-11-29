@@ -11,7 +11,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import type { SimplifiedRootCategory } from "@/lib/actions/store/queries/get-all-categories"
+import type { StoreCategoryBase } from "@/lib/actions/store/get-all-categories/types"
 import {
   Carousel,
   CarouselContent,
@@ -23,7 +23,7 @@ import { CategoryCard } from "./category-card"
 import { focusRing } from "./category-carousel-styles"
 
 interface CategoryCarouselClientProps {
-  categories: SimplifiedRootCategory[]
+  categories: StoreCategoryBase[]
 }
 
 export function CategoryCarouselClient({

@@ -20,7 +20,10 @@ import { CartButton } from "./cart-button"
 import { StoreSearchInput } from "./store-search-input"
 import { AppLogo } from "@/components/shared/app-logo"
 import { StoreCategoriesButton } from "./store-categories-button"
-import type { SimplifiedRootCategory } from "@/lib/actions/store/queries/get-all-categories"
+import type {
+  SimplifiedRootCategory,
+  StoreCategoryBase,
+} from "@/lib/actions/store/get-all-categories/types"
 import {
   focusRing,
   headerActionClass,
@@ -32,7 +35,8 @@ import { MobileStoreCategoriesButton } from "./mobile_store-categories-button"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
 
 interface StoreHeaderClientProps {
-  rootCategories: SimplifiedRootCategory[]
+  rootCategories: StoreCategoryBase[]
+  categoriesWithSubcategories: SimplifiedRootCategory[]
 }
 
 const scrollButtonClass =
@@ -40,6 +44,7 @@ const scrollButtonClass =
 
 export function StoreHeaderClient({
   rootCategories,
+  categoriesWithSubcategories,
 }: StoreHeaderClientProps) {
   const t = useTranslations("StoreHeader")
   const locale = useLocale()
@@ -184,8 +189,10 @@ export function StoreHeaderClient({
               aria-label={t("categories")}
               className="-ms-2.5 flex shrink-0 items-center gap-2 text-[13px] font-normal"
             >
-              <StoreCategoriesButton categories={rootCategories} />
-              <MobileStoreCategoriesButton categories={rootCategories} />
+              <StoreCategoriesButton categories={categoriesWithSubcategories} />
+              <MobileStoreCategoriesButton
+                categories={categoriesWithSubcategories}
+              />
 
               <span
                 aria-hidden="true"

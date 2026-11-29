@@ -10,11 +10,11 @@ import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import type { SimplifiedRootCategory } from "@/lib/actions/store/queries/get-all-categories"
+import type { StoreCategoryBase } from "@/lib/actions/store/get-all-categories/types"
 import { focusRing } from "./category-carousel-styles"
 
 interface CategoryCardProps {
-  category: SimplifiedRootCategory
+  category: StoreCategoryBase
   isRtl: boolean
 }
 
