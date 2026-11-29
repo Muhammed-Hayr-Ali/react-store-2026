@@ -14,7 +14,7 @@ import { ReviewsSummaryCard } from "./reviews-summary-card"
 import { EmptyReviews } from "./empty-reviews"
 import { ReviewCard } from "./review-card"
 
-import type { ProductReviewsResult } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
+import type { ProductReviewsResult } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
 
 interface ProductReviewsSectionProps {
   /** null يعني أن جلب البيانات فشل */

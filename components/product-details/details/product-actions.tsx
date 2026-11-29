@@ -15,16 +15,15 @@ import {
   HeartIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import type { ProductVariantDetail } from "@/lib/actions/store/product-details/details/queries/get-product-details"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
 import { cn } from "@/lib/utils"
-import { isVariantOutOfStock } from "./variant-utils"
+import { isVariantOutOfStock, type SellableItem } from "./variant-utils"
 
 interface ProductActionsProps {
   productId: string
-  variant: ProductVariantDetail
+  variant: SellableItem
   isProductActive: boolean
 }
 
@@ -64,9 +63,10 @@ export function ProductActions({
     return () => observer.disconnect()
   }, [])
 
-  const [prevVariantId, setPrevVariantId] = React.useState(variant.id)
-  if (prevVariantId !== variant.id) {
-    setPrevVariantId(variant.id)
+  const itemKey = variant.variantId ?? productId
+  const [prevItemKey, setPrevItemKey] = React.useState(itemKey)
+  if (prevItemKey !== itemKey) {
+    setPrevItemKey(itemKey)
     setQuantity(1)
   }
 
@@ -88,7 +88,7 @@ export function ProductActions({
     if (isDisabled) return
     await addItem({
       product_id: productId,
-      variant_id: variant.id,
+      ...(variant.variantId ? { variant_id: variant.variantId } : {}),
       quantity: safeQuantity,
     })
   }

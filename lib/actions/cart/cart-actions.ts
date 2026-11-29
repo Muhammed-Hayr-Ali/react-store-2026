@@ -8,6 +8,7 @@ import {
   setGuestCartCookie,
   clearGuestCartCookie,
 } from "@/lib/actions/cart/cookie-cart"
+import { resolveProductImageUrl } from "@/lib/actions/products/types"
 
 export interface AddToCartInput {
   product_id: string
@@ -27,17 +28,17 @@ export interface RemoveCartItemInput {
 export interface CartDisplayItem {
   id: string
   product_id: string
-  variant_id: string
+  variant_id: string | null
   quantity: number
   product_name: string
   product_slug: string
   variant_name: string | null
-  sku: string
+  sku: string | null
   price: number
   compare_at_price: number | null
   stock_quantity: number
   track_inventory: boolean
-  image_url: string | null
+  image_url: string
   line_total: number
 }
 
@@ -51,21 +52,24 @@ export interface CartQueryResult {
 
 const GUEST_ITEM_PREFIX = "guest:"
 
-function buildGuestItemId(productId: string, variantId: string): string {
-  return `${GUEST_ITEM_PREFIX}${productId}:${variantId}`
+function buildGuestItemId(
+  productId: string,
+  variantId: string | null
+): string {
+  return `${GUEST_ITEM_PREFIX}${productId}:${variantId ?? ""}`
 }
 
 function parseGuestItemId(
   itemId: string
-): { productId: string; variantId: string } | null {
+): { productId: string; variantId: string | null } | null {
   if (!itemId.startsWith(GUEST_ITEM_PREFIX)) return null
   const raw = itemId.slice(GUEST_ITEM_PREFIX.length)
   const sepIndex = raw.indexOf(":")
   if (sepIndex <= 0) return null
 
   const productId = raw.slice(0, sepIndex).trim()
-  const variantId = raw.slice(sepIndex + 1).trim()
-  if (!productId || !variantId) return null
+  const variantId = raw.slice(sepIndex + 1).trim() || null
+  if (!productId) return null
 
   return { productId, variantId }
 }
@@ -75,13 +79,13 @@ async function resolveValidVariant(
   productId: string,
   variantId?: string | null
 ): Promise<{
-  variantId: string
+  variantId: string | null
   stockQuantity: number
   trackInventory: boolean
 } | null> {
   const { data: product } = await supabase
     .from("products")
-    .select("id, is_active")
+    .select("id, is_active, stock_quantity, track_inventory")
     .eq("id", productId)
     .eq("is_active", true)
     .maybeSingle()
@@ -105,14 +109,26 @@ async function resolveValidVariant(
     }
   }
 
-  const { data: fallbackVariant } = await supabase
+  // بدون variantId: نجلب كل المتغيرات لمعرفة إن كان المنتج بسيطاً
+  const { data: productVariants, error: variantsError } = await supabase
     .from("product_variants")
-    .select("id, stock_quantity, track_inventory, is_active, sort_order")
+    .select("id, stock_quantity, track_inventory, is_active")
     .eq("product_id", productId)
-    .eq("is_active", true)
     .order("sort_order", { ascending: true })
-    .limit(1)
-    .maybeSingle()
+
+  if (variantsError || !productVariants) return null
+
+  // منتج بلا متغيرات: نعتمد على مخزون المنتج نفسه
+  if (productVariants.length === 0) {
+    return {
+      variantId: null,
+      stockQuantity: product.stock_quantity,
+      trackInventory: product.track_inventory,
+    }
+  }
+
+  // منتج له متغيرات: أول متغير مفعّل (وإن لم يوجد فهو غير متاح)
+  const fallbackVariant = productVariants.find((variant) => variant.is_active)
 
   if (!fallbackVariant) return null
   return {
@@ -204,13 +220,17 @@ export async function addToCart(
   }
 
   const nowIso = new Date().toISOString()
-  const { data: existingItem } = await supabase
+  const existingItemQuery = supabase
     .from("cart_items")
     .select("id, quantity")
     .eq("cart_id", cartId)
     .eq("product_id", input.product_id)
-    .eq("variant_id", resolved.variantId)
-    .maybeSingle()
+
+  const { data: existingItem } = await (
+    resolved.variantId === null
+      ? existingItemQuery.is("variant_id", null)
+      : existingItemQuery.eq("variant_id", resolved.variantId)
+  ).maybeSingle()
 
   if (existingItem) {
     const nextQty = Math.min(existingItem.quantity + qty, maxStock)
@@ -271,7 +291,7 @@ export async function updateCartItem(
       parsed.productId,
       parsed.variantId
     )
-    if (!resolved) {
+    if (!resolved || resolved.variantId !== parsed.variantId) {
       return { success: false, error: "VARIANT_UNAVAILABLE" }
     }
 
@@ -327,7 +347,7 @@ export async function updateCartItem(
       targetItem.product_id,
       targetItem.variant_id
     )
-    if (!resolved) {
+    if (!resolved || resolved.variantId !== targetItem.variant_id) {
       return { success: false, error: "VARIANT_UNAVAILABLE" }
     }
 
@@ -400,7 +420,7 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   let rawEntries: Array<{
     id: string
     productId: string
-    variantId: string
+    variantId: string | null
     quantity: number
   }> = []
 
@@ -470,72 +490,83 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   }
 
   const productIds = Array.from(new Set(rawEntries.map((e) => e.productId)))
-  const variantIds = Array.from(new Set(rawEntries.map((e) => e.variantId)))
 
-  const [{ data: products }, { data: variants }, { data: images }] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select("id, name, slug, is_active")
-        .in("id", productIds)
-        .eq("is_active", true),
-      supabase
-        .from("product_variants")
-        .select(
-          "id, product_id, name, sku, price, compare_at_price, stock_quantity, track_inventory, is_active"
-        )
-        .in("id", variantIds)
-        .eq("is_active", true),
-      supabase
-        .from("product_images")
-        .select("product_id, variant_id, url, is_primary, sort_order")
-        .in("product_id", productIds)
-        .order("is_primary", { ascending: false })
-        .order("sort_order", { ascending: true }),
-    ])
+  const [
+    { data: products, error: productsErr },
+    { data: variants, error: variantsErr },
+  ] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        "id, name, slug, is_active, default_image_url, sku, price, compare_at_price, stock_quantity, track_inventory"
+      )
+      .in("id", productIds)
+      .eq("is_active", true),
+    // كل متغيرات المنتجات (حتى المعطلة) لتمييز المنتج البسيط
+    supabase
+      .from("product_variants")
+      .select(
+        "id, product_id, name, sku, price, compare_at_price, stock_quantity, track_inventory, is_active, image_url"
+      )
+      .in("product_id", productIds),
+  ])
+
+  const queryError = productsErr ?? variantsErr
+  if (queryError) {
+    return { success: false, error: queryError.message }
+  }
 
   const productMap = new Map((products ?? []).map((p) => [p.id, p]))
-  const variantMap = new Map((variants ?? []).map((v) => [v.id, v]))
+  const variantMap = new Map(
+    (variants ?? []).filter((v) => v.is_active).map((v) => [v.id, v])
+  )
+  const productIdsWithVariants = new Set(
+    (variants ?? []).map((v) => v.product_id)
+  )
 
   const items: CartDisplayItem[] = []
 
   for (const entry of rawEntries) {
     const product = productMap.get(entry.productId)
-    const variant = variantMap.get(entry.variantId)
+    if (!product) continue
 
-    if (!product || !variant || variant.product_id !== product.id) continue
+    let variant = null
+    if (entry.variantId !== null) {
+      variant = variantMap.get(entry.variantId) ?? null
+      if (!variant || variant.product_id !== product.id) continue
+    } else if (productIdsWithVariants.has(product.id)) {
+      continue
+    }
 
-    const clampedQty = variant.track_inventory
-      ? Math.min(entry.quantity, Math.max(0, variant.stock_quantity))
+    // مصدر السعر والمخزون: المتغير إن وُجد، وإلا المنتج
+    const source = variant ?? product
+
+    const clampedQty = source.track_inventory
+      ? Math.min(entry.quantity, Math.max(0, source.stock_quantity))
       : entry.quantity
 
     if (clampedQty <= 0) continue
 
-    const matchedImage =
-      (images ?? []).find(
-        (img) => img.product_id === product.id && img.variant_id === variant.id
-      ) ?? (images ?? []).find((img) => img.product_id === product.id)
-
-    const unitPrice = Number(variant.price) || 0
+    const unitPrice = Number(source.price) || 0
     const lineTotal = unitPrice * clampedQty
 
     items.push({
       id: entry.id,
       product_id: product.id,
-      variant_id: variant.id,
+      variant_id: variant?.id ?? null,
       quantity: clampedQty,
       product_name: product.name,
       product_slug: product.slug,
-      variant_name: variant.name,
-      sku: variant.sku,
+      variant_name: variant?.name ?? null,
+      sku: source.sku,
       price: unitPrice,
       compare_at_price:
-        variant.compare_at_price !== null
-          ? Number(variant.compare_at_price)
+        source.compare_at_price !== null
+          ? Number(source.compare_at_price)
           : null,
-      stock_quantity: variant.stock_quantity,
-      track_inventory: variant.track_inventory,
-      image_url: matchedImage?.url ?? null,
+      stock_quantity: source.stock_quantity,
+      track_inventory: source.track_inventory,
+      image_url: resolveProductImageUrl(product, variant),
       line_total: lineTotal,
     })
   }

@@ -20,12 +20,10 @@ import {
   getAttribute,
   getDiscountPercentage,
   isVariantOutOfStock,
+  type SellableItem,
 } from "./variant-utils"
-import type {
-  FullProductDetails,
-  ProductVariantDetail,
-} from "@/lib/actions/store/product-details/details/queries/get-product-details"
-
+import { FullProductDetails, ProductVariantDetail } from "@/lib/actions/store/product-details/types"
+ 
 const DEFAULT_OPTION_ID = "default-variant"
 
 interface ProductInfoSectionProps {
@@ -43,6 +41,21 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
   const selectedVariant =
     variants.find((v) => v.id === selectedId) ?? variants[0]
 
+  // المنتج البسيط يأخذ السعر والمخزون من المنتج نفسه
+  const sellable: SellableItem | null = selectedVariant
+    ? { ...selectedVariant, variantId: selectedVariant.id }
+    : !product.has_variants
+      ? {
+          variantId: null,
+          sku: product.sku,
+          price: product.price,
+          compare_at_price: product.compare_at_price,
+          stock_quantity: product.stock_quantity,
+          low_stock_threshold: product.low_stock_threshold,
+          track_inventory: product.track_inventory,
+        }
+      : null
+
   const variantOptions = React.useMemo<VariantOption[]>(() => {
     if (!selectedVariant) return []
 
@@ -57,9 +70,9 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
         {
           id: DEFAULT_OPTION_ID,
           name: t("OPTION"),
-          values: variants.map((v) => ({
+          values: variants.map((v, index) => ({
             id: v.id,
-            name: v.name ?? v.sku,
+            name: v.name || v.sku || `${t("OPTION")} ${index + 1}`,
             isSelected: selectedVariant.id === v.id,
             isDisabled: isVariantOutOfStock(v),
           })),
@@ -112,16 +125,12 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
       {/* معرض الصور: يبقى ظاهراً أثناء التمرير على الشاشات الكبيرة */}
       <div className="min-w-0 md:sticky md:top-24 md:col-span-6 lg:col-span-7">
         <ProductGallery
-          images={product.product_images}
+          defaultImageUrl={product.default_image_url}
           variants={variants}
           productName={product.name}
           selectedVariantId={selectedVariant?.id}
-          isOutOfStock={
-            selectedVariant ? isVariantOutOfStock(selectedVariant) : false
-          }
-          discountPercentage={
-            selectedVariant ? getDiscountPercentage(selectedVariant) : null
-          }
+          isOutOfStock={sellable ? isVariantOutOfStock(sellable) : false}
+          discountPercentage={sellable ? getDiscountPercentage(sellable) : null}
           onVariantSelect={handleSelectVariant}
         />
       </div>
@@ -137,16 +146,16 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
           <ProductHeader name={product.name} />
         </div>
 
-        {selectedVariant ? (
+        {sellable ? (
           <>
-            <ProductPriceStock variant={selectedVariant} />
+            <ProductPriceStock variant={sellable} />
             <ProductVariants
               options={variantOptions}
               onSelectOption={handleSelectOption}
             />
             <ProductActions
               productId={product.id}
-              variant={selectedVariant}
+              variant={sellable}
               isProductActive={product.is_active}
             />
           </>

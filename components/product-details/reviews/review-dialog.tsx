@@ -34,10 +34,10 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
-import { createReview } from "@/lib/actions/store/product-details/reviews/mutations/create-review"
-import { updateReview } from "@/lib/actions/store/product-details/reviews/mutations/update-review"
+import { createReview } from "@/lib/actions/store/product-details--/reviews/mutations/create-review"
+import { updateReview } from "@/lib/actions/store/product-details--/reviews/mutations/update-review"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import type { ProductReviewItem } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
+import type { ProductReviewItem } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
 
 interface ReviewDialogProps {
   productId?: string
@@ -317,9 +317,7 @@ export function ReviewDialog({
             <p className="text-xs text-muted-foreground">{dialogDescription}</p>
           </BottomSheetHeader>
 
-          <BottomSheetBody className="px-4 py-3">
-            {formFields}
-          </BottomSheetBody>
+          <BottomSheetBody className="px-4 py-3">{formFields}</BottomSheetBody>
 
           <BottomSheetFooter className="flex flex-row items-center gap-2">
             {actionButtons}

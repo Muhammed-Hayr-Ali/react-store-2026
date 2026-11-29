@@ -1,8 +1,8 @@
 "use server"
 
 /**
- * @file lib/actions/products/create.ts
- * @description Server action for creating a new product with its variants and images.
+ * @file lib/actions/products/mutations/create.ts
+ * @description Server action for creating a new product and its optional variants.
  * Ensures atomicity (All-or-Nothing) using cascading rollbacks if any step fails.
  */
 
@@ -10,12 +10,17 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { createProductSchema, type CreateProductInput } from "../schemas"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { CACHE_TAG } from "@/lib/config/app_config"
-import { normalizePrimaryImages } from "../normalize-primary-images"
 import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 
 export type CreateProductResult =
-  { success: true } | { success: false; error: string }
+  | { success: true }
+  | { success: false; error: string }
+
+function normalizeSku(sku: string | null | undefined): string | null {
+  const trimmed = sku?.trim().toUpperCase()
+  return trimmed ? trimmed : null
+}
 
 export async function createProduct(
   input: CreateProductInput
@@ -38,7 +43,7 @@ export async function createProduct(
       return { success: false, error: "VALIDATION_ERROR" }
     }
 
-    const { variants, images, ...productData } = validation.data
+    const { variants, ...productData } = validation.data
     const supabase = await createServerClient()
 
     const { count: slugCount, error: slugError } = await supabase
@@ -54,109 +59,83 @@ export async function createProduct(
       return { success: false, error: "PRODUCT_SLUG_ALREADY_EXISTS" }
     }
 
-    const submittedSkus = variants.map(({ sku }) => sku)
-    const { data: existingVariants, error: skuCheckError } = await supabase
-      .from("product_variants")
-      .select("sku")
-      .in("sku", submittedSkus)
+    const submittedSkus: string[] = variants
+      .map(({ sku }) => normalizeSku(sku))
+      .filter((sku): sku is string => Boolean(sku))
 
-    if (skuCheckError) {
-      console.error("[createProduct] Failed to check variant SKUs", {
-        skus: submittedSkus,
-        error: skuCheckError,
-      })
-      return { success: false, error: "DATABASE_ERROR" }
-    }
+    if (submittedSkus.length > 0) {
+      const { data: existingVariants, error: skuCheckError } = await supabase
+        .from("product_variants")
+        .select("sku")
+        .in("sku", submittedSkus)
 
-    if (existingVariants?.length) {
-      return { success: false, error: "VARIANT_SKU_ALREADY_EXISTS" }
+      if (skuCheckError) {
+        console.error("[createProduct] Failed to check variant SKUs", {
+          skus: submittedSkus,
+          error: skuCheckError,
+        })
+        return { success: false, error: "DATABASE_ERROR" }
+      }
+
+      if (existingVariants?.length) {
+        return { success: false, error: "VARIANT_SKU_ALREADY_EXISTS" }
+      }
     }
 
     const { data: newProduct, error: productInsertError } = await supabase
       .from("products")
-      .insert(productData)
+      .insert({
+        ...productData,
+        sku: normalizeSku(productData.sku),
+        barcode: productData.barcode?.trim() || null,
+        compare_at_price: productData.compare_at_price ?? null,
+        expiration_date: productData.expiration_date || null,
+      })
       .select()
       .single()
 
     if (productInsertError || !newProduct) {
+      console.error("[createProduct] Failed to insert product", {
+        error: productInsertError,
+      })
       return { success: false, error: "CREATE_PRODUCT_FAILED" }
     }
 
-    const variantsToInsert = variants.map((variant) => ({
-      ...variant,
-      product_id: newProduct.id,
-      expiration_date: variant.expiration_date || null,
-    }))
+    if (variants.length > 0) {
+      const variantsToInsert = variants.map((variant) => ({
+        ...variant,
+        sku: normalizeSku(variant.sku),
+        product_id: newProduct.id,
+        image_url: variant.image_url?.trim() || null,
+        barcode: variant.barcode?.trim() || null,
+        expiration_date: variant.expiration_date || null,
+      }))
 
-    const { data: insertedVariants, error: variantsError } = await supabase
-      .from("product_variants")
-      .insert(variantsToInsert)
-      .select("id, sku")
+      const { data: insertedVariants, error: variantsError } = await supabase
+        .from("product_variants")
+        .insert(variantsToInsert)
+        .select("id")
 
-    if (
-      variantsError ||
-      !insertedVariants ||
-      insertedVariants.length !== variantsToInsert.length
-    ) {
-      console.error("[createProduct] Failed to insert product variants", {
-        productId: newProduct.id,
-        variantCount: variantsToInsert.length,
-        skus: variantsToInsert.map(({ sku }) => sku),
-        error: variantsError ?? "Variant rows were not returned after insert.",
-      })
-      await supabase.from("products").delete().eq("id", newProduct.id)
-      return {
-        success: false,
-        error:
-          variantsError?.code === "23505"
-            ? "VARIANT_SKU_ALREADY_EXISTS"
-            : "CREATE_VARIANTS_FAILED",
-      }
-    }
-
-    const variantIdsBySku = new Map(
-      insertedVariants.map((variant) => [variant.sku, variant.id])
-    )
-    const imagesToInsert = normalizePrimaryImages(
-      images.map((img, sort_order) => {
-        const variantSku = img.variant_sku?.trim()
+      if (
+        variantsError ||
+        !insertedVariants ||
+        insertedVariants.length !== variantsToInsert.length
+      ) {
+        console.error("[createProduct] Failed to insert product variants", {
+          productId: newProduct.id,
+          variantCount: variantsToInsert.length,
+          skus: variantsToInsert.map(({ sku }) => sku),
+          error: variantsError ?? "Variant rows were not returned after insert.",
+        })
+        await supabase.from("products").delete().eq("id", newProduct.id)
         return {
-          url: img.url,
-          alt_text: img.alt_text || null,
-          is_primary: img.is_primary,
-          sort_order,
-          product_id: newProduct.id,
-          variant_id: variantSku ? variantIdsBySku.get(variantSku)! : null,
+          success: false,
+          error:
+            variantsError?.code === "23505"
+              ? "VARIANT_SKU_ALREADY_EXISTS"
+              : "CREATE_VARIANTS_FAILED",
         }
-      })
-    )
-
-    if (
-      images.some(
-        (img) =>
-          img.variant_sku?.trim() &&
-          !variantIdsBySku.has(img.variant_sku.trim())
-      )
-    ) {
-      console.error("[createProduct] Image references an uninserted variant", {
-        productId: newProduct.id,
-      })
-      await supabase.from("products").delete().eq("id", newProduct.id)
-      return { success: false, error: "IMAGE_VARIANT_NOT_FOUND" }
-    }
-
-    const { error: imagesError } = await supabase
-      .from("product_images")
-      .insert(imagesToInsert)
-
-    if (imagesError) {
-      console.error("[createProduct] Failed to insert product images", {
-        productId: newProduct.id,
-        imageCount: imagesToInsert.length,
-        error: imagesError,
-      })
-      await supabase.from("products").delete().eq("id", newProduct.id)
-      return { success: false, error: "CREATE_IMAGES_FAILED" }
+      }
     }
 
     revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })

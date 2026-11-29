@@ -2,6 +2,7 @@
  * @file lib/actions/products/queries/get-admin-products-list.ts
  * @description Retrieves a concise summary list of all products for the administrative dashboard table.
  * Calculates minimum stock quantities, price ranges, and the nearest expiration date per product.
+ * Products without variants use their own price, stock, and expiration date.
  */
 
 "use server"
@@ -9,12 +10,12 @@
 import { createServerClient } from "@/lib/database/supabase/server"
 import { ApiResult } from "../../types/utils"
 import { AdminProductSummary } from "../types"
+import type { Tables } from "@/lib/database/supabase/database.types"
 
-interface AdminProductVariantRow {
-  price: number | string | null
-  stock_quantity: number | string | null
-  expiration_date: string | null
-}
+type AdminProductVariantRow = Pick<
+  Tables<"product_variants">,
+  "price" | "stock_quantity" | "expiration_date"
+>
 
 export async function getAdminProductsList(): Promise<
   ApiResult<AdminProductSummary[]>
@@ -29,6 +30,9 @@ export async function getAdminProductsList(): Promise<
       name,
       slug,
       is_active,
+      price,
+      stock_quantity,
+      expiration_date,
       category:categories!products_category_id_fkey (
         name,
         name_ar
@@ -55,15 +59,13 @@ export async function getAdminProductsList(): Promise<
   }
 
   const products: AdminProductSummary[] = (data ?? []).map((prod) => {
-    const variants: AdminProductVariantRow[] = Array.isArray(
-      prod.product_variants
-    )
-      ? (prod.product_variants as AdminProductVariantRow[])
-      : []
+    // المنتج بلا متغيرات يعتمد على حقوله الخاصة
+    const variants: AdminProductVariantRow[] =
+      prod.product_variants.length > 0 ? prod.product_variants : [prod]
 
     // حساب العدد الأقل للمتغيرات (Minimum Stock Quantity)
     const stockQuantities = variants
-      .map((v: AdminProductVariantRow) => Number(v.stock_quantity))
+      .map((v) => Number(v.stock_quantity))
       .filter((s: number) => !isNaN(s))
 
     const minStock =
@@ -71,7 +73,7 @@ export async function getAdminProductsList(): Promise<
 
     // حساب الأسعار
     const prices = variants
-      .map((v: AdminProductVariantRow) => Number(v.price))
+      .map((v) => Number(v.price))
       .filter((p: number) => !isNaN(p) && p > 0)
 
     // حساب التاريخ الأقرب لانتهاء الصلاحية (Nearest Expiration Date)

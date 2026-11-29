@@ -9,11 +9,12 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { addDays, format, startOfToday } from "date-fns"
 import type { ApiResult } from "../../types/utils"
 import type { AdminProductsSummary } from "../types"
+import type { Tables } from "@/lib/database/supabase/database.types"
 
-interface SummaryProductVariantRow {
-  stock_quantity: number | string | null
-  expiration_date: string | null
-}
+type SummaryProductVariantRow = Pick<
+  Tables<"product_variants">,
+  "stock_quantity" | "expiration_date"
+>
 
 export async function getAdminProductsSummary(): Promise<
   ApiResult<AdminProductsSummary>
@@ -24,6 +25,8 @@ export async function getAdminProductsSummary(): Promise<
     .select(
       `
       is_active,
+      stock_quantity,
+      expiration_date,
       product_variants (stock_quantity, expiration_date)
     `
     )
@@ -36,7 +39,14 @@ export async function getAdminProductsSummary(): Promise<
     }
   }
 
-  const products = data ?? []
+  // المنتج بلا متغيرات يعتمد على مخزونه وتاريخ صلاحيته
+  const products = (data ?? []).map((product) => {
+    const stockItems: SummaryProductVariantRow[] =
+      product.product_variants.length > 0
+        ? product.product_variants
+        : [product]
+    return { is_active: product.is_active, stockItems }
+  })
   const today = startOfToday()
   const expirationLimit = addDays(today, 30)
   const todayValue = format(today, "yyyy-MM-dd")
@@ -46,39 +56,25 @@ export async function getAdminProductsSummary(): Promise<
     success: true,
     data: {
       active: products.filter((product) => product.is_active).length,
-      lowStock: products.filter((product) => {
-        const variants: SummaryProductVariantRow[] = Array.isArray(
-          product.product_variants
-        )
-          ? (product.product_variants as SummaryProductVariantRow[])
-          : []
-
-        if (variants.length === 0) return true // إذا لم تكن هناك متغيرات يعتبر مخزون منخفض
-
-        // استخراج جميع الكميات وحساب الحد الأدنى (أقل كمية متوفرة بين المتغيرات)
-        const stockQuantities = variants
-          .map((v: SummaryProductVariantRow) => Number(v.stock_quantity))
-          .filter((s: number) => !isNaN(s))
+      lowStock: products.filter(({ stockItems }) => {
+        // استخراج جميع الكميات وحساب الحد الأدنى (أقل كمية متوفرة)
+        const stockQuantities = stockItems
+          .map((item) => Number(item.stock_quantity))
+          .filter((s) => !isNaN(s))
 
         const minStock =
           stockQuantities.length > 0 ? Math.min(...stockQuantities) : 0
 
         return minStock <= 10
       }).length,
-      expiringSoon: products.filter((product) => {
-        const variants: SummaryProductVariantRow[] = Array.isArray(
-          product.product_variants
+      expiringSoon: products.filter(({ stockItems }) =>
+        stockItems.some(
+          (item) =>
+            Boolean(item.expiration_date) &&
+            item.expiration_date! >= todayValue &&
+            item.expiration_date! <= expirationLimitValue
         )
-          ? (product.product_variants as SummaryProductVariantRow[])
-          : []
-
-        return variants.some(
-          (variant: SummaryProductVariantRow) =>
-            Boolean(variant.expiration_date) &&
-            variant.expiration_date! >= todayValue &&
-            variant.expiration_date! <= expirationLimitValue
-        )
-      }).length,
+      ).length,
     },
   }
 }

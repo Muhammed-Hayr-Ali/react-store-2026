@@ -7,7 +7,7 @@ import { z } from "zod"
 
 export const addToCartSchema = z.object({
   product_id: z.string().uuid(),
-  variant_id: z.string().uuid(),
+  variant_id: z.string().uuid().nullable().optional(),
   quantity: z.number().int().positive().default(1),
 })
 

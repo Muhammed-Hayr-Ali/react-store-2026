@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       brands: {
@@ -73,7 +98,7 @@ export type Database = {
           product_id: string
           quantity: number
           updated_at: string
-          variant_id: string
+          variant_id: string | null
         }
         Insert: {
           cart_id: string
@@ -82,7 +107,7 @@ export type Database = {
           product_id: string
           quantity: number
           updated_at?: string
-          variant_id: string
+          variant_id?: string | null
         }
         Update: {
           cart_id?: string
@@ -91,7 +116,7 @@ export type Database = {
           product_id?: string
           quantity?: number
           updated_at?: string
-          variant_id?: string
+          variant_id?: string | null
         }
         Relationships: [
           {
@@ -290,61 +315,6 @@ export type Database = {
         }
         Relationships: []
       }
-      product_images: {
-        Row: {
-          alt_text: string | null
-          created_at: string
-          id: string
-          is_primary: boolean
-          product_id: string
-          sort_order: number
-          url: string
-          variant_id: string | null
-        }
-        Insert: {
-          alt_text?: string | null
-          created_at?: string
-          id?: string
-          is_primary?: boolean
-          product_id: string
-          sort_order?: number
-          url: string
-          variant_id?: string | null
-        }
-        Update: {
-          alt_text?: string | null
-          created_at?: string
-          id?: string
-          is_primary?: boolean
-          product_id?: string
-          sort_order?: number
-          url?: string
-          variant_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "product_images_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_images_variant_id_fkey"
-            columns: ["variant_id"]
-            isOneToOne: false
-            referencedRelation: "product_variants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_images_variant_product_fkey"
-            columns: ["variant_id", "product_id"]
-            isOneToOne: false
-            referencedRelation: "product_variants"
-            referencedColumns: ["id", "product_id"]
-          },
-        ]
-      }
       product_reviews: {
         Row: {
           content: string
@@ -396,45 +366,51 @@ export type Database = {
       product_variants: {
         Row: {
           attributes: Json | null
+          barcode: string | null
           compare_at_price: number | null
           expiration_date: string | null
           id: string
+          image_url: string | null
           is_active: boolean
           low_stock_threshold: number
           name: string | null
           price: number
           product_id: string
-          sku: string
+          sku: string | null
           sort_order: number
           stock_quantity: number
           track_inventory: boolean
         }
         Insert: {
           attributes?: Json | null
+          barcode?: string | null
           compare_at_price?: number | null
           expiration_date?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
           low_stock_threshold?: number
           name?: string | null
           price: number
           product_id: string
-          sku: string
+          sku?: string | null
           sort_order?: number
           stock_quantity?: number
           track_inventory?: boolean
         }
         Update: {
           attributes?: Json | null
+          barcode?: string | null
           compare_at_price?: number | null
           expiration_date?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
           low_stock_threshold?: number
           name?: string | null
           price?: number
           product_id?: string
-          sku?: string
+          sku?: string | null
           sort_order?: number
           stock_quantity?: number
           track_inventory?: boolean
@@ -451,45 +427,75 @@ export type Database = {
       }
       products: {
         Row: {
+          barcode: string | null
           brand_id: string
           category_id: string
+          compare_at_price: number | null
           created_at: string
+          default_image_url: string
+          default_price: number | null
           description: string | null
+          expiration_date: string | null
           id: string
           is_active: boolean
           is_featured: boolean
+          low_stock_threshold: number
           meta_description: string | null
           meta_title: string | null
           name: string
+          price: number
+          sku: string | null
           slug: string
+          stock_quantity: number
+          track_inventory: boolean
           updated_at: string
         }
         Insert: {
+          barcode?: string | null
           brand_id: string
           category_id: string
+          compare_at_price?: number | null
           created_at?: string
+          default_image_url: string
+          default_price?: number | null
           description?: string | null
+          expiration_date?: string | null
           id?: string
           is_active?: boolean
           is_featured?: boolean
+          low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
           name: string
+          price?: number
+          sku?: string | null
           slug: string
+          stock_quantity?: number
+          track_inventory?: boolean
           updated_at?: string
         }
         Update: {
+          barcode?: string | null
           brand_id?: string
           category_id?: string
+          compare_at_price?: number | null
           created_at?: string
+          default_image_url?: string
+          default_price?: number | null
           description?: string | null
+          expiration_date?: string | null
           id?: string
           is_active?: boolean
           is_featured?: boolean
+          low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
           name?: string
+          price?: number
+          sku?: string | null
           slug?: string
+          stock_quantity?: number
+          track_inventory?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -913,6 +919,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       flash_sale_discount_type: [

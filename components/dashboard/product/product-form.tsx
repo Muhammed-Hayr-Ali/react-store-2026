@@ -1,12 +1,13 @@
 /**
  * @file components/dashboard/product/product-form.tsx
- * @description Form component for creating and updating products, variants, and media with strict typing (No Any) and bilingual support (name_ar).
+ * @description Form component for creating and updating products and optional variants with strict typing (No Any) and bilingual support (name_ar).
  */
 
 "use client"
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
 import {
   Controller,
   useForm,
@@ -14,7 +15,6 @@ import {
   Control,
   useWatch,
   UseFormSetValue,
-  UseFormGetValues,
   UseFormTrigger,
   FieldError as RHFFieldError,
 } from "react-hook-form"
@@ -40,6 +40,7 @@ import {
   AlertCircleIcon,
   CornerDownRightIcon,
   ImageOffIcon,
+  BarcodeIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -98,13 +99,16 @@ import { BrandFormSheet } from "@/components/dashboard/brands/brand-form-sheet"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 
-type FormValues = CreateProductInput
+type FormInputValues = z.input<typeof createProductSchema>
+type FormOutputValues = z.output<typeof createProductSchema>
 
-type ProductVariantItem = {
+type ProductVariantRecord = {
   id: string
-  sku: string
+  sku?: string | null
+  barcode?: string | null
   name?: string | null
   attributes?: Record<string, string> | null
+  image_url?: string | null
   price: number | string
   compare_at_price?: number | string | null
   stock_quantity?: number | null
@@ -113,13 +117,6 @@ type ProductVariantItem = {
   expiration_date?: string | null
   is_active?: boolean | null
   sort_order?: number | null
-}
-
-type ProductImageItem = {
-  url: string
-  alt_text?: string | null
-  is_primary?: boolean | null
-  variant_id?: string | null
 }
 
 interface CategoryTreeRow {
@@ -187,10 +184,12 @@ function ProductFieldError({ error }: { error?: RHFFieldError }) {
   return <FieldError errors={[{ ...error, message: translatedMessage }]} />
 }
 
-const DEFAULT_VARIANT = {
+const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   sku: "",
+  barcode: "",
   name: "",
   attributes: {},
+  image_url: "",
   price: 0,
   compare_at_price: null,
   stock_quantity: 0,
@@ -199,67 +198,6 @@ const DEFAULT_VARIANT = {
   expiration_date: "",
   is_active: true,
   sort_order: 1,
-}
-
-const DEFAULT_IMAGE = {
-  url: "",
-  alt_text: "",
-  is_primary: true,
-  variant_sku: "",
-}
-
-function normalizeGeneralImagePrimary<
-  T extends { is_primary: boolean; variant_sku?: string | null },
->(images: T[]): T[] {
-  const primaryGeneralIndex = images.findIndex(
-    (image) => !image.variant_sku?.trim() && image.is_primary
-  )
-  const primaryIndex =
-    primaryGeneralIndex >= 0
-      ? primaryGeneralIndex
-      : images.findIndex((image) => !image.variant_sku?.trim())
-
-  return images.map((image, index) => ({
-    ...image,
-    is_primary: !image.variant_sku?.trim() && index === primaryIndex,
-  }))
-}
-
-function setImageVariantSku(
-  index: number,
-  variantSku: string,
-  getValues: UseFormGetValues<FormValues>,
-  setValue: UseFormSetValue<FormValues>
-) {
-  const normalizedSku = variantSku.trim()
-  const images = getValues("images") ?? []
-  const updatedImages = images.map((image, imageIndex) =>
-    imageIndex === index ? { ...image, variant_sku: normalizedSku } : image
-  )
-
-  const existingPrimaryGeneralIndex = updatedImages.findIndex(
-    (image) => !image.variant_sku?.trim() && image.is_primary
-  )
-  const primaryIndex =
-    existingPrimaryGeneralIndex >= 0
-      ? existingPrimaryGeneralIndex
-      : updatedImages.findIndex((image) => !image.variant_sku?.trim())
-
-  updatedImages.forEach((image, imageIndex) => {
-    setValue(
-      `images.${imageIndex}.is_primary`,
-      !image.variant_sku?.trim() && imageIndex === primaryIndex,
-      {
-        shouldDirty: true,
-        shouldValidate: true,
-      }
-    )
-  })
-
-  setValue(`images.${index}.variant_sku`, normalizedSku, {
-    shouldDirty: true,
-    shouldValidate: true,
-  })
 }
 
 const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
@@ -273,7 +211,6 @@ type NumberInputProps = Omit<
   onValueChange: (value: number | null) => void
 }
 
-// Preserves draft text while typing so the user can clear the field or enter decimals without snapping to 0
 function NumberInput({
   value,
   emptyValue,
@@ -298,7 +235,6 @@ function NumberInput({
         setDraft(null)
         onBlur?.(e)
       }}
-      // Prevents accidental value changes when scrolling with the mouse wheel
       onWheel={(e) => e.currentTarget.blur()}
     />
   )
@@ -345,7 +281,15 @@ export default function ProductForm({
   const [isRedirecting, setIsRedirecting] = React.useState(false)
   const [isDiscardDialogOpen, setIsDiscardDialogOpen] = React.useState(false)
   const [pendingHref, setPendingHref] = React.useState<string | null>(null)
+  const [isExpirationPickerOpen, setIsExpirationPickerOpen] =
+    React.useState(false)
+  const [failedDefaultImageUrl, setFailedDefaultImageUrl] = React.useState<
+    string | null
+  >(null)
   const formRef = React.useRef<HTMLFormElement>(null)
+
+  const expirationMinDate = startOfToday()
+  const expirationMaxDate = addYears(expirationMinDate, 10)
 
   const isEditing = Boolean(product)
 
@@ -363,45 +307,23 @@ export default function ProductForm({
     data: Category | null
   }>({ type: null, data: null })
 
-  const rawImages = (product?.product_images ?? []) as ProductImageItem[]
-  const rawVariants = (product?.product_variants ?? []) as ProductVariantItem[]
+  const rawVariants = (product?.product_variants ??
+    []) as ProductVariantRecord[]
 
-  const initialImages =
-    rawImages.length === 0
-      ? [DEFAULT_IMAGE]
-      : (() => {
-          const variantSkuById = new Map<string, string>(
-            rawVariants.map((variant: ProductVariantItem) => [
-              String(variant.id),
-              String(variant.sku).toUpperCase(),
-            ])
-          )
-
-          return normalizeGeneralImagePrimary(
-            rawImages.map((img: ProductImageItem) => ({
-              url: String(img.url),
-              alt_text: img.alt_text || "",
-              is_primary: Boolean(img.is_primary),
-              variant_sku: img.variant_id
-                ? (variantSkuById.get(String(img.variant_id)) ?? "")
-                : "",
-            }))
-          )
-        })()
-
-  const initialVariants =
+  const initialVariants: NonNullable<FormInputValues["variants"]> =
     rawVariants.length === 0
-      ? [DEFAULT_VARIANT]
+      ? []
       : (() => {
-          // Order matters: sort_order is recalculated from item index on save
           const sortedVariants = [...rawVariants].sort(
-            (a: ProductVariantItem, b: ProductVariantItem) =>
+            (a: ProductVariantRecord, b: ProductVariantRecord) =>
               (a.sort_order ?? 0) - (b.sort_order ?? 0)
           )
-          return sortedVariants.map((v: ProductVariantItem, idx: number) => ({
-            sku: String(v.sku).toUpperCase(),
+          return sortedVariants.map((v: ProductVariantRecord, idx: number) => ({
+            sku: v.sku ? String(v.sku).toUpperCase() : "",
+            barcode: v.barcode ?? "",
             name: v.name || "",
             attributes: (v.attributes ?? {}) as Record<string, string>,
+            image_url: v.image_url ?? "",
             price: Number(v.price) / 100,
             compare_at_price:
               v.compare_at_price != null
@@ -416,7 +338,7 @@ export default function ProductForm({
           }))
         })()
 
-  const form = useForm<FormValues>({
+  const form = useForm<FormInputValues, unknown, FormOutputValues>({
     resolver: zodResolver(createProductSchema),
     mode: "onChange",
     shouldFocusError: false,
@@ -425,13 +347,28 @@ export default function ProductForm({
       slug: product?.slug || "",
       category_id: product?.category_id || "",
       brand_id: product?.brand_id || "",
+      default_image_url: product?.default_image_url || "",
+      barcode: product?.barcode || "",
+      sku: product?.sku ? String(product.sku).toUpperCase() : "",
+      default_price:
+        product?.default_price != null
+          ? Number(product.default_price) / 100
+          : null,
+      price: product?.price != null ? Number(product.price) / 100 : 0,
+      compare_at_price:
+        product?.compare_at_price != null
+          ? Number(product.compare_at_price) / 100
+          : null,
+      stock_quantity: Number(product?.stock_quantity ?? 0),
+      low_stock_threshold: Number(product?.low_stock_threshold ?? 5),
+      track_inventory: product?.track_inventory ?? true,
+      expiration_date: product?.expiration_date ?? "",
       description: product?.description || null,
       meta_title: product?.meta_title || null,
       meta_description: product?.meta_description || null,
       is_active: product?.is_active ?? true,
       is_featured: product?.is_featured ?? false,
       variants: initialVariants,
-      images: initialImages,
     },
   })
 
@@ -445,10 +382,8 @@ export default function ProductForm({
   } = form
 
   const isBusy = isSubmitting || isRedirecting
-  // Keep slug locked in edit mode to avoid breaking published URLs
   const isSlugLockedRef = React.useRef(isEditing)
 
-  // Warn before closing or refreshing the browser tab when there are unsaved changes
   React.useEffect(() => {
     if (!isDirty || isRedirecting) return
     const warn = (event: BeforeUnloadEvent) => {
@@ -528,26 +463,31 @@ export default function ProductForm({
     name: "variants",
   })
 
-  const {
-    fields: imageFields,
-    append: appendImage,
-    remove: removeImage,
-    insert: insertImage,
-  } = useFieldArray({
-    control,
-    name: "images",
-  })
-
   const descriptionValue = useWatch({ control, name: "description" }) || ""
   const currentProductName = useWatch({ control, name: "name" }) || ""
+  const defaultImageUrl =
+    useWatch({ control, name: "default_image_url" }) || ""
+  const productTracksInventory =
+    useWatch({ control, name: "track_inventory" }) ?? true
   const selectedBrandId = useWatch({ control, name: "brand_id" })
   const selectedCategoryId = useWatch({ control, name: "category_id" })
+
+  const hasDefaultImageError =
+    Boolean(defaultImageUrl) && failedDefaultImageUrl === defaultImageUrl
 
   const selectedCategoryObject =
     categoriesList.find((cat) => cat.id === selectedCategoryId) || null
 
   const selectedBrandObject =
     brandsList.find((b) => b.id === selectedBrandId) || null
+
+  const handleGenerateProductSku = () => {
+    const newSku = generateRandomSku(currentProductName)
+    setValue("sku", newSku, {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
+  }
 
   const handleGenerateAllSeo = () => {
     if (!currentProductName.trim()) {
@@ -605,7 +545,6 @@ export default function ProductForm({
       shouldDirty: true,
     })
     toast.success(t("SEO_GENERATED_SUCCESS"), {
-      // Show Undo only if existing text was replaced
       action:
         previousTitle || previousDescription
           ? {
@@ -625,18 +564,33 @@ export default function ProductForm({
     })
   }
 
-  async function onSubmit(data: FormValues) {
+  async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
 
     const payload: CreateProductInput = {
       ...data,
+      barcode: data.barcode?.trim() || null,
+      sku: data.sku?.trim() || null,
+      default_price:
+        data.default_price !== null && data.default_price !== undefined
+          ? Math.round(Number(data.default_price) * 100)
+          : null,
+      price: Math.round(Number(data.price) * 100),
+      compare_at_price:
+        data.compare_at_price !== null && data.compare_at_price !== undefined
+          ? Math.round(Number(data.compare_at_price) * 100)
+          : null,
+      expiration_date: data.expiration_date || null,
       description: data.description || null,
       meta_title: data.meta_title || null,
       meta_description: data.meta_description || null,
-      variants: data.variants.map((v, idx) => ({
+      variants: (data.variants ?? []).map((v, idx) => ({
         ...v,
+        sku: v.sku?.trim() || null,
+        barcode: v.barcode?.trim() || null,
         name: v.name || "",
         attributes: v.attributes || {},
+        image_url: v.image_url?.trim() || null,
         sort_order: idx + 1,
         price: Math.round(Number(v.price) * 100),
         compare_at_price:
@@ -644,11 +598,6 @@ export default function ProductForm({
             ? Math.round(Number(v.compare_at_price) * 100)
             : null,
         expiration_date: v.expiration_date || null,
-      })),
-      images: data.images.map((img) => ({
-        ...img,
-        alt_text: img.alt_text || "",
-        variant_sku: img.variant_sku || "",
       })),
     }
 
@@ -687,7 +636,6 @@ export default function ProductForm({
   const onInvalid = () => {
     setErrorMessage(t("FORM_VALIDATION_ERROR"))
 
-    // Scroll to the first invalid field instead of jumping to the top of the page
     window.setTimeout(() => {
       const invalidField = Array.from(
         formRef.current?.querySelectorAll<HTMLElement>(
@@ -730,78 +678,22 @@ export default function ProductForm({
     }
   }
 
-  // Remove variant: unlink its images and provide an Undo action
   const handleRemoveVariant = (index: number) => {
     const removed = getValues(`variants.${index}`)
-    const otherSkus = getValues("variants")
-      .filter((_, i) => i !== index)
-      .map((v) => v.sku)
-    const linkedImages: number[] = []
-
-    if (removed.sku && !otherSkus.includes(removed.sku)) {
-      getValues("images").forEach((image, i) => {
-        if (image.variant_sku !== removed.sku) return
-        linkedImages.push(i)
-        setImageVariantSku(i, "", getValues, setValue)
-      })
-    }
     removeVariant(index)
+
+    if (!removed) return
 
     toast(t("VARIANT_REMOVED"), {
       action: {
         label: t("UNDO"),
         onClick: () => {
           insertVariant(index, removed)
-          linkedImages.forEach((i) => {
-            const image = getValues("images")[i]
-            if (image && !image.variant_sku) {
-              setImageVariantSku(i, removed.sku, getValues, setValue)
-            }
-          })
         },
       },
     })
   }
 
-  // Remove image: ensure a primary general image remains and provide an Undo action
-  const handleRemoveImage = (index: number) => {
-    const removed = getValues(`images.${index}`)
-    removeImage(index)
-    if (removed.is_primary && !removed.variant_sku?.trim()) {
-      const remainingImages = getValues("images")
-      const hasPrimaryGeneralImage = remainingImages.some(
-        (image) => !image.variant_sku?.trim() && image.is_primary
-      )
-      const fallbackIndex = remainingImages.findIndex(
-        (image) => !image.variant_sku?.trim()
-      )
-      if (!hasPrimaryGeneralImage && fallbackIndex >= 0) {
-        setValue(`images.${fallbackIndex}.is_primary`, true, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-    }
-
-    toast(t("IMAGE_REMOVED"), {
-      action: {
-        label: t("UNDO"),
-        onClick: () => {
-          insertImage(index, removed)
-          if (removed.is_primary && !removed.variant_sku?.trim()) {
-            getValues("images").forEach((image, i) => {
-              setValue(`images.${i}.is_primary`, i === index, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            })
-          }
-        },
-      },
-    })
-  }
-
-  // Render organization fields with Arabic name support (name_ar)
   const renderOrganizationFields = () => (
     <FieldGroup className="space-y-3.5">
       {/* Category */}
@@ -984,7 +876,6 @@ export default function ProductForm({
 
             <div className="flex items-center gap-1.5">
               <Select
-                // Radix may emit an empty value before a newly created brand reaches the list
                 onValueChange={(val) => val && field.onChange(val)}
                 value={field.value || ""}
               >
@@ -1129,7 +1020,6 @@ export default function ProductForm({
         ref={formRef}
         noValidate
         onSubmit={(event) => {
-          // React events bubble through Portals: ignore submissions from nested modal forms
           if (event.target !== event.currentTarget) return
           event.preventDefault()
           if (isBusy) return
@@ -1156,7 +1046,6 @@ export default function ProductForm({
         )}
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          {/* Mobile: contents + order for card ordering; Desktop: 2-column layout */}
           <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             {/* Basic Information */}
             <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
@@ -1226,7 +1115,6 @@ export default function ProductForm({
                           className="font-mono text-xs"
                           dir="ltr"
                           onChange={(e) => {
-                            // Clearing the field re-enables auto-generation for new products
                             isSlugLockedRef.current =
                               isEditing || e.target.value !== ""
                             field.onChange(e)
@@ -1239,6 +1127,360 @@ export default function ProductForm({
                             field.onBlur()
                           }}
                         />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
+
+                {/* Default Product Image (Required) */}
+                <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/10 p-4 sm:flex-row">
+                  <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
+                    <AspectRatio
+                      ratio={1 / 1}
+                      className="flex w-full items-center justify-center"
+                    >
+                      {hasDefaultImageError ? (
+                        <ImageOffIcon className="size-6 stroke-[1.5] text-destructive" />
+                      ) : defaultImageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={defaultImageUrl}
+                          src={defaultImageUrl}
+                          alt={t("IMAGE_PREVIEW")}
+                          className="size-full object-cover"
+                          onLoad={() => setFailedDefaultImageUrl(null)}
+                          onError={() =>
+                            setFailedDefaultImageUrl(defaultImageUrl)
+                          }
+                        />
+                      ) : (
+                        <ImageIcon className="size-6 stroke-[1.5]" />
+                      )}
+                    </AspectRatio>
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Controller
+                      name="default_image_url"
+                      control={control}
+                      render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                          <FieldLabel
+                            htmlFor="product-default-image"
+                            className="text-xs"
+                          >
+                            {t("IMAGE_URL")}{" "}
+                            <span className="text-destructive">*</span>
+                          </FieldLabel>
+                          <Input
+                            {...field}
+                            id="product-default-image"
+                            value={field.value ?? ""}
+                            onChange={(e) => {
+                              setFailedDefaultImageUrl(null)
+                              field.onChange(e)
+                            }}
+                            placeholder="https://example.com/images/product.jpg"
+                            className="h-8 text-xs"
+                            type="url"
+                            dir="ltr"
+                          />
+                          {hasDefaultImageError && !fieldState.invalid && (
+                            <p className="text-[11px] text-destructive">
+                              {t("IMAGE_LOAD_ERROR")}
+                            </p>
+                          )}
+                          {fieldState.invalid && (
+                            <ProductFieldError error={fieldState.error} />
+                          )}
+                        </Field>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Barcode & Optional Product SKU */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Controller
+                    name="barcode"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel
+                          htmlFor="product-barcode"
+                          className="flex items-center gap-1.5 text-xs"
+                        >
+                          <BarcodeIcon className="size-3.5 text-muted-foreground" />
+                          <span>Barcode</span>
+                        </FieldLabel>
+                        <Input
+                          {...field}
+                          id="product-barcode"
+                          value={field.value ?? ""}
+                          placeholder="6210000000000"
+                          className="font-mono text-xs"
+                          dir="ltr"
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  <Controller
+                    name="sku"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="product-sku" className="text-xs">
+                          {t("SKU_CODE")} ({t("OPTIONAL")})
+                        </FieldLabel>
+                        <div className="relative">
+                          <Input
+                            {...field}
+                            id="product-sku"
+                            value={field.value ?? ""}
+                            placeholder={t("SKU_PLACEHOLDER")}
+                            className="pr-8 font-mono text-xs"
+                            dir="ltr"
+                            onChange={(e) => {
+                              const input = e.target
+                              const caret = input.selectionStart
+                              const sku = input.value
+                                .replace(/\s/g, "-")
+                                .toUpperCase()
+                              field.onChange(sku)
+                              window.requestAnimationFrame(() =>
+                                input.setSelectionRange(caret, caret)
+                              )
+                            }}
+                          />
+                          <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={handleGenerateProductSku}
+                              title={t("GENERATE_SKU")}
+                              aria-label={t("GENERATE_SKU")}
+                              className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                            >
+                              <Wand2Icon className="size-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
+
+                {/* Base Pricing & Inventory */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {/* Price */}
+                  <Controller
+                    name="price"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("PRICE")}{" "}
+                          <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <NumberInput
+                          {...field}
+                          emptyValue={0}
+                          onValueChange={(val) => {
+                            field.onChange(val)
+                            void trigger("compare_at_price")
+                          }}
+                          step="0.01"
+                          min="0"
+                          inputMode="decimal"
+                          className="h-8 text-xs"
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  {/* Compare-at Price */}
+                  <Controller
+                    name="compare_at_price"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("COMPARE_AT_PRICE")}
+                        </FieldLabel>
+                        <NumberInput
+                          {...field}
+                          emptyValue={null}
+                          onValueChange={field.onChange}
+                          step="0.01"
+                          min="0"
+                          inputMode="decimal"
+                          placeholder={t("OPTIONAL")}
+                          className="h-8 text-xs"
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  {/* Stock Quantity */}
+                  <Controller
+                    name="stock_quantity"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("STOCK_QUANTITY")}{" "}
+                          <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <NumberInput
+                          {...field}
+                          emptyValue={0}
+                          onValueChange={field.onChange}
+                          step="1"
+                          min="0"
+                          inputMode="numeric"
+                          disabled={!productTracksInventory}
+                          className="h-8 text-xs"
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
+
+                {/* Inventory Tracking, Low Stock Threshold & Expiration Date */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Controller
+                    name="track_inventory"
+                    control={control}
+                    render={({ field }) => (
+                      <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                        {t("TRACK_INVENTORY")}
+                        <Switch
+                          checked={Boolean(field.value)}
+                          onCheckedChange={field.onChange}
+                        />
+                      </label>
+                    )}
+                  />
+
+                  <Controller
+                    name="low_stock_threshold"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("LOW_STOCK_THRESHOLD")}
+                        </FieldLabel>
+                        <NumberInput
+                          {...field}
+                          emptyValue={0}
+                          onValueChange={field.onChange}
+                          step="1"
+                          min="0"
+                          inputMode="numeric"
+                          disabled={!productTracksInventory}
+                          className="h-8 text-xs"
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  <Controller
+                    name="expiration_date"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("EXPIRATION_DATE")}
+                        </FieldLabel>
+                        <Popover
+                          open={isExpirationPickerOpen}
+                          onOpenChange={setIsExpirationPickerOpen}
+                        >
+                          <div className="relative">
+                            <PopoverTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                aria-invalid={fieldState.invalid}
+                                className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                                  field.value
+                                    ? "pe-8"
+                                    : "text-muted-foreground"
+                                }`}
+                              >
+                                <CalendarIcon className="size-3.5 shrink-0" />
+                                {field.value
+                                  ? format(parseISO(field.value), "d/M/yyyy")
+                                  : t("OPTIONAL")}
+                              </Button>
+                            </PopoverTrigger>
+                            {field.value && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={t("CLEAR_DATE")}
+                                className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  field.onChange("")
+                                  setIsExpirationPickerOpen(false)
+                                }}
+                              >
+                                <XIcon className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                          <PopoverContent align="start" className="w-auto p-0">
+                            <Calendar
+                              mode="single"
+                              defaultMonth={
+                                field.value ? parseISO(field.value) : undefined
+                              }
+                              captionLayout="dropdown"
+                              startMonth={expirationMinDate}
+                              endMonth={expirationMaxDate}
+                              disabled={[
+                                { before: expirationMinDate },
+                                { after: expirationMaxDate },
+                              ]}
+                              selected={
+                                field.value ? parseISO(field.value) : undefined
+                              }
+                              onSelect={(date) => {
+                                field.onChange(
+                                  date ? format(date, "yyyy-MM-dd") : ""
+                                )
+                                setIsExpirationPickerOpen(false)
+                              }}
+                              locale={locale === "ar" ? arabicDateLocale : enUS}
+                              dir={locale === "ar" ? "rtl" : "ltr"}
+                            />
+                          </PopoverContent>
+                        </Popover>
                         {fieldState.invalid && (
                           <ProductFieldError error={fieldState.error} />
                         )}
@@ -1289,14 +1531,14 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            {/* Variants & Pricing */}
+            {/* Optional Variants */}
             <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
                   <div>
                     <h2 className="text-sm font-semibold text-card-foreground">
-                      {t("VARIANTS_PRICING")}
+                      {t("VARIANTS_PRICING")} ({t("OPTIONAL")})
                     </h2>
                     <p className="text-xs text-muted-foreground">
                       {t("VARIANTS_DESCRIPTION")}
@@ -1311,6 +1553,7 @@ export default function ProductForm({
                   onClick={() =>
                     appendVariant({
                       ...DEFAULT_VARIANT,
+                      price: getValues("price") ?? 0,
                       sort_order: variantFields.length + 1,
                     })
                   }
@@ -1321,71 +1564,31 @@ export default function ProductForm({
                 </Button>
               </div>
 
-              <div className="space-y-4">
-                {variantFields.map((field, index) => (
-                  <VariantCard
-                    key={field.id}
-                    index={index}
-                    control={control}
-                    setValue={setValue}
-                    getValues={getValues}
-                    trigger={trigger}
-                    totalVariants={variantFields.length}
-                    onRemove={() => handleRemoveVariant(index)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Media Gallery */}
-            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
-              <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <ImageIcon className="size-4 text-primary" />
-                  <div>
-                    <h2 className="text-sm font-semibold text-card-foreground">
-                      {t("MEDIA_GALLERY")}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">
-                      {t("MEDIA_DESCRIPTION")}
-                    </p>
-                  </div>
+              {variantFields.length > 0 ? (
+                <div className="space-y-4">
+                  {variantFields.map((field, index) => (
+                    <VariantCard
+                      key={field.id}
+                      index={index}
+                      control={control}
+                      setValue={setValue}
+                      trigger={trigger}
+                      onRemove={() => handleRemoveVariant(index)}
+                    />
+                  ))}
                 </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    appendImage({ ...DEFAULT_IMAGE, is_primary: false })
-                  }
-                  className="h-8 cursor-pointer gap-1.5 text-xs font-medium"
-                >
-                  <PlusIcon className="size-3.5" />
-                  {t("ADD_IMAGE")}
-                </Button>
-              </div>
-
-              <div className="space-y-4">
-                {imageFields.map((field, index) => (
-                  <ImageCard
-                    key={field.id}
-                    index={index}
-                    control={control}
-                    setValue={setValue}
-                    getValues={getValues}
-                    totalImages={imageFields.length}
-                    onRemove={() => handleRemoveImage(index)}
-                  />
-                ))}
-              </div>
+              ) : (
+                <p className="rounded-lg border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
+                  {t("VARIANTS_DESCRIPTION")}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Sidebar */}
           <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             {/* Product Status */}
-            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <SparklesIcon className="size-4 text-primary" />
                 <div>
@@ -1399,7 +1602,6 @@ export default function ProductForm({
               </div>
 
               <div className="space-y-3">
-                {/* Active */}
                 <Controller
                   name="is_active"
                   control={control}
@@ -1414,14 +1616,13 @@ export default function ProductForm({
                         </p>
                       </div>
                       <Switch
-                        checked={field.value}
+                        checked={Boolean(field.value)}
                         onCheckedChange={field.onChange}
                       />
                     </div>
                   )}
                 />
 
-                {/* Featured */}
                 <Controller
                   name="is_featured"
                   control={control}
@@ -1436,7 +1637,7 @@ export default function ProductForm({
                         </p>
                       </div>
                       <Switch
-                        checked={field.value}
+                        checked={Boolean(field.value)}
                         onCheckedChange={field.onChange}
                       />
                     </div>
@@ -1462,7 +1663,7 @@ export default function ProductForm({
             </div>
 
             {/* SEO Details */}
-            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <GlobeIcon className="size-4 text-primary" />
@@ -1489,7 +1690,6 @@ export default function ProductForm({
               </div>
 
               <FieldGroup className="space-y-3.5">
-                {/* Meta Title */}
                 <Controller
                   name="meta_title"
                   control={control}
@@ -1520,7 +1720,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* Meta Description */}
                 <Controller
                   name="meta_description"
                   control={control}
@@ -1563,7 +1762,7 @@ export default function ProductForm({
             </div>
 
             {/* Actions */}
-            <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 border-b border-border/60 pb-3">
                 <h2 className="text-sm font-semibold text-card-foreground">
                   {t("ACTIONS")}
@@ -1639,11 +1838,9 @@ export default function ProductForm({
 
 interface VariantCardProps {
   index: number
-  control: Control<FormValues>
-  setValue: UseFormSetValue<FormValues>
-  getValues: UseFormGetValues<FormValues>
-  trigger: UseFormTrigger<FormValues>
-  totalVariants: number
+  control: Control<FormInputValues, unknown, FormOutputValues>
+  setValue: UseFormSetValue<FormInputValues>
+  trigger: UseFormTrigger<FormInputValues>
   onRemove: () => void
 }
 
@@ -1651,49 +1848,40 @@ function VariantCard({
   index,
   control,
   setValue,
-  getValues,
   trigger,
-  totalVariants,
   onRemove,
 }: VariantCardProps) {
   const t = useTranslations("ProductForm")
   const locale = useLocale()
   const [isExpirationPickerOpen, setIsExpirationPickerOpen] =
     React.useState(false)
+  const [failedVariantImageUrl, setFailedVariantImageUrl] = React.useState<
+    string | null
+  >(null)
+
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
   const variantName = useWatch({ control, name: `variants.${index}.name` })
+  const variantImageUrl = useWatch({
+    control,
+    name: `variants.${index}.image_url`,
+  })
+  const defaultProductImageUrl = useWatch({
+    control,
+    name: "default_image_url",
+  })
   const productName = useWatch({ control, name: "name" })
   const tracksInventory = useWatch({
     control,
     name: `variants.${index}.track_inventory`,
   })
-  // Linked images for this variant, captured before SKU edits
-  const linkedImagesRef = React.useRef<number[]>([])
 
-  const captureLinkedImages = () => {
-    const sku = getValues(`variants.${index}.sku`)
-    const isShared = getValues("variants").some(
-      (v, i) => i !== index && v.sku === sku
-    )
-    linkedImagesRef.current =
-      sku && !isShared
-        ? getValues("images").flatMap((image, i) =>
-            image.variant_sku === sku ? [i] : []
-          )
-        : []
-  }
-
-  const syncLinkedImages = (sku: string) => {
-    linkedImagesRef.current.forEach((i) => {
-      setImageVariantSku(i, sku, getValues, setValue)
-    })
-  }
+  const previewUrl = variantImageUrl || defaultProductImageUrl || ""
+  const hasVariantImageError =
+    Boolean(previewUrl) && failedVariantImageUrl === previewUrl
 
   const handleGenerateSku = () => {
     const newSku = generateRandomSku(productName, variantName)
-    captureLinkedImages()
-    syncLinkedImages(newSku)
     setValue(`variants.${index}.sku`, newSku, {
       shouldValidate: true,
       shouldDirty: true,
@@ -1718,37 +1906,134 @@ function VariantCard({
           size="icon"
           className="size-7 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           onClick={onRemove}
-          disabled={totalVariants === 1}
           aria-label={t("REMOVE_VARIANT")}
         >
           <Trash2Icon className="size-3.5" />
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* SKU Code */}
+      {/* Optional Variant Image with Fallback Preview */}
+      <div className="mb-3 flex flex-col gap-3 rounded-md border border-border/70 bg-background/60 p-3 sm:flex-row">
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
+          <AspectRatio
+            ratio={1 / 1}
+            className="flex w-full items-center justify-center"
+          >
+            {hasVariantImageError ? (
+              <ImageOffIcon className="size-5 stroke-[1.5] text-destructive" />
+            ) : previewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={previewUrl}
+                src={previewUrl}
+                alt={t("IMAGE_PREVIEW")}
+                className="size-full object-cover"
+                onLoad={() => setFailedVariantImageUrl(null)}
+                onError={() => setFailedVariantImageUrl(previewUrl)}
+              />
+            ) : (
+              <ImageIcon className="size-5 stroke-[1.5]" />
+            )}
+          </AspectRatio>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <Controller
+            name={`variants.${index}.image_url`}
+            control={control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel className="text-xs">
+                  {t("IMAGE_URL")} ({t("OPTIONAL")})
+                </FieldLabel>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  onChange={(e) => {
+                    setFailedVariantImageUrl(null)
+                    field.onChange(e)
+                  }}
+                  placeholder="https://example.com/images/variant.jpg"
+                  className="h-8 text-xs"
+                  type="url"
+                  dir="ltr"
+                />
+                {fieldState.invalid && (
+                  <ProductFieldError error={fieldState.error} />
+                )}
+              </Field>
+            )}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Variant Name (Optional) */}
+        <Controller
+          name={`variants.${index}.name`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                {t("VARIANT_NAME_OPTIONAL")}
+              </FieldLabel>
+              <Input
+                {...field}
+                value={field.value ?? ""}
+                placeholder={t("VARIANT_NAME_PLACEHOLDER")}
+                className="h-8 text-xs"
+              />
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )}
+        />
+
+        {/* Variant Barcode (Optional) */}
+        <Controller
+          name={`variants.${index}.barcode`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                Barcode ({t("OPTIONAL")})
+              </FieldLabel>
+              <Input
+                {...field}
+                value={field.value ?? ""}
+                placeholder="6210000000000"
+                className="h-8 font-mono text-xs"
+                dir="ltr"
+              />
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )}
+        />
+
+        {/* SKU Code (Optional) */}
         <Controller
           name={`variants.${index}.sku`}
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
-                {t("SKU_CODE")} <span className="text-destructive">*</span>
+                {t("SKU_CODE")} ({t("OPTIONAL")})
               </FieldLabel>
               <div className="relative">
                 <Input
                   {...field}
+                  value={field.value ?? ""}
                   placeholder={t("SKU_PLACEHOLDER")}
                   className="h-8 pr-8 text-xs"
                   dir="ltr"
-                  onFocus={captureLinkedImages}
                   onChange={(e) => {
                     const input = e.target
                     const caret = input.selectionStart
-                    // Stored value matches displayed format (uppercase without spaces)
                     const sku = input.value.replace(/\s/g, "-").toUpperCase()
                     field.onChange(sku)
-                    syncLinkedImages(sku)
                     window.requestAnimationFrame(() =>
                       input.setSelectionRange(caret, caret)
                     )
@@ -1768,28 +2053,6 @@ function VariantCard({
                   </Button>
                 </div>
               </div>
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        {/* Variant Name (Optional) */}
-        <Controller
-          name={`variants.${index}.name`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("VARIANT_NAME_OPTIONAL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                placeholder={t("VARIANT_NAME_PLACEHOLDER")}
-                className="h-8 text-xs"
-              />
               {fieldState.invalid && (
                 <ProductFieldError error={fieldState.error} />
               )}
@@ -1960,7 +2223,6 @@ function VariantCard({
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Track inventory & Active variant */}
         {(
           [
             ["track_inventory", "TRACK_INVENTORY"],
@@ -1983,7 +2245,6 @@ function VariantCard({
           />
         ))}
 
-        {/* Low stock threshold */}
         {tracksInventory && (
           <Controller
             name={`variants.${index}.low_stock_threshold`}
@@ -2011,7 +2272,6 @@ function VariantCard({
         )}
       </div>
 
-      {/* Variant Attributes (e.g., Color, Size, Weight) */}
       <div className="mt-3 pt-1">
         <Controller
           name={`variants.${index}.attributes`}
@@ -2021,296 +2281,6 @@ function VariantCard({
               attributes={field.value ?? {}}
               onChange={field.onChange}
             />
-          )}
-        />
-      </div>
-    </div>
-  )
-}
-
-interface ImageCardProps {
-  index: number
-  control: Control<FormValues>
-  setValue: UseFormSetValue<FormValues>
-  getValues: UseFormGetValues<FormValues>
-  totalImages: number
-  onRemove: () => void
-}
-
-function ImageCard({
-  index,
-  control,
-  setValue,
-  getValues,
-  totalImages,
-  onRemove,
-}: ImageCardProps) {
-  const locale = useLocale()
-  const t = useTranslations("ProductForm")
-  const currentUrl = useWatch({ control, name: `images.${index}.url` })
-  const variants = useWatch({ control, name: "variants" }) || []
-  const productName = useWatch({ control, name: "name" }) || ""
-  const selectedVariantSku = useWatch({
-    control,
-    name: `images.${index}.variant_sku`,
-  })
-
-  const watchedImages = useWatch({ control, name: "images" }) || []
-  const usedVariantSkus = watchedImages
-    .map((img, i) => (i !== index ? img?.variant_sku : null))
-    .filter((sku): sku is string => Boolean(sku))
-  const isPrimary = watchedImages[index]?.is_primary ?? false
-  const isGeneralImage = !selectedVariantSku?.trim()
-  // Store failed URL so preview automatically recovers when changed
-  const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
-  const hasImageError = Boolean(currentUrl) && failedUrl === currentUrl
-
-  const handleGenerateImageAlt = () => {
-    if (!productName.trim()) {
-      toast.error(t("SKU_NAME_REQUIRED"))
-      return
-    }
-
-    const matchedVariant = variants.find(
-      (v) => v?.sku && v.sku.trim() === selectedVariantSku
-    )
-    const variantSuffix = matchedVariant?.name
-      ? ` - ${matchedVariant.name}`
-      : ""
-    const generatedAlt =
-      locale === "ar"
-        ? `صورة ${productName.trim()}${variantSuffix} رقم ${index + 1}`
-        : `${productName.trim()}${variantSuffix} photo showcase ${index + 1}`
-
-    setValue(`images.${index}.alt_text`, generatedAlt, {
-      shouldValidate: true,
-      shouldDirty: true,
-    })
-  }
-
-  const handlePrimaryChange = (checked: boolean) => {
-    if (!checked || !isGeneralImage) return
-    const allImages = getValues("images") || []
-    allImages.forEach((_, i: number) => {
-      setValue(`images.${i}.is_primary`, i === index, {
-        shouldDirty: true,
-        shouldValidate: true,
-      })
-    })
-  }
-
-  return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/10 p-4 sm:flex-row">
-      {/* Preview */}
-      <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
-        <AspectRatio
-          ratio={1 / 1}
-          className="flex w-full items-center justify-center"
-        >
-          {hasImageError ? (
-            <ImageOffIcon className="size-6 stroke-[1.5] text-destructive" />
-          ) : currentUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={currentUrl}
-              src={currentUrl}
-              alt={t("IMAGE_PREVIEW")}
-              className="size-full object-cover"
-              onLoad={() => setFailedUrl(null)}
-              onError={() => setFailedUrl(currentUrl)}
-            />
-          ) : (
-            <ImageIcon className="size-6 stroke-[1.5]" />
-          )}
-        </AspectRatio>
-      </div>
-
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold">
-            {t("IMAGE_NUMBER", { number: index + 1 })}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-7 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            onClick={onRemove}
-            disabled={totalImages === 1}
-            aria-label={t("REMOVE_IMAGE")}
-          >
-            <Trash2Icon className="size-3.5" />
-          </Button>
-        </div>
-
-        {/* Product Image Guidelines */}
-        {index === 0 && (
-          <div className="space-y-1 rounded-md border border-primary/20 bg-primary/5 p-2.5 text-[11px] text-muted-foreground">
-            <p className="font-medium text-foreground">
-              {t("IMAGE_GUIDE_TITLE")}
-            </p>
-            <ul className="list-inside list-disc space-y-0.5 ps-1">
-              <li>{t("IMAGE_GUIDE_SPECS")}</li>
-              <li>{t("IMAGE_GUIDE_GENERAL")}</li>
-              <li>{t("IMAGE_GUIDE_VARIANT")}</li>
-            </ul>
-          </div>
-        )}
-
-        {/* Image URL */}
-        <Controller
-          name={`images.${index}.url`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                onChange={(e) => {
-                  setFailedUrl(null)
-                  field.onChange(e)
-                }}
-                placeholder="https://example.com/images/product.jpg"
-                className="h-8 text-xs"
-                type="url"
-                dir="ltr"
-                aria-label={t("IMAGE_URL")}
-              />
-              {hasImageError && !fieldState.invalid && (
-                <p className="text-[11px] text-destructive">
-                  {t("IMAGE_LOAD_ERROR")}
-                </p>
-              )}
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {/* Link to Variant */}
-          <Controller
-            name={`images.${index}.variant_sku`}
-            control={control}
-            render={({ field }) => (
-              <Field>
-                <FieldLabel className="text-xs">
-                  {t("LINK_TO_VARIANT")}
-                </FieldLabel>
-                <Select
-                  onValueChange={(val) => {
-                    const variantSku = val === "none" ? "" : val
-                    field.onChange(variantSku)
-                    setImageVariantSku(index, variantSku, getValues, setValue)
-                  }}
-                  value={field.value || "none"}
-                >
-                  <SelectTrigger className="w-full text-xs data-[size=default]:h-7.5">
-                    <SelectValue placeholder={t("LINK_TO_VARIANT")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">
-                      {t("ALL_VARIANTS_GENERAL")}
-                    </SelectItem>
-                    {variants.map((v, i) => {
-                      const currentSku = v?.sku?.trim() || ""
-                      const currentName = v?.name?.trim() || ""
-                      const isAlreadyUsed =
-                        usedVariantSkus.includes(currentSku) &&
-                        currentSku !== field.value
-
-                      const attrSummary = v?.attributes
-                        ? Object.values(v.attributes)
-                            .filter(Boolean)
-                            .join(" / ")
-                        : ""
-
-                      const displayLabel = currentName
-                        ? `${currentName}${currentSku ? ` (${currentSku})` : ""}`
-                        : attrSummary
-                          ? `${attrSummary}${currentSku ? ` (${currentSku})` : ""}`
-                          : currentSku
-                            ? `SKU: ${currentSku}`
-                            : `Variant #${i + 1}`
-
-                      // Cannot link to a variant without an SKU
-                      const itemValue = currentSku || `__no-sku-${i}`
-
-                      return (
-                        <SelectItem
-                          key={i}
-                          value={itemValue}
-                          disabled={!currentSku || isAlreadyUsed}
-                        >
-                          {displayLabel}{" "}
-                          {isAlreadyUsed ? `(${t("ALREADY_USED")})` : ""}
-                          {!currentSku ? `(${t("ADD_SKU_FIRST")})` : ""}
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
-          />
-
-          {/* Alt Text (accessibility) */}
-          <Controller
-            name={`images.${index}.alt_text`}
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel className="text-xs">
-                  {t("IMAGE_ALT_TEXT")}
-                </FieldLabel>
-                <div className="relative flex items-center">
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    placeholder={t("IMAGE_ALT_TEXT")}
-                    className="h-8 pe-8 text-xs"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleGenerateImageAlt}
-                    title={t("GENERATE_ALT_TEXT")}
-                    aria-label={t("GENERATE_ALT_TEXT")}
-                    className="absolute inset-e-1 size-6 cursor-pointer text-muted-foreground hover:text-primary"
-                  >
-                    <Wand2Icon className="size-3.5" />
-                  </Button>
-                </div>
-                {fieldState.invalid && (
-                  <ProductFieldError error={fieldState.error} />
-                )}
-              </Field>
-            )}
-          />
-        </div>
-
-        {/* Set as primary product thumbnail */}
-        <Controller
-          name={`images.${index}.is_primary`}
-          control={control}
-          render={() => (
-            <div className="flex items-center gap-2 pt-1">
-              <Switch
-                checked={isPrimary}
-                onCheckedChange={handlePrimaryChange}
-                // To change primary image, enable another general image
-                disabled={!isGeneralImage || isPrimary}
-                id={`primary-${index}`}
-              />
-              <label
-                htmlFor={`primary-${index}`}
-                className="cursor-pointer text-xs font-medium text-foreground"
-              >
-                {t("SET_PRIMARY_IMAGE")}
-              </label>
-            </div>
           )}
         />
       </div>
@@ -2393,7 +2363,6 @@ function VariantAttributesManager({
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {/* Select attribute */}
         <Select
           value={selectedKeyType}
           onValueChange={(val) => {
@@ -2418,7 +2387,6 @@ function VariantAttributesManager({
           </SelectContent>
         </Select>
 
-        {/* Attribute name... */}
         {isCustom && (
           <Input
             placeholder={t("ATTRIBUTE_NAME_PLACEHOLDER")}
@@ -2435,7 +2403,6 @@ function VariantAttributesManager({
           />
         )}
 
-        {/* Value... */}
         <Input
           placeholder={t("ATTRIBUTE_VALUE_PLACEHOLDER")}
           value={attrVal}

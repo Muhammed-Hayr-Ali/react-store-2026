@@ -1,7 +1,7 @@
 /**
  * @file lib/actions/products/mutations/delete.ts
  * @description Server Action to safely remove a product.
- * Database CASCADE handles relational entities (variants, images, reviews).
+ * Database CASCADE handles relational entities (variants, reviews).
  */
 
 "use server"
@@ -50,7 +50,7 @@ export async function deleteProduct(
     }
   }
 
-  // 4. حذف المنتج (جداول variants, images, و reviews ستحذف تلقائياً بفضل CASCADE)
+  // 4. حذف المنتج (جداول variants و reviews ستحذف تلقائياً بفضل CASCADE)
   const { error: deleteError } = await supabase
     .from("products")
     .delete()

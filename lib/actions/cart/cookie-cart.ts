@@ -8,7 +8,7 @@ const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 14 // 14 يوماً
 
 export interface GuestCartItem {
   productId: string
-  variantId: string
+  variantId: string | null
   quantity: number
 }
 
@@ -38,15 +38,17 @@ function sanitizeGuestCartItems(raw: unknown): GuestCartItem[] {
     const productId =
       typeof candidate.productId === "string" ? candidate.productId.trim() : ""
     const variantId =
-      typeof candidate.variantId === "string" ? candidate.variantId.trim() : ""
+      typeof candidate.variantId === "string"
+        ? candidate.variantId.trim() || null
+        : null
     const rawQty = Number(candidate.quantity)
 
-    if (!productId || !variantId || !Number.isFinite(rawQty) || rawQty <= 0) {
+    if (!productId || !Number.isFinite(rawQty) || rawQty <= 0) {
       continue
     }
 
     const quantity = Math.min(Math.floor(rawQty), MAX_ITEM_QUANTITY)
-    const key = `${productId}:${variantId}`
+    const key = `${productId}:${variantId ?? ""}`
     const existing = mergedMap.get(key)
 
     mergedMap.set(key, {

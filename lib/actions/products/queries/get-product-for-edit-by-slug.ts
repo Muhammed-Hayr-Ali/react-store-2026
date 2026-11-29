@@ -56,6 +56,8 @@ export async function getProductForEditBySlug(
         id,
         sku,
         name,
+        image_url,
+        barcode,
         price,
         compare_at_price,
         stock_quantity,
@@ -65,26 +67,10 @@ export async function getProductForEditBySlug(
         is_active,
         sort_order,
         attributes
-      ),
-      product_images (
-        id,
-        url,
-        alt_text,
-        is_primary,
-        sort_order,
-        variant_id
       )
     `
     )
     .eq("slug", slug)
-    .order("sort_order", {
-      referencedTable: "product_images",
-      ascending: true,
-    })
-    .order("id", {
-      referencedTable: "product_images",
-      ascending: true,
-    })
 
   if (activeOnly) {
     query = query.eq("is_active", true)

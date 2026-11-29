@@ -1,18 +1,19 @@
+"use client"
+
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card with image, stock/discount badges, localized brand, rating and price. The whole card links to the product page.
+ * @description Product card with image, stock/discount badges, localized brand, rating and currency-converted price. The whole card links to the product page.
  */
 
+import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { ImageIcon, StarIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/lib/context/currency-context"
 import type { SimpliProduct } from "@/lib/actions/store/queries/get_filtered_products"
-
-/** رمز عملة المتجر (ISO 4217). عدّله حسب عملة الأسعار المخزنة */
-const STORE_CURRENCY = "USD"
 
 interface ProductCardProps {
   product: SimpliProduct
@@ -22,6 +23,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
   const format = useFormatter()
+  const { formatPrice } = useCurrency()
 
   const productHref = `/product/${product.slug}`
   const isArabic = locale.startsWith("ar")
@@ -38,9 +40,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const discountPercent = hasDiscount
     ? Math.round((1 - price / compareAtPrice) * 100)
     : 0
-
-  const formatPrice = (value: number) =>
-    format.number(value, { style: "currency", currency: STORE_CURRENCY })
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">

@@ -66,43 +66,61 @@ export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
   for (const item of guestItems) {
     const { data: product } = await supabase
       .from("products")
-      .select("id, is_active")
+      .select("id, is_active, stock_quantity, track_inventory")
       .eq("id", item.productId)
       .eq("is_active", true)
       .maybeSingle()
 
     if (!product) continue
 
-    const { data: variant } = await supabase
-      .from("product_variants")
-      .select("id, product_id, stock_quantity, track_inventory, is_active")
-      .eq("id", item.variantId)
-      .eq("product_id", item.productId)
-      .eq("is_active", true)
-      .maybeSingle()
+    // مصدر المخزون: المتغير المحدد، أو المنتج نفسه إن كان بلا متغيرات
+    let stockSource: { stock_quantity: number; track_inventory: boolean }
 
-    if (!variant) continue
+    if (item.variantId !== null) {
+      const { data: variant } = await supabase
+        .from("product_variants")
+        .select("id, product_id, stock_quantity, track_inventory, is_active")
+        .eq("id", item.variantId)
+        .eq("product_id", item.productId)
+        .eq("is_active", true)
+        .maybeSingle()
 
-    const maxStock = variant.track_inventory
-      ? Math.max(0, variant.stock_quantity)
+      if (!variant) continue
+      stockSource = variant
+    } else {
+      const { count, error: variantCountError } = await supabase
+        .from("product_variants")
+        .select("id", { count: "exact", head: true })
+        .eq("product_id", item.productId)
+
+      if (variantCountError || count !== 0) continue
+      stockSource = product
+    }
+
+    const maxStock = stockSource.track_inventory
+      ? Math.max(0, stockSource.stock_quantity)
       : item.quantity
 
     if (maxStock <= 0) continue
 
     const qtyToMerge = Math.min(item.quantity, maxStock)
 
-    const { data: existingItem, error: existingItemError } = await supabase
+    const existingItemQuery = supabase
       .from("cart_items")
       .select("id, quantity")
       .eq("cart_id", cartId)
       .eq("product_id", item.productId)
-      .eq("variant_id", item.variantId)
-      .maybeSingle()
+
+    const { data: existingItem, error: existingItemError } = await (
+      item.variantId === null
+        ? existingItemQuery.is("variant_id", null)
+        : existingItemQuery.eq("variant_id", item.variantId)
+    ).maybeSingle()
 
     if (existingItemError) continue
 
     if (existingItem) {
-      const nextQuantity = variant.track_inventory
+      const nextQuantity = stockSource.track_inventory
         ? Math.min(existingItem.quantity + qtyToMerge, maxStock)
         : existingItem.quantity + qtyToMerge
 

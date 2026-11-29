@@ -15,17 +15,13 @@ type ProductVariantRecord = Pick<
   Tables<"product_variants">,
   | "id"
   | "sku"
+  | "image_url"
   | "price"
   | "compare_at_price"
   | "stock_quantity"
   | "track_inventory"
   | "is_active"
   | "sort_order"
->
-
-type ProductImageRecord = Pick<
-  Tables<"product_images">,
-  "url" | "alt_text" | "is_primary" | "sort_order" | "variant_id"
 >
 
 type NamedRelationRecord = Pick<
@@ -35,10 +31,17 @@ type NamedRelationRecord = Pick<
 
 type ProductQueryResult = Pick<
   Tables<"products">,
-  "id" | "name" | "slug" | "description"
+  | "id"
+  | "name"
+  | "slug"
+  | "description"
+  | "default_image_url"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "track_inventory"
 > & {
   product_variants: ProductVariantRecord[] | null
-  product_images: ProductImageRecord[] | null
   product_reviews: Pick<Tables<"product_reviews">, "rating">[] | null
   categories: NamedRelationRecord | null
   brands: NamedRelationRecord | null
@@ -57,7 +60,7 @@ export interface SimpliProduct {
   variantId: string | null
   price: number | null
   compareAtPrice?: number | null
-  /** هل المتغير المعروض متاح للبيع */
+  /** هل المنتج أو المتغير المعروض متاح للبيع */
   inStock: boolean
   imageUrl?: string | null
   imageAlt?: string | null
@@ -134,7 +137,6 @@ function collectCategoryIds(
   )
   if (!root) return []
 
-  // Set تمنع التكرار وتحمي من أي حلقة في parent_id
   const ids = new Set([root.id])
   for (const parentId of ids) {
     for (const node of visible) {
@@ -144,12 +146,15 @@ function collectCategoryIds(
   return [...ids]
 }
 
-const isAvailable = (variant: ProductVariantRecord) =>
+const isVariantAvailable = (variant: ProductVariantRecord) =>
   !variant.track_inventory || variant.stock_quantity > 0
+
+const isProductAvailable = (product: ProductQueryResult) =>
+  !product.track_inventory || product.stock_quantity > 0
 
 /** الأرخص بين المتاح، وإن نفد الكل فالأرخص مطلقاً. عند التساوي: sort_order */
 function pickVariant(variants: ProductVariantRecord[]) {
-  const available = variants.filter(isAvailable)
+  const available = variants.filter(isVariantAvailable)
   const pool = available.length > 0 ? available : variants
 
   return (
@@ -162,25 +167,6 @@ function pickVariant(variants: ProductVariantRecord[]) {
   )
 }
 
-/** صورة المتغير المعروض أو صورة عامة، ولا نلجأ لصورة متغير آخر إلا أخيراً */
-function pickImage(
-  images: ProductImageRecord[],
-  variantId: string | undefined
-) {
-  const own = variantId ? images.filter((i) => i.variant_id === variantId) : []
-  const general = images.filter((i) => !i.variant_id)
-
-  return (
-    own.find((i) => i.is_primary) ??
-    general.find((i) => i.is_primary) ??
-    own[0] ??
-    general[0] ??
-    images.find((i) => i.is_primary) ??
-    images[0] ??
-    null
-  )
-}
-
 function toSimpliProduct(
   product: ProductQueryResult,
   activeOnly: boolean
@@ -189,7 +175,6 @@ function toSimpliProduct(
     (v) => !activeOnly || v.is_active
   )
   const variant = pickVariant(variants)
-  const image = pickImage(product.product_images ?? [], variant?.id)
 
   const reviews = product.product_reviews ?? []
   const reviewCount = reviews.length
@@ -200,11 +185,21 @@ function toSimpliProduct(
         ) / 10
       : 0
 
-  const price = variant ? Number(variant.price) : null
-  const compareAt =
-    variant?.compare_at_price != null ? Number(variant.compare_at_price) : null
+  const price = variant ? Number(variant.price) : Number(product.price)
+  const compareAt = variant
+    ? variant.compare_at_price != null
+      ? Number(variant.compare_at_price)
+      : null
+    : product.compare_at_price != null
+      ? Number(product.compare_at_price)
+      : null
 
-  // لا نعرض اسم أو رابط تصنيف/علامة معطلة
+  const inStock = variant
+    ? isVariantAvailable(variant)
+    : isProductAvailable(product)
+
+  const imageUrl = variant?.image_url || product.default_image_url || null
+
   const visible = (relation: NamedRelationRecord | null) =>
     relation && (!activeOnly || relation.is_active !== false) ? relation : null
   const category = visible(product.categories)
@@ -216,15 +211,14 @@ function toSimpliProduct(
     slug: product.slug,
     description: product.description,
     variantId: variant?.id ?? null,
-    price,
-    // السعر السابق له معنى فقط إذا كان أعلى من الحالي
+    price: Number.isFinite(price) ? price : null,
     compareAtPrice:
-      price != null && compareAt != null && compareAt > price
+      Number.isFinite(price) && compareAt != null && compareAt > price
         ? compareAt
         : null,
-    inStock: variant ? isAvailable(variant) : false,
-    imageUrl: image?.url ?? null,
-    imageAlt: image?.alt_text ?? null,
+    inStock,
+    imageUrl,
+    imageAlt: product.name,
     rating,
     reviewCount,
     categoryId: category?.id ?? "",
@@ -254,7 +248,6 @@ const getCachedFilteredProducts = unstable_cache(
 
     const supabase = await createPublicServerClient()
 
-    // التصنيف الرئيسي يشمل منتجات تصنيفاته الفرعية
     let categoryIds: string[] | null = null
     if (categoryId || categorySlug) {
       const { data, error } = await supabase
@@ -267,29 +260,27 @@ const getCachedFilteredProducts = unstable_cache(
       if (categoryIds.length === 0) return []
     }
 
-    // !inner يستبعد المنتج الأب عند عدم تطابق العلاقة، فيبقى عدد الصفحة صحيحاً
     let query = supabase.from("products").select(
       `
         id,
         name,
         slug,
         description,
-        product_variants${activeOnly ? "!inner" : ""} (
+        default_image_url,
+        price,
+        compare_at_price,
+        stock_quantity,
+        track_inventory,
+        product_variants (
           id,
           sku,
+          image_url,
           price,
           compare_at_price,
           stock_quantity,
           track_inventory,
           is_active,
           sort_order
-        ),
-        product_images (
-          url,
-          alt_text,
-          is_primary,
-          sort_order,
-          variant_id
         ),
         product_reviews (
           rating
@@ -311,7 +302,6 @@ const getCachedFilteredProducts = unstable_cache(
       `
     )
 
-    // التقييمات غير المعتمدة لا تدخل في المتوسط ولا في العدد
     query = query.eq("product_reviews.is_approved", true)
 
     if (categoryIds) query = query.in("category_id", categoryIds)
@@ -323,7 +313,6 @@ const getCachedFilteredProducts = unstable_cache(
       query = query
         .eq("is_active", true)
         .eq("product_variants.is_active", true)
-        // استبعاد المتغيرات منتهية الصلاحية
         .or(`expiration_date.is.null,expiration_date.gte.${today}`, {
           referencedTable: "product_variants",
         })
@@ -335,30 +324,19 @@ const getCachedFilteredProducts = unstable_cache(
     const { data, error } = await query
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      // ترتيب ثابت للصور حتى لا تتغير الصورة المختارة بين طلب وآخر
-      .order("sort_order", {
-        referencedTable: "product_images",
-        ascending: true,
-      })
-      .order("id", {
-        referencedTable: "product_images",
-        ascending: true,
-      })
       .range(from, from + limit - 1)
 
     if (error) throw new Error(error.message)
 
     return (data ?? []).map((product) => toSimpliProduct(product, activeOnly))
   },
-  // مفتاح جديد لأن شكل البيانات تغير
-  ["filtered-products-v2"],
+  ["filtered-products-v3"],
   { revalidate: 3600, tags: [CACHE_TAG.PRODUCTS] }
 )
 
 export async function getFilteredProducts(
   options: FilterOptions = {}
 ): Promise<ApiResult<SimpliProduct[]>> {
-  // الملف "use server": قد تصل القيم من المتصفح، لذلك نتحقق منها ونضع حدوداً
   const params: QueryParams = {
     categoryId: optionalText(options.categoryId),
     categorySlug: optionalText(options.categorySlug),
@@ -368,7 +346,6 @@ export async function getFilteredProducts(
       typeof options.is_featured === "boolean" ? options.is_featured : null,
     limit: clampInt(options.limit, DEFAULT_LIMIT, MAX_LIMIT),
     page: clampInt(options.page, 1, 10_000),
-    // لا يُلغى الفلتر إلا بقيمة false صريحة
     activeOnly: options.activeOnly !== false,
     today: todayInStore(),
   }
@@ -380,7 +357,6 @@ export async function getFilteredProducts(
     const message =
       error instanceof Error ? error.message : "Unknown database error"
 
-    // التفاصيل تبقى في سجل الخادم ولا تُرسل إلى المتصفح
     console.error("[getFilteredProducts] Database query failed", { message })
 
     return { success: false, error: "FETCH_PRODUCTS_ERROR" }

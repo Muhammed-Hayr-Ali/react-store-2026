@@ -7,7 +7,7 @@
 
 import { useTranslations } from "next-intl"
 import { StarIcon } from "lucide-react"
-import type { ProductReviewsSummary } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
+import type { ProductReviewsSummary } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
 import { Progress } from "@/components/ui/progress"
 import { StarRating } from "./star-rating"
 
@@ -57,7 +57,7 @@ export function ReviewsSummaryCard({ summary }: ReviewsSummaryCardProps) {
                 rating: item.rating,
                 count: item.count,
               })}
-              className="h-1.5 flex-1 bg-muted sm:h-2 [&>div]:bg-amber-500 rtl:rotate-180"
+              className="h-1.5 flex-1 bg-muted sm:h-2 rtl:rotate-180 [&>div]:bg-amber-500"
             />
 
             <span

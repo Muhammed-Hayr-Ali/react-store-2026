@@ -6,13 +6,16 @@
  */
 
 import { useTranslations } from "next-intl"
-import type { ProductVariantDetail } from "@/lib/actions/store/product-details/details/queries/get-product-details"
 import { useCurrency } from "@/lib/context/currency-context"
 import { cn } from "@/lib/utils"
-import { getDiscountPercentage, isVariantOutOfStock } from "./variant-utils"
+import {
+  getDiscountPercentage,
+  isVariantOutOfStock,
+  type SellableItem,
+} from "./variant-utils"
 
 interface ProductPriceStockProps {
-  variant: ProductVariantDetail
+  variant: SellableItem
 }
 
 export function ProductPriceStock({ variant }: ProductPriceStockProps) {

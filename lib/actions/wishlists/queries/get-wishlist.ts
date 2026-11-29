@@ -1,6 +1,6 @@
 /**
  * @file lib/actions/store/queries/get-wishlist-products.ts
- * @description Retrieves the authenticated user's wishlist as a simplified, paginated list of products, prioritizing primary/general product images before falling back to variant-specific images.
+ * @description Retrieves the authenticated user's wishlist as a simplified list of products, resolving variant image first and falling back to product default_image_url, and supporting products without variants.
  */
 
 "use server"
@@ -37,18 +37,12 @@ interface FilterOptions {
 
 interface WishlistVariantRow {
   id: string
-  sku: string
+  sku: string | null
+  image_url: string | null
   price: number
   compare_at_price: number | null
   stock_quantity: number
   track_inventory: boolean
-}
-
-interface WishlistImageRow {
-  url: string
-  alt_text: string | null
-  is_primary: boolean
-  variant_id: string | null
 }
 
 interface WishlistReviewRow {
@@ -67,9 +61,13 @@ interface WishlistProductRow {
   name: string
   slug: string
   description: string | null
+  default_image_url: string
+  price: number
+  compare_at_price: number | null
+  stock_quantity: number
+  track_inventory: boolean
   is_active: boolean
   product_variants: WishlistVariantRow[] | null
-  product_images: WishlistImageRow[] | null
   product_reviews: WishlistReviewRow[] | null
   categories: WishlistRelationRef | WishlistRelationRef[] | null
   brands: WishlistRelationRef | WishlistRelationRef[] | null
@@ -98,7 +96,6 @@ export async function getWishlistProducts(
     return { success: false, error: "PERMISSION_DENIED" }
   }
 
-  // !inner يحوّل الربط إلى inner join ليُستبعد أي صف مفضلة منتجه مفلتر أو غير موجود
   let query = supabase
     .from("wishlists")
     .select(
@@ -111,20 +108,20 @@ export async function getWishlistProducts(
         name,
         slug,
         description,
+        default_image_url,
+        price,
+        compare_at_price,
+        stock_quantity,
+        track_inventory,
         is_active,
         product_variants (
           id,
           sku,
+          image_url,
           price,
           compare_at_price,
           stock_quantity,
           track_inventory
-        ),
-        product_images (
-          url,
-          alt_text,
-          is_primary,
-          variant_id
         ),
         product_reviews (
           rating
@@ -146,12 +143,10 @@ export async function getWishlistProducts(
     )
     .eq("user_id", user.id)
 
-  // is_active عمود في جدول products وليس wishlists
   if (activeOnly) {
     query = query.eq("products.is_active", true)
   }
 
-  // id كترتيب ثانوي لضمان ثبات الصفحات عند تساوي created_at
   query = query
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -170,7 +165,6 @@ export async function getWishlistProducts(
     }
   }
 
-  // استخراج المنتج من كل صف مفضلة وتجاهل أي منتج فارغ
   const rawProducts: WishlistProductRow[] = (rows ?? [])
     .map((row) => row.products as WishlistProductRow | null)
     .filter((product): product is WishlistProductRow => product !== null)
@@ -182,16 +176,12 @@ export async function getWishlistProducts(
       )
         ? product.product_variants
         : []
-      const images: WishlistImageRow[] = Array.isArray(product.product_images)
-        ? product.product_images
-        : []
       const reviews: WishlistReviewRow[] = Array.isArray(
         product.product_reviews
       )
         ? product.product_reviews
         : []
 
-      // متوسط التقييم وعدد التقييمات
       const reviewCount = reviews.length
       const rating =
         reviewCount > 0
@@ -206,7 +196,6 @@ export async function getWishlistProducts(
             )
           : 0
 
-      // المتغير الأرخص
       const cheapestVariant: WishlistVariantRow | null =
         variants.length > 0
           ? variants.reduce(
@@ -215,22 +204,25 @@ export async function getWishlistProducts(
             )
           : null
 
-      // الصورة: رئيسية/عامة أولاً، ثم صورة المتغير الأرخص، ثم أول صورة
-      const selectedImage: WishlistImageRow | null =
-        images.find(
-          (img: WishlistImageRow) =>
-            img.is_primary &&
-            (!img.variant_id || img.variant_id === cheapestVariant?.id)
-        ) ||
-        images.find((img: WishlistImageRow) => img.is_primary) ||
-        images.find((img: WishlistImageRow) => !img.variant_id) ||
-        (cheapestVariant?.id
-          ? images.find(
-              (img: WishlistImageRow) => img.variant_id === cheapestVariant.id
-            )
-          : undefined) ||
-        images[0] ||
-        null
+      const effectivePrice = cheapestVariant
+        ? Number(cheapestVariant.price)
+        : Number(product.price)
+
+      const effectiveCompareAtPrice = cheapestVariant
+        ? cheapestVariant.compare_at_price != null
+          ? Number(cheapestVariant.compare_at_price)
+          : null
+        : product.compare_at_price != null
+          ? Number(product.compare_at_price)
+          : null
+
+      const inStock = cheapestVariant
+        ? !cheapestVariant.track_inventory ||
+          Number(cheapestVariant.stock_quantity) > 0
+        : !product.track_inventory || Number(product.stock_quantity) > 0
+
+      const imageUrl =
+        cheapestVariant?.image_url || product.default_image_url || null
 
       const categoryRef = normalizeRelationRef(product.categories)
       const brandRef = normalizeRelationRef(product.brands)
@@ -241,17 +233,11 @@ export async function getWishlistProducts(
         slug: product.slug,
         description: product.description,
         variantId: cheapestVariant?.id ?? null,
-        price: cheapestVariant ? Number(cheapestVariant.price) : null,
-        compareAtPrice:
-          cheapestVariant?.compare_at_price != null
-            ? Number(cheapestVariant.compare_at_price)
-            : null,
-        inStock: cheapestVariant
-          ? !cheapestVariant.track_inventory ||
-            Number(cheapestVariant.stock_quantity) > 0
-          : false,
-        imageUrl: selectedImage?.url ?? null,
-        imageAlt: selectedImage?.alt_text ?? null,
+        price: Number.isFinite(effectivePrice) ? effectivePrice : null,
+        compareAtPrice: effectiveCompareAtPrice,
+        inStock,
+        imageUrl,
+        imageAlt: product.name,
         rating,
         reviewCount,
         categoryId: categoryRef?.id ?? "",

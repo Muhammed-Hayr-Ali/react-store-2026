@@ -10,14 +10,13 @@ import { useLocale, useTranslations } from "next-intl"
 import useEmblaCarousel from "embla-carousel-react"
 
 import { useCurrency } from "@/lib/context/currency-context"
-import type { SimpliProduct } from "@/lib/actions/store/queries/get_filtered_products"
 import type { ExchangeRateActionResponse } from "@/lib/actions/store/queries/get-exchange-rate"
-import { AUTOPLAY_DELAY } from "./slider-utils"
+import { AUTOPLAY_DELAY, type FeaturedSlide } from "./slider-utils"
 import { FeaturedSlideItem } from "./featured-slide-item"
 import { SliderExchangeBar } from "./slider-exchange-bar"
 
 interface FeaturedHeroSliderClientProps {
-  slides: SimpliProduct[]
+  slides: FeaturedSlide[]
   exchangeRate: ExchangeRateActionResponse | null
 }
 
@@ -81,8 +80,12 @@ export function FeaturedHeroSliderClient({
   const [isOffscreen, setIsOffscreen] = React.useState(false)
   const [isTabHidden, setIsTabHidden] = React.useState(false)
 
+  // منتقي الخيارات مفتوح: لا ننتقل لشريحة أخرى أثناء الاختيار
+  const [isPickerOpen, setIsPickerOpen] = React.useState(false)
+
   const isPaused =
     isStopped ||
+    isPickerOpen ||
     isHovered ||
     hasFocus ||
     isDragging ||
@@ -90,8 +93,7 @@ export function FeaturedHeroSliderClient({
     isTabHidden
 
   const sectionRef = React.useRef<HTMLElement>(null)
-  const progressRef = React.useRef<HTMLSpanElement>(null)
-  const animationRef = React.useRef<Animation | null>(null)
+  const animationsRef = React.useRef<Animation[]>([])
   const isPausedRef = React.useRef(isPaused)
 
   React.useEffect(() => {
@@ -126,34 +128,45 @@ export function FeaturedHeroSliderClient({
 
   // مؤشر التقدم هو المؤقت نفسه: عند اكتماله ننتقل للشريحة التالية
   React.useEffect(() => {
-    const bar = progressRef.current
-    if (!emblaApi || !bar || !hasMultiple) return
+    if (!emblaApi || !hasMultiple) return
 
-    const animation = bar.animate(
-      [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-      { duration: AUTOPLAY_DELAY, fill: "forwards" }
+    // للمؤشر نسختان (جوال وشاشة كبيرة) ويظهر أحدهما حسب العرض، فنحرّكهما معاً
+    const bars = sectionRef.current?.querySelectorAll<HTMLElement>(
+      "[data-slider-progress]"
     )
-    animation.onfinish = () => emblaApi.scrollNext()
-    if (isPausedRef.current) animation.pause()
-    animationRef.current = animation
+    const animations = Array.from(bars ?? [], (bar) =>
+      bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], {
+        duration: AUTOPLAY_DELAY,
+        fill: "forwards",
+      })
+    )
+    const timer = animations[0]
+    if (!timer) return
+
+    timer.onfinish = () => emblaApi.scrollNext()
+    if (isPausedRef.current) animations.forEach((item) => item.pause())
+    animationsRef.current = animations
 
     return () => {
-      animation.onfinish = null
-      animation.cancel()
-      animationRef.current = null
+      timer.onfinish = null
+      animations.forEach((item) => item.cancel())
+      animationsRef.current = []
     }
   }, [emblaApi, selectedIndex, hasMultiple])
 
   React.useEffect(() => {
     isPausedRef.current = isPaused
-    const animation = animationRef.current
-    if (!animation || animation.playState === "finished") return
-    if (isPaused) animation.pause()
-    else animation.play()
+    for (const animation of animationsRef.current) {
+      if (animation.playState === "finished") continue
+      if (isPaused) animation.pause()
+      else animation.play()
+    }
   }, [isPaused])
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (!emblaApi) return
+    // أحداث React تصعد من الـ Portal، فنتجاهل ما يأتي من منتقي الخيارات
+    if (!event.currentTarget.contains(event.target as Node)) return
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
     event.preventDefault()
     const isForward = event.key === (isRtl ? "ArrowLeft" : "ArrowRight")
@@ -194,6 +207,7 @@ export function FeaturedHeroSliderClient({
               t={t}
               isRtl={isRtl}
               formatPrice={formatPrice}
+              onPickerOpenChange={setIsPickerOpen}
             />
           ))}
         </div>
@@ -207,7 +221,6 @@ export function FeaturedHeroSliderClient({
         isRtl={isRtl}
         t={t}
         exchangeRate={exchangeRate}
-        progressRef={progressRef}
         onTogglePlay={() => setUserPaused(!isStopped)}
         onPrev={() => emblaApi?.scrollPrev()}
         onNext={() => emblaApi?.scrollNext()}

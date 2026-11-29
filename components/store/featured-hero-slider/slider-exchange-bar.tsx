@@ -16,13 +16,12 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import type { SimpliProduct } from "@/lib/actions/store/queries/get_filtered_products"
 import type { ExchangeRateActionResponse } from "@/lib/actions/store/queries/get-exchange-rate"
 import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   focusRing,
   formatRateNumber,
@@ -32,14 +31,13 @@ import {
 } from "./slider-utils"
 
 interface SliderExchangeBarProps {
-  slides: SimpliProduct[]
+  slides: { id: string }[]
   selectedIndex: number
   isStopped: boolean
   hasMultiple: boolean
   isRtl: boolean
   t: SliderTranslations
   exchangeRate: ExchangeRateActionResponse | null
-  progressRef: React.RefObject<HTMLSpanElement | null>
   onTogglePlay: () => void
   onPrev: () => void
   onNext: () => void
@@ -54,7 +52,6 @@ export function SliderExchangeBar({
   isRtl,
   t,
   exchangeRate,
-  progressRef,
   onTogglePlay,
   onPrev,
   onNext,
@@ -129,7 +126,7 @@ export function SliderExchangeBar({
               >
                 {isSelected && (
                   <span
-                    ref={progressRef}
+                    data-slider-progress
                     className="absolute inset-0 origin-left rounded-full bg-primary rtl:origin-right"
                   />
                 )}
@@ -150,9 +147,10 @@ export function SliderExchangeBar({
     </div>
   )
 
-  const renderSourceHoverCard = () => (
-    <HoverCard openDelay={10} closeDelay={100}>
-      <HoverCardTrigger asChild>
+  const renderSourcePopover = () => (
+    // Popover وليس HoverCard، لأن HoverCard لا يفتح باللمس
+    <Popover>
+      <PopoverTrigger asChild>
         <button
           type="button"
           aria-label={t("sourceInfoAriaLabel")}
@@ -163,8 +161,8 @@ export function SliderExchangeBar({
         >
           <HelpCircleIcon aria-hidden="true" className="size-3.5" />
         </button>
-      </HoverCardTrigger>
-      <HoverCardContent
+      </PopoverTrigger>
+      <PopoverContent
         align="end"
         className="w-fit text-start text-xs leading-relaxed text-muted-foreground"
       >
@@ -179,8 +177,8 @@ export function SliderExchangeBar({
             {t("sourceSiteName")}
           </Link>
         </p>
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
   )
 
   return (
@@ -216,7 +214,7 @@ export function SliderExchangeBar({
               <span className="text-muted-foreground">{updatedLabel}</span>
             )}
 
-            {renderSourceHoverCard()}
+            {renderSourcePopover()}
           </div>
         )}
       </div>
@@ -259,7 +257,7 @@ export function SliderExchangeBar({
               <span className="text-muted-foreground">
                 {updatedLabel ?? ""}
               </span>
-              {renderSourceHoverCard()}
+              {renderSourcePopover()}
             </div>
 
             <hr className="my-2.5 border-border/60" />

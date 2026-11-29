@@ -3,14 +3,29 @@
  * @description Shared stock, pricing, and attribute-matching helpers for product variants.
  */
 
-import type { ProductVariantDetail } from "@/lib/actions/store/product-details/details/queries/get-product-details"
+import { ProductVariantDetail } from "@/lib/actions/store/product-details/types"
 
-export function isVariantOutOfStock(variant: ProductVariantDetail): boolean {
+/** بيانات البيع المشتركة بين المنتج البسيط والمتغير */
+export type SellableItem = Pick<
+  ProductVariantDetail,
+  | "sku"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "low_stock_threshold"
+  | "track_inventory"
+> & {
+  variantId: string | null // null للمنتج البسيط
+}
+
+export function isVariantOutOfStock(
+  variant: Pick<ProductVariantDetail, "track_inventory" | "stock_quantity">
+): boolean {
   return variant.track_inventory && variant.stock_quantity <= 0
 }
 
 export function getDiscountPercentage(
-  variant: ProductVariantDetail
+  variant: Pick<ProductVariantDetail, "price" | "compare_at_price">
 ): number | null {
   const { price, compare_at_price: compareAt } = variant
   if (compareAt === null || compareAt <= price) return null

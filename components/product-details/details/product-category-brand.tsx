@@ -7,16 +7,13 @@
 
 import * as React from "react"
 import Link from "next/link"
-import type {
-  BrandDetail,
-  CategoryDetail,
-} from "@/lib/actions/store/product-details/details/queries/get-product-details"
-import { Button } from "@/components/ui/button"
+ import { Button } from "@/components/ui/button"
 import { PenLineIcon } from "lucide-react"
 import { Can } from "@/components/shared/can"
 import { PERMISSIONS } from "@/lib/actions/role"
 import { useLocale, useTranslations } from "next-intl"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+ import { BrandDetail, CategoryDetail } from "@/lib/actions/store/product-details/types"
 
 interface ProductCategoryBrandProps {
   slug: string

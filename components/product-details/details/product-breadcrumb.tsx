@@ -16,8 +16,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import type { CategoryDetail } from "@/lib/actions/store/product-details/details/queries/get-product-details"
-import { APP_ROUTES } from "@/lib/config/app-routes"
+ import { APP_ROUTES } from "@/lib/config/app-routes"
+import { CategoryDetail } from "@/lib/actions/store/product-details/types"
 
 interface ProductBreadcrumbProps {
   category: CategoryDetail | null

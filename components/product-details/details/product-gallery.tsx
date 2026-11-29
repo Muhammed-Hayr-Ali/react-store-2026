@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/product-details/details/product-gallery.tsx
- * @description Apple-inspired minimalist product gallery with clean render-phase mounting and direct state management.
+ * @description Apple-inspired minimalist product gallery using product defaultImageUrl and variant image_url without product_images.
  */
 
 import * as React from "react"
@@ -16,15 +16,19 @@ import {
   XIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import type {
-  ProductImageDetail,
-  ProductVariantDetail,
-} from "@/lib/actions/store/product-details/details/queries/get-product-details"
 import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
+import { ProductVariantDetail } from "@/lib/actions/store/product-details/types"
 
-interface ProductGalleryProps {
-  images: ProductImageDetail[]
+export interface GalleryItem {
+  id: string
+  url: string
+  altText: string
+  variant?: ProductVariantDetail
+}
+
+export interface ProductGalleryProps {
+  defaultImageUrl: string
   variants: ProductVariantDetail[]
   productName: string
   selectedVariantId?: string
@@ -34,7 +38,7 @@ interface ProductGalleryProps {
 }
 
 export function ProductGallery({
-  images,
+  defaultImageUrl,
   variants,
   productName,
   selectedVariantId,
@@ -48,103 +52,139 @@ export function ProductGallery({
     Record<string, boolean>
   >({})
 
-  // تحديد هل نحن في المتصفح أم لا (بدون useEffect)
   const isBrowser = typeof window !== "undefined"
 
-  // الصورة المناسبة للمتغير: صورته، ثم صورة عامة رئيسية، ثم أي صورة
-  const getVariantImage = (variantId?: string) => {
-    const own = images.filter((img) => img.variant_id === variantId)
-    const general = images.filter((img) => !img.variant_id)
-    const pick = (list: ProductImageDetail[]) =>
-      list.find((img) => img.is_primary) ?? list[0]
-    return pick(own) ?? pick(general) ?? pick(images)
-  }
+  // بناء قائمة صور فريدة: الصورة الافتراضية للمنتج + الصور الخاصة بالمتغيرات دون تكرار
+  const galleryItems = React.useMemo<GalleryItem[]>(() => {
+    const items: GalleryItem[] = []
+    const seenUrls = new Set<string>()
 
-  // نخزن الصورة المختارة حتى تعمل الصور العامة والصور المتعددة للمتغير الواحد
-  const [selectedImageId, setSelectedImageId] = React.useState(
-    () => getVariantImage(selectedVariantId)?.id
+    if (defaultImageUrl?.trim()) {
+      const cleanUrl = defaultImageUrl.trim()
+      seenUrls.add(cleanUrl)
+      items.push({
+        id: "default-product-image",
+        url: cleanUrl,
+        altText: productName,
+      })
+    }
+
+    for (const variant of variants) {
+      const variantUrl = variant.image_url?.trim()
+      if (!variantUrl || seenUrls.has(variantUrl)) continue
+      seenUrls.add(variantUrl)
+      items.push({
+        id: `variant-${variant.id}`,
+        url: variantUrl,
+        altText: variant.name
+          ? `${productName} - ${variant.name}`
+          : productName,
+        variant,
+      })
+    }
+
+    return items
+  }, [defaultImageUrl, variants, productName])
+
+  const getItemForVariant = React.useCallback(
+    (variantId?: string): GalleryItem | undefined => {
+      if (variantId) {
+        const matchedVariant = variants.find((v) => v.id === variantId)
+        const variantUrl = matchedVariant?.image_url?.trim()
+        if (variantUrl) {
+          const byUrl = galleryItems.find((item) => item.url === variantUrl)
+          if (byUrl) return byUrl
+        }
+      }
+      return galleryItems[0]
+    },
+    [variants, galleryItems]
   )
+
+  const [selectedItemId, setSelectedItemId] = React.useState<
+    string | undefined
+  >(() => getItemForVariant(selectedVariantId)?.id)
 
   const [prevVariantId, setPrevVariantId] = React.useState(selectedVariantId)
   if (prevVariantId !== selectedVariantId) {
     setPrevVariantId(selectedVariantId)
-    const current = images.find((img) => img.id === selectedImageId)
-    if (current?.variant_id !== selectedVariantId) {
-      setSelectedImageId(getVariantImage(selectedVariantId)?.id)
+    const nextItem = getItemForVariant(selectedVariantId)
+    if (nextItem) {
+      setSelectedItemId(nextItem.id)
     }
   }
 
-  const activeImageData =
-    images.find((img) => img.id === selectedImageId) ??
-    getVariantImage(selectedVariantId)
-  const activeImage = activeImageData?.url ?? ""
-  const activeAlt = activeImageData?.alt_text || productName
+  const activeItem =
+    galleryItems.find((item) => item.id === selectedItemId) ??
+    getItemForVariant(selectedVariantId) ??
+    galleryItems[0]
+
+  const activeImage = activeItem?.url ?? ""
+  const activeAlt = activeItem?.altText || productName
 
   const markImageAsFailed = (url: string) => {
     setFailedImages((prev) => ({ ...prev, [url]: true }))
   }
 
-  const isMainImageFailed = Boolean(failedImages[activeImage])
+  const isMainImageFailed = activeImage
+    ? Boolean(failedImages[activeImage])
+    : false
 
-  const currentIndex = Math.max(
-    0,
-    images.findIndex((img) => img.id === activeImageData?.id)
-  )
+  const currentIndex = activeItem
+    ? Math.max(
+        0,
+        galleryItems.findIndex((item) => item.id === activeItem.id)
+      )
+    : 0
 
-  const handleImageChange = React.useCallback(
-    (targetImage: ProductImageDetail) => {
-      setSelectedImageId(targetImage.id)
+  const handleItemChange = React.useCallback(
+    (targetItem: GalleryItem | undefined) => {
+      if (!targetItem) return
+      setSelectedItemId(targetItem.id)
 
-      if (
-        targetImage.variant_id &&
-        targetImage.variant_id !== selectedVariantId
-      ) {
-        const matchedVariant = variants.find(
-          (v) => v.id === targetImage.variant_id
-        )
-        if (matchedVariant) {
-          onVariantSelect(matchedVariant)
-        }
+      if (targetItem.variant && targetItem.variant.id !== selectedVariantId) {
+        onVariantSelect(targetItem.variant)
       }
     },
-    [variants, selectedVariantId, onVariantSelect]
+    [selectedVariantId, onVariantSelect]
   )
 
   const handlePrev = React.useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation()
-      const nextIdx = (currentIndex - 1 + images.length) % images.length
-      handleImageChange(images[nextIdx])
+      if (galleryItems.length < 2) return
+      const nextIdx =
+        (currentIndex - 1 + galleryItems.length) % galleryItems.length
+      handleItemChange(galleryItems[nextIdx])
     },
-    [currentIndex, images, handleImageChange]
+    [currentIndex, galleryItems, handleItemChange]
   )
 
   const handleNext = React.useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation()
-      const nextIdx = (currentIndex + 1) % images.length
-      handleImageChange(images[nextIdx])
+      if (galleryItems.length < 2) return
+      const nextIdx = (currentIndex + 1) % galleryItems.length
+      handleItemChange(galleryItems[nextIdx])
     },
-    [currentIndex, images, handleImageChange]
+    [currentIndex, galleryItems, handleItemChange]
   )
 
-  // اختصارات لوحة المفاتيح، مع مراعاة اتجاه الصفحة
   React.useEffect(() => {
     if (!isOpen) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const isRtl = document.documentElement.dir === "rtl"
       if (e.key === "Escape") setIsOpen(false)
-      if (images.length < 2) return
+      if (galleryItems.length < 2) return
       if (e.key === (isRtl ? "ArrowRight" : "ArrowLeft")) handlePrev()
       if (e.key === (isRtl ? "ArrowLeft" : "ArrowRight")) handleNext()
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isOpen, images.length, handlePrev, handleNext])
+  }, [isOpen, galleryItems.length, handlePrev, handleNext])
 
-  // قفل التمرير: يستعاد دائماً عند الإغلاق (بما فيه Escape) أو إزالة المكوّن
   React.useEffect(() => {
     if (!isOpen) return
     const previousOverflow = document.body.style.overflow
@@ -154,9 +194,6 @@ export function ProductGallery({
     }
   }, [isOpen])
 
-  // =================================================================
-  // 3. قسم نافذة المعرض بملء الشاشة (Fullscreen Lightbox Portal)
-  // =================================================================
   const lightboxContent =
     isOpen && isBrowser
       ? createPortal(
@@ -167,11 +204,12 @@ export function ProductGallery({
             onClick={() => setIsOpen(false)}
             className="fixed inset-0 z-50 flex h-dvh animate-in flex-col justify-between bg-background/95 p-4 backdrop-blur-2xl duration-300 fade-in sm:p-6"
           >
-            {/* شريط رأس النافذة (عداد الصور وزر الإغلاق) */}
             <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between text-foreground">
               <Badge variant="secondary">
                 <span className="text-xs font-normal">
-                  {currentIndex + 1} / {images.length}
+                  {galleryItems.length > 0
+                    ? `${currentIndex + 1} / ${galleryItems.length}`
+                    : "0 / 0"}
                 </span>
               </Badge>
               <Button
@@ -187,12 +225,11 @@ export function ProductGallery({
               </Button>
             </div>
 
-            {/* محتوى الصورة الرئيسية بملء الشاشة مع أزرار التنقل الجانبية (متمركزة تماماً في المنتصف) */}
             <div
               onClick={(e) => e.stopPropagation()}
               className="relative mx-auto flex w-full max-w-6xl flex-1 items-center justify-center overflow-hidden py-4"
             >
-              {images.length > 1 && (
+              {galleryItems.length > 1 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -205,7 +242,7 @@ export function ProductGallery({
               )}
 
               <div className="flex h-full w-full items-center justify-center">
-                {!isMainImageFailed ? (
+                {activeImage && !isMainImageFailed ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={activeImage}
@@ -223,7 +260,7 @@ export function ProductGallery({
                 )}
               </div>
 
-              {images.length > 1 && (
+              {galleryItems.length > 1 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -236,21 +273,20 @@ export function ProductGallery({
               )}
             </div>
 
-            {/* شريط الصور المصغرة السفلي داخل نافذة ملء الشاشة */}
-            {images.length > 1 && (
+            {galleryItems.length > 1 && (
               <div
                 onClick={(e) => e.stopPropagation()}
                 className="mx-auto flex max-w-full shrink-0 scrollbar-none items-center justify-center gap-3 overflow-x-auto scroll-smooth rounded-xl bg-muted/50 p-3 backdrop-blur-xl [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
-                {images.map((img) => {
-                  const isSelected = activeImageData?.id === img.id
-                  const isFailed = Boolean(failedImages[img.url])
+                {galleryItems.map((item) => {
+                  const isSelected = activeItem?.id === item.id
+                  const isFailed = Boolean(failedImages[item.url])
 
                   return (
                     <button
-                      key={img.id}
+                      key={item.id}
                       type="button"
-                      onClick={() => handleImageChange(img)}
+                      onClick={() => handleItemChange(item)}
                       aria-label={t("SELECT_PRODUCT_IMAGE")}
                       aria-pressed={isSelected}
                       className={`group relative size-16 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-muted transition-all duration-300 ${
@@ -262,9 +298,9 @@ export function ProductGallery({
                       {!isFailed ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={img.url}
-                          alt={img.alt_text || productName}
-                          onError={() => markImageAsFailed(img.url)}
+                          src={item.url}
+                          alt={item.altText}
+                          onError={() => markImageAsFailed(item.url)}
                           className="size-full object-contain object-center"
                         />
                       ) : (
@@ -285,9 +321,6 @@ export function ProductGallery({
   return (
     <>
       <div className="flex w-full flex-col gap-3 xl:flex-row-reverse xl:items-start">
-        {/* ================================================================= */}
-        {/* 1. قسم عرض الصورة الرئيسية (Main Product Image Section) */}
-        {/* ================================================================= */}
         <div
           className={`group relative aspect-square w-full min-w-0 overflow-hidden rounded-3xl border border-border/50 bg-muted/60 xl:flex-1 ${
             activeImage && !isMainImageFailed ? "cursor-zoom-in" : ""
@@ -302,14 +335,13 @@ export function ProductGallery({
                 onError={() => markImageAsFailed(activeImage)}
                 className="size-full object-contain object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
-              {/* زر حقيقي يغطي الصورة: يعمل باللمس ولوحة المفاتيح */}
               <button
                 type="button"
                 onClick={() => setIsOpen(true)}
                 aria-label={t("VIEW_FULL_SCREEN")}
                 className="absolute inset-0 flex cursor-zoom-in items-end justify-end rounded-3xl p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >
-                <span className="inline-flex items-center gap-2 rounded-full bg-background/90 p-2.5 sm:px-3.5 sm:py-2 text-xs font-medium text-foreground shadow-sm backdrop-blur-md transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100">
+                <span className="inline-flex items-center gap-2 rounded-full bg-background/90 p-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-md transition-opacity duration-300 sm:px-3.5 sm:py-2 md:opacity-0 md:group-hover:opacity-100">
                   <ExpandIcon className="size-3.5 text-muted-foreground" />
                   <span className="hidden sm:inline">
                     {t("VIEW_FULL_SCREEN")}
@@ -324,7 +356,7 @@ export function ProductGallery({
             </div>
           )}
 
-          {images.length > 1 && (
+          {galleryItems.length > 1 && (
             <>
               <Button
                 type="button"
@@ -346,11 +378,9 @@ export function ProductGallery({
               >
                 <ChevronRightIcon className="size-5 rtl:rotate-180" />
               </Button>
-              <span
-                className="pointer-events-none absolute inset-s-4 bottom-4 rounded-full bg-background/85 px-3 py-1 text-xs font-medium tabular-nums backdrop-blur-md"
-              >
+              <span className="pointer-events-none absolute inset-s-4 bottom-4 rounded-full bg-background/85 px-3 py-1 text-xs font-medium tabular-nums backdrop-blur-md">
                 <bdi dir="ltr">
-                  {currentIndex + 1} / {images.length}
+                  {currentIndex + 1} / {galleryItems.length}
                 </bdi>
               </span>
             </>
@@ -363,20 +393,17 @@ export function ProductGallery({
           )}
         </div>
 
-        {/* ================================================================= */}
-        {/* 2. قسم شريط الصور المصغرة للتنقل (Thumbnails Carousel Section) */}
-        {/* ================================================================= */}
-        {images.length > 1 && (
-          <div className="flex touch-pan-x scrollbar-none items-center gap-3 overflow-x-auto scroll-smooth p-1.5 xl:max-h-[36rem] xl:shrink-0 xl:flex-col xl:overflow-y-auto [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {images.map((img) => {
-              const isSelected = activeImageData?.id === img.id
-              const isFailed = Boolean(failedImages[img.url])
+        {galleryItems.length > 1 && (
+          <div className="flex touch-pan-x scrollbar-none items-center gap-3 overflow-x-auto scroll-smooth p-1.5 [-ms-overflow-style:none] xl:max-h-[36rem] xl:shrink-0 xl:flex-col xl:overflow-y-auto [&::-webkit-scrollbar]:hidden">
+            {galleryItems.map((item) => {
+              const isSelected = activeItem?.id === item.id
+              const isFailed = Boolean(failedImages[item.url])
 
               return (
                 <button
-                  key={img.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => handleImageChange(img)}
+                  onClick={() => handleItemChange(item)}
                   className={`group relative size-18 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-muted transition-all duration-300 ${
                     isSelected
                       ? "opacity-100 ring-2 ring-primary ring-offset-2 ring-offset-background"
@@ -388,9 +415,9 @@ export function ProductGallery({
                   {!isFailed ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={img.url}
-                      alt={img.alt_text || productName}
-                      onError={() => markImageAsFailed(img.url)}
+                      src={item.url}
+                      alt={item.altText}
+                      onError={() => markImageAsFailed(item.url)}
                       className="size-full object-contain object-center transition-transform duration-500 group-hover:scale-95"
                     />
                   ) : (
@@ -405,9 +432,6 @@ export function ProductGallery({
         )}
       </div>
 
-      {/* ================================================================= */}
-      {/* 3. قسم نافذة المعرض بملء الشاشة عبر البوابة (Fullscreen Lightbox Portal) */}
-      {/* ================================================================= */}
       {lightboxContent}
     </>
   )

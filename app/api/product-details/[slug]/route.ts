@@ -4,9 +4,8 @@
  */
 
 import { NextResponse } from "next/server"
-import { getProductDetails } from "@/lib/actions/store/product-details/details/queries/get-product-details"
-import { getProductReviews } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
-
+ import { getProductReviews } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
+import { getProductDetails } from "@/lib/actions/store/product-details/get-product-details"
 
 interface RouteContext {
   params: Promise<{

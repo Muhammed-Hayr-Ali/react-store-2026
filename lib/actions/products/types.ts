@@ -20,6 +20,8 @@ type ProductVariantColumns = Pick<
   | "sku"
   | "name"
   | "attributes"
+  | "image_url"
+  | "barcode"
   | "price"
   | "compare_at_price"
   | "stock_quantity"
@@ -34,11 +36,6 @@ export type ProductVariantItem = Omit<ProductVariantColumns, "attributes"> & {
   attributes: Record<string, string>
 }
 
-export type ProductImageItem = Pick<
-  Tables<"product_images">,
-  "id" | "url" | "alt_text" | "is_primary" | "sort_order" | "variant_id"
->
-
 export type ProductWithRelations = Tables<"products"> & {
   category: Pick<
     Tables<"categories">,
@@ -49,7 +46,17 @@ export type ProductWithRelations = Tables<"products"> & {
     "id" | "name" | "name_ar" | "slug" | "image_url"
   > | null
   product_variants: ProductVariantItem[]
-  product_images: ProductImageItem[]
+}
+
+/**
+ * Image to display: the variant's own image, otherwise the product default.
+ * For display only. Do not save the result back into the variant.
+ */
+export function resolveProductImageUrl(
+  product: Pick<Tables<"products">, "default_image_url">,
+  variant?: Pick<Tables<"product_variants">, "image_url"> | null
+): string {
+  return variant?.image_url || product.default_image_url
 }
 
 /** Lightweight product data returned to the dashboard products table. */

@@ -6,14 +6,14 @@
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
-import { getProductDetails } from "@/lib/actions/store/product-details/details/queries/get-product-details"
-import { getProductReviews } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
+import { getProductReviews } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
 import { APP_CONFIG, STORE_CONTAINER } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { cn } from "@/lib/utils"
 import { ProductBreadcrumb } from "@/components/product-details/details/product-breadcrumb"
 import { ProductInfoSection } from "@/components/product-details/details/product-info-section"
 import { ProductReviewsSection } from "@/components/product-details/reviews/product-reviews-section"
+import { getProductDetails } from "@/lib/actions/store/product-details/get-product-details"
 
 interface ProductDetailsPageProps {
   params: Promise<{
