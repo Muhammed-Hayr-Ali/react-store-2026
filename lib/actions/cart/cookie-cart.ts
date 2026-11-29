@@ -1,7 +1,7 @@
 import crypto from "node:crypto"
 import { cookies } from "next/headers"
 
-export const GUEST_CART_COOKIE_NAME = "marketna_guest_cart"
+const GUEST_CART_COOKIE_NAME = "marketna_guest_cart"
 const MAX_COOKIE_ITEMS = 50
 const MAX_ITEM_QUANTITY = 999
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 14 // 14 يوماً
@@ -63,7 +63,7 @@ function sanitizeGuestCartItems(raw: unknown): GuestCartItem[] {
   return Array.from(mergedMap.values())
 }
 
-export function encryptGuestCart(items: GuestCartItem[]): string {
+function encryptGuestCart(items: GuestCartItem[]): string {
   const sanitized = sanitizeGuestCartItems(items)
   const key = getEncryptionKey()
   const iv = crypto.randomBytes(12)
@@ -85,7 +85,7 @@ export function encryptGuestCart(items: GuestCartItem[]): string {
   return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url")
 }
 
-export function decryptGuestCart(token: string | undefined): GuestCartItem[] {
+function decryptGuestCart(token: string | undefined): GuestCartItem[] {
   if (!token) return []
 
   try {

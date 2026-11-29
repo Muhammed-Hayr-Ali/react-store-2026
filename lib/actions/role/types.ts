@@ -130,12 +130,6 @@ export function toRoleRecord(role: Tables<"roles">): RoleRecord | null {
   return permissions ? { ...role, permissions } : null
 }
 
-export interface RolesSummary {
-  total: number
-  active: number
-  empty: number
-}
-
 export const roleSchema = z.object({
   role: z.string(),
   permissions: z.array(z.string()),

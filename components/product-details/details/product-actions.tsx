@@ -121,7 +121,7 @@ export function ProductActions({
         className={cn(
           "pointer-events-auto flex w-full max-w-full items-center gap-2 border border-transparent transition-all duration-300 ease-out motion-reduce:transition-none",
           isFloating &&
-            "max-md:max-w-76 max-md:gap-0 max-md:rounded-xl max-md:border-border/60 max-md:bg-background/95 max-md:p-1 max-md:shadow-[0_8px_24px_rgb(0_0_0/0.10)] max-md:backdrop-blur-xl"
+            "max-md:max-w-76 max-md:gap-0 max-md:rounded-xl max-md:border-border/50 max-md:bg-background/70 max-md:p-1 max-md:shadow-[0_10px_28px_-6px_rgb(0_0_0/0.14),inset_0_1px_0_0_rgb(255_255_255/0.35)] max-md:backdrop-blur-2xl max-md:backdrop-saturate-150 dark:max-md:bg-background/60"
         )}
       >
         <Button
@@ -130,7 +130,7 @@ export function ProductActions({
           className={cn(
             "h-12 min-w-0 flex-1 justify-between gap-2 rounded-lg px-4 text-sm font-semibold active:scale-[0.99]",
             isFloating &&
-              "max-md:h-10 max-md:justify-center max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-foreground max-md:hover:bg-muted"
+              "max-md:h-10 max-md:justify-center max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-foreground max-md:hover:bg-muted/60"
           )}
           disabled={isDisabled}
           aria-busy={isPending}
@@ -160,7 +160,7 @@ export function ProductActions({
           className={cn(
             "flex h-12 shrink-0 items-center rounded-lg bg-muted px-1",
             isFloating &&
-              "max-md:h-7 max-md:rounded-none max-md:border-s max-md:border-border max-md:bg-transparent max-md:ps-1 max-md:pe-0"
+              "max-md:h-7 max-md:rounded-none max-md:border-s max-md:border-border/60 max-md:bg-transparent max-md:ps-1 max-md:pe-0"
           )}
         >
           <Button

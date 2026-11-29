@@ -1,22 +1,5 @@
 import { z } from "zod"
 
-export function isValidPromoBannerUrl(value: string): boolean {
-  if (!value) return true
-  if (value.startsWith("/") && !value.startsWith("//")) {
-    return !/\s/.test(value)
-  }
-
-  try {
-    const url = new URL(value)
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      Boolean(url.hostname)
-    )
-  } catch {
-    return false
-  }
-}
-
 const optionalText = (maxLength: number, message: string) =>
   z
     .string()
@@ -31,7 +14,25 @@ const optionalUrl = (maxLength: number, message: string) =>
     .string()
     .trim()
     .max(maxLength, { message })
-    .refine(isValidPromoBannerUrl, { message })
+    .refine(
+      (value) => {
+        if (!value) return true
+        if (value.startsWith("/") && !value.startsWith("//")) {
+          return !/\s/.test(value)
+        }
+
+        try {
+          const url = new URL(value)
+          return (
+            (url.protocol === "http:" || url.protocol === "https:") &&
+            Boolean(url.hostname)
+          )
+        } catch {
+          return false
+        }
+      },
+      { message }
+    )
     .nullable()
     .optional()
     .transform((value) => value || null)

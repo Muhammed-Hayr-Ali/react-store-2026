@@ -6,7 +6,6 @@ import { createClient } from "@/lib/database/supabase/server"
 import {
   getGuestCartFromCookie,
   setGuestCartCookie,
-  clearGuestCartCookie,
 } from "@/lib/actions/cart/cookie-cart"
 import { resolveProductImageUrl } from "@/lib/actions/products/types"
 
@@ -378,36 +377,6 @@ export async function removeCartItem(
     item_id: input.item_id,
     quantity: 0,
   })
-}
-
-export async function clearCart(): Promise<ApiResult<boolean>> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    await clearGuestCartCookie()
-    revalidatePath("/", "layout")
-    return { success: true, data: true }
-  }
-
-  const { data: cart } = await supabase
-    .from("carts")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle()
-
-  if (cart) {
-    await supabase.from("cart_items").delete().eq("cart_id", cart.id)
-    await supabase
-      .from("carts")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", cart.id)
-  }
-
-  revalidatePath("/", "layout")
-  return { success: true, data: true }
 }
 
 export async function getCart(): Promise<ApiResult<CartQueryResult>> {

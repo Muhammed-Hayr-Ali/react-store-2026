@@ -15,5 +15,4 @@ export {
   addToCart,
   updateCartItem,
   removeCartItem,
-  clearCart,
 } from "./cart-actions"

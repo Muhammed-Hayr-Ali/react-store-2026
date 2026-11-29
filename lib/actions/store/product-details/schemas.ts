@@ -23,7 +23,7 @@ const attributesMapSchema: z.ZodType<ProductAttributesMap> = z.record(
   attributeValueSchema
 )
 
-export function parseAttributesMap(raw: unknown): ProductAttributesMap | null {
+function parseAttributesMap(raw: unknown): ProductAttributesMap | null {
   if (raw === null || raw === undefined) return null
   if (typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Invalid variant attributes payload.")

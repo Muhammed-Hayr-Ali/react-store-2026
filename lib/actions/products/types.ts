@@ -83,22 +83,6 @@ export function isStringAttributes(
   )
 }
 
-export function isProductAttributes(
-  value: Json | null
-): value is Record<string, string | number | boolean> {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    Object.values(value).every(
-      (item) =>
-        typeof item === "string" ||
-        typeof item === "number" ||
-        typeof item === "boolean"
-    )
-  )
-}
-
 /** Aggregate counts displayed above the products dashboard table. */
 export interface AdminProductsSummary {
   active: number
