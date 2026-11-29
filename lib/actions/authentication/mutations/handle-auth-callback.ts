@@ -6,14 +6,15 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
 
 import { getValidationDetails } from "../../validation"
 import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
-import { cookies } from "next/headers"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
 
 /**
@@ -52,6 +53,12 @@ export async function handleAuthCallback(
       error: "EXCHANGE_OAUTH_CODE_ERROR",
       details: { auth: ["The authorization code did not create an active session."] },
     }
+  }
+
+  try {
+    await mergeGuestCartToUser()
+  } catch (mergeError) {
+    console.error("Failed to merge guest cart on OAuth callback:", mergeError)
   }
 
   const cookieStore = await cookies()

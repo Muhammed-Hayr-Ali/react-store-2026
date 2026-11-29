@@ -26,11 +26,11 @@ import { COOKIES_KEYS } from "@/lib/config/app_config"
 import { CurrencyProvider } from "@/lib/context/currency-context"
 import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
 import { WishlistProvider } from "@/lib/context/wishlist-context"
-import { CartProvider } from "@/lib/context/cart-context"
+import { CartProvider, type ActiveCartData } from "@/lib/context/cart-context"
 import { getWishlistProductIds } from "@/lib/actions/wishlists"
 import { getCart } from "@/lib/actions/cart"
 import type { AppLocale } from "@/i18n/routing"
- 
+
 const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
   weight: ["100", "200", "300", "400", "500", "600", "700"],
@@ -90,7 +90,9 @@ export default async function RootLayout({
 
   // 4. Fetch initial shopping cart state
   const cartResult = await getCart()
-  const initialCart = cartResult.success ? cartResult.data : null
+  const initialCart: ActiveCartData | null = cartResult.success
+    ? (cartResult.data as ActiveCartData)
+    : null
 
   return (
     <html

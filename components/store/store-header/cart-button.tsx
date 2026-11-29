@@ -3,13 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import { useTranslations } from "next-intl"
-import {
-  Minus,
-  Plus,
-  ShoppingBag,
-  Trash2,
-  XIcon,
-} from "lucide-react"
+import { Minus, Plus, ShoppingBag, Trash2, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname } from "@/i18n/navigation"
@@ -40,25 +34,95 @@ interface CartButtonProps {
 }
 
 interface HeaderCartImage {
-  url: string
+  url?: string | null
   is_primary?: boolean | null
 }
 
-interface HeaderCartItem {
-  id: string
-  quantity: number | string
+interface HeaderCartProduct {
+  name?: string | null
+  slug?: string | null
+  product_images?: HeaderCartImage[] | null
+}
+
+interface HeaderCartVariant {
+  price?: number | string | null
+  sku?: string | null
+  track_inventory?: boolean | null
+  stock_quantity?: number | null
+}
+
+interface RawHeaderCartItem {
+  id?: string | null
+  quantity?: number | string | null
+  product_name?: string | null
+  product_slug?: string | null
+  image_url?: string | null
   resolved_image_url?: string | null
-  products: {
-    name: string
-    slug: string
-    product_images: HeaderCartImage[]
+  price?: number | string | null
+  sku?: string | null
+  track_inventory?: boolean | null
+  stock_quantity?: number | null
+  products?: HeaderCartProduct | null
+  product_variants?: HeaderCartVariant | null
+}
+
+interface NormalizedHeaderCartItem {
+  id: string
+  quantity: number
+  productName: string
+  productSlug: string
+  imageUrl: string | null
+  unitPriceInCents: number
+  sku: string | null
+  trackInventory: boolean
+  stockQuantity: number | null
+}
+
+function normalizeHeaderCartItem(
+  raw: unknown
+): NormalizedHeaderCartItem | null {
+  if (!raw || typeof raw !== "object") return null
+  const item = raw as RawHeaderCartItem
+
+  const products = item.products ?? null
+  const variantInfo = item.product_variants ?? null
+
+  const productImages: HeaderCartImage[] = Array.isArray(
+    products?.product_images
+  )
+    ? (products?.product_images ?? [])
+    : []
+
+  const primaryOrFirstImage =
+    productImages.find((img) => Boolean(img?.is_primary) && Boolean(img?.url))
+      ?.url ??
+    productImages.find((img) => Boolean(img?.url))?.url ??
+    null
+
+  const imageUrl: string | null =
+    item.image_url ?? item.resolved_image_url ?? primaryOrFirstImage
+
+  const productName = String(item.product_name ?? products?.name ?? "")
+  const productSlug = String(item.product_slug ?? products?.slug ?? "")
+  const unitPriceInCents = Number(item.price ?? variantInfo?.price ?? 0) || 0
+  const sku = item.sku ?? variantInfo?.sku ?? null
+  const trackInventory = Boolean(
+    item.track_inventory ?? variantInfo?.track_inventory ?? false
+  )
+  const rawStock = item.stock_quantity ?? variantInfo?.stock_quantity
+  const stockQuantity = typeof rawStock === "number" ? rawStock : null
+
+  return {
+    id: String(item.id ?? ""),
+    quantity: Number(item.quantity ?? 1) || 1,
+    productName,
+    productSlug,
+    imageUrl,
+    unitPriceInCents,
+    sku,
+    trackInventory,
+    stockQuantity,
   }
-  product_variants?: {
-    price?: number | string | null
-    sku?: string | null
-    track_inventory?: boolean | null
-    stock_quantity?: number | null
-  } | null
 }
 
 /** شارة عدد السلة: تختفي عند الصفر وتُختصر فوق 99 */
@@ -106,19 +170,20 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
   const cartLabel = t("cartAriaLabel")
 
-  const items: HeaderCartItem[] = Array.isArray(cart?.items)
-    ? (cart.items as HeaderCartItem[])
-    : []
+  const cartItems = cart?.items
+
+  const items = React.useMemo<NormalizedHeaderCartItem[]>(() => {
+    if (!Array.isArray(cartItems)) return []
+    return cartItems
+      .map(normalizeHeaderCartItem)
+      .filter((item): item is NormalizedHeaderCartItem => item !== null)
+  }, [cartItems])
 
   // الأسعار مخزنة بالسنتات، فتمرر إلى formatPrice كما هي
-  const subtotalInCents: number = items.reduce(
-    (acc: number, item: HeaderCartItem) => {
-      const unitPriceInCents = Number(item.product_variants?.price ?? 0)
-      const quantity = drafts[item.id] ?? Number(item.quantity)
-      return acc + unitPriceInCents * quantity
-    },
-    0
-  )
+  const subtotalInCents: number = items.reduce((acc, item) => {
+    const quantity = drafts[item.id] ?? item.quantity
+    return acc + item.unitPriceInCents * quantity
+  }, 0)
 
   const buttonContent =
     variant === "sticky" ? (
@@ -146,11 +211,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       : cn(headerActionClass, className)
 
   const triggerButton = (
-    <button
-      type="button"
-      aria-label={cartLabel}
-      className={triggerClassName}
-    >
+    <button type="button" aria-label={cartLabel} className={triggerClassName}>
       {buttonContent}
     </button>
   )
@@ -201,27 +262,14 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               </div>
             ) : (
               <ul className="divide-y divide-border/50">
-                {items.map((item: HeaderCartItem) => {
-                  const serverQty = Number(item.quantity)
+                {items.map((item) => {
+                  const serverQty = item.quantity
                   const qty = drafts[item.id] ?? serverQty
-                  const product = item.products
-                  const variantInfo = item.product_variants
-                  const imageUrl =
-                    item.resolved_image_url ??
-                    product.product_images.find(
-                      (img: HeaderCartImage) => img.is_primary
-                    )?.url ??
-                    product.product_images[0]?.url ??
-                    null
-
                   const maxStock =
-                    variantInfo?.track_inventory &&
-                    typeof variantInfo.stock_quantity === "number"
-                      ? variantInfo.stock_quantity
+                    item.trackInventory && item.stockQuantity !== null
+                      ? item.stockQuantity
                       : Infinity
                   const canIncrease = qty < maxStock
-
-                  const unitPriceInCents = Number(variantInfo?.price ?? 0)
 
                   return (
                     <li
@@ -229,14 +277,14 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                       className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0"
                     >
                       <Link
-                        href={`/product/${product.slug}`}
+                        href={`/product/${item.productSlug}`}
                         onClick={() => handleOpenChange(false)}
                         className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted/40"
                       >
-                        {imageUrl ? (
+                        {item.imageUrl ? (
                           <Image
-                            src={imageUrl}
-                            alt={product.name}
+                            src={item.imageUrl}
+                            alt={item.productName}
                             width={56}
                             height={56}
                             unoptimized
@@ -252,22 +300,22 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
                       <div className="min-w-0 flex-1">
                         <Link
-                          href={`/product/${product.slug}`}
+                          href={`/product/${item.productSlug}`}
                           onClick={() => handleOpenChange(false)}
                           className="block truncate text-sm font-normal text-foreground transition-colors hover:text-primary"
                         >
-                          {product.name}
+                          {item.productName}
                         </Link>
 
                         <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          {unitPriceInCents > 0 && (
-                            <bdi className="font-mono tabular-nums text-foreground/85">
-                              {formatPrice(unitPriceInCents)}
+                          {item.unitPriceInCents > 0 && (
+                            <bdi className="font-mono text-foreground/85 tabular-nums">
+                              {formatPrice(item.unitPriceInCents)}
                             </bdi>
                           )}
-                          {variantInfo?.sku && (
+                          {item.sku && (
                             <span className="truncate font-mono text-[11px] text-muted-foreground/80">
-                              {variantInfo.sku}
+                              {item.sku}
                             </span>
                           )}
                         </div>
@@ -323,14 +371,21 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             {items.length > 0 && subtotalInCents > 0 && (
               <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <span>{tCart("SUBTOTAL", { default: "الإجمالي الفرعي" })}</span>
-                <bdi className="font-mono text-base font-medium tabular-nums text-foreground">
+                <bdi className="font-mono text-base font-medium text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
                 </bdi>
               </div>
             )}
 
-            <Button asChild size="lg" className="h-11 w-full rounded-xl text-sm">
-              <Link href={APP_ROUTES.CART} onClick={() => handleOpenChange(false)}>
+            <Button
+              asChild
+              size="lg"
+              className="h-11 w-full rounded-xl text-sm"
+            >
+              <Link
+                href={APP_ROUTES.CART}
+                onClick={() => handleOpenChange(false)}
+              >
                 {tCart("VIEW_FULL_CART", { default: "عرض سلة التسوق" })}
               </Link>
             </Button>
@@ -369,31 +424,20 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
         ) : (
           <>
             <ul className="max-h-64 space-y-2.5 overflow-y-auto">
-              {items.map((item: HeaderCartItem) => {
-                const qty = drafts[item.id] ?? Number(item.quantity)
-                const product = item.products
-                const variantInfo = item.product_variants
-                const imageUrl =
-                  item.resolved_image_url ??
-                  product.product_images.find(
-                    (img: HeaderCartImage) => img.is_primary
-                  )?.url ??
-                  product.product_images[0]?.url ??
-                  null
-
-                const unitPriceInCents = Number(variantInfo?.price ?? 0)
+              {items.map((item) => {
+                const qty = drafts[item.id] ?? item.quantity
 
                 return (
                   <li key={item.id} className="flex items-center gap-2.5">
                     <Link
-                      href={`/product/${product.slug}`}
+                      href={`/product/${item.productSlug}`}
                       onClick={() => handleOpenChange(false)}
                       className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/40 bg-muted/35 p-1"
                     >
-                      {imageUrl ? (
+                      {item.imageUrl ? (
                         <Image
-                          src={imageUrl}
-                          alt={product.name}
+                          src={item.imageUrl}
+                          alt={item.productName}
                           width={48}
                           height={48}
                           unoptimized
@@ -409,17 +453,17 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
                     <div className="min-w-0 flex-1 text-start">
                       <Link
-                        href={`/product/${product.slug}`}
+                        href={`/product/${item.productSlug}`}
                         onClick={() => handleOpenChange(false)}
                         className="line-clamp-2 text-xs leading-snug text-foreground transition-colors hover:text-primary"
                       >
-                        {product.name}
+                        {item.productName}
                       </Link>
 
-                      {unitPriceInCents > 0 && (
+                      {item.unitPriceInCents > 0 && (
                         <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                           <bdi>
-                            {qty} &times; {formatPrice(unitPriceInCents)}
+                            {qty} &times; {formatPrice(item.unitPriceInCents)}
                           </bdi>
                         </p>
                       )}
@@ -444,7 +488,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             {subtotalInCents > 0 && (
               <div className="mt-3 flex items-center justify-start gap-1 text-xs text-muted-foreground">
                 <span>{tCart("SUBTOTAL", { default: "المجموع الفرعي" })}</span>
-                <bdi className="tabular-nums text-foreground">
+                <bdi className="text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
                 </bdi>
               </div>

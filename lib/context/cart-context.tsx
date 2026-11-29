@@ -6,6 +6,7 @@
  */
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
@@ -13,14 +14,18 @@ import {
   updateCartItem,
   removeCartItem,
   getCart,
-  type CartQueryResult,
   type AddToCartInput,
 } from "@/lib/actions/cart"
 import type { ApiResult } from "../actions/types/utils"
 
+export type ActiveCartData = Extract<
+  Awaited<ReturnType<typeof getCart>>,
+  { success: true }
+>["data"]
+
 interface CartContextType {
   /** السلة الحالية مع عناصرها، أو `null` إذا لم تتوفر. */
-  cart: CartQueryResult | null
+  cart: ActiveCartData | null
   /**
    * يضيف متغير منتج إلى السلة، ويعرض إشعار النجاح أو الفشل، ثم يحدث السلة.
    *
@@ -33,7 +38,7 @@ interface CartContextType {
    * يعرض إشعاراً عند الفشل.
    * لأزرار `+` و`−` استخدم `useDebouncedCartQuantity` لتقليل الطلبات.
    *
-   * @param itemId - معرف عنصر السلة (`cart_items.id`) وليس معرف المنتج.
+   * @param itemId - معرف عنصر السلة (`cart_items.id` أو معرّف عنصر الزائر).
    * @param quantity - الكمية الجديدة.
    * @returns نتيجة العملية، وتصل بعد تحديث السلة. **لا يرمي خطأ**.
    */
@@ -44,7 +49,7 @@ interface CartContextType {
   /**
    * يحذف عنصراً من السلة ثم يحدثها. يعرض إشعاراً عند الفشل.
    *
-   * @param itemId - معرف عنصر السلة (`cart_items.id`).
+   * @param itemId - معرف عنصر السلة (`cart_items.id` أو معرّف عنصر الزائر).
    * @returns نتيجة العملية. **لا يرمي خطأ**.
    */
   removeItem: (itemId: string) => Promise<ApiResult<boolean>>
@@ -67,11 +72,12 @@ export function CartProvider({
   initialCart,
   children,
 }: {
-  initialCart: CartQueryResult | null
+  initialCart: ActiveCartData | null
   children: React.ReactNode
 }) {
+  const router = useRouter()
   const t = useTranslations("Cart")
-  const [cart, setCart] = React.useState<CartQueryResult | null>(initialCart)
+  const [cart, setCart] = React.useState<ActiveCartData | null>(initialCart)
   const [isPending, startTransition] = React.useTransition()
 
   // دون هذه المزامنة تبقى سلة المستخدم السابق ظاهرة بعد تسجيل الخروج
@@ -89,7 +95,7 @@ export function CartProvider({
     try {
       const result = await getCart()
       if (result.success && refreshId === refreshIdRef.current) {
-        setCart(result.data)
+        setCart(result.data as ActiveCartData)
       }
     } catch (error) {
       // العملية نفسها نجحت؛ فشل التحديث لا يحولها إلى فشل
@@ -116,6 +122,7 @@ export function CartProvider({
 
           if (result.success) {
             await refreshCart()
+            router.refresh()
             if (successKey) toast.success(t(successKey))
           } else {
             toast.error(
@@ -130,7 +137,7 @@ export function CartProvider({
           resolve(result)
         })
       }),
-    [refreshCart, t]
+    [refreshCart, router, t]
   )
 
   const addItem = React.useCallback(
@@ -159,10 +166,7 @@ export function CartProvider({
 
   const removeItem = React.useCallback(
     (itemId: string) =>
-      runCartAction(
-        () => removeCartItem({ item_id: itemId }),
-        "REMOVE_ERROR"
-      ),
+      runCartAction(() => removeCartItem({ item_id: itemId }), "REMOVE_ERROR"),
     [runCartAction]
   )
 

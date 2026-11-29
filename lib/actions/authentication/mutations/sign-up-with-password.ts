@@ -12,6 +12,7 @@ import React from "react"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
 import { sendEmail } from "@/lib/services/email/send-email"
 import { resolveEmailLocale } from "@/lib/services/email/locale"
 import WelcomeEmail from "@/lib/services/email/templates/welcome-email"
@@ -48,7 +49,7 @@ export async function signUpWithPassword(
 
   const supabase = await createServerClient()
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -71,6 +72,14 @@ export async function signUpWithPassword(
       success: false,
       error: errorCode,
       details: { auth: [error.message] },
+    }
+  }
+
+  if (data.session) {
+    try {
+      await mergeGuestCartToUser()
+    } catch (mergeError) {
+      console.error("Failed to merge guest cart on sign-up:", mergeError)
     }
   }
 
