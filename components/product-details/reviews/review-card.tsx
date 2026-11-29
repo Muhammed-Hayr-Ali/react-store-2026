@@ -15,7 +15,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { StarRating } from "./star-rating"
 import { DeleteReviewDialog } from "./delete-review-dialog"
 import { ReviewDialog } from "./review-dialog"
-import type { ProductReviewItem } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
+import type { ProductReviewItem } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 import { PERMISSIONS } from "@/lib/actions/role"
 
 interface ReviewCardProps {

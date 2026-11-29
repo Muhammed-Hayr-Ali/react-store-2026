@@ -22,9 +22,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { deleteReview } from "@/lib/actions/store/product-details--/reviews/mutations/delete-review"
+import { deleteReview } from "@/lib/actions/store/product-details/reviews/mutations/delete-review"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import type { ProductReviewItem } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
+import type { ProductReviewItem } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 
 interface DeleteReviewDialogProps {
   review: ProductReviewItem

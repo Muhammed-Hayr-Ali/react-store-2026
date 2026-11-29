@@ -4,7 +4,7 @@
  */
 
 import { NextResponse } from "next/server"
- import { getProductReviews } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
+import { getProductReviews } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 import { getProductDetails } from "@/lib/actions/store/product-details/get-product-details"
 
 interface RouteContext {

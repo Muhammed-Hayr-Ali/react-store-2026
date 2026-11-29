@@ -7,7 +7,7 @@
 
 import { useTranslations } from "next-intl"
 import { StarIcon } from "lucide-react"
-import type { ProductReviewsSummary } from "@/lib/actions/store/product-details--/reviews/queries/get-product-reviews"
+import type { ProductReviewsSummary } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 import { Progress } from "@/components/ui/progress"
 import { StarRating } from "./star-rating"
 
