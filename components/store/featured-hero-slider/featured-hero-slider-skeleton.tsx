@@ -75,7 +75,7 @@ export function FeaturedHeroSliderSkeleton({
             {["w-full", "w-2/3"].map((width) => (
               <div
                 key={width}
-                className="flex h-[1.71875rem] items-center md:h-[2.0625rem] lg:h-[2.578125rem]"
+                className="flex h-[1.71875rem] items-center md:h-8.25 lg:h-[2.578125rem]"
               >
                 <Skeleton className={cn("h-5 md:h-6 lg:h-7", width)} />
               </div>

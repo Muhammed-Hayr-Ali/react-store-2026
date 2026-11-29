@@ -45,6 +45,9 @@ export function ReviewCard({ review }: ReviewCardProps) {
   const isOwner = Boolean(user?.id && ownerId && user.id === ownerId)
   const canModify = isOwner || hasPermission(PERMISSIONS.MANAGE_REVIEWS)
 
+  // نثبّت وقت المقارنة عند أول تركيب للبطاقة، حتى يبقى العرض نقياً
+  const [now] = React.useState(() => Date.now())
+
   const reviewerName =
     [review.user?.first_name, review.user?.last_name]
       .filter(Boolean)
@@ -53,7 +56,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
 
   const getTimeAgo = () => {
     const diffInSeconds = Math.floor(
-      (Date.now() - new Date(review.created_at).getTime()) / 1000
+      (now - new Date(review.created_at).getTime()) / 1000
     )
 
     if (diffInSeconds < 60) return t("JUST_NOW")
@@ -140,7 +143,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
       {review.content && (
         <p
           dir="auto"
-          className="text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground"
+          className="text-sm leading-relaxed wrap-break-word whitespace-pre-line text-muted-foreground"
         >
           {review.content}
         </p>

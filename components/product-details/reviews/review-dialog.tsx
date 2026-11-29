@@ -187,7 +187,7 @@ export function ReviewDialog({
                   return (
                     <label
                       key={star}
-                      className="cursor-pointer p-1.5 transition-transform hover:scale-110 active:scale-95 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                      className="cursor-pointer p-1.5 transition-transform hover:scale-110 active:scale-95 has-disabled:cursor-not-allowed has-disabled:opacity-50"
                       onMouseEnter={() => {
                         if (!isPending) setHoverRating(star)
                       }}

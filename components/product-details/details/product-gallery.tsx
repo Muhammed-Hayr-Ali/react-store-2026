@@ -394,7 +394,7 @@ export function ProductGallery({
         </div>
 
         {galleryItems.length > 1 && (
-          <div className="flex touch-pan-x scrollbar-none items-center gap-3 overflow-x-auto scroll-smooth p-1.5 [-ms-overflow-style:none] xl:max-h-[36rem] xl:shrink-0 xl:flex-col xl:overflow-y-auto [&::-webkit-scrollbar]:hidden">
+          <div className="flex touch-pan-x scrollbar-none items-center gap-3 overflow-x-auto scroll-smooth p-1.5 [-ms-overflow-style:none] xl:max-h-144 xl:shrink-0 xl:flex-col xl:overflow-y-auto [&::-webkit-scrollbar]:hidden">
             {galleryItems.map((item) => {
               const isSelected = activeItem?.id === item.id
               const isFailed = Boolean(failedImages[item.url])

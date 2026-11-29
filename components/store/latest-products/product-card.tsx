@@ -63,11 +63,11 @@ export function ProductCard({ product }: ProductCardProps) {
 
         {/* شارة واحدة: نفاد المخزون أهم من الخصم */}
         {!inStock ? (
-          <span className="absolute start-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[11px] font-medium text-foreground">
+          <span className="absolute inset-s-2 top-2 rounded-full border border-border bg-background/90 px-2.5 py-1 text-[11px] font-medium text-foreground">
             {t("OUT_OF_STOCK_BADGE")}
           </span>
         ) : discountPercent > 0 ? (
-          <span className="absolute start-2 top-2 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-semibold text-white">
+          <span className="absolute inset-s-2 top-2 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-semibold text-white">
             {t("DISCOUNT_BADGE", {
               percent: format.number(discountPercent / 100, {
                 style: "percent",
