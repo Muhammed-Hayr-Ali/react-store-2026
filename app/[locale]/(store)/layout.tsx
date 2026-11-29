@@ -8,9 +8,9 @@ import { getTranslations } from "next-intl/server"
 
 import { cn } from "@/lib/utils"
 import { StoreFooter } from "@/components/store/store-footer/store-footer"
-import { StoreHeader } from "@/components/store/store-header/store-header"
 import { StoreHeaderSkeleton } from "@/components/store/store-header/store-header-skeleton"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
+import { StoreHeader } from "@/components/store/store-header/store-header"
 
 interface StoreLayoutProps {
   children: React.ReactNode
@@ -35,7 +35,11 @@ export default async function StoreLayout({ children }: StoreLayoutProps) {
       </Suspense>
 
       {/* 3. المحتوى الرئيسي */}
-      <main id="main-content" tabIndex={-1} className="w-full flex-1 outline-none">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="w-full flex-1 outline-none"
+      >
         <div
           className={cn(
             STORE_CONTAINER,

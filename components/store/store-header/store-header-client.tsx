@@ -12,14 +12,16 @@ import { ChevronLeft, ChevronRight, Flame, Heart } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { CurrencySelector } from "./currency_selector"
-import { LocaleSelector } from "./locale-selector"
-import { ThemeSelector } from "./theme-selector"
+import {
+  CurrencySelector,
+  LocaleSelector,
+  ThemeSelector,
+} from "./preference-selectors"
 import { AccountSelector } from "./account_selector"
 import { CartButton } from "./cart-button"
 import { StoreSearchInput } from "./store-search-input"
 import { AppLogo } from "@/components/shared/app-logo"
-import { StoreCategoriesButton } from "./store-categories-button"
+import { StoreCategories } from "./store-categories"
 import type {
   SimplifiedRootCategory,
   StoreCategoryBase,
@@ -31,7 +33,6 @@ import {
   isRtlLocale,
   navLinkClass,
 } from "./store-header-shared"
-import { MobileStoreCategoriesButton } from "./mobile_store-categories-button"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
 
 interface StoreHeaderClientProps {
@@ -189,10 +190,7 @@ export function StoreHeaderClient({
               aria-label={t("categories")}
               className="-ms-2.5 flex shrink-0 items-center gap-2 text-[13px] font-normal"
             >
-              <StoreCategoriesButton categories={categoriesWithSubcategories} />
-              <MobileStoreCategoriesButton
-                categories={categoriesWithSubcategories}
-              />
+              <StoreCategories categories={categoriesWithSubcategories} />
 
               <span
                 aria-hidden="true"
