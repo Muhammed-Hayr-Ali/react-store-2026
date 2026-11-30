@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/queries/get-brands-summary.ts
- * @description Retrieves aggregate counts for the brands dashboard summary.
+ * @role Retrieves aggregate counts for the brands dashboard summary.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<BrandsSummary>>
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"

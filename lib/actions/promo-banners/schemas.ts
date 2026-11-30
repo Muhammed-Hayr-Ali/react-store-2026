@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/promo-banners/schemas.ts
+ * @role Implements createPromoBannerSchema, updatePromoBannerSchema (promo-banners domain).
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs createPromoBannerSchema, updatePromoBannerSchema, promoBannerIdSchema, togglePromoBannerStatusSchema, CreatePromoBannerInput, UpdatePromoBannerInput, PromoBannerIdInput, ToggleP...
+ */
 import { z } from "zod"
 
 const optionalText = (maxLength: number, message: string) =>

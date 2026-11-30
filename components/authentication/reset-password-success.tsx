@@ -1,6 +1,9 @@
 /**
- * @file components/auth/reset-password-success.tsx
- * @description Accessible confirmation card indicating successful delivery of the password reset email,
+ * @file components/authentication/reset-password-success.tsx
+ * @role Accessible confirmation card indicating successful delivery of the password reset email,
+ * @inputs email, onRetry
+ * @outputs Rendered JSX.
+ *
  * styled strictly using system design tokens and RTL logical properties.
  */
 

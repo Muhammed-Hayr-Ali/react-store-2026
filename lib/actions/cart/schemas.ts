@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/cart/schemas.ts
- * @description Zod validation schemas for cart actions.
+ * @role Zod validation schemas for cart actions.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs addToCartSchema, AddToCartInput
  */
-
 import { z } from "zod"
 
 export const addToCartSchema = z.object({
@@ -11,15 +12,6 @@ export const addToCartSchema = z.object({
   quantity: z.number().int().positive().default(1),
 })
 
-export const updateCartItemSchema = z.object({
-  item_id: z.string().uuid(),
-  quantity: z.number().int().positive(),
-})
 
-export const removeCartItemSchema = z.object({
-  item_id: z.string().uuid(),
-})
 
 export type AddToCartInput = z.infer<typeof addToCartSchema>
-export type UpdateCartItemInput = z.infer<typeof updateCartItemSchema>
-export type RemoveCartItemInput = z.infer<typeof removeCartItemSchema>

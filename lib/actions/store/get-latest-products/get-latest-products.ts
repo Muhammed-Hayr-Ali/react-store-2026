@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/store/get-latest-products/get-latest-products.ts
+ * @role Implements `getLatestProducts` for the store domain.
+ * @inputs rawInput: GetLatestProductssInput = {}
+ * @outputs Promise<GetLatestProductssResult>
+ */
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -14,7 +20,7 @@ export async function getLatestProducts(
   if (!parsed.success) {
     return {
       success: false,
-      error: parsed.error.issues[0]?.message ?? "INVALID_INPUT",
+      error: "INVALID_PARAMETERS",
     }
   }
 

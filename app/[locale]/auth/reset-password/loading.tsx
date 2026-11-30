@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(auth)/reset-password/loading.tsx
- * @description Loading skeleton matching the exact structure and layout of the reset password card.
+ * @file app/[locale]/auth/reset-password/loading.tsx
+ * @role Loading skeleton matching the exact structure and layout of the reset password card.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import * as React from "react"

@@ -1,6 +1,8 @@
 /**
  * @file components/store/featured-hero-slider/featured-hero-slider.tsx
- * @description Server Component يجلب المنتجات المميزة وسعر الصرف ويعرض سلايدر الواجهة الرئيسية.
+ * @role Server Component يجلب المنتجات المميزة وسعر الصرف ويعرض سلايدر الواجهة الرئيسية.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { FeaturedHeroSliderClient } from "./featured-hero-slider-client"
@@ -25,7 +27,7 @@ export default async function FeaturedHeroSlider() {
   return (
     <FeaturedHeroSliderClient
       slides={featuredResult.data}
-      exchangeRate={exchangeRate}
+      exchangeRate={exchangeRate.success ? exchangeRate.data : null}
     />
   )
 }

@@ -1,9 +1,11 @@
 /**
  * @file components/store/shop-by-category-slider/category-carousel.tsx
- * @description Server Component يجلب التصنيفات الرئيسية ويعرض سلايدر التصنيفات.
+ * @role Server Component يجلب التصنيفات الرئيسية ويعرض سلايدر التصنيفات.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
-import { getAllCategories } from "@/lib/actions/store/get-all-categories/get-all-categories"
+import { getAllCategories } from "@/lib/actions/store"
 import { CategoryCarouselClient } from "./category-carousel-client"
 
 export default async function CategoryCarousel() {

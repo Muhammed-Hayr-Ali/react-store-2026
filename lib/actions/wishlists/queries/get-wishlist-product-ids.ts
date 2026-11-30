@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/wishlists/queries/get-wishlist-product-ids.ts
- * @description Retrieves an array of product IDs present in the user's wishlist.
+ * @role Retrieves an array of product IDs present in the user's wishlist.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<string[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"

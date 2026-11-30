@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/users/users-summary.tsx
- * @description Displays user statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @role Displays user statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, activeCount, bannedCount, totalLabel, activeLabel, bannedLabel
+ * @outputs Rendered JSX.
  */
 
 "use client"

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/schemas.ts
- * @description مخططات التحقق من مدخلات المصادقة واستعادة كلمة المرور.
+ * @role مخططات التحقق من مدخلات المصادقة واستعادة كلمة المرور.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs signInWithPasswordSchema, signUpWithPasswordSchema, requestPasswordResetSchema, confirmPasswordResetSchema, authCallbackSchema
  */
-
 import { boolean, z } from "zod"
 
 export const signInWithPasswordSchema = z.object({

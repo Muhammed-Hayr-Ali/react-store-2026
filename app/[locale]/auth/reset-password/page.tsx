@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(auth)/reset-password/page.tsx
- * @description Server Component page ensuring valid query tokens before form delegation.
+ * @file app/[locale]/auth/reset-password/page.tsx
+ * @role Server Component page ensuring valid query tokens before form delegation.
+ * @inputs params, locale, searchParams, token
+ * @outputs Rendered JSX.
  */
 
 import Link from "next/link"

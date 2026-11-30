@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/mutations/update-role.ts
- * @description Updates a role's permissions or description.
+ * @role Updates a role's permissions or description.
+ * @inputs input: UpdateRolePermissionsInput
+ * @outputs Promise<ApiResult<RoleRecord>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -32,7 +33,7 @@ export async function updateRole(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: validationDetails,
+      fieldErrors: validationDetails,
     }
   }
 
@@ -67,7 +68,7 @@ export async function updateRole(
     return {
       success: false,
       error: "UPDATE_ROLE_ERROR",
-      details: {
+      fieldErrors: {
         database: ["The updated role has invalid permissions or was not returned."],
       },
     }

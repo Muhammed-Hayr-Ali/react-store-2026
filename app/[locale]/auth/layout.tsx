@@ -1,6 +1,9 @@
 /**
- * @file app/[locale]/(auth)/layout.tsx
- * @description Master authentication layout providing unified card boundaries,
+ * @file app/[locale]/auth/layout.tsx
+ * @role Master authentication layout providing unified card boundaries,
+ * @inputs children, params, locale
+ * @outputs Rendered JSX.
+ *
  * localized RTL navigation, and accessible legal compliance footer pinned at the bottom
  * with centered containment and proper mobile padding.
  */
@@ -12,7 +15,7 @@ import { getTranslations } from "next-intl/server"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { FieldDescription } from "@/components/ui/field"
 import { AppLogo } from "@/components/shared/app-logo"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import { redirect } from "next/navigation"
 
 interface AuthLayoutProps {

@@ -1,6 +1,8 @@
 /**
- * @file components/auth/auth-callback-view.tsx
- * @description Client-side view orchestrating OAuth code exchange with consistent UI states and delayed success transitions.
+ * @file components/authentication/auth-callback-view.tsx
+ * @role Client-side view orchestrating OAuth code exchange with consistent UI states and delayed success transitions.
+ * @inputs code, error, errorDescription
+ * @outputs Rendered JSX.
  */
 
 "use client"
@@ -14,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import {
   LoadingStatusAnimation,
   type ProcessStatus,
-} from "@/components/shared/loading_states_animation"
+} from "@/components/shared/loading-states-animation"
 import { handleAuthCallback } from "@/lib/actions/authentication"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -55,9 +57,9 @@ function AuthCallbackView({
           console.error(
             "OAuth code exchange returned an error:",
             result.error,
-            result.details
+            result.fieldErrors
           )
-          setErrorMessage(result.details?.auth?.[0] ?? result.error)
+          setErrorMessage(result.fieldErrors?.auth?.[0] ?? result.error)
           setResponserStatus("error")
           return
         }

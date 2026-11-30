@@ -1,8 +1,9 @@
 /**
- * @file lib/actions/staff-access/queries/get-users-with-roles.ts
- * @description Retrieves users with their assigned roles.
+ * @file lib/actions/staff-access/queries/get-staff-access-users-with-roles.ts
+ * @role Retrieves users with their assigned roles.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<UserWithRoles[]> >
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -80,7 +81,7 @@ export async function getStaffAccessUsersWithRoles(): Promise<
       return {
         success: false,
         error: "GET_USER_ROLES_ERROR",
-        details: {
+        fieldErrors: {
           database: [`Role "${row.roles.name}" has invalid permissions.`],
         },
       }

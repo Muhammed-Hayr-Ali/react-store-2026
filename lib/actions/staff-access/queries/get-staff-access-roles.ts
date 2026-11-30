@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/queries/get-staff-access-roles.ts
- * @description Retrieves roles available for staff access management.
+ * @role Retrieves roles available for staff access management.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<StaffAccessRole[]> >
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -43,7 +44,7 @@ export async function getStaffAccessRoles(): Promise<
       return {
         success: false,
         error: "GET_ALL_ROLES_ERROR",
-        details: { database: [`Role "${row.name}" has invalid permissions.`] },
+        fieldErrors: { database: [`Role "${row.name}" has invalid permissions.`] },
       }
     }
 

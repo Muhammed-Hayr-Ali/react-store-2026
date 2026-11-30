@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/types.ts
- * @description TypeScript interfaces for product reviews returned by Supabase.
+ * @role TypeScript interfaces for product reviews returned by Supabase.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs ProductReview, ReviewWithUser, ReviewsSummary
  */
-
 import type { Tables } from "@/lib/database/supabase/database.types"
 
 export type ProductReview = Tables<"product_reviews">

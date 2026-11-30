@@ -1,6 +1,8 @@
 /**
  * @file components/store/shop-by-category-slider/category-carousel-styles.ts
- * @description أنماط مشتركة لعناصر سلايدر التصنيفات.
+ * @role أنماط مشتركة لعناصر سلايدر التصنيفات.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 export const focusRing =

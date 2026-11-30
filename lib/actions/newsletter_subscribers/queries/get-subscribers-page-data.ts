@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/newsletter_subscribers/queries/get-subscribers-page-data.ts
- * @description Loads newsletter subscribers and page-specific device information.
+ * @role Loads newsletter subscribers and page-specific device information.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<SubscribersPageData> >
  */
-
 import { headers } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -23,7 +24,7 @@ export async function getSubscribersPageData(): Promise<
     return {
       success: false,
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     }
   }
 

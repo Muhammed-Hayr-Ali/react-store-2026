@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/page.tsx
- * @description Storefront home page displaying the featured hero slider, root categories, and latest products grid.
+ * @role Storefront home page displaying the featured hero slider, root categories, and latest products grid.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { Suspense } from "react"

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/queries/get-reviews-page-data.ts
- * @description Loads review rows, summary statistics, and page-specific data for the reviews dashboard.
+ * @role Loads review rows, summary statistics, and page-specific data for the reviews dashboard.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<ReviewsPageData> >
  */
-
 import { headers } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -25,7 +26,7 @@ export async function getReviewsPageData(): Promise<
     return {
       success: false,
       error: reviewsResult.error,
-      details: reviewsResult.details,
+      fieldErrors: reviewsResult.fieldErrors,
     }
   }
 
@@ -35,7 +36,7 @@ export async function getReviewsPageData(): Promise<
     return {
       success: false,
       error: summaryResult.error,
-      details: summaryResult.details,
+      fieldErrors: summaryResult.fieldErrors,
     }
   }
 

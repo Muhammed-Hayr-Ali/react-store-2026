@@ -252,4 +252,3 @@ export function AssignRoleDialog({
   )
 }
 
-export default AssignRoleDialog

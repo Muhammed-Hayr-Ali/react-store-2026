@@ -46,7 +46,7 @@ export default async function Page({
   if (!resultCategories.success) {
     console.error("[product create page] Failed to load categories", {
       error: resultCategories.error,
-      details: resultCategories.details,
+      fieldErrors: resultCategories.fieldErrors,
     })
     throw new Error(t(getActionErrorKey(resultCategories.error)))
   }

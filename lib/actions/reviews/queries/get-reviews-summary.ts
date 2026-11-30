@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/queries/get-reviews-summary.ts
- * @description Retrieves aggregate counts for the reviews dashboard summary.
+ * @role Retrieves aggregate counts for the reviews dashboard summary.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<ReviewsSummary> >
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"

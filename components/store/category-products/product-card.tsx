@@ -1,7 +1,8 @@
 /**
- * @file components/store/categories/product-card.tsx
- * @type Server Component
- * @description بطاقة المنتج: الصورة والخصم والاسم والتقييم، مع السعر المحلي وزري المفضلة والسلة.
+ * @file components/store/category-products/product-card.tsx
+ * @role بطاقة المنتج: الصورة والخصم والاسم والتقييم، مع السعر المحلي وزري المفضلة والسلة.
+ * @inputs product, noImageText
+ * @outputs Rendered JSX.
  */
 
 import { StarIcon } from "lucide-react"

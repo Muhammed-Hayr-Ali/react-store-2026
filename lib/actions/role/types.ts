@@ -1,19 +1,12 @@
 /**
  * @file lib/actions/role/types.ts
- * @description أنواع الأدوار والصلاحيات المستخدمة في النظام.
+ * @role أنواع الأدوار والصلاحيات المستخدمة في النظام.
+ * @inputs value: Json
+ * @outputs string[] | null
  */
-
-import * as z from "zod"
 import type { Json, Tables } from "@/lib/database/supabase/database.types"
 
-export const ROLES = {
-  ADMIN: "admin",
-  CUSTOMER: "customer",
-  VENDOR: "vendor",
-  MODERATOR: "moderator",
-} as const
 
-export type AppRole = (typeof ROLES)[keyof typeof ROLES]
 
 export const PERMISSIONS = {
   VIEW_DASHBOARD: "view_dashboard",
@@ -130,9 +123,4 @@ export function toRoleRecord(role: Tables<"roles">): RoleRecord | null {
   return permissions ? { ...role, permissions } : null
 }
 
-export const roleSchema = z.object({
-  role: z.string(),
-  permissions: z.array(z.string()),
-})
 
-export type UserRolePermissions = z.infer<typeof roleSchema>

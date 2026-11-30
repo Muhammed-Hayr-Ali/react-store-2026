@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
-import saveTheme from "@/lib/actions/theme-provider/save-theme"
+import { saveTheme } from "@/lib/actions/theme-provider"
 import { COOKIES_KEYS } from "@/lib/config/app_config"
 
 interface CustomThemeProviderProps extends React.ComponentProps<
@@ -44,9 +44,12 @@ function AppThemeProviderHelper() {
   }, [])
 
   React.useEffect(() => {
-    if (isMounted.current && resolvedTheme) {
-      saveTheme(resolvedTheme)
-    }
+    if (!isMounted.current || !resolvedTheme) return
+
+    const theme = resolvedTheme === "dark" ? "dark" : "light"
+
+    // النتيجة متعمّدة الإهمال: فشل حفظ الكوكي لا يعطل تبديل السمة في الواجهة
+    void saveTheme({ theme })
   }, [resolvedTheme])
 
   return null

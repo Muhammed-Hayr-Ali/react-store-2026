@@ -1,6 +1,8 @@
 /**
  * @file app/api/v1/products/[slug]/route.ts
- * @description v1 API endpoint returning full product details and normalized variants by slug.
+ * @role v1 API endpoint returning full product details and normalized variants by slug.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import { getProductDetails } from "@/lib/actions/store/product-details/get-product-details"

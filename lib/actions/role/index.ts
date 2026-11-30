@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/index.ts
- * @description Exposes the public role action API.
+ * @role Exposes the public role action API.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs hasPermission, requirePermission, createRole, deleteRole, updateRole, getRolesPageData, getRoleById, PERMISSIONS
  */
-
 // Permission Checker
 export { hasPermission } from "./permission-checker"
 export { requirePermission } from "./guards"

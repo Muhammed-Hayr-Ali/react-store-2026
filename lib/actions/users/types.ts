@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/types.ts
- * @description Type definitions for user management.
+ * @role Type definitions for user management.
+ * @inputs value: string
+ * @outputs value is UserStatus
  */
-
 import type { Database } from "@/lib/database/supabase/database.types"
 
 export type UserStatus = "active" | "suspended" | "banned"

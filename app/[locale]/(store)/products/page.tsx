@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/products/page.tsx
- * @description Full storefront catalogue with pagination.
+ * @role Full storefront catalogue with pagination.
+ * @inputs searchParams
+ * @outputs Rendered JSX.
  */
 
 import type { Metadata } from "next"
@@ -9,7 +11,7 @@ import { getTranslations } from "next-intl/server"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { parsePageParam } from "@/lib/utils"
-import { getStorefrontProducts } from "@/lib/actions/store/storefront-products/get-storefront-products"
+import { getStorefrontProducts } from "@/lib/actions/store"
 import { ProductListing } from "@/components/store/product-listing/product-listing"
 
 interface ProductsPageProps {

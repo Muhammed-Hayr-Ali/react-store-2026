@@ -1,6 +1,9 @@
 /**
  * @file app/[locale]/(store)/search/page.tsx
- * @description Storefront search results. Reads `q` exactly as Next.js provides
+ * @role Storefront search results. Reads `q` exactly as Next.js provides
+ * @inputs searchParams
+ * @outputs Rendered JSX.
+ *
  * it (already decoded) and never calls `decodeURIComponent` — doing so used to
  * throw `URIError` for queries such as "50%".
  */
@@ -20,7 +23,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { ProductListing } from "@/components/store/product-listing/product-listing"
-import { searchProducts } from "@/lib/actions/store/storefront-products/search-products"
+import { searchProducts } from "@/lib/actions/store"
 
 interface SearchPageProps {
   searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>

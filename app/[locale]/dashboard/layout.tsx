@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import { notFound, redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/sign-in-with-password.ts
- * @description Authenticates a user using email and password credentials.
+ * @role Authenticates a user using email and password credentials.
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -27,7 +28,7 @@ export async function signInWithPassword(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -59,7 +60,7 @@ export async function signInWithPassword(
     return {
       success: false,
       error: "SIGN_IN_USER_ERROR",
-      details: { auth: ["Authentication succeeded without an active session."] },
+      fieldErrors: { auth: ["Authentication succeeded without an active session."] },
     }
   }
 

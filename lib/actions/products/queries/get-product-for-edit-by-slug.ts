@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/products/queries/get-product-for-edit-by-slug.ts
- * @description Retrieves the product details required by the edit form using its slug.
+ * @role Retrieves the product details required by the edit form using its slug.
+ * @inputs slug: string, options: GetProductOptions = {}
+ * @outputs Promise<ApiResult<ProductWithRelations>>
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -27,7 +28,7 @@ export async function getProductForEditBySlug(
     return {
       success: false,
       error: "INVALID_SLUG",
-      details: { database: ["Product slug is required."] },
+      fieldErrors: { database: ["Product slug is required."] },
     }
   }
 
@@ -83,7 +84,7 @@ export async function getProductForEditBySlug(
       slug,
       code: error.code,
       message: error.message,
-      details: error.details,
+      pgDetails: error.details,
       hint: error.hint,
     })
     return {
@@ -96,7 +97,7 @@ export async function getProductForEditBySlug(
     return {
       success: false,
       error: "PRODUCT_NOT_FOUND",
-      details: { database: [`No product found for slug: ${slug}`] },
+      fieldErrors: { database: [`No product found for slug: ${slug}`] },
     }
   }
 
@@ -109,7 +110,7 @@ export async function getProductForEditBySlug(
       return {
         success: false,
         error: "FETCH_PRODUCT_ERROR",
-        details: {
+        fieldErrors: {
           database: [
             `Product variant "${variant.id}" has invalid attributes data.`,
           ],

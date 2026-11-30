@@ -1,5 +1,9 @@
-/** @file lib/actions/authentication/index.ts واجهة التصدير العامة لأكشنات المصادقة. */
-
+/**
+ * @file lib/actions/authentication/index.ts
+ * @role /** @file lib/actions/authentication/index.ts واجهة التصدير العامة لأكشنات المصادقة. *
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs signInWithPassword, signInWithGoogle, signUpWithPassword, signOut, requestPasswordReset, confirmPasswordReset, handleAuthCallback, signInWithPasswordSchema
+ */
 // Mutations
 export { signInWithPassword } from "./mutations/sign-in-with-password"
 export { signInWithGoogle } from "./mutations/sign-in-with-google"
@@ -22,7 +26,5 @@ export type {
   SignInWithPasswordInput,
   SignUpWithPasswordInput,
   RequestPasswordResetInput,
-  ConfirmPasswordResetInput,
   AuthCallbackInput,
-  AuthenticatedUser,
 } from "./types"

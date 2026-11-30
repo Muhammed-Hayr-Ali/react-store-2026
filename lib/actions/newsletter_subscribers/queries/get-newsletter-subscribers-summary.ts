@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/newsletter_subscribers/queries/get-newsletter-subscribers-summary.ts
- * @description Retrieves aggregate counts for the newsletter subscribers summary.
+ * @role Retrieves aggregate counts for the newsletter subscribers summary.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<NewsletterSubscribersSummary> >
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"

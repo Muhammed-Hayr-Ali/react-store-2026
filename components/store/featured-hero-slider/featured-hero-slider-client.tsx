@@ -10,14 +10,14 @@ import { useLocale, useTranslations } from "next-intl"
 import useEmblaCarousel from "embla-carousel-react"
 
 import { useCurrency } from "@/lib/context/currency-context"
-import type { ExchangeRateActionResponse } from "@/lib/actions/store/queries/get-exchange-rate"
+import type { ExchangeRateRow } from "@/lib/actions/store/queries/get-exchange-rate"
 import { AUTOPLAY_DELAY, type FeaturedSlide } from "./slider-utils"
 import { FeaturedSlideItem } from "./featured-slide-item"
 import { SliderExchangeBar } from "./slider-exchange-bar"
 
 interface FeaturedHeroSliderClientProps {
   slides: FeaturedSlide[]
-  exchangeRate: ExchangeRateActionResponse | null
+  exchangeRate: ExchangeRateRow | null
 }
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"

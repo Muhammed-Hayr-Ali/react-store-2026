@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/store/get-featured-products/get-featured-products.ts
+ * @role Implements `getFeaturedProducts` for the store domain.
+ * @inputs rawInput: GetFeaturedProductsInput = {}
+ * @outputs Promise<GetFeaturedProductsResult>
+ */
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -17,7 +23,7 @@ export async function getFeaturedProducts(
   if (!parsed.success) {
     return {
       success: false,
-      error: parsed.error.issues[0]?.message ?? "INVALID_INPUT",
+      error: "INVALID_PARAMETERS",
     }
   }
 

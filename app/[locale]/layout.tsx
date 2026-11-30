@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/layout.tsx
- * @description Root layout wrapping the entire app with global providers, themes, and server-fetched state.
+ * @role Root layout wrapping the entire app with global providers, themes, and server-fetched state.
+ * @inputs children, params
+ * @outputs Rendered JSX.
  */
 
 import type { Metadata, Viewport } from "next"
@@ -19,7 +21,7 @@ import { DirectionProvider } from "@/components/ui/direction"
 import { ScrollToTop } from "@/components/shared/scroll-to-top"
 
 import { UserProvider } from "@/lib/context/user-context"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import { cookies } from "next/headers"
 import { COOKIES_KEYS } from "@/lib/config/app_config"
 
@@ -91,7 +93,9 @@ export default async function RootLayout({
   const permissions = currentUser?.permissions || []
 
   // 2. سعر الصرف من قاعدة البيانات (USD → SYP بالوحدة الجديدة)
-  const exchangeRateData = exchangeRateResult.ok ? exchangeRateResult.rate : null
+  const exchangeRateData = exchangeRateResult.success
+    ? exchangeRateResult.data
+    : null
 
   const savedCurrency = cookieStore.get(COOKIES_KEYS.CURRENCY)?.value || "USD"
 

@@ -1,24 +1,19 @@
 /**
  * @file lib/actions/store/queries/get_category_tree_products.ts
- * @type Server Action
- * @description تجلب منتجات التصنيف وكل التصنيفات المتفرعة منه، صفحة بصفحة، مع تخزين مؤقت.
+ * @role تجلب منتجات التصنيف وكل التصنيفات المتفرعة منه، صفحة بصفحة، مع تخزين مؤقت.
+ * @inputs categoryId: string, page: number = 1
+ * @outputs Promise<ApiResult<CategoryTreeProducts>>
  */
-
 "use server"
 
 import { unstable_cache } from "next/cache"
-import type { CategoryProduct } from "@/components/store/categories-slug-products/types"
+import type { CategoryProduct, CategoryTreeProducts } from "./types"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createPublicServerClient } from "@/lib/database/supabase/public"
 
 const PAGE_SIZE = 12
 const MAX_PAGE = 1000
 const REVALIDATE_SECONDS = 300
-
-export type CategoryTreeProducts = {
-  products: CategoryProduct[]
-  hasNext: boolean
-}
 
 interface ProductRow {
   id: string
@@ -172,7 +167,7 @@ export async function getCategoryTreeProducts(
     return {
       success: false,
       error: "GET_PRODUCTS_ERROR",
-      details: { database: ["Could not load the products"] },
+      fieldErrors: { database: ["Could not load the products"] },
     }
   }
 }

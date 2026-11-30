@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/mutations/create-brand.ts
- * @description Creates a brand after permission and input checks.
+ * @role Creates a brand after permission and input checks.
+ * @inputs input: BrandFormValues
+ * @outputs Promise<ApiResult<BrandRecord>>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -15,20 +16,18 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { getValidationDetails } from "../../validation"
 import { brandSchema, type BrandFormValues } from "../schemas"
 import type { BrandRecord } from "../types"
-import { getTranslations } from "next-intl/server"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
 export async function createBrand(
   input: BrandFormValues
 ): Promise<ApiResult<BrandRecord>> {
-  const t = await getTranslations("BrandsManagement")
 
   const validation = brandSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
-      error: t("VALIDATION_ERROR"),
-      details: getValidationDetails(validation.error),
+      error: "VALIDATION_ERROR",
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

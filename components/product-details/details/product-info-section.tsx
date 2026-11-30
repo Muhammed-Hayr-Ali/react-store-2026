@@ -14,7 +14,7 @@ import { ProductVariants, type VariantOption } from "./product-variants"
 import { ProductPriceStock } from "./product-price-stock"
 import { ProductActions } from "./product-actions"
 import { ProductCategoryBrand } from "./product-category-brand"
-import { ProductTrustBadges } from "./ProductTrustBadges"
+import { ProductTrustBadges } from "./product-trust-badges"
 import {
   findBestVariant,
   getAttribute,

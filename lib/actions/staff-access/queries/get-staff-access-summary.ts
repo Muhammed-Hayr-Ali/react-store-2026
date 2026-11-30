@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/queries/get-staff-access-summary.ts
- * @description Calculates aggregate summary for staff access management.
+ * @role Calculates aggregate summary for staff access management.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -17,7 +18,7 @@ export async function getStaffAccessSummary(): Promise<
     return {
       success: false,
       error: usersResult.error,
-      details: usersResult.details,
+      fieldErrors: usersResult.fieldErrors,
     }
   }
 

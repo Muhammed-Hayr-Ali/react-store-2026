@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/store/get-latest-products/schemas.ts
+ * @role Implements getLatestProductssSchema, GetLatestProductssInput (store domain).
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs getLatestProductssSchema, GetLatestProductssInput
+ */
 import { z } from "zod"
 
 export const getLatestProductssSchema = z.object({

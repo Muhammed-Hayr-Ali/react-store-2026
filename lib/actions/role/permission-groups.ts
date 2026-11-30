@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/permission-groups.ts
- * @description تنظيم وتصنيف الصلاحيات حسب النوع لجميع أقسام النظام.
+ * @role تنظيم وتصنيف الصلاحيات حسب النوع لجميع أقسام النظام.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs PERMISSION_GROUPS, PermissionGroup
  */
-
 import { PERMISSIONS, AppPermission } from "./types"
 
 export interface PermissionGroup {

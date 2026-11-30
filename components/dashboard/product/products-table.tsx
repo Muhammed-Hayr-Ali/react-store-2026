@@ -78,7 +78,7 @@ import {
 
 import type { AdminProductSummary } from "@/lib/actions/products/types"
 import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
-import DeleteProductDialog from "./delete-product-dialog"
+import { DeleteProductDialog } from "./delete-product-dialog"
 
 const HIDEABLE_COLUMNS = [
   "category_name",

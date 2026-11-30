@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/newsletter_subscribers/unsubscribe-token.ts
- * @description إنشاء رموز إلغاء الاشتراك المشفرة وقراءتها والتحقق منها.
+ * @role إنشاء رموز إلغاء الاشتراك المشفرة وقراءتها والتحقق منها.
+ * @inputs email: string, issuedAt = Date.now()
+ * @outputs see signature
  */
-
 import "server-only"
 
 import {

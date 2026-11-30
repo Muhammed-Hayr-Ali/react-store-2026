@@ -1,11 +1,14 @@
 /**
  * @file lib/actions/newsletter_subscribers/mutations/update-newsletter-subscriber.ts
- * @description Updates a subscriber's status after permission and input checks.
+ * @role Updates a subscriber's status after permission and input checks.
+ * @inputs input: UpdateNewsletterSubscriberStatusInput
+ * @outputs Promise<ApiResult<NewsletterSubscriber>>
  */
-
 "use server"
 
+import { revalidatePath } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -31,7 +34,7 @@ export async function updateNewsletterSubscriberStatus(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -60,6 +63,8 @@ export async function updateNewsletterSubscriberStatus(
       error: "NEWSLETTER_SUBSCRIBER_NOT_FOUND",
     }
   }
+
+  revalidatePath(APP_ROUTES.DASHBOARD.NEWSLETTER_SUBSCRIBERS)
 
   return { success: true, data }
 }

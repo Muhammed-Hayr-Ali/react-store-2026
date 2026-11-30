@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/account/page.tsx
- * @description Store account profile page displaying user information or empty/guest state using clean structure.
+ * @role Store account profile page displaying user information or empty/guest state using clean structure.
+ * @inputs params
+ * @outputs Rendered JSX.
  */
 
 import { APP_CONFIG } from "@/lib/config/app_config"
@@ -14,7 +16,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { UserIcon } from "lucide-react"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import { redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 

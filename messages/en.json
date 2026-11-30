@@ -17,6 +17,7 @@
     "FETCH_PRODUCTS_ERROR": "Could not load the products. Please try again.",
     "FETCH_REVIEWS_ERROR": "Could not load the reviews. Please try again.",
     "GET_ACTIVE_PROMO_BANNER_ERROR": "Could not load the promotional banner.",
+    "GET_EXCHANGE_RATE_ERROR": "Could not load the current exchange rate.",
     "GET_PRODUCTS_ERROR": "Could not load the products. Please try again.",
     "GET_REVIEWS_ERROR": "Could not load the reviews. Please try again.",
     "GET_STORE_CATEGORIES_ERROR": "Could not load the categories. Please try again.",
@@ -694,11 +695,7 @@
   },
   "Home": {
     "META_TITLE": "Home",
-    "META_DESCRIPTION": "Welcome to our store. Explore our featured products, categories, and latest arrivals.",
-    "NEW_ARRIVALS": "New Arrivals",
-    "NEW_ARRIVALS_DESC": "Explore our latest additions and everyday essentials.",
-    "NO_PRODUCTS_AVAILABLE": "No products available.",
-    "LOADING": "Loading more products..."
+    "META_DESCRIPTION": "Welcome to our store. Explore our featured products, categories, and latest arrivals."
   },
   "LoginForm": {
     "META_TITLE": "Sign In",
@@ -1012,8 +1009,6 @@
     "URL_SLUG_PLACEHOLDER": "premium-oxford-cotton-shirt",
     "IMAGE_GUIDE_TITLE": "💡 Product Image Guidelines:",
     "IMAGE_GUIDE_SPECS": "Recommended: 1:1 aspect ratio, 512×512 pixels, WebP format.",
-    "IMAGE_GUIDE_FEATURED": "Featured products use a 21/9 aspect ratio (Hero Slider).",
-    "IMAGE_GUIDE_REGULAR": "Regular products and cards use a 1/1 square aspect ratio.",
     "IMAGE_GUIDE_GENERAL": "General image (unlinked): Serves as the primary image across lists and homepage.",
     "IMAGE_GUIDE_VARIANT": "Variant-linked image: Appears exclusively on the product details page when that variant is selected.",
     "ALREADY_USED": "Already used",
@@ -1764,7 +1759,6 @@
     "prev": "Previous categories",
     "next": "Next categories"
   },
-
   "lastUpdatedAgo": "Last Updated Ago",
   "StoreLayout": {
     "skipToContent": "Skip To Content"

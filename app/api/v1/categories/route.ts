@@ -1,4 +1,4 @@
-import { getAllCategories } from "@/lib/actions/store/get-all-categories/get-all-categories"
+import { getAllCategories } from "@/lib/actions/store"
 import { NextResponse } from "next/server"
 
 export async function GET() {

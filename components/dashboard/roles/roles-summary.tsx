@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/roles/roles-summary.tsx
- * @description Displays roles statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @role Displays roles statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, activeCount, emptyCount
+ * @outputs Rendered JSX.
  */
 
 "use client"

@@ -1,77 +1,21 @@
 /**
- * @file lib/actions/store/queries/get-wishlist-products.ts
- * @description Retrieves the authenticated user's wishlist as a simplified list of products, resolving variant image first and falling back to product default_image_url, and supporting products without variants.
+ * @file lib/actions/wishlists/queries/get-wishlist.ts
+ * @role Retrieves the authenticated user's wishlist as a simplified list of products, resolving variant image first and falling back to product default_image_url, an...
+ * @inputs options: WishlistFilterOptions = {}
+ * @outputs Promise<ApiResult<WishlistProduct[]>>
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
 import type { ApiResult } from "../../types/utils"
-
-export interface WishlistProduct {
-  id: string
-  name: string
-  slug: string
-  description?: string | null
-  variantId: string | null
-  price: number | null
-  compareAtPrice?: number | null
-  inStock: boolean
-  imageUrl?: string | null
-  imageAlt?: string | null
-  rating: number
-  reviewCount: number
-  categoryId: string
-  categoryName: string
-  categoryNameAr: string
-  categorySlug: string
-  brandId: string
-  brandName: string
-  brandNameAr: string
-  brandSlug: string
-}
-
-interface FilterOptions {
-  activeOnly?: boolean
-}
-
-interface WishlistVariantRow {
-  id: string
-  sku: string | null
-  image_url: string | null
-  price: number
-  compare_at_price: number | null
-  stock_quantity: number
-  track_inventory: boolean
-}
-
-interface WishlistReviewRow {
-  rating: number
-}
-
-interface WishlistRelationRef {
-  id: string
-  name: string
-  name_ar: string | null
-  slug: string
-}
-
-interface WishlistProductRow {
-  id: string
-  name: string
-  slug: string
-  description: string | null
-  default_image_url: string
-  price: number
-  compare_at_price: number | null
-  stock_quantity: number
-  track_inventory: boolean
-  is_active: boolean
-  product_variants: WishlistVariantRow[] | null
-  product_reviews: WishlistReviewRow[] | null
-  categories: WishlistRelationRef | WishlistRelationRef[] | null
-  brands: WishlistRelationRef | WishlistRelationRef[] | null
-}
+import type {
+  WishlistFilterOptions,
+  WishlistProduct,
+  WishlistProductRow,
+  WishlistRelationRef,
+  WishlistReviewRow,
+  WishlistVariantRow,
+} from "../types"
 
 function normalizeRelationRef(
   rel: WishlistRelationRef | WishlistRelationRef[] | null | undefined
@@ -81,7 +25,7 @@ function normalizeRelationRef(
 }
 
 export async function getWishlistProducts(
-  options: FilterOptions = {}
+  options: WishlistFilterOptions = {}
 ): Promise<ApiResult<WishlistProduct[]>> {
   const { activeOnly = true } = options
 

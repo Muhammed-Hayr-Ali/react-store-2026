@@ -1,9 +1,12 @@
 /**
- * @file components/store/categories/categories.tsx
- * @type Server Component
- * @description يجلب منتجات التصنيف الرئيسي وكل التصنيفات الفرعية التابعة له ويعرضها في شبكة مع التنقل بين الصفحات (صفحة "عرض الكل").
+ * @file components/store/category-products/category-products.tsx
+ * @role Server Component: loads one category (and its whole subtree) and renders
+ * @inputs slug: string, locale: string, page?: number (from the route params).
+ * @outputs Rendered <section> with category header, product grid, pagination;
+ *
+ *       the canonical storefront product grid with pagination.
+ *          calls notFound() for unknown categories.
  */
-
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
@@ -34,13 +37,13 @@ function Message({
 
 // ==================== المكوّن الرئيسي ====================
 
-interface CategoriesProps {
+interface CategoryProductsProps {
   slug: string
   locale: string
   page?: number
 }
 
-export async function Categories({ slug, locale, page = 1 }: CategoriesProps) {
+export async function CategoryProducts({ slug, locale, page = 1 }: CategoryProductsProps) {
   const t = await getTranslations({
     locale,
     namespace: "CategoryProducts",

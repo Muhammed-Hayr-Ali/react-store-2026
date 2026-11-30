@@ -1,6 +1,8 @@
 /**
- * @file components/store/product-details/details/product-actions.tsx
- * @description Apple-inspired minimalist product action bar with quantity selection, add-to-cart, and wishlist toggle.
+ * @file components/product-details/details/product-actions.tsx
+ * @role Apple-inspired minimalist product action bar with quantity selection, add-to-cart, and wishlist toggle.
+ * @inputs productId, variant, isProductActive
+ * @outputs Rendered JSX.
  */
 
 "use client"

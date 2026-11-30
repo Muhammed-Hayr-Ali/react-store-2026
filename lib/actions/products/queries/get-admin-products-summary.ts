@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/products/queries/get-admin-products-summary.ts
- * @description Retrieves aggregate product counts for the dashboard summary based on minimum variant stock and expiration dates.
+ * @role Retrieves aggregate product counts for the dashboard summary based on minimum variant stock and expiration dates.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<AdminProductsSummary> >
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"

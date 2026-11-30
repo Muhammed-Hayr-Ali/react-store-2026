@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/confirm-password-reset.ts
- * @description Verifies a reset token and updates the user's password.
+ * @role Verifies a reset token and updates the user's password.
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -22,7 +23,7 @@ export async function confirmPasswordReset(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/store/get-featured-products/types.ts
+ * @role Implements FeaturedProductVariant, FeaturedProductItem (store domain).
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs FeaturedProductVariant, FeaturedProductItem, GetFeaturedProductsSuccess, GetFeaturedProductsFailure, GetFeaturedProductsResult
+ */
 import type { Database } from "@/lib/database/supabase/database.types"
 import type { ApiResult } from "@/lib/actions/types/utils"
 

@@ -1,7 +1,8 @@
 /**
- * @file components/store/categories/product-price.tsx
- * @type Client Component
- * @description يعرض السعر بالعملة المختارة عبر CurrencyProvider.
+ * @file components/store/category-products/product-price.tsx
+ * @role يعرض السعر بالعملة المختارة عبر CurrencyProvider.
+ * @inputs priceInCents, compareAtPriceInCents
+ * @outputs Rendered JSX.
  */
 
 "use client"

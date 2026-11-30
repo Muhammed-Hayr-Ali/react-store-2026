@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/categories/page.tsx
- * @description Lists every active store category (backing the header link).
+ * @role Lists every active store category (backing the header link).
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import type { Metadata } from "next"
@@ -8,7 +10,7 @@ import { getLocale, getTranslations } from "next-intl/server"
 
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getAllCategories } from "@/lib/actions/store/get-all-categories/get-all-categories"
+import { getAllCategories } from "@/lib/actions/store"
 import { CategoryCard } from "@/components/store/shop-by-category-slider/category-card"
 
 export async function generateMetadata(): Promise<Metadata> {

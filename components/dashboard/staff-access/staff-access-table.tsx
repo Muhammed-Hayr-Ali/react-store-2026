@@ -65,7 +65,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useIsMobile } from "@/hooks/use-mobile"
 
-import AssignRoleDialog from "./assign-role-dialog"
+import { AssignRoleDialog } from "./assign-role-dialog"
 import type {
   StaffAccessRole,
   UserWithRoles,
@@ -701,4 +701,3 @@ export function StaffAccessTable({
   )
 }
 
-export default StaffAccessTable

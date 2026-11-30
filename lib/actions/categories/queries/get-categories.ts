@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/queries/get-categories.ts
- * @description Retrieves categories in display order with optional management filters.
+ * @role Retrieves categories in display order with optional management filters.
+ * @inputs input: GetCategoriesInput = {}
+ * @outputs Promise<ApiResult<Category[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -22,7 +23,7 @@ export async function getCategories(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

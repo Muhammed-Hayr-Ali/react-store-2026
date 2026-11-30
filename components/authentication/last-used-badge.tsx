@@ -1,6 +1,8 @@
 /**
- * @file components/auth/last-used-badge.tsx
- * @description Pulsing indicator dot that renders as a clean circle when collapsed and expands smoothly without leftover spacing.
+ * @file components/authentication/last-used-badge.tsx
+ * @role Pulsing indicator dot that renders as a clean circle when collapsed and expands smoothly without leftover spacing.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 "use client"

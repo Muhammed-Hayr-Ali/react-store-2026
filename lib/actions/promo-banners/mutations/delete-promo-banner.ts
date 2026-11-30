@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/promo-banners/mutations/delete-promo-banner.ts
+ * @role Implements deletePromoBanner (promo-banners domain).
+ * @inputs input: PromoBannerIdInput
+ * @outputs Promise<ApiResult<null>>
+ */
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -23,7 +29,7 @@ export async function deletePromoBanner(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

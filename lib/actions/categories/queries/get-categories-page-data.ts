@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/queries/get-categories-page-data.ts
- * @description Loads category rows and page-specific assets for the categories page.
+ * @role Loads category rows and page-specific assets for the categories page.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<CategoriesPageData> >
  */
-
 import { readdir } from "node:fs/promises"
 import path from "node:path"
 import { headers } from "next/headers"
@@ -25,7 +26,7 @@ export async function getCategoriesPageData(): Promise<
     return {
       success: false,
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     }
   }
 

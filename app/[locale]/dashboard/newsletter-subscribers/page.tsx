@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server"
 import { MailIcon } from "lucide-react"
 
 import { NewsletterSubscribersTable } from "@/components/dashboard/newsletter-subscribers/newsletter-subscribers-table"
-import { getSubscribersPageData } from "@/lib/actions/newsletter_subscribers/queries/get-subscribers-page-data"
+import { getSubscribersPageData } from "@/lib/actions/newsletter_subscribers"
 import { getNewsletterSubscribersSummary } from "@/lib/actions/newsletter_subscribers/queries/get-newsletter-subscribers-summary"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_CONFIG } from "@/lib/config/app_config"

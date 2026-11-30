@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/newsletter_subscribers/schemas.ts
- * @description Zod schemas for newsletter subscriber validation with translation keys.
+ * @role Zod schemas for newsletter subscriber validation with translation keys.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs NEWSLETTER_EMAIL_BATCH_LIMIT, newsletterSubscriberSchema, newsletterSubscriberIdSchema, newsletterStatusSchema, NEWSLETTER_UNSUBSCRIBE_REASON_CODES, newsletterUnsubscribeReasonS...
  */
-
 import { z } from "zod"
 
 export const NEWSLETTER_EMAIL_BATCH_LIMIT = 50

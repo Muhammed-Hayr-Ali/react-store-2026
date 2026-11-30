@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/request-password-reset.ts
- * @description Initiates a password reset request and delivers a secure reset token via email.
+ * @role Initiates a password reset request and delivers a secure reset token via email.
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import React from "react"
@@ -28,7 +29,7 @@ export async function requestPasswordReset(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

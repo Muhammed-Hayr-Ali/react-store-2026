@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/wishlist/loading.tsx
- * @description Loading skeleton for the wishlist page, matching the exact page layout and product grid structure.
+ * @role Loading skeleton for the wishlist page, matching the exact page layout and product grid structure.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import * as React from "react"

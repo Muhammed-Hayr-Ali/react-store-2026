@@ -1,11 +1,14 @@
 /**
  * @file lib/actions/newsletter_subscribers/mutations/unsubscribe-newsletter.ts
- * @description إلغاء اشتراك عنوان بريد باستخدام رابط آمن.
+ * @role إلغاء اشتراك عنوان بريد باستخدام رابط آمن.
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
+import { revalidatePath } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createAdminClient } from "@/lib/database/supabase/admin"
 
 import { getValidationDetails } from "../../validation"
@@ -23,7 +26,7 @@ export async function unsubscribeNewsletter(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -68,7 +71,10 @@ export async function unsubscribeNewsletter(
       }
     }
 
-    if (data) return { success: true, data: null }
+    if (data) {
+      revalidatePath(APP_ROUTES.NEWSLETTER_UNSUBSCRIBE)
+      return { success: true, data: null }
+    }
 
     const { data: subscriber, error: lookupError } = await supabaseAdmin
       .from("newsletter_subscribers")

@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(store)/product-details/[slug]/loading.tsx
- * @description Skeleton shown while the product details page is loading.
+ * @file app/[locale]/(store)/product/[slug]/loading.tsx
+ * @role Skeleton shown while the product details page is loading.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { STORE_CONTAINER } from "@/lib/config/app_config"

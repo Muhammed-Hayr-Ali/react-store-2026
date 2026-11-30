@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/queries/get-categories-summary.ts
- * @description Retrieves aggregate counts for the categories dashboard summary.
+ * @role Retrieves aggregate counts for the categories dashboard summary.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<CategoriesSummary> >
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"

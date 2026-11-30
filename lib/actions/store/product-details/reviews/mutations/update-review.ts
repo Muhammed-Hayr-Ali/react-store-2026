@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/reviews/mutations/update-review.ts
- * @description Updates an existing product review.
+ * @role Updates an existing product review.
+ * @inputs input: UpdateReviewInput
+ * @outputs Promise<ApiResult<
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -25,7 +26,7 @@ export async function updateReview(
     return {
       success: false,
       error: "INVALID_REVIEW_ID",
-      details: { database: ["Review ID is required."] },
+      fieldErrors: { database: ["Review ID is required."] },
     }
   }
 
@@ -33,7 +34,7 @@ export async function updateReview(
     return {
       success: false,
       error: "INVALID_RATING",
-      details: { database: ["Rating must be between 1 and 5."] },
+      fieldErrors: { database: ["Rating must be between 1 and 5."] },
     }
   }
 
@@ -56,7 +57,7 @@ export async function updateReview(
     return {
       success: false,
       error: "REVIEW_NOT_FOUND",
-      details: { database: ["Review not found."] },
+      fieldErrors: { database: ["Review not found."] },
     }
   }
 

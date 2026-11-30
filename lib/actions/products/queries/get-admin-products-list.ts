@@ -1,10 +1,9 @@
 /**
  * @file lib/actions/products/queries/get-admin-products-list.ts
- * @description Retrieves a concise summary list of all products for the administrative dashboard table.
- * Calculates minimum stock quantities, price ranges, and the nearest expiration date per product.
- * Products without variants use their own price, stock, and expiration date.
+ * @role Retrieves a concise summary list of all products for the administrative dashboard table. Calculates minimum stock quantities, price ranges, and the nearest e...
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<AdminProductSummary[]> >
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"

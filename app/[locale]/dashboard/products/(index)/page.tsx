@@ -3,7 +3,7 @@ import { PackageIcon } from "lucide-react"
 
 import { getAdminProductsList } from "@/lib/actions/products/queries/get-admin-products-list"
 import { getAdminProductsSummary } from "@/lib/actions/products/queries/get-admin-products-summary"
-import type { AdminProductSummary } from "@/lib/actions/products/types"
+import type { AdminProductSummary } from "@/lib/actions/products"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import {} from "@/lib/config/app-routes"
@@ -56,7 +56,7 @@ export default async function Page({
   if (!result.success) {
     console.error("[products page] Failed to load products", {
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     })
     throw new Error(t(getActionErrorKey(result.error)))
   }
@@ -64,7 +64,7 @@ export default async function Page({
   if (!summaryResult.success) {
     console.error("[products page] Failed to load product summary", {
       error: summaryResult.error,
-      details: summaryResult.details,
+      fieldErrors: summaryResult.fieldErrors,
     })
     throw new Error(t(getActionErrorKey(summaryResult.error)))
   }

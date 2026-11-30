@@ -174,4 +174,3 @@ export function DeleteUserDialog({
   )
 }
 
-export default DeleteUserDialog

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/mutations/update-review-status.ts
- * @description Approves or rejects a product review. Requires `manage_reviews`.
+ * @role Approves or rejects a product review. Requires `manage_reviews`.
+ * @inputs input: UpdateReviewStatusInput
+ * @outputs Promise<ApiResult<
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -26,7 +27,7 @@ export async function updateReviewStatus(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

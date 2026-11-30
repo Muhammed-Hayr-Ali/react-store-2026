@@ -17,7 +17,7 @@ import {
   LocaleSelector,
   ThemeSelector,
 } from "./preference-selectors"
-import { AccountSelector } from "./account_selector"
+import { AccountSelector } from "./account-selector"
 import { CartButton } from "./cart-button"
 import { StoreSearchInput } from "./store-search-input"
 import { AppLogo } from "@/components/shared/app-logo"

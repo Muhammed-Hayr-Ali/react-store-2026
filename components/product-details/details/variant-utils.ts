@@ -1,6 +1,8 @@
 /**
- * @file components/store/product-details/details/variant-utils.ts
- * @description Shared stock, pricing, and attribute-matching helpers for product variants.
+ * @file components/product-details/details/variant-utils.ts
+ * @role Shared stock, pricing, and attribute-matching helpers for product variants.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import { ProductVariantDetail } from "@/lib/actions/store/product-details/types"

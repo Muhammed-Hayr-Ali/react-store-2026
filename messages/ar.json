@@ -17,6 +17,7 @@
     "FETCH_PRODUCTS_ERROR": "تعذّر تحميل المنتجات. حاول مرة أخرى.",
     "FETCH_REVIEWS_ERROR": "تعذّر تحميل التقييمات. حاول مرة أخرى.",
     "GET_ACTIVE_PROMO_BANNER_ERROR": "تعذّر تحميل بانر العرض.",
+    "GET_EXCHANGE_RATE_ERROR": "تعذّر تحميل سعر الصرف الحالي.",
     "GET_PRODUCTS_ERROR": "تعذّر تحميل المنتجات. حاول مرة أخرى.",
     "GET_REVIEWS_ERROR": "تعذّر تحميل التقييمات. حاول مرة أخرى.",
     "GET_STORE_CATEGORIES_ERROR": "تعذّر تحميل التصنيفات. حاول مرة أخرى.",

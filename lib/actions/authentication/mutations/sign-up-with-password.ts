@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/sign-up-with-password.ts
- * @description Registers a new user account with email and password credentials.
+ * @role Registers a new user account with email and password credentials.
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -33,7 +34,7 @@ export async function signUpWithPassword(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/get-all-categories/get-all-categories.ts
- * @description Retrieves active root categories alone and with nested active subcategories ordered by sort_order with Next.js unstable_cache support.
+ * @role Retrieves active root categories alone and with nested active subcategories ordered by sort_order with Next.js unstable_cache support.
+ * @inputs None (no parameters).
+ * @outputs Promise<GetAllCategoriesResult>
  */
-
 "use server"
 
 import { unstable_cache } from "next/cache"
@@ -93,7 +94,7 @@ export async function getAllCategories(): Promise<GetAllCategoriesResult> {
     return {
       success: false,
       error: "GET_STORE_CATEGORIES_ERROR",
-      details: { database: [message] },
+      fieldErrors: { database: [message] },
     }
   }
 }

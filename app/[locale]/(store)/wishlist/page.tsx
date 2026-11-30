@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/wishlist/page.tsx
- * @description User wishlist page displaying saved products with infinite scroll support, matching category and brand page architecture.
+ * @role User wishlist page displaying saved products with infinite scroll support, matching category and brand page architecture.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { APP_CONFIG } from "@/lib/config/app_config"

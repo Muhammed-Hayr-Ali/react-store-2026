@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/mutations/assign-user-role.ts
- * @description Assigns a role to a user.
+ * @role Assigns a role to a user.
+ * @inputs input: AssignUserRoleInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -26,7 +27,7 @@ export async function assignRoleToUser(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

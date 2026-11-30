@@ -1,8 +1,9 @@
 /**
- * @file lib/actions/store/product-details/queries/get-product-details.ts
- * @description Retrieves full product details including active variants with Next.js unstable_cache and Zod normalization.
+ * @file lib/actions/store/product-details/get-product-details.ts
+ * @role Retrieves full product details including active variants with Next.js unstable_cache and Zod normalization.
+ * @inputs slug: string
+ * @outputs Promise<ApiResult<FullProductDetails>>
  */
-
 "use server"
 
 import { unstable_cache } from "next/cache"
@@ -168,7 +169,7 @@ export async function getProductDetails(
     return {
       success: false,
       error: "INVALID_SLUG",
-      details: {
+      fieldErrors: {
         database: parsedSlug.error.issues.map(
           (issue: { message: string }) => issue.message
         ),
@@ -183,7 +184,7 @@ export async function getProductDetails(
       return {
         success: false,
         error: "PRODUCT_NOT_FOUND",
-        details: {
+        fieldErrors: {
           database: [`No active product found for slug: ${parsedSlug.data}`],
         },
       }

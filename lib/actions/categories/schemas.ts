@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/schemas.ts
- * @description Zod schemas for Category entity validation with translation keys.
+ * @role Zod schemas for Category entity validation with translation keys.
+ * @inputs value: string
+ * @outputs boolean
  */
-
 import { z } from "zod"
 
 export function isValidCategoryImageUrl(value: string): boolean {
@@ -80,9 +81,6 @@ export const categoryIdSchema = z.object({
   id: z.string().uuid({ message: "INVALID_UUID_ERROR" }),
 })
 
-export const categorySlugSchema = z.object({
-  slug: z.string().trim().min(1, { message: "CATEGORY_SLUG_REQUIRED_ERROR" }),
-})
 
 export const getCategoriesSchema = z.object({
   includeInactive: z.boolean().default(false),
@@ -93,9 +91,7 @@ export const getCategoriesSchema = z.object({
     .optional(),
 })
 
-export type CategoryFormValues = z.output<typeof categoryFormSchema>
 export type CategoryInput = z.input<typeof categoryFormSchema>
 export type UpdateCategoryInput = z.input<typeof updateCategorySchema>
 export type CategoryIdInput = z.infer<typeof categoryIdSchema>
-export type CategorySlugInput = z.infer<typeof categorySlugSchema>
 export type GetCategoriesInput = z.input<typeof getCategoriesSchema>

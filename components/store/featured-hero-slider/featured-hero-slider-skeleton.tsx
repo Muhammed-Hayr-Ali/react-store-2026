@@ -1,6 +1,8 @@
 /**
  * @file components/store/featured-hero-slider/featured-hero-slider-skeleton.tsx
- * @description الهيكل العظمي لسلايدر المنتجات المميزة، بنفس تخطيط الكمبوننت الأصلي.
+ * @role الهيكل العظمي لسلايدر المنتجات المميزة، بنفس تخطيط الكمبوننت الأصلي.
+ * @inputs dotsCount, showExchangeRate
+ * @outputs Rendered JSX.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"

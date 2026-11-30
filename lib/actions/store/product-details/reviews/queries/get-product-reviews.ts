@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/reviews/queries/get-product-reviews.ts
- * @description Retrieves approved product reviews along with reviewer profile details, rating summary statistics, and current user ownership status.
+ * @role Retrieves approved product reviews along with reviewer profile details, rating summary statistics, and current user ownership status.
+ * @inputs productId: string, options: GetProductReviewsOptions = {}
+ * @outputs Promise<ApiResult<ProductReviewsResult>>
  */
-
 import "server-only"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -59,7 +60,7 @@ export async function getProductReviews(
     return {
       success: false,
       error: "INVALID_PRODUCT_ID",
-      details: { database: ["Product ID is required."] },
+      fieldErrors: { database: ["Product ID is required."] },
     }
   }
 
@@ -135,7 +136,7 @@ export async function getProductReviews(
       success: false,
       error: "FETCH_REVIEWS_ERROR",
       // لا نمرّر رسالة قاعدة البيانات الداخلية إلى المستدعي
-      details: { database: ["Failed to fetch reviews."] },
+      fieldErrors: { database: ["Failed to fetch reviews."] },
     }
   }
 

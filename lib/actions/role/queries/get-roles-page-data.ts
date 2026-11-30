@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/queries/get-roles-page-data.ts
- * @description Handles roles fetching, summary calculations, and mobile detection with strict type safety.
+ * @role Handles roles fetching, summary calculations, and mobile detection with strict type safety.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<RolesPageData>>
  */
-
 "use server"
 
 import { headers } from "next/headers"
@@ -28,7 +29,7 @@ export async function getRolesPageData(): Promise<ApiResult<RolesPageData>> {
     return {
       success: false,
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     }
   }
 

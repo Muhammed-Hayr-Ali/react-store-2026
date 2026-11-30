@@ -1,7 +1,8 @@
 /**
- * @file components/store/categories/wishlist-button.tsx
- * @type Client Component
- * @description زر إضافة المنتج إلى المفضلة أو إزالته عبر WishlistProvider.
+ * @file components/store/category-products/wishlist-button.tsx
+ * @role زر إضافة المنتج إلى المفضلة أو إزالته عبر WishlistProvider.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 "use client"

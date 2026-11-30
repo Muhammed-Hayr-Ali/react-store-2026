@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/promo-banners/queries/get-admin-promo-banners-list.ts
+ * @role Implements getAdminPromoBannersList (promo-banners domain).
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<AdminPromoBannerSummary[]> >
+ */
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"

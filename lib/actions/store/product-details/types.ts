@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/types.ts
- * @description TypeScript types for the store product details query and UI consumption.
+ * @role TypeScript types for the store product details query and UI consumption.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs ProductAttributeValue, ProductAttributesMap, ProductVariantDetail, CategoryDetail, BrandDetail, FullProductDetails
  */
-
 import type { Tables } from "@/lib/database/supabase/database.types"
 
 export type ProductAttributeValue = string | number | boolean

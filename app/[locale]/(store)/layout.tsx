@@ -1,6 +1,8 @@
 /**
  * @file app/[locale]/(store)/layout.tsx
- * @description Main storefront layout with sticky top navbar, scrollable content, footer, and responsive spacing.
+ * @role Main storefront layout with sticky top navbar, scrollable content, footer, and responsive spacing.
+ * @inputs children
+ * @outputs Rendered JSX.
  */
 
 import { Suspense } from "react"

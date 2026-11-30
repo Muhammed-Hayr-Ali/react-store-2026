@@ -178,4 +178,3 @@ export function DeleteProductDialog({
   )
 }
 
-export default DeleteProductDialog

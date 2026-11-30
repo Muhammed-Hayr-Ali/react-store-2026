@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/product/product-form.tsx
- * @description Form component for creating and updating products and optional variants with strict typing (No Any) and bilingual support (name_ar).
+ * @role Form component for creating and updating products and optional variants with strict typing (No Any) and bilingual support (name_ar).
+ * @inputs product, categories, brands
+ * @outputs Rendered JSX.
  */
 
 "use client"

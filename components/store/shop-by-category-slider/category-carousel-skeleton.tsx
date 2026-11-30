@@ -1,6 +1,8 @@
 /**
  * @file components/store/shop-by-category-slider/category-carousel-skeleton.tsx
- * @description الهيكل العظمي لسلايدر التصنيفات، بنفس تخطيط الكمبوننت الأصلي.
+ * @role الهيكل العظمي لسلايدر التصنيفات، بنفس تخطيط الكمبوننت الأصلي.
+ * @inputs itemsCount
+ * @outputs Rendered JSX.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"

@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/dashboard/roles/page.tsx
- * @description Roles and permissions management dashboard page.
+ * @file app/[locale]/dashboard/team/roles/(index)/page.tsx
+ * @role Roles and permissions management dashboard page.
+ * @inputs params, locale
+ * @outputs Rendered JSX.
  */
 
 import { getTranslations } from "next-intl/server"
@@ -9,7 +11,7 @@ import { ShieldCheckIcon } from "lucide-react"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import RolesTable from "@/components/dashboard/roles/roles-table"
+import { RolesTable } from "@/components/dashboard/roles/roles-table"
 import { RolesSummary } from "@/components/dashboard/roles/roles-summary"
 import { getRolesPageData } from "@/lib/actions/role"
 

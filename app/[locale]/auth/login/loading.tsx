@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(auth)/login/loading.tsx
- * @description Loading skeleton matching the exact structure and layout of the sign-in card.
+ * @file app/[locale]/auth/login/loading.tsx
+ * @role Loading skeleton matching the exact structure and layout of the sign-in card.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import * as React from "react"

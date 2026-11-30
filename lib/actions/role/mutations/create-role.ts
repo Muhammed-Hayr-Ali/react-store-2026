@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/mutations/create-role.ts
- * @description Creates a role with its assigned permissions.
+ * @role Creates a role with its assigned permissions.
+ * @inputs input: CreateRoleInput
+ * @outputs Promise<ApiResult<RoleRecord>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -27,7 +28,7 @@ export async function createRole(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -66,7 +67,7 @@ export async function createRole(
     return {
       success: false,
       error: "CREATE_ROLE_ERROR",
-      details: {
+      fieldErrors: {
         database: ["The created role has invalid permissions or was not returned."],
       },
     }

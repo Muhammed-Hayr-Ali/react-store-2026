@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/sign-out.ts
- * @description Terminates the active user session and clears authentication cookies.
+ * @role Terminates the active user session and clears authentication cookies.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"

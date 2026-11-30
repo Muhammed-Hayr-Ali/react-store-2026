@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/mutations/delete-role.ts
- * @description Deletes a role that has no user assignments.
+ * @role Deletes a role that has no user assignments.
+ * @inputs input: DeleteRoleInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -13,7 +14,7 @@ import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
- import { deleteRoleSchema, type DeleteRoleInput } from "../schemas"
+ import { roleIdSchema, type DeleteRoleInput } from "../schemas"
 
 export async function deleteRole(
   input: DeleteRoleInput
@@ -21,12 +22,12 @@ export async function deleteRole(
   const denied = await requirePermission(PERMISSIONS.MANAGE_ROLES)
   if (denied) return denied
 
-  const validation = deleteRoleSchema.safeParse(input)
+  const validation = roleIdSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

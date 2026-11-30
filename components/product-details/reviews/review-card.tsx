@@ -1,6 +1,8 @@
 /**
- * @file components/store/product-details/reviews/review-card.tsx
- * @description Single review card showing reviewer details, content, and standard actions.
+ * @file components/product-details/reviews/review-card.tsx
+ * @role Single review card showing reviewer details, content, and standard actions.
+ * @inputs review
+ * @outputs Rendered JSX.
  */
 
 "use client"

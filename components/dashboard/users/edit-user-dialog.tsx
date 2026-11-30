@@ -86,8 +86,8 @@ export function EditUserDialog({
       return
     }
 
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, messages]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, messages]) => {
         form.setError(field as keyof EditUserFormValues, {
           message: messages[0],
         })
@@ -298,4 +298,3 @@ export function EditUserDialog({
   )
 }
 
-export default EditUserDialog

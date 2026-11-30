@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/reviews/mutations/delete-review.ts
- * @description Deletes an existing product review.
+ * @role Deletes an existing product review.
+ * @inputs reviewId: string
+ * @outputs Promise<ApiResult<
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -17,7 +18,7 @@ export async function deleteReview(
     return {
       success: false,
       error: "INVALID_REVIEW_ID",
-      details: { database: ["Review ID is required."] },
+      fieldErrors: { database: ["Review ID is required."] },
     }
   }
 
@@ -40,7 +41,7 @@ export async function deleteReview(
     return {
       success: false,
       error: "REVIEW_NOT_FOUND",
-      details: { database: ["Review not found."] },
+      fieldErrors: { database: ["Review not found."] },
     }
   }
 

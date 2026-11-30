@@ -1,46 +1,33 @@
 /**
  * @file app/[locale]/(store)/category/[slug]/page.tsx
- * @type Server Component
- * @description صفحة التصنيف: تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
+ * @role Legacy singular category route. Keeps old `/category/<slug>` links (and
+ * @inputs params: { slug, locale }; searchParams: { page? } — the page number is
+ * @outputs A 308 permanent redirect to `/categories/<slug>[?page=N]`.
+ *
+ *       any external/bookmarked URLs) working by permanently redirecting to the
+ *       canonical `/categories/<slug>` flow. No duplicated UI, no divergence.
+ *         forwarded so deep links land on the same results page.
  */
 
-import type { Metadata } from "next"
-import {
-  CategorySlugProducts,
-  getCategoryBySlug,
-} from "@/components/store/category-slug-products/category-slug-products"
+import { permanentRedirect } from "next/navigation"
 
-interface PageProps {
+interface LegacyCategoryPageProps {
   params: Promise<{ slug: string; locale: string }>
   searchParams: Promise<{ page?: string | string[] }>
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { slug, locale } = await params
-  const category = await getCategoryBySlug(slug).catch(() => null)
-  if (!category) return {}
-
-  const isArabic = locale === "ar"
-
-  return {
-    title: (isArabic && category.name_ar) || category.name,
-    description:
-      (isArabic && category.description_ar) ||
-      category.description ||
-      undefined,
-  }
-}
-
-export default async function CategoryPage({ params, searchParams }: PageProps) {
-  const { slug, locale } = await params
+export default async function LegacyCategoryPage({
+  params,
+  searchParams,
+}: LegacyCategoryPageProps) {
+  const { slug } = await params
   const { page } = await searchParams
 
-  // أي قيمة غير صالحة تعيدنا للصفحة الأولى
-  const parsed = Number(page)
-  const currentPage =
-    Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : 1
+  const rawPage = Array.isArray(page) ? page[0] : page
+  const parsed = Number(rawPage)
+  const hasPage = Number.isInteger(parsed) && parsed > 1
 
-  return (
-    <CategorySlugProducts slug={slug} locale={locale} page={currentPage} />
+  permanentRedirect(
+    `/categories/${encodeURIComponent(slug)}${hasPage ? `?page=${parsed}` : ""}`
   )
 }

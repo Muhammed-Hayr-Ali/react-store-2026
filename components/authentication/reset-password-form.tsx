@@ -1,6 +1,8 @@
 /**
- * @file components/auth/reset-password-form.tsx
- * @description Password update form verifying token credentials with Section 12 error handling.
+ * @file components/authentication/reset-password-form.tsx
+ * @role Password update form verifying token credentials with Section 12 error handling.
+ * @inputs token
+ * @outputs Rendered JSX.
  */
 
 "use client"
@@ -95,8 +97,8 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       return
     }
 
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, msgs]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof ClientResetFormValues, {
           message: msgs[0],
         })

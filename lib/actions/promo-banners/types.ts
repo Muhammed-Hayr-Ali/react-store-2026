@@ -1,9 +1,14 @@
+/**
+ * @file lib/actions/promo-banners/types.ts
+ * @role Implements PromoBanner, AdminPromoBannerSummary (promo-banners domain).
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs PromoBanner, AdminPromoBannerSummary, CreatePromoBannerValues, UpdatePromoBannerValues
+ */
 import type { Tables } from "@/lib/database/supabase/database.types"
 import type { z } from "zod"
 
 import type {
   createPromoBannerSchema,
-  updatePromoBannerSchema,
 } from "./schemas"
 
 export type PromoBanner = Tables<"promo_banners">
@@ -31,4 +36,3 @@ export type AdminPromoBannerSummary = Pick<
 >
 
 export type CreatePromoBannerValues = z.output<typeof createPromoBannerSchema>
-export type UpdatePromoBannerValues = z.output<typeof updatePromoBannerSchema>

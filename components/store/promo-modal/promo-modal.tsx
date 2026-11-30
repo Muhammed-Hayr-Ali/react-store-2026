@@ -1,6 +1,8 @@
 /**
  * @file components/store/promo-modal/promo-modal.tsx
- * @description Server Component يجلب الإعلان الترويجي النشط ويعرضه في منتصف الشاشة عند توفره.
+ * @role Server Component يجلب الإعلان الترويجي النشط ويعرضه في منتصف الشاشة عند توفره.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { getActivePromoBanner } from "@/lib/actions/store/queries/get-active-promo-banner"

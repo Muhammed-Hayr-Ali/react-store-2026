@@ -1,6 +1,8 @@
 /**
- * @file app/dashboard/categories/loading.tsx
- * @description Loading skeleton for categories management page matching the updated summary layout and table structure.
+ * @file app/[locale]/dashboard/brands/loading.tsx
+ * @role Loading skeleton for categories management page matching the updated summary layout and table structure.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"

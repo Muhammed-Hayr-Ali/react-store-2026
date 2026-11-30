@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/storefront-products/schemas.ts
- * @description Input validation for the storefront product listings and search.
+ * @role Input validation for the storefront product listings and search.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs STOREFRONT_MAX_PAGE_SIZE, STOREFRONT_DEFAULT_PAGE_SIZE, STOREFRONT_MAX_QUERY_LENGTH, productSortSchema, storefrontProductsSchema, searchProductsSchema, ProductSort, StorefrontPr...
  */
-
 import { z } from "zod"
 
 /** حد أعلى صلب لعدد المنتجات في الصفحة الواحدة */

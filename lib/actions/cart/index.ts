@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/cart/index.ts
- * @description Central export file for cart actions, queries, types, and schemas.
+ * @role Central export file for cart actions, queries, types, and schemas.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs getCart, addToCart, updateCartItem, removeCartItem
  */
-
 // 1. Types
 export * from "./types"
 

@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/promo-banners/mutations/toggle-promo-banner-status.ts
+ * @role Implements togglePromoBannerStatus (promo-banners domain).
+ * @inputs input: TogglePromoBannerStatusInput
+ * @outputs Promise<ApiResult<PromoBanner>>
+ */
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -27,7 +33,7 @@ export async function togglePromoBannerStatus(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

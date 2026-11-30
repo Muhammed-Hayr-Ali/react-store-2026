@@ -1,9 +1,9 @@
 /**
  * @file lib/actions/store/storefront-products/search-products.ts
- * @description Dedicated storefront search action: ILIKE on product name and SKU
- * with strict pagination limits. Exposed publicly (no session required).
+ * @role Dedicated storefront search action: ILIKE on product name and SKU with strict pagination limits. Exposed publicly (no session required).
+ * @inputs rawInput: SearchProductsInput
+ * @outputs Promise<StorefrontProductsResult>
  */
-
 import "server-only"
 
 import {

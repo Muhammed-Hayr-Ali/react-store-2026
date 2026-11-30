@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/store/get-latest-products/types.ts
+ * @role Implements LatestProductsVariant, LatestProductsItem (store domain).
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs LatestProductsVariant, LatestProductsItem, GetLatestProductssSuccess, GetLatestProductssFailure, GetLatestProductssResult
+ */
 import type { Database } from "@/lib/database/supabase/database.types"
 import type { ApiResult } from "@/lib/actions/types/utils"
 

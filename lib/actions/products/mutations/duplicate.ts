@@ -1,10 +1,12 @@
-"use server"
-
 /**
  * @file lib/actions/products/mutations/duplicate.ts
- * @description Server action for duplicating an existing product along with its optional variants.
- * Generates a new slug and SKUs for the copy. Barcodes are not copied.
+ * @role Server action for duplicating an existing product along with its optional variants. Generates a new slug and SKUs for the copy. Barcodes are not copied.
+ * @inputs productId: string
+ * @outputs Promise<DuplicateProductResult>
  */
+"use server"
+
+
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createServerClient } from "@/lib/database/supabase/server"

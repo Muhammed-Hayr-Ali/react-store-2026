@@ -1,6 +1,8 @@
 /**
- * @file components/store/footer-config.ts
- * @description Configuration for footer links and social media channels with translation keys.
+ * @file components/store/store-footer/footer-config.ts
+ * @role Configuration for footer links and social media channels with translation keys.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import {

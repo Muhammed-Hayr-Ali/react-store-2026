@@ -1,6 +1,8 @@
 /**
  * @file components/store/store-header/store-header-skeleton.tsx
- * @description الهيكل العظمي لهيدر المتجر، بنفس تخطيط ونقاط تجاوب الأصل.
+ * @role الهيكل العظمي لهيدر المتجر، بنفس تخطيط ونقاط تجاوب الأصل.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"

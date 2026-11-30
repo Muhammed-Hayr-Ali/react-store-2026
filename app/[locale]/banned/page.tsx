@@ -1,6 +1,9 @@
 /**
  * @file app/[locale]/banned/page.tsx
- * @description Screen shown to restricted accounts. `lib/middleware/ban-guard.ts`
+ * @role Screen shown to restricted accounts. `lib/middleware/ban-guard.ts`
+ * @inputs searchParams
+ * @outputs Rendered JSX.
+ *
  * redirects here, and rewrites here with `?reason=check_failed` when the ban
  * lookup itself errored (fail-closed).
  */
@@ -11,7 +14,7 @@ import { redirect } from "next/navigation"
 import { BannedScreen } from "@/components/authentication/banned-screen"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 
 export const metadata: Metadata = {
   referrer: "no-referrer",

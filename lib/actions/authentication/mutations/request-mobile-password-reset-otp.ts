@@ -1,12 +1,12 @@
-"use server"
-
 /**
  * @file lib/actions/authentication/mutations/request-mobile-password-reset-otp.ts
- * @description Issues a password-reset OTP for a registered email address.
- *
- * The code is sent by email and only its hash is persisted. The endpoint is
- * intentionally rate limited by the number of active codes per user.
+ * @role Issues a password-reset OTP for a registered email address. The code is sent by email and only its hash is persisted. The endpoint is intentionally rate limi...
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<RequestMobileOtpResult>>
  */
+"use server"
+
+
 
 import crypto from "crypto"
 import React from "react"
@@ -92,7 +92,7 @@ export async function requestMobilePasswordResetOtp(
       return {
         success: false,
         error: "OTP_RATE_LIMIT_EXCEEDED",
-        details: {
+        fieldErrors: {
           retryAfterSeconds: [String(retryAfterSeconds)],
         },
       }

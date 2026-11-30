@@ -1,7 +1,8 @@
 /**
  * @file app/[locale]/(store)/brands/[slug]/page.tsx
- * @type Server Component
- * @description صفحة البراند: تجلب التصنيف حسب slug واللغة، وتولّد الميتا داتا، وتقرأ طريقة العرض من الكوكيز.
+ * @role صفحة البراند: تجلب التصنيف حسب slug واللغة، وتولّد الميتا داتا، وتقرأ طريقة العرض من الكوكيز.
+ * @inputs params
+ * @outputs Rendered JSX.
  */
 
 import { cache } from "react"

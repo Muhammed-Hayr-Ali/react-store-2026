@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/wishlists/mutations/add-to-wishlist.ts
- * @description Adds a product to the user's wishlist.
+ * @role Adds a product to the user's wishlist.
+ * @inputs input: WishlistInput
+ * @outputs Promise<ApiResult<Tables<"wishlists">>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -24,7 +25,7 @@ export async function addToWishlist(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

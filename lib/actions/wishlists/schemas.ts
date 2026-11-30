@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/wishlists/schemas.ts
- * @description Zod validation schemas for wishlist inputs.
+ * @role Zod validation schemas for wishlist inputs.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs wishlistSchema, WishlistInput
  */
-
 import { z } from "zod"
 
 export const wishlistSchema = z.object({

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/schemas.ts
- * @description مخططات التحقق من مدخلات إدارة المستخدمين.
+ * @role مخططات التحقق من مدخلات إدارة المستخدمين.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs createUserSchema, updateUserSchema, updateUserStatusSchema, getAdminUsersSchema, CreateUserFormValues, UpdateUserFormValues, UpdateUserStatusFormValues, GetAdminUsersInput
  */
-
 import { z } from "zod"
 
 export const createUserSchema = z.object({

@@ -234,7 +234,8 @@ export function NewsletterSubscribersTable({
         }
 
         if (result.error === "NEWSLETTER_EMAIL_PARTIAL_FAILURE") {
-          const failedIds = result.failedSubscriberIds ?? []
+          const failedIds = result.fieldErrors?.failedSubscriberIds ?? []
+          const sentCount = Number(result.fieldErrors?.sentCount?.[0] ?? 0)
           setRecipientIds(failedIds)
           setSelectedIds((current) => {
             const retained = current.filter((id) => !recipientIds.includes(id))
@@ -242,17 +243,22 @@ export function NewsletterSubscribersTable({
           })
           toast.error(
             t("SEND_PARTIAL_FAILURE", {
-              sent: result.sentCount ?? 0,
-              failed: result.failedCount ?? failedIds.length,
+              sent: sentCount,
+              failed: failedIds.length,
             })
           )
           return
         }
 
         if (result.error === "NEWSLETTER_RECIPIENTS_CHANGED") {
-          const invalidIds = result.invalidSubscriberIds ?? recipientIds
-          const inactiveIds = new Set(result.inactiveSubscriberIds ?? [])
-          const missingIds = new Set(result.missingSubscriberIds ?? [])
+          const invalidIds =
+            result.fieldErrors?.invalidSubscriberIds ?? recipientIds
+          const inactiveIds = new Set(
+            result.fieldErrors?.inactiveSubscriberIds ?? []
+          )
+          const missingIds = new Set(
+            result.fieldErrors?.missingSubscriberIds ?? []
+          )
           setSelectedIds((current) =>
             current.filter((id) => !invalidIds.includes(id))
           )

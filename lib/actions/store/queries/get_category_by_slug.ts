@@ -1,9 +1,9 @@
 /**
  * @file lib/actions/store/queries/get_category_by_slug.ts
- * @type Server Action
- * @description تجلب تصنيفاً مفعّلاً حسب slug مع تخزين مؤقت.
+ * @role تجلب تصنيفاً مفعّلاً حسب slug مع تخزين مؤقت.
+ * @inputs slug: string
+ * @outputs Promise<ApiResult<CategoryDetails | null>>
  */
-
 "use server"
 
 import { cache } from "react"
@@ -52,7 +52,7 @@ export async function getCategoryBySlug(
     return {
       success: false,
       error: "GET_CATEGORY_ERROR",
-      details: { database: ["Could not load the category"] },
+      fieldErrors: { database: ["Could not load the category"] },
     }
   }
 }

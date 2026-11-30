@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/mutations/update-category.ts
- * @description Replaces a category after permission and hierarchy checks.
+ * @role Replaces a category after permission and hierarchy checks.
+ * @inputs input: UpdateCategoryInput
+ * @outputs Promise<ApiResult<Category>>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -26,7 +27,7 @@ export async function updateCategory(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,53 +1,31 @@
+/**
+ * @file lib/actions/cart/cart-actions.ts
+ * @role Implements `addToCart` for the cart domain.
+ * @inputs input: AddToCartInput
+ * @outputs Promise<ApiResult<boolean>>
+ */
 "use server"
 
 import { revalidatePath } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
+import type { AddToCartInput } from "./schemas"
+import type {
+  CartDisplayItem,
+  CartQueryResult,
+  RemoveCartItemInput,
+  UpdateCartItemInput,
+} from "./types"
 import {
   getGuestCartFromCookie,
   setGuestCartCookie,
 } from "@/lib/actions/cart/cookie-cart"
 import { resolveProductImageUrl } from "@/lib/actions/products/types"
 
-export interface AddToCartInput {
-  product_id: string
-  variant_id?: string | null
-  quantity?: number
-}
 
-export interface UpdateCartItemInput {
-  item_id: string
-  quantity: number
-}
 
-export interface RemoveCartItemInput {
-  item_id: string
-}
 
-export interface CartDisplayItem {
-  id: string
-  product_id: string
-  variant_id: string | null
-  quantity: number
-  product_name: string
-  product_slug: string
-  variant_name: string | null
-  sku: string | null
-  price: number
-  compare_at_price: number | null
-  stock_quantity: number
-  track_inventory: boolean
-  image_url: string
-  line_total: number
-}
 
-export interface CartQueryResult {
-  id: string | null
-  is_guest: boolean
-  items: CartDisplayItem[]
-  total_quantity: number
-  subtotal: number
-}
 
 const GUEST_ITEM_PREFIX = "guest:"
 

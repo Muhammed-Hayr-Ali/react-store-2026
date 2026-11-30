@@ -1,6 +1,8 @@
 /**
- * @file components/auth/auth-header.tsx
- * @description Standardized typography header for all authentication forms.
+ * @file components/authentication/auth-header.tsx
+ * @role Standardized typography header for all authentication forms.
+ * @inputs title, description, linkText, linkHref
+ * @outputs Rendered JSX.
  */
 
 import * as React from "react"

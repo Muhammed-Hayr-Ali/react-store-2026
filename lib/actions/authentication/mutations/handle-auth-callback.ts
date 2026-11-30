@@ -1,8 +1,9 @@
 /**
- * @file lib/actions/authentication/mutations/handle-oauth-callback.ts
- * @description Exchanges an OAuth authorization code for an active user session.
+ * @file lib/actions/authentication/mutations/handle-auth-callback.ts
+ * @role Exchanges an OAuth authorization code for an active user session.
+ * @inputs input: AuthCallbackInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -29,7 +30,7 @@ export async function handleAuthCallback(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

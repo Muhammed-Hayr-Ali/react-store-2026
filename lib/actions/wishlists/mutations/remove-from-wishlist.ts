@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/wishlists/mutations/remove-from-wishlist.ts
- * @description Removes a product from the user's wishlist.
+ * @role Removes a product from the user's wishlist.
+ * @inputs input: WishlistInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -22,7 +23,7 @@ export async function removeFromWishlist(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -26,7 +26,7 @@ export async function updateReview(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: validationDetails,
+      fieldErrors: validationDetails,
     }
   }
 
@@ -76,7 +76,7 @@ export async function updateReview(
     return {
       success: false,
       error: "REVIEW_NOT_FOUND_OR_FORBIDDEN",
-      details: {
+      fieldErrors: {
         database: [
           "Review not found or you do not have permission to update it.",
         ],

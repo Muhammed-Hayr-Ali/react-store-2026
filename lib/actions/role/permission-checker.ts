@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/permission-checker.ts
- * @description Checks whether the current user has any requested permission.
+ * @role Checks whether the current user has any requested permission.
+ * @inputs permission: AppPermission | AppPermission[]
+ * @outputs Promise<boolean>
  */
-
 "use server"
 
 import { cache } from "react"

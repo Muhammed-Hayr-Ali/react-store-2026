@@ -1,9 +1,9 @@
 /**
  * @file lib/actions/store/queries/get_category_by_filter.ts
- * @type Server Action
- * @description تجلب تصنيفاً واحداً حسب id أو slug مع تخزين مؤقت عبر unstable_cache.
+ * @role تجلب تصنيفاً واحداً حسب id أو slug مع تخزين مؤقت عبر unstable_cache.
+ * @inputs options: FilterOptions = {}
+ * @outputs Promise<ApiResult<SimpliCategory | null>>
  */
-
 "use server"
 
 import { unstable_cache } from "next/cache"
@@ -74,7 +74,7 @@ export async function getCategoryByFilter(
     return {
       success: false,
       error: "MISSING_FILTER",
-      details: {
+      fieldErrors: {
         database: ["You must provide either categoryId or categorySlug"],
       },
     }
@@ -91,7 +91,7 @@ export async function getCategoryByFilter(
     return {
       success: false,
       error: "GET_CATEGORY_ERROR",
-      details: { database: [errorMessage] },
+      fieldErrors: { database: [errorMessage] },
     }
   }
 }

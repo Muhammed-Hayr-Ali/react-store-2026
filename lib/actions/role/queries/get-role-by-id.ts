@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/queries/get-role-by-id.ts
- * @description Retrieves a role by ID.
+ * @role Retrieves a role by ID.
+ * @inputs input: RoleIdInput
+ * @outputs Promise<ApiResult<RoleRecord>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -24,7 +25,7 @@ export async function getRoleById(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -59,7 +60,7 @@ export async function getRoleById(
     return {
       success: false,
       error: "GET_ROLE_ERROR",
-      details: { database: [`Role "${data.name}" has invalid permissions.`] },
+      fieldErrors: { database: [`Role "${data.name}" has invalid permissions.`] },
     }
   }
 

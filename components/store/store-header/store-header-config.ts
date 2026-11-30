@@ -1,6 +1,8 @@
 /**
- * @file store-header-config.ts
- * @description الإعدادات المركزية للتطبيق، تشمل الروابط، العملات، اللغات، والثيمات.
+ * @file components/store/store-header/store-header-config.ts
+ * @role الإعدادات المركزية للتطبيق، تشمل الروابط، العملات، اللغات، والثيمات.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import {

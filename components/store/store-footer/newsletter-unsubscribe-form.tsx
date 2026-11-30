@@ -57,8 +57,8 @@ export function NewsletterUnsubscribeForm({
       }
 
       const validationMessage =
-        result.error === "VALIDATION_ERROR" && result.details
-          ? Object.values(result.details).flat()[0]
+        result.error === "VALIDATION_ERROR" && result.fieldErrors
+          ? Object.values(result.fieldErrors).flat()[0]
           : undefined
       toast.error(
         validationMessage === "NEWSLETTER_OTHER_REASON_REQUIRED"

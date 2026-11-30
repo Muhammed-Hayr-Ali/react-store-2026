@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/newsletter_subscribers/queries/get-newsletter-subscribers.ts
- * @description Retrieves newsletter subscribers for authorized management workflows.
+ * @role Retrieves newsletter subscribers for authorized management workflows.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<NewsletterSubscriber[]> >
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"

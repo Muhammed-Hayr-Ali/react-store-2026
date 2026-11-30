@@ -1,11 +1,14 @@
 /**
  * @file lib/actions/newsletter_subscribers/mutations/delete-newsletter-subscriber.ts
- * @description Deletes a subscriber after permission and identifier checks.
+ * @role Deletes a subscriber after permission and identifier checks.
+ * @inputs input: NewsletterSubscriberIdInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
+import { revalidatePath } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -27,7 +30,7 @@ export async function deleteNewsletterSubscriber(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -53,6 +56,8 @@ export async function deleteNewsletterSubscriber(
       error: "NEWSLETTER_SUBSCRIBER_NOT_FOUND",
     }
   }
+
+  revalidatePath(APP_ROUTES.DASHBOARD.NEWSLETTER_SUBSCRIBERS)
 
   return { success: true, data: null }
 }

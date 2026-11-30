@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/schemas.ts
- * @description مخططات التحقق من عمليات إسناد الأدوار للموظفين.
+ * @role مخططات التحقق من عمليات إسناد الأدوار للموظفين.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs assignUserRoleSchema, AssignUserRoleInput
  */
-
 import { z } from "zod"
 
 export const assignUserRoleSchema = z.object({

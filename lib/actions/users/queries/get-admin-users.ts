@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/queries/get-admin-users.ts
- * @description Retrieves users for the admin dashboard through Supabase RPC.
+ * @role Retrieves users for the admin dashboard through Supabase RPC.
+ * @inputs input?: GetAdminUsersInput
+ * @outputs Promise<ApiResult<AdminUserSummary[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -24,7 +25,7 @@ export async function getAdminUsers(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -40,7 +41,7 @@ export async function getAdminUsers(
       console.error("get_admin_users_list RPC failed:", {
         code: error.code,
         message: error.message,
-        details: error.details,
+        pgDetails: error.details,
         hint: error.hint,
       })
 
@@ -65,7 +66,7 @@ export async function getAdminUsers(
         return {
           success: false,
           error: "GET_USERS_ERROR",
-          details: {
+          fieldErrors: {
             database: [`Unexpected account status "${user.status}".`],
           },
         }

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/types.ts
- * @description أنواع بيانات إدارة وصول الموظفين.
+ * @role أنواع بيانات إدارة وصول الموظفين.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs StaffAccessRole, UserWithRoles, StaffAccessPageData
  */
-
 import type { Tables } from "@/lib/database/supabase/database.types"
 import type { RoleRecord } from "@/lib/actions/role/types"
 

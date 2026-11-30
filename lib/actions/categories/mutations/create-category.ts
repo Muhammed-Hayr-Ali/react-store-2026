@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/mutations/create-category.ts
- * @description Creates a category after permission, input, and hierarchy checks.
+ * @role Creates a category after permission, input, and hierarchy checks.
+ * @inputs input: CategoryInput
+ * @outputs Promise<ApiResult<Category>>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -26,7 +27,7 @@ export async function createCategory(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,10 +1,12 @@
-"use server"
-
 /**
  * @file lib/actions/products/mutations/create.ts
- * @description Server action for creating a new product and its optional variants.
- * Ensures atomicity (All-or-Nothing) using cascading rollbacks if any step fails.
+ * @role Server action for creating a new product and its optional variants. Ensures atomicity (All-or-Nothing) using cascading rollbacks if any step fails.
+ * @inputs input: CreateProductInput
+ * @outputs Promise<CreateProductResult>
  */
+"use server"
+
+
 
 import { createServerClient } from "@/lib/database/supabase/server"
 import { createProductSchema, type CreateProductInput } from "../schemas"

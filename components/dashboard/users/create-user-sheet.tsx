@@ -115,8 +115,8 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
       return
     }
 
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, messages]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, messages]) => {
         form.setError(field as keyof CreateUserFormValues, {
           message: messages[0],
         })
@@ -396,4 +396,3 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
   )
 }
 
-export default CreateUserSheet

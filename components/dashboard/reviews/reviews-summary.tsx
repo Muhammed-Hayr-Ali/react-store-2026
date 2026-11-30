@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/reviews/reviews-summary.tsx
- * @description Displays review statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @role Displays review statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, approvedCount, pendingCount
+ * @outputs Rendered JSX.
  */
 
 "use client"

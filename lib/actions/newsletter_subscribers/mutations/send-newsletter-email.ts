@@ -1,12 +1,14 @@
 /**
  * @file lib/actions/newsletter_subscribers/mutations/send-newsletter-email.ts
- * @description إرسال رسالة النشرة البريدية إلى المشتركين المحددين.
+ * @role إرسال رسالة النشرة البريدية إلى المشتركين المحددين.
+ * @inputs input: unknown
+ * @outputs Promise<SendNewsletterEmailResult>
  */
-
 "use server"
 
 import React from "react"
 
+import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
@@ -21,32 +23,32 @@ import {
   NewsletterUnsubscribeConfigurationError,
 } from "../unsubscribe-token"
 
-type NewsletterEmailSendResult =
-  | { success: true; data: { sentCount: number } }
-  | {
-      success: false
-      error: string
-      details?: Record<string, string[]>
-      sentCount?: number
-      failedCount?: number
-      failedSubscriberIds?: string[]
-      invalidSubscriberIds?: string[]
-      inactiveSubscriberIds?: string[]
-      missingSubscriberIds?: string[]
-    }
+/**
+ * نتيجة إرسال النشرة.
+ *
+ * `fieldErrors` هنا قناة تفاصيل لا أخطاء حقول فقط:
+ *   - `failedSubscriberIds`: معرّفات مَن فشل إرسالها (تُعاد للاختيار).
+ *   - `sentCount`: عدد الرسائل المرسلة كسلسلة نصية.
+ *   - `invalidSubscriberIds` / `inactiveSubscriberIds` / `missingSubscriberIds`
+ *     عند تغيّر قائمة المستقبلين بين الاختيار والإرسال.
+ */
+export type SendNewsletterEmailResult = ApiResult<{
+  sentCount: number
+  failedSubscriberIds: string[]
+}>
 
 /**
  * ترسل رسالة النشرة إلى مجموعة المشتركين المحددة.
  */
 export async function sendNewsletterEmail(
   input: unknown
-): Promise<NewsletterEmailSendResult> {
+): Promise<SendNewsletterEmailResult> {
   const validation = sendNewsletterEmailSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -72,6 +74,7 @@ export async function sendNewsletterEmail(
   const activeRecipients = (recipients ?? []).filter(
     (recipient) => recipient.status === "active"
   )
+
   if (activeRecipients.length !== subscriberIds.length) {
     const foundIds = new Set(
       (recipients ?? []).map((recipient) => recipient.id)
@@ -80,19 +83,25 @@ export async function sendNewsletterEmail(
       .filter((recipient) => recipient.status !== "active")
       .map((recipient) => recipient.id)
     const missingSubscriberIds = subscriberIds.filter((id) => !foundIds.has(id))
+
     return {
       success: false,
       error: "NEWSLETTER_RECIPIENTS_CHANGED",
-      invalidSubscriberIds: [...inactiveSubscriberIds, ...missingSubscriberIds],
-      inactiveSubscriberIds,
-      missingSubscriberIds,
+      fieldErrors: {
+        invalidSubscriberIds: [
+          ...inactiveSubscriberIds,
+          ...missingSubscriberIds,
+        ],
+        inactiveSubscriberIds,
+        missingSubscriberIds,
+      },
     }
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
   const baseUnsubscribeUrl = new URL(APP_ROUTES.NEWSLETTER_UNSUBSCRIBE, baseUrl)
+
   let sentCount = 0
-  let failedCount = 0
   const failedSubscriberIds: string[] = []
 
   for (const recipient of activeRecipients) {
@@ -101,13 +110,17 @@ export async function sendNewsletterEmail(
       unsubscribeToken = createNewsletterUnsubscribeToken(recipient.email)
     } catch (error) {
       if (error instanceof NewsletterUnsubscribeConfigurationError) {
-        console.error("Newsletter email requires an unsubscribe secret.")
+        console.error(
+          "[sendNewsletterEmail] Missing newsletter unsubscribe secret."
+        )
         return {
           success: false,
           error: "NEWSLETTER_UNSUBSCRIBE_CONFIGURATION_ERROR",
         }
       }
-      throw error
+
+      console.error("[sendNewsletterEmail] Token generation failed", error)
+      return { success: false, error: "UNEXPECTED_ERROR" }
     }
 
     const unsubscribeUrl = new URL(baseUnsubscribeUrl)
@@ -126,24 +139,28 @@ export async function sendNewsletterEmail(
     if (result.success) {
       sentCount += 1
     } else {
-      failedCount += 1
       failedSubscriberIds.push(recipient.id)
-      console.error("Failed to send newsletter message to subscriber:", {
+      console.error("[sendNewsletterEmail] Delivery failed", {
         subscriberId: recipient.id,
         error: result.error,
       })
     }
   }
 
-  if (failedCount > 0) {
+  if (failedSubscriberIds.length > 0) {
     return {
       success: false,
       error: "NEWSLETTER_EMAIL_PARTIAL_FAILURE",
-      sentCount,
-      failedCount,
-      failedSubscriberIds,
+      fieldErrors: {
+        sentCount: [String(sentCount)],
+        failedSubscriberIds,
+      },
     }
   }
 
-  return { success: true, data: { sentCount } }
+  // لا يوجد كاش متجر يتغيّر بإرسال بريد، لذا لا revalidateTag هنا.
+  return {
+    success: true,
+    data: { sentCount, failedSubscriberIds: [] },
+  }
 }

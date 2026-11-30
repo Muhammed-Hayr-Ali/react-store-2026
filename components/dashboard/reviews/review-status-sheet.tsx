@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/reviews/review-status-sheet.tsx
- * @description Provides the edit form sheet for moderating a product review status.
+ * @role Provides the edit form sheet for moderating a product review status.
+ * @inputs open, review, onOpenChange, onSaved
+ * @outputs Rendered JSX.
  */
 
 "use client"

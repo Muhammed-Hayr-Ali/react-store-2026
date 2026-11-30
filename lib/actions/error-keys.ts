@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/error-keys.ts
- * @description قائمة مفاتيح الأخطاء المعتمدة وتحويل القيم إلى مفاتيح ترجمة.
+ * @role قائمة مفاتيح الأخطاء المعتمدة وتحويل القيم إلى مفاتيح ترجمة.
+ * @inputs error: string | null | undefined
+ * @outputs ActionErrorKey
  */
-
 export const ACTION_ERROR_KEYS = [
   "ASSIGN_ROLE_ERROR",
   "CATEGORY_IMAGE_ALT_TOO_LONG_ERROR",
@@ -158,6 +159,7 @@ export const ACTION_ERROR_KEYS = [
   "FETCH_PRODUCTS_ERROR",
   "FETCH_REVIEWS_ERROR",
   "GET_ACTIVE_PROMO_BANNER_ERROR",
+  "GET_EXCHANGE_RATE_ERROR",
   "GET_PRODUCTS_ERROR",
   "GET_REVIEWS_ERROR",
   "GET_STORE_CATEGORIES_ERROR",

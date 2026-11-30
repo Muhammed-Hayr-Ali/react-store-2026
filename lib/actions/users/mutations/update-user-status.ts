@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/mutations/update-user-status.ts
- * @description Updates a user's account status.
+ * @role Updates a user's account status.
+ * @inputs input: UpdateUserStatusFormValues
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -33,7 +34,7 @@ export async function updateUserStatus(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,41 +1,41 @@
 /**
  * @file lib/actions/cart/types.ts
- * @description TypeScript types and interfaces for Cart system with optional variants and variant image fallback.
+ * @role View/result types for the cart domain: the flattened cart item, the cart
+ *       summary returned to the UI, and the inputs of the quantity mutations.
+ *       Input shapes validated by Zod live in `schemas.ts`.
+ * @inputs None (types only).
+ * @outputs CartDisplayItem, CartQueryResult, UpdateCartItemInput, RemoveCartItemInput
  */
-
-import { Tables } from "@/lib/database/supabase/database.types"
-
- 
-export type CartRecord = Tables<"carts">
-export type CartItemRecord = Tables<"cart_items">
-
-export type CartItemQueryResult = CartItemRecord & {
-  products: Pick<
-    Tables<"products">,
-    | "id"
-    | "name"
-    | "description"
-    | "slug"
-    | "default_image_url"
-    | "price"
-    | "compare_at_price"
-    | "stock_quantity"
-    | "track_inventory"
-    | "sku"
-  >
-  // null للمنتج بلا متغيرات
-  product_variants: Pick<
-    Tables<"product_variants">,
-    | "id"
-    | "price"
-    | "stock_quantity"
-    | "track_inventory"
-    | "sku"
-    | "image_url"
-  > | null
-  resolved_image_url: string | null
+export interface CartDisplayItem {
+  id: string
+  product_id: string
+  variant_id: string | null
+  quantity: number
+  product_name: string
+  product_slug: string
+  variant_name: string | null
+  sku: string | null
+  price: number
+  compare_at_price: number | null
+  stock_quantity: number
+  track_inventory: boolean
+  image_url: string
+  line_total: number
 }
 
-export type CartQueryResult = CartRecord & {
-  items: CartItemQueryResult[]
+export interface CartQueryResult {
+  id: string | null
+  is_guest: boolean
+  items: CartDisplayItem[]
+  total_quantity: number
+  subtotal: number
+}
+
+export interface UpdateCartItemInput {
+  item_id: string
+  quantity: number
+}
+
+export interface RemoveCartItemInput {
+  item_id: string
 }

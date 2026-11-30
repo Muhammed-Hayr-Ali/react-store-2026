@@ -1,6 +1,8 @@
 /**
- * @file components/store/home/latest-products/latest-products-skeleton.tsx
- * @description Loading placeholder matching the latest products grid layout.
+ * @file components/store/latest-products/latest-products-skeleton.tsx
+ * @role Loading placeholder matching the latest products grid layout.
+ * @inputs showViewAll
+ * @outputs Rendered JSX.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"

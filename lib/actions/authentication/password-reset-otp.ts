@@ -1,12 +1,9 @@
 /**
  * @file lib/actions/authentication/password-reset-otp.ts
- * @description Shared helpers for the password-reset OTP flow: hashing,
- * constant-time comparison and the throttle constants.
- *
- * The OTP itself is never stored. `password_reset_tokens.otp_hash` keeps
- * SHA-256(email + ":" + code), so a database leak does not expose usable codes.
+ * @role Shared helpers for the password-reset OTP flow: hashing, constant-time comparison and the throttle constants. The OTP itself is never stored. `password_reset...
+ * @inputs email: string
+ * @outputs string
  */
-
 import "server-only"
 
 import crypto from "node:crypto"

@@ -1,6 +1,9 @@
 /**
- * @file components/shared/loading_states_animation.tsx
- * @description Centralized Rive animation component mapping authentication and process states
+ * @file components/shared/loading-states-animation.tsx
+ * @role Centralized Rive animation component mapping authentication and process states
+ * @inputs status, className
+ * @outputs Rendered JSX.
+ *
  * (Fetching status, success, fail) smoothly and professionally.
  */
 

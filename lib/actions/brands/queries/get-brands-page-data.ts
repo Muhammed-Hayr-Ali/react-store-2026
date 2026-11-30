@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/queries/get-brands-page-data.ts
- * @description Loads brand rows and page-specific assets for the brands page.
+ * @role Loads brand rows and page-specific assets for the brands page.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<BrandsPageData> >
  */
-
 "use server"
 
 import { readdir } from "node:fs/promises"
@@ -28,7 +29,7 @@ export async function getBrandsPageData(): Promise<
     return {
       success: false,
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     }
   }
 

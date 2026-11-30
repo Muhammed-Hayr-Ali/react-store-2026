@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(auth)/forgot-password/page.tsx
- * @description Server Component page for password reset requests with session guarding.
+ * @file app/[locale]/auth/forgot-password/page.tsx
+ * @role Server Component page for password reset requests with session guarding.
+ * @inputs params, locale
+ * @outputs Rendered JSX.
  */
 
 import { redirect } from "next/navigation"
@@ -10,7 +12,7 @@ import { ForgotPasswordForm } from "@/components/authentication/forgot-password-
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import {
   Card,
   CardContent,

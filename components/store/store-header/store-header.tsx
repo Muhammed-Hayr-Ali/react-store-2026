@@ -1,9 +1,11 @@
 /**
  * @file components/store/store-header/store-header.tsx
- * @description Server Component يجلب التصنيفات ويمررها إلى الجزء التفاعلي من الهيدر.
+ * @role Server Component يجلب التصنيفات ويمررها إلى الجزء التفاعلي من الهيدر.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
-import { getAllCategories } from "@/lib/actions/store/get-all-categories/get-all-categories"
+import { getAllCategories } from "@/lib/actions/store"
 import { StoreHeaderClient } from "./store-header-client"
 
 export async function StoreHeader() {

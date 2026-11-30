@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/schemas.ts
- * @description Zod schemas for validating product slug input and normalizing raw product details rows.
+ * @role Zod schemas for validating product slug input and normalizing raw product details rows.
+ * @inputs raw: z.infer<typeof rawProductVariantSchema>
+ * @outputs see signature
  */
-
 import { z } from "zod"
 import type { ProductAttributeValue, ProductAttributesMap } from "./types"
 

@@ -1,6 +1,8 @@
 /**
- * @file components/store/product-details/details/product-category-brand.tsx
- * @description Apple-inspired minimalist interactive display of product category and brand links with robust fallback to English names if Arabic name is missing.
+ * @file components/product-details/details/product-category-brand.tsx
+ * @role Apple-inspired minimalist interactive display of product category and brand links with robust fallback to English names if Arabic name is missing.
+ * @inputs slug, category, brand
+ * @outputs Rendered JSX.
  */
 
 "use client"

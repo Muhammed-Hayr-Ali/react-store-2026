@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/products/types.ts
- * @description Pure TypeScript type definitions and interfaces for the products domain.
+ * @role Pure TypeScript type definitions and interfaces for the products domain.
+ * @inputs product: Pick<Tables<"products">, "default_image_url">, variant?: Pick<Tables<"product_variants">, "image_url"> | null
+ * @outputs string
  */
-
 // ============================================================================
 // 1 & 2. أنواع الإدخال الرئيسية (Create & Update)
 // ============================================================================

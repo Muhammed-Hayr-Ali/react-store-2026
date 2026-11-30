@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/mutations/update-user.ts
- * @description Updates a user's profile information.
+ * @role Updates a user's profile information.
+ * @inputs input: UpdateUserFormValues
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -27,7 +28,7 @@ export async function updateUser(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

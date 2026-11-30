@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/mutations/delete-category.ts
- * @description Deletes a category and lets the database detach its children.
+ * @role Deletes a category and lets the database detach its children.
+ * @inputs input: CategoryIdInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -24,7 +25,7 @@ export async function deleteCategory(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

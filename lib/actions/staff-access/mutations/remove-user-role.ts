@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/mutations/remove-user-role.ts
- * @description Removes a role from a staff user.
+ * @role Removes a role from a staff user.
+ * @inputs input: AssignUserRoleInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -26,7 +27,7 @@ export async function removeRoleFromUser(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

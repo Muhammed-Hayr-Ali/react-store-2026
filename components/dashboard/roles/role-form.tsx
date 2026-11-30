@@ -146,8 +146,8 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
           router.refresh()
         } else {
           const validationMessage =
-            res.error === "VALIDATION_ERROR" && res.details
-              ? Object.values(res.details)
+            res.error === "VALIDATION_ERROR" && res.fieldErrors
+              ? Object.values(res.fieldErrors)
                   .flat()
                   .map((error) => t(getActionErrorKey(error)))
                   .join(" ")
@@ -435,4 +435,3 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
   )
 }
 
-export default RoleForm

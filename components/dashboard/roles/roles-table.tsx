@@ -678,4 +678,3 @@ export function RolesTable({
   )
 }
 
-export default RolesTable

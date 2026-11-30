@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/promo-banners/mutations/create-promo-banner.ts
+ * @role Implements createPromoBanner (promo-banners domain).
+ * @inputs input: CreatePromoBannerInput
+ * @outputs Promise<ApiResult<PromoBanner>>
+ */
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -24,7 +30,7 @@ export async function createPromoBanner(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

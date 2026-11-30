@@ -1,18 +1,9 @@
 /**
  * @file lib/actions/store/storefront-products/get-storefront-products.ts
- * @description Paginated storefront product query used by /products, /explore and
- * the header search box.
- *
- * Reading through `createPublicServerClient()` (anon key, no cookies) keeps the
- * query stateless so it can run on the server for any visitor.
- *
- * Search is implemented with ILIKE on `name` / `sku`. The term is sanitised
- * before it is interpolated into the PostgREST `or=` filter: PostgREST uses `,`
- * and `(` `)` as filter separators, so leaving them in would allow injecting
- * extra conditions. `%` and `_` are stripped as well so a visitor cannot turn
- * the query into a full-table wildcard scan.
+ * @role Paginated storefront product query used by /products, /explore and the header search box. Reading through `createPublicServerClient()` (anon key, no cookies)...
+ * @inputs raw: string
+ * @outputs string
  */
-
 import "server-only"
 
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"

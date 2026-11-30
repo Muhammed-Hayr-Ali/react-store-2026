@@ -1,3 +1,9 @@
+/**
+ * @file lib/actions/cart/cookie-cart.ts
+ * @role Implements `getGuestCartFromCookie` for the cart domain.
+ * @inputs None (no parameters).
+ * @outputs Promise<GuestCartItem[]>
+ */
 import crypto from "node:crypto"
 import { cookies } from "next/headers"
 

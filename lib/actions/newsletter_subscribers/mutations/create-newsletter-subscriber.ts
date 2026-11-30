@@ -1,10 +1,12 @@
 /**
  * @file lib/actions/newsletter_subscribers/mutations/create-newsletter-subscriber.ts
- * @description Adds a valid email address to the public newsletter list.
+ * @role Adds a valid email address to the public newsletter list.
+ * @inputs input: NewsletterSubscriberInput
+ * @outputs Promise<ApiResult<NewsletterSubscriber>>
  */
-
 "use server"
 
+import { revalidatePath } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
 
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -32,7 +34,7 @@ export async function createNewsletterSubscriber(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 
@@ -68,7 +70,7 @@ export async function createNewsletterSubscriber(
       return {
         success: false,
         error: "CREATE_NEWSLETTER_SUBSCRIBER_ERROR",
-        details: { database: ["The subscriber row was not returned after upsert."] },
+        fieldErrors: { database: ["The subscriber row was not returned after upsert."] },
       }
     }
 
@@ -93,9 +95,11 @@ export async function createNewsletterSubscriber(
       return {
         success: false,
         error: "NEWSLETTER_CONFIRMATION_EMAIL_ERROR",
-        details: { email: [emailResult.error] },
+        fieldErrors: { email: [emailResult.error] },
       }
     }
+
+    revalidatePath(APP_ROUTES.NEWSLETTER_UNSUBSCRIBE)
 
     return { success: true, data }
   } catch (error) {

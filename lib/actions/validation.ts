@@ -1,23 +1,24 @@
 /**
  * @file lib/actions/validation.ts
- * @description تنسيق تفاصيل أخطاء التحقق الناتجة عن مخططات الإدخال.
+ * @role تنسيق تفاصيل أخطاء التحقق الناتجة عن مخططات الإدخال.
+ * @inputs error: ZodError
+ * @outputs ActionFieldErrors
  */
-
 import type { ZodError } from "zod"
 
+import type { ActionFieldErrors } from "@/lib/actions/types/utils"
+
 /**
- * تحول أخطاء التحقق إلى تفاصيل مناسبة لنتائج الأكشن.
+ * تحوّل أخطاء التحقق إلى خريطة أخطاء حقول مناسبة لنتائج الأكشن.
  */
-export function getValidationDetails(
-  error: ZodError
-): Record<string, string[]> {
-  const details: Record<string, string[]> = {}
+export function getValidationDetails(error: ZodError): ActionFieldErrors {
+  const fieldErrors: ActionFieldErrors = {}
 
   for (const issue of error.issues) {
     const path = issue.path.join(".") || "input"
-    details[path] ??= []
-    details[path].push(issue.message)
+    fieldErrors[path] ??= []
+    fieldErrors[path].push(issue.message)
   }
 
-  return details
+  return fieldErrors
 }

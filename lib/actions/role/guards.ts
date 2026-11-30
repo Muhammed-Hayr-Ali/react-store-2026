@@ -1,12 +1,9 @@
 /**
  * @file lib/actions/role/guards.ts
- * @description Small helper that turns a permission check into an early-return
- * value for Server Actions, so every mutation can guard itself with two lines.
- *
- * RLS remains the real boundary, but these guards give a clear, translatable
- * error instead of a silent "0 rows affected" and keep defence in depth.
+ * @role Small helper that turns a permission check into an early-return value for Server Actions, so every mutation can guard itself with two lines. RLS remains the ...
+ * @inputs permissions: AppPermission | AppPermission[]
+ * @outputs Promise<PermissionDenied | null>
  */
-
 import type { ApiResult } from "@/lib/actions/types/utils"
 
 import { hasPermission } from "./permission-checker"

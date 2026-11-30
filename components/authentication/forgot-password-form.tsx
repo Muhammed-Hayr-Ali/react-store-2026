@@ -1,6 +1,8 @@
 /**
- * @file components/auth/forgot-password-form.tsx
- * @description Accessible password reset request form adhering to Section 12 feedback standards.
+ * @file components/authentication/forgot-password-form.tsx
+ * @role Accessible password reset request form adhering to Section 12 feedback standards.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 "use client"
@@ -65,8 +67,8 @@ export function ForgotPasswordForm() {
       return
     }
 
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, msgs]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof RequestPasswordResetInput, {
           message: msgs[0],
         })

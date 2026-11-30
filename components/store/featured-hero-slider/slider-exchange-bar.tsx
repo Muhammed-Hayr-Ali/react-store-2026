@@ -16,7 +16,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import type { ExchangeRateActionResponse } from "@/lib/actions/store/queries/get-exchange-rate"
+import type { ExchangeRateRow } from "@/lib/actions/store/queries/get-exchange-rate"
 import {
   Popover,
   PopoverContent,
@@ -37,7 +37,7 @@ interface SliderExchangeBarProps {
   hasMultiple: boolean
   isRtl: boolean
   t: SliderTranslations
-  exchangeRate: ExchangeRateActionResponse | null
+  exchangeRate: ExchangeRateRow | null
   onTogglePlay: () => void
   onPrev: () => void
   onNext: () => void
@@ -60,13 +60,11 @@ export function SliderExchangeBar({
   const PrevIcon = isRtl ? ChevronRightIcon : ChevronLeftIcon
   const NextIcon = isRtl ? ChevronLeftIcon : ChevronRightIcon
 
-  const hasValidRate = Boolean(exchangeRate?.ok && exchangeRate.rate)
-  const rateRow = hasValidRate ? exchangeRate!.rate! : null
+  const hasValidRate = Boolean(exchangeRate)
+  const rateRow = hasValidRate ? exchangeRate : null
   const updatedLabel = rateRow
     ? formatRelativeUpdate(
-        rateRow.source_updated_at ??
-          rateRow.updated_at ??
-          exchangeRate?.sourceUpdatedAt,
+        rateRow.source_updated_at ?? rateRow.updated_at,
         isRtl,
         t
       )

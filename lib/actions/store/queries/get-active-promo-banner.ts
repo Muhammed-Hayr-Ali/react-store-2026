@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/queries/get-active-promo-banner.ts
- * @description Retrieves the highest-priority active and currently scheduled promotional banner for the storefront.
+ * @role Retrieves the highest-priority active and currently scheduled promotional banner for the storefront.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<ActivePromoBanner | null> >
  */
-
 "use server"
 
 import { unstable_cache } from "next/cache"
@@ -76,7 +77,7 @@ export async function getActivePromoBanner(): Promise<
     return {
       success: false,
       error: "GET_ACTIVE_PROMO_BANNER_ERROR",
-      details: { database: [errorMessage] },
+      fieldErrors: { database: [errorMessage] },
     }
   }
 }

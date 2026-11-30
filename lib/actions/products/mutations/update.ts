@@ -1,9 +1,9 @@
 /**
  * @file lib/actions/products/mutations/update.ts
- * @description Server action for updating an existing product, and its optional variants.
- * Updates existing variants by ID and inserts new variants cleanly so PostgreSQL generates UUIDs.
+ * @role Server action for updating an existing product, and its optional variants. Updates existing variants by ID and inserts new variants cleanly so PostgreSQL gen...
+ * @inputs input: UpdateProductInput
+ * @outputs Promise<UpdateProductResult>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -33,7 +33,7 @@ function logDatabaseError(
   console.error(`[updateProduct] ${stage} failed`, {
     code: error.code,
     message: error.message,
-    details: error.details,
+    pgDetails: error.details,
     hint: error.hint,
   })
 }

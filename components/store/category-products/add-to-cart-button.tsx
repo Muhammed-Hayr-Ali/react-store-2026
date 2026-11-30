@@ -1,7 +1,8 @@
 /**
- * @file components/store/categories/add-to-cart-button.tsx
- * @type Client Component
- * @description زر إضافة المنتج إلى السلة عبر CartProvider.
+ * @file components/store/category-products/add-to-cart-button.tsx
+ * @role زر إضافة المنتج إلى السلة عبر CartProvider.
+ * @inputs productId, variantId
+ * @outputs Rendered JSX.
  */
 
 "use client"

@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
       {
         success: false,
         error: "INVALID_REQUEST_BODY",
-        details: {
+        fieldErrors: {
           request: [
             error instanceof Error ? error.message : "Invalid JSON payload",
           ],

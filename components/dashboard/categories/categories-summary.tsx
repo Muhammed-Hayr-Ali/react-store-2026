@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/categories/categories-summary.tsx
- * @description Dashboard categories summary component with visual color legend matching table thresholds and localization support.
+ * @role Dashboard categories summary component with visual color legend matching table thresholds and localization support.
+ * @inputs totalCount, activeCount, inactiveCount, totalLabel, activeLabel, inactiveLabel
+ * @outputs Rendered JSX.
  */
 
 "use client"

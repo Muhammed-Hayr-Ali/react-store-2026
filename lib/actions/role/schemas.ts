@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/schemas.ts
- * @description مخططات التحقق من مدخلات إدارة الأدوار.
+ * @role مخططات التحقق من مدخلات إدارة الأدوار.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs createRoleSchema, updateRolePermissionsSchema, roleIdSchema, deleteRoleSchema, CreateRoleInput, UpdateRolePermissionsInput, DeleteRoleInput, RoleIdInput
  */
-
 import { z } from "zod"
 
 export const createRoleSchema = z.object({
@@ -35,11 +36,9 @@ export const roleIdSchema = z.object({
   roleId: z.string().uuid("INVALID_ROLE_ID"),
 })
 
-export const deleteRoleSchema = roleIdSchema
-
 export type CreateRoleInput = z.infer<typeof createRoleSchema>
 export type UpdateRolePermissionsInput = z.infer<
   typeof updateRolePermissionsSchema
 >
-export type DeleteRoleInput = z.infer<typeof deleteRoleSchema>
+export type DeleteRoleInput = z.infer<typeof roleIdSchema>
 export type RoleIdInput = z.infer<typeof roleIdSchema>

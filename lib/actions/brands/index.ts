@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/index.ts
- * @description Exposes the public brand action API.
+ * @role Exposes the public brand action API.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs createBrand, deleteBrand, updateBrand, getBrands, getBrandsSummary, getBrandsPageData
  */
-
 export { createBrand } from "./mutations/create-brand"
 export { deleteBrand } from "./mutations/delete-brand"
 export { updateBrand } from "./mutations/update-brand"

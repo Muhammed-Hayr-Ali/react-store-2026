@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/queries/get-users-page-data.ts
- * @description Handles user data fetching, summary statistics calculation, and mobile detection.
+ * @role Handles user data fetching, summary statistics calculation, and mobile detection.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<UsersPageData>>
  */
-
 import { headers } from "next/headers"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { getAdminUsers } from "./get-admin-users"
@@ -25,7 +26,7 @@ export async function getUsersPageData(): Promise<ApiResult<UsersPageData>> {
     return {
       success: false,
       error: result.error,
-      details: result.details,
+      fieldErrors: result.fieldErrors,
     }
   }
 

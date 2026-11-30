@@ -1,6 +1,8 @@
 /**
- * @file components/store/home/latest-products/latest-products-grid.ts
- * @description Shared grid settings so the section and its skeleton always match.
+ * @file components/store/latest-products/latest-products-grid.ts
+ * @role Shared grid settings so the section and its skeleton always match.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 /** 8 منتجات تملأ الشبكة بالكامل على عمودين وعلى أربعة */

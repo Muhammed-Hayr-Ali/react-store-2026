@@ -1,6 +1,8 @@
 /**
- * @file components/store/home/latest-products/latest-products-section.tsx
- * @description Server component displaying the newest store products in a responsive grid.
+ * @file components/store/latest-products/latest-products-section.tsx
+ * @role Server component displaying the newest store products in a responsive grid.
+ * @inputs viewAllHref
+ * @outputs Rendered JSX.
  */
 
 import { getTranslations } from "next-intl/server"

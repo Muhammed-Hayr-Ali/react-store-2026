@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/staff-access/queries/get-staff-access-page-data.ts
- * @description Loads staff access data and calculates its summary.
+ * @role Loads staff access data and calculates its summary.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<StaffAccessPageData> >
  */
-
 import { headers } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -24,7 +25,7 @@ export async function getStaffAccessPageData(): Promise<
     return {
       success: false,
       error: usersResult.error,
-      details: usersResult.details,
+      fieldErrors: usersResult.fieldErrors,
     }
   }
 
@@ -32,7 +33,7 @@ export async function getStaffAccessPageData(): Promise<
     return {
       success: false,
       error: rolesResult.error,
-      details: rolesResult.details,
+      fieldErrors: rolesResult.fieldErrors,
     }
   }
 
@@ -40,7 +41,7 @@ export async function getStaffAccessPageData(): Promise<
     return {
       success: false,
       error: summaryResult.error,
-      details: summaryResult.details,
+      fieldErrors: summaryResult.fieldErrors,
     }
   }
 

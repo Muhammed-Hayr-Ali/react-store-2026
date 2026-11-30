@@ -1,11 +1,12 @@
 /**
  * @file app/[locale]/(store)/categories/[slug]/page.tsx
- * @type Server Component
- * @description صفحة "عرض الكل": تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
+ * @role صفحة "عرض الكل": تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
+ * @inputs params, searchParams
+ * @outputs Rendered JSX.
  */
 
 import type { Metadata } from "next"
-import { Categories } from "@/components/store/categories-slug-products/categories"
+import { CategoryProducts } from "@/components/store/category-products/category-products"
 import { getCategoryBySlug } from "@/lib/actions/store/queries/get_category_by_slug"
 
 interface PageProps {
@@ -45,5 +46,5 @@ export default async function CategoriesPage({
   const currentPage =
     Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : 1
 
-  return <Categories slug={slug} locale={locale} page={currentPage} />
+  return <CategoryProducts slug={slug} locale={locale} page={currentPage} />
 }

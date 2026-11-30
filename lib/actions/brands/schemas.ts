@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/schemas.ts
- * @description Zod validation schemas for Brands form inputs and mutations.
+ * @role Zod validation schemas for Brands form inputs and mutations.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs brandSchema, updateBrandSchema, brandIdSchema, brandSlugSchema, getBrandsSchema, BrandFormValues, UpdateBrandInput, BrandIdInput
  */
-
 import { z } from "zod"
 
 // Base Schema (Create)
@@ -40,11 +41,7 @@ export const brandIdSchema = z.object({
 export type BrandIdInput = z.infer<typeof brandIdSchema>
 
 // Slug Schema (for GetBySlug)
-export const brandSlugSchema = z.object({
-  slug: z.string().min(1, "Slug is required"),
-})
 
-export type BrandSlugInput = z.infer<typeof brandSlugSchema>
 
 // Get List Schema (for GetBrands)
 export const getBrandsSchema = z.object({

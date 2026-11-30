@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/categories/helpers.ts
- * @description Validates category parent relationships for category actions.
+ * @role Validates category parent relationships for category actions.
+ * @inputs supabase: Awaited<ReturnType<typeof createServerClient>>, parentId: string | null, categoryId?: string
+ * @outputs Promise<ApiResult<null>>
  */
-
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 

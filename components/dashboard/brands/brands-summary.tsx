@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/brands/brands-summary.tsx
- * @description Displays brand statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @role Displays brand statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, activeCount, inactiveCount, totalLabel, activeLabel, inactiveLabel
+ * @outputs Rendered JSX.
  */
 
 "use client"

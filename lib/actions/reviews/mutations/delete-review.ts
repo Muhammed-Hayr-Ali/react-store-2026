@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/mutations/delete-review.ts
- * @description Deletes a product review after checking permissions.
+ * @role Deletes a product review after checking permissions.
+ * @inputs id: string
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"

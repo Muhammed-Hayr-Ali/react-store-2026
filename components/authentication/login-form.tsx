@@ -1,6 +1,9 @@
 /**
- * @file components/auth/login-form.tsx
- * @description Accessible, client-side login form adhering to Section 12 Alert feedback standards,
+ * @file components/authentication/login-form.tsx
+ * @role Accessible, client-side login form adhering to Section 12 Alert feedback standards,
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
+ *
  * logical RTL layout tokens, and automated server validation binding.
  */
 
@@ -44,7 +47,7 @@ import {
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
-import LastUsedBadge from "./last_used_badge"
+import LastUsedBadge from "./last-used-badge"
 
 export function LoginForm({
   lastLoginMethod,
@@ -95,8 +98,8 @@ export function LoginForm({
     }
 
     // Intercept Server Action validation errors and bind directly to form fields
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, msgs]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof SignInWithPasswordInput, {
           message: msgs[0],
         })

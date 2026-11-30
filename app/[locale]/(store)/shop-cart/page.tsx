@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(store)/cart/page.tsx
- * @description Store cart page displaying empty state or cart contents using clean structure.
+ * @file app/[locale]/(store)/shop-cart/page.tsx
+ * @role Store cart page displaying empty state or cart contents using clean structure.
+ * @inputs params
+ * @outputs Rendered JSX.
  */
 
 import { APP_CONFIG } from "@/lib/config/app_config"

@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/mutations/delete-user.ts
- * @description Deletes a user account and its profile.
+ * @role Deletes a user account and its profile.
+ * @inputs input: DeleteUserInput
+ * @outputs Promise<ApiResult<null>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"

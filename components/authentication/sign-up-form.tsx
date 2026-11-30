@@ -1,6 +1,9 @@
 /**
- * @file components/auth/signup-form.tsx
- * @description Customer registration form with client validation,
+ * @file components/authentication/sign-up-form.tsx
+ * @role Customer registration form with client validation,
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
+ *
  * inline field bindings, and Section 12 destructive alert management.
  */
 
@@ -83,8 +86,8 @@ export function SignUpForm() {
     }
 
     // Intercept Server Action validation errors and bind directly to form fields
-    if (result.error === "VALIDATION_ERROR" && result.details) {
-      Object.entries(result.details).forEach(([field, msgs]) => {
+    if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
+      Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof SignUpWithPasswordInput, {
           message: msgs[0],
         })

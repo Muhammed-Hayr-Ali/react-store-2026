@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/product-details/reviews/mutations/create-review.ts
- * @description Creates a new product review for authenticated users.
+ * @role Creates a new product review for authenticated users.
+ * @inputs input: CreateReviewInput
+ * @outputs Promise<ApiResult<
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -25,7 +26,7 @@ export async function createReview(
     return {
       success: false,
       error: "INVALID_PRODUCT_ID",
-      details: { database: ["Product ID is required."] },
+      fieldErrors: { database: ["Product ID is required."] },
     }
   }
 
@@ -33,7 +34,7 @@ export async function createReview(
     return {
       success: false,
       error: "INVALID_RATING",
-      details: { database: ["Rating must be between 1 and 5."] },
+      fieldErrors: { database: ["Rating must be between 1 and 5."] },
     }
   }
 
@@ -58,7 +59,7 @@ export async function createReview(
     return {
       success: false,
       error: "REVIEW_ALREADY_EXISTS",
-      details: { database: ["You have already reviewed this product."] },
+      fieldErrors: { database: ["You have already reviewed this product."] },
     }
   }
 
@@ -85,7 +86,7 @@ export async function createReview(
       return {
         success: false,
         error: "REVIEW_ALREADY_EXISTS",
-        details: { database: ["You have already reviewed this product."] },
+        fieldErrors: { database: ["You have already reviewed this product."] },
       }
     }
 
@@ -99,7 +100,7 @@ export async function createReview(
     return {
       success: false,
       error: "CREATE_REVIEW_ERROR",
-      details: { database: ["Failed to create review."] },
+      fieldErrors: { database: ["Failed to create review."] },
     }
   }
 

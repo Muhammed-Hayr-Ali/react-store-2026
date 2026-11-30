@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/queries/get-current-user.ts
- * @description Retrieves the current user's profile, role, and permissions.
+ * @role Retrieves the current user's profile, role, and permissions.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<CurrentUser | null>>
  */
-
 "use server"
 
 import { cache } from "react"
@@ -63,7 +64,7 @@ export const getCurrentUser = cache(
         return {
           success: false,
           error: "GET_CURRENT_USER_ERROR",
-          details: {
+          fieldErrors: {
             database: ["The current-user function returned invalid data."],
           },
         }

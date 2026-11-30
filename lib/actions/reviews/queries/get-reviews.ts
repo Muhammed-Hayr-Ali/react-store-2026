@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/reviews/queries/get-reviews.ts
- * @description Retrieves reviews in display order with optional management filters.
+ * @role Retrieves reviews in display order with optional management filters.
+ * @inputs input: GetReviewsInput = {}
+ * @outputs Promise<ApiResult<ReviewWithUser[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -22,7 +23,7 @@ export async function getReviews(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

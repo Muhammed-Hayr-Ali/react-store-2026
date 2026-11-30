@@ -1,6 +1,9 @@
 /**
  * @file app/[locale]/(store)/explore/page.tsx
- * @description Curated collections (newest / featured / offers) with pagination.
+ * @role Curated collections (newest / featured / offers) with pagination.
+ * @inputs searchParams, page, sort, featured, offers
+ * @outputs Rendered JSX.
+ *
  * Backs the header links `/explore?sort=newest`, `?featured=true`, `?offers=true`.
  */
 
@@ -10,7 +13,7 @@ import { getTranslations } from "next-intl/server"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { parsePageParam } from "@/lib/utils"
-import { getStorefrontProducts } from "@/lib/actions/store/storefront-products/get-storefront-products"
+import { getStorefrontProducts } from "@/lib/actions/store"
 import { ProductListing } from "@/components/store/product-listing/product-listing"
 import type { ProductSort } from "@/lib/actions/store/storefront-products/schemas"
 

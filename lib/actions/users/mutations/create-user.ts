@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/users/mutations/create-user.ts
- * @description Creates a user account and its profile using the Supabase Admin API.
+ * @role Creates a user account and its profile using the Supabase Admin API.
+ * @inputs input: CreateUserFormValues
+ * @outputs Promise<ApiResult<AdminUserSummary>>
  */
-
 "use server"
 
 import { revalidatePath } from "next/cache"
@@ -28,7 +29,7 @@ export async function createUser(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,25 +1,22 @@
+/**
+ * @file lib/actions/store/queries/get-exchange-rate.ts
+ * @role Implements `getStoreExchangeRate` for the store domain.
+ * @inputs currencyCode: string = "USD", unit: string = "new"
+ * @outputs Promise<ApiResult<ExchangeRateRow | null>>
+ */
 import { cache } from "react"
-import { createServerClient } from "@/lib/database/supabase/server"
+
+import type { ApiResult } from "@/lib/actions/types/utils"
 import type { Tables } from "@/lib/database/supabase/database.types"
+import { createServerClient } from "@/lib/database/supabase/server"
 
 export type ExchangeRateRow = Tables<"exchange_rates">
-
-export interface ExchangeRateActionResponse {
-  ok: boolean
-  unit: string
-  currencyCode: string
-  city: string
-  sourceUpdatedAt: string | null
-  count: number
-  rate: ExchangeRateRow | null
-  error?: string
-}
 
 export const getStoreExchangeRate = cache(
   async (
     currencyCode: string = "USD",
     unit: string = "new"
-  ): Promise<ExchangeRateActionResponse> => {
+  ): Promise<ApiResult<ExchangeRateRow | null>> => {
     const normalizedCode = currencyCode.trim().toUpperCase() || "USD"
     const normalizedUnit = unit.trim().toLowerCase() || "new"
 
@@ -35,39 +32,19 @@ export const getStoreExchangeRate = cache(
         .eq("unit", normalizedUnit)
         .maybeSingle()
 
-      if (error || !data) {
-        return {
-          ok: false,
-          unit: normalizedUnit,
-          currencyCode: normalizedCode,
-          city: "damascus",
-          sourceUpdatedAt: null,
-          count: 0,
-          rate: null,
-          error: error?.message ?? "No exchange rate found",
-        }
+      if (error) {
+        console.error("[getStoreExchangeRate] database query failed", {
+          code: error.code,
+          message: error.message,
+        })
+        return { success: false, error: "GET_EXCHANGE_RATE_ERROR" }
       }
 
-      return {
-        ok: true,
-        unit: data.unit,
-        currencyCode: data.currency_code,
-        city: data.city,
-        sourceUpdatedAt: data.source_updated_at,
-        count: 1,
-        rate: data,
-      }
-    } catch (err) {
-      return {
-        ok: false,
-        unit: normalizedUnit,
-        currencyCode: normalizedCode,
-        city: "damascus",
-        sourceUpdatedAt: null,
-        count: 0,
-        rate: null,
-        error: err instanceof Error ? err.message : "Unexpected error",
-      }
+      // عدم وجود صف ليس خطأً: الشريط يختفي فقط
+      return { success: true, data: data ?? null }
+    } catch (error) {
+      console.error("[getStoreExchangeRate] Unexpected error", error)
+      return { success: false, error: "GET_EXCHANGE_RATE_ERROR" }
     }
   }
 )

@@ -1,6 +1,8 @@
 /**
- * @file components/store/product-details/details/product-header.tsx
- * @description Apple-inspired minimalist product title.
+ * @file components/product-details/details/product-header.tsx
+ * @role Apple-inspired minimalist product title.
+ * @inputs name
+ * @outputs Rendered JSX.
  */
 
 interface ProductHeaderProps {

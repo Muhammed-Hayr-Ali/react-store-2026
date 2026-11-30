@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/authentication/mutations/sign-in-with-google.ts
- * @description Initiates Google OAuth authentication flow.
+ * @role Initiates Google OAuth authentication flow.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<AuthSignInResult> >
  */
-
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -35,7 +36,7 @@ export async function signInWithGoogle(): Promise<
     return {
       success: false,
       error: "SIGN_IN_GOOGLE_ERROR",
-      details: error ? { oauth: [error.message] } : undefined,
+      fieldErrors: error ? { oauth: [error.message] } : undefined,
     }
   }
 

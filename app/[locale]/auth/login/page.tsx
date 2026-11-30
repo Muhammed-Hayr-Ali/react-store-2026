@@ -1,6 +1,9 @@
 /**
- * @file app/[locale]/(auth)/login/page.tsx
- * @description Server Component page for customer sign-in with active session protection
+ * @file app/[locale]/auth/login/page.tsx
+ * @role Server Component page for customer sign-in with active session protection
+ * @inputs params, locale
+ * @outputs Rendered JSX.
+ *
  * and unified metadata resolution.
  */
 
@@ -12,7 +15,7 @@ import { LoginForm } from "@/components/authentication/login-form"
 import { APP_CONFIG, COOKIES_KEYS } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
+import { getCurrentUser } from "@/lib/actions/users"
 import {
   Card,
   CardContent,

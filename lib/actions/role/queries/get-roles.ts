@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/role/queries/get-roles.ts
- * @description Retrieves all system roles and their permissions.
+ * @role Retrieves all system roles and their permissions.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<RoleRecord[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -26,7 +27,7 @@ export async function getRoles(): Promise<ApiResult<RoleRecord[]>> {
     console.error("[getRoles] Failed to query roles", {
       code: error.code,
       message: error.message,
-      details: error.details,
+      pgDetails: error.details,
       hint: error.hint,
     })
     console.error("[get-roles] database query failed", {
@@ -51,7 +52,7 @@ export async function getRoles(): Promise<ApiResult<RoleRecord[]>> {
       return {
         success: false,
         error: "GET_ALL_ROLES_ERROR",
-        details: { database: [`Role "${row.name}" has invalid permissions.`] },
+        fieldErrors: { database: [`Role "${row.name}" has invalid permissions.`] },
       }
     }
 

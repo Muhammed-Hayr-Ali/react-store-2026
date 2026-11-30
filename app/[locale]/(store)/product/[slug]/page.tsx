@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(store)/product-details/[slug]/page.tsx
- * @description Server Component page for storefront product details, composing the breadcrumb, product info, and reviews sections.
+ * @file app/[locale]/(store)/product/[slug]/page.tsx
+ * @role Server Component page for storefront product details, composing the breadcrumb, product info, and reviews sections.
+ * @inputs params, slug, locale
+ * @outputs Rendered JSX.
  */
 
 import { notFound } from "next/navigation"

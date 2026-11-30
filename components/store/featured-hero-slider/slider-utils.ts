@@ -1,6 +1,8 @@
 /**
  * @file components/store/featured-hero-slider/slider-utils.ts
- * @description ثوابت ودوال مساعدة لتنسيق سعر الصرف والوقت النسبي والحركة في سلايدر المنتجات المميزة.
+ * @role ثوابت ودوال مساعدة لتنسيق سعر الصرف والوقت النسبي والحركة في سلايدر المنتجات المميزة.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import { useTranslations } from "next-intl"

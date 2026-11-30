@@ -55,7 +55,7 @@ export default async function Page({
     const error = productResult.success
       ? "PRODUCT_NOT_FOUND"
       : productResult.error
-    const details = productResult.success ? undefined : productResult.details
+    const details = productResult.success ? undefined : productResult.fieldErrors
     console.error(
       `[product edit page] Failed to load product (slug: ${slug}, error: ${error}, details: ${JSON.stringify(details ?? {})})`
     )
@@ -66,7 +66,7 @@ export default async function Page({
     console.error("[product edit page] Failed to load categories", {
       slug,
       error: categoriesResult.error,
-      details: categoriesResult.details,
+      fieldErrors: categoriesResult.fieldErrors,
     })
     throw new Error(t(getActionErrorKey(categoriesResult.error)))
   }
@@ -75,7 +75,7 @@ export default async function Page({
     console.error("[product edit page] Failed to load brands", {
       slug,
       error: brandsResult.error,
-      details: brandsResult.details,
+      fieldErrors: brandsResult.fieldErrors,
     })
     throw new Error(t(getActionErrorKey(brandsResult.error)))
   }

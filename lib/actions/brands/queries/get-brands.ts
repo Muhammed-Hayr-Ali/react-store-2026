@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/queries/get-brands.ts
- * @description Retrieves brands in display order with optional management filters.
+ * @role Retrieves brands in display order with optional management filters.
+ * @inputs input: GetBrandsInput = {}
+ * @outputs Promise<ApiResult<BrandRecord[]>>
  */
-
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -20,7 +21,7 @@ export async function getBrands(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(validation.error),
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

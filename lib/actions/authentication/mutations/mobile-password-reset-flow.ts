@@ -1,20 +1,16 @@
-"use server"
-
 /**
  * @file lib/actions/authentication/mutations/mobile-password-reset-flow.ts
- * @description Verifies a password-reset OTP and consumes it atomically.
- *
- * Hardening applied here:
- *   * only the SHA-256 hash of the code is stored, compared in constant time;
- *   * every failed attempt is counted, and the token locks after
- *     `OTP_MAX_ATTEMPTS` failures;
- *   * the token is claimed (`used_at`) *before* the password is changed, and the
- *     claim is released if the password update fails, so a token can never be
- *     replayed nor silently burned.
+ * @role Verifies a password-reset OTP and consumes it atomically. Hardening applied here: * only the SHA-256 hash of the code is stored, compared in constant time; *...
+ * @inputs input: unknown
+ * @outputs Promise<ApiResult<
  */
+"use server"
+
+
 
 import { z } from "zod"
 
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createAdminClient } from "@/lib/database/supabase/admin"
 
@@ -60,7 +56,7 @@ type TokenLookup =
  */
 async function findActiveToken(
   email: string
-): Promise<{ lookup: TokenLookup } | { error: string }> {
+): Promise<{ lookup: TokenLookup } | { error: ActionErrorKey }> {
   const supabaseAdmin = createAdminClient()
   const nowIso = new Date().toISOString()
 
@@ -191,7 +187,7 @@ export async function confirmMobilePasswordReset(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: {
+      fieldErrors: {
         password: parsed.error.issues
           .filter((issue) => issue.path[0] === "password")
           .map((issue) => issue.message),

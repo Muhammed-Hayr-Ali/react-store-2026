@@ -209,4 +209,3 @@ export function UserStatusDialog({
   )
 }
 
-export default UserStatusDialog

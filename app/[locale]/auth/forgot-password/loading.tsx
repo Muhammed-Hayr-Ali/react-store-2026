@@ -1,6 +1,8 @@
 /**
- * @file app/[locale]/(auth)/forgot-password/loading.tsx
- * @description Loading skeleton matching the exact structure and layout of the card.
+ * @file app/[locale]/auth/forgot-password/loading.tsx
+ * @role Loading skeleton matching the exact structure and layout of the card.
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  */
 
 import * as React from "react"

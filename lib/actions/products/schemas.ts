@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/products/schemas.ts
- * @description Zod validation schemas for products with product-level pricing/inventory, a required default image, and optional variants.
+ * @role Zod validation schemas for products with product-level pricing/inventory, a required default image, and optional variants.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs createProductSchema, updateProductSchema, CreateProductInput, UpdateProductInput
  */
-
 import { z } from "zod"
 
 // ============================================================================

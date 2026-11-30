@@ -1,6 +1,8 @@
 /**
- * @file components/dashboard/newsletter/subscribers-summary.tsx
- * @description Displays newsletter subscribers statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @file components/dashboard/newsletter-subscribers/subscribers-summary.tsx
+ * @role Displays newsletter subscribers statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, activeCount, unsubscribedCount
+ * @outputs Rendered JSX.
  */
 
 "use client"

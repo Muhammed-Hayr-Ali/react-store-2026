@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/brands/mutations/update-brand.ts
- * @description Replaces a brand after permission checks.
+ * @role Replaces a brand after permission checks.
+ * @inputs input: UpdateBrandInput
+ * @outputs Promise<ApiResult<BrandRecord>>
  */
-
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -15,20 +16,18 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { getValidationDetails } from "../../validation"
 import { updateBrandSchema, type UpdateBrandInput } from "../schemas"
 import type { BrandRecord } from "../types"
-import { getTranslations } from "next-intl/server"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
 export async function updateBrand(
   input: UpdateBrandInput
 ): Promise<ApiResult<BrandRecord>> {
-  const t = await getTranslations("BrandsManagement")
 
   const validation = updateBrandSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
-      error: t("VALIDATION_ERROR"),
-      details: getValidationDetails(validation.error),
+      error: "VALIDATION_ERROR",
+      fieldErrors: getValidationDetails(validation.error),
     }
   }
 

@@ -1,21 +1,24 @@
+/**
+ * @file lib/actions/cart/merge-guest-cart.ts
+ * @role Implements `mergeGuestCartToUser` for the cart domain.
+ * @inputs None (no parameters).
+ * @outputs Promise< ApiResult<
+ */
 "use server"
 
+import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
 import {
   clearGuestCartCookie,
   getGuestCartFromCookie,
 } from "@/lib/actions/cart/cookie-cart"
 
-export interface MergeGuestCartResult {
-  ok: boolean
-  mergedCount: number
-  error?: string
-}
-
-export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
+export async function mergeGuestCartToUser(): Promise<
+  ApiResult<{ mergedCount: number }>
+> {
   const guestItems = await getGuestCartFromCookie()
   if (guestItems.length === 0) {
-    return { ok: true, mergedCount: 0 }
+    return { success: true, data: { mergedCount: 0 } }
   }
 
   const supabase = await createClient()
@@ -25,7 +28,12 @@ export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
   } = await supabase.auth.getUser()
 
   if (authError || !user) {
-    return { ok: false, mergedCount: 0, error: "Unauthorized" }
+    if (authError) {
+      console.error("[mergeGuestCartToUser] Auth lookup failed", {
+        message: authError.message,
+      })
+    }
+    return { success: false, error: "AUTH_REQUIRED" }
   }
 
   // 1. جلب سلة المستخدم أو إنشاؤها إن لم توجد
@@ -36,7 +44,11 @@ export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
     .maybeSingle()
 
   if (cartSelectError) {
-    return { ok: false, mergedCount: 0, error: cartSelectError.message }
+    console.error("[mergeGuestCartToUser] Cart lookup failed", {
+      code: cartSelectError.code,
+      message: cartSelectError.message,
+    })
+    return { success: false, error: "CART_LOAD_ERROR" }
   }
 
   let cartId = existingCart?.id
@@ -49,11 +61,11 @@ export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
       .single()
 
     if (createCartError || !createdCart) {
-      return {
-        ok: false,
-        mergedCount: 0,
-        error: createCartError?.message ?? "Failed to create cart",
-      }
+      console.error("[mergeGuestCartToUser] Cart creation failed", {
+        code: createCartError?.code,
+        message: createCartError?.message,
+      })
+      return { success: false, error: "CART_CREATE_ERROR" }
     }
 
     cartId = createdCart.id
@@ -156,5 +168,5 @@ export async function mergeGuestCartToUser(): Promise<MergeGuestCartResult> {
 
   await clearGuestCartCookie()
 
-  return { ok: true, mergedCount }
+  return { success: true, data: { mergedCount } }
 }

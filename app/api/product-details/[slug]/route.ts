@@ -1,6 +1,8 @@
 /**
- * @file app/api/store/product-details/[slug]/route.ts
- * @description API endpoint to fetch full product details and its approved reviews using product-details queries.
+ * @file app/api/product-details/[slug]/route.ts
+ * @role API endpoint to fetch full product details and its approved reviews using product-details queries.
+ * @inputs None (no props).
+ * @outputs Exported helpers/types.
  */
 
 import { NextResponse } from "next/server"
@@ -32,7 +34,7 @@ export async function GET(request: Request, context: RouteContext) {
         {
           success: false,
           error: productResult.error,
-          details: productResult.details,
+          fieldErrors: productResult.fieldErrors,
         },
         { status: 404 }
       )

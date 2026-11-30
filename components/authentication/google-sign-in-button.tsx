@@ -1,6 +1,9 @@
 /**
- * @file components/auth/google-sign-in-button.tsx
- * @description Accessible Google OAuth action button with non-blocking transition,
+ * @file components/authentication/google-sign-in-button.tsx
+ * @role Accessible Google OAuth action button with non-blocking transition,
+ * @inputs lastLoginMethod, disabled, onLoading
+ * @outputs Rendered JSX.
+ *
  * localized states, and logical RTL badge positioning.
  */
 
@@ -15,7 +18,7 @@ import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { Spinner } from "@/components/ui/spinner"
 import { signInWithGoogle } from "@/lib/actions/authentication"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
-import LastUsedBadge from "./last_used_badge"
+import LastUsedBadge from "./last-used-badge"
 
 interface GoogleSignInButtonProps {
   lastLoginMethod?: string | undefined
@@ -54,7 +57,7 @@ export function GoogleSignInButton({
       console.error(
         "Google OAuth initiation returned an error:",
         result.error,
-        result.details
+        result.fieldErrors
       )
       const errorMessage = result.error
         ? getActionErrorKey(result.error)

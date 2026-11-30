@@ -1,6 +1,9 @@
 /**
  * @file components/store/product-listing/product-listing.tsx
- * @description Shared server-rendered product grid with empty state and pagination.
+ * @role Shared server-rendered product grid with empty state and pagination.
+ * @inputs items, page, totalPages, basePath, query, emptyTitle, emptyDescription
+ * @outputs Rendered JSX.
+ *
  * Reused by /products, /explore and the search results page.
  */
 

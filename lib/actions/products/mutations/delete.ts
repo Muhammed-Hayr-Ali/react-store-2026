@@ -1,9 +1,9 @@
 /**
  * @file lib/actions/products/mutations/delete.ts
- * @description Server Action to safely remove a product.
- * Database CASCADE handles relational entities (variants, reviews).
+ * @role Server Action to safely remove a product. Database CASCADE handles relational entities (variants, reviews).
+ * @inputs productId: string
+ * @outputs Promise<ApiResult<
  */
-
 "use server"
 
 import { z } from "zod"
@@ -32,7 +32,7 @@ export async function deleteProduct(
     return {
       success: false,
       error: "VALIDATION_ERROR",
-      details: getValidationDetails(idValidation.error),
+      fieldErrors: getValidationDetails(idValidation.error),
     }
   }
 

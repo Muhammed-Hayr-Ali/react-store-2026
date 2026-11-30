@@ -1,8 +1,9 @@
 /**
  * @file lib/actions/store/get-all-categories/types.ts
- * @description Type definitions for storefront root categories and nested subcategories.
+ * @role Type definitions for storefront root categories and nested subcategories.
+ * @inputs None (types/schemas/re-exports only).
+ * @outputs StoreCategoryBase, StoreSubcategory, SimplifiedRootCategory, StoreCategoriesPayload, StoreCategoriesSuccess, StoreCategoriesFailure, GetAllCategoriesResult
  */
-
 import type { Database } from "@/lib/database/supabase/database.types"
 import type { ApiResult } from "../../types/utils"
 

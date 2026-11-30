@@ -1,8 +1,10 @@
 /**
  * @file components/store/info-pages/info-page.tsx
- * @description Shared renderer for the static informational pages
- * (about, contact, faq, shipping, returns, terms, privacy).
+ * @role Shared renderer for the static informational pages
+ * @inputs None (no props).
+ * @outputs Rendered JSX.
  *
+ * (about, contact, faq, shipping, returns, terms, privacy).
  * Content lives in the `InfoPages` i18n namespace so both locales stay in sync
  * and adding a page only requires a JSON block plus a one-line route file.
  */

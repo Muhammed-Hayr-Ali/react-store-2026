@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/product/products-summary.tsx
- * @description Dashboard products summary component with visual color legend matching table thresholds and localization support.
+ * @role Dashboard products summary component with visual color legend matching table thresholds and localization support.
+ * @inputs activeCount, lowStockCount, expiringSoonCount, activeLabel, lowStockLabel, expiringSoonLabel
+ * @outputs Rendered JSX.
  */
 
 "use client"

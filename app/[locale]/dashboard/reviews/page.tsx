@@ -3,7 +3,7 @@ import { MessageSquareIcon } from "lucide-react"
 
 import { ReviewsTable } from "@/components/dashboard/reviews/reviews-table"
 import { ReviewsSummary } from "@/components/dashboard/reviews/reviews-summary"
-import { getReviewsPageData } from "@/lib/actions/reviews/queries/get-reviews-page-data"
+import { getReviewsPageData } from "@/lib/actions/reviews"
 // نستخدم الـ Page Data الذي يجمع كل شيء، لكن لو احتجنا الملخص منفصلاً سنستخدمه من الداخل
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_CONFIG } from "@/lib/config/app_config"

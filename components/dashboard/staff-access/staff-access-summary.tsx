@@ -1,6 +1,8 @@
 /**
  * @file components/dashboard/staff-access/staff-access-summary.tsx
- * @description Displays staff access statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @role Displays staff access statistics summary cards with animated numbers, visual color legends, and localization support.
+ * @inputs totalCount, assignedCount, unassignedCount
+ * @outputs Rendered JSX.
  */
 
 "use client"
