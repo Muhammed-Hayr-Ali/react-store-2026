@@ -2,16 +2,25 @@
 
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card with default image, stock/discount label, wishlist toggle, cart/quick-shop action, and currency-converted price.
+ * @description Product card with default image, description excerpt, compact discount badge with lightning icon, wishlist toggle, cart/quick-shop action, and currency-converted price.
  */
 
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "@/i18n/navigation"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { HeartIcon, ImageIcon, Loader2Icon, PlusIcon } from "lucide-react"
+import {
+  HeartIcon,
+  ImageIcon,
+  Loader2Icon,
+  PlusIcon,
+  ZapIcon,
+} from "lucide-react"
+import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
@@ -22,20 +31,36 @@ interface ProductCardProps {
   product: LatestProductsItem
 }
 
+const isAuthError = (error?: string): boolean => {
+  if (!error) return false
+  const code = error.toUpperCase()
+  return (
+    code.includes("UNAUTHORIZED") ||
+    code.includes("UNAUTHENTICATED") ||
+    code.includes("AUTH") ||
+    code.includes("LOGIN")
+  )
+}
+
 export function ProductCard({ product }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
   const format = useFormatter()
+  const router = useRouter()
   const { formatPrice } = useCurrency()
-  const { addItem, isPending: isCartPending } = useCart()
+  const { addItem } = useCart()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
     null
   )
+  const [isAdding, setIsAdding] = React.useState(false)
 
   const isRtl = locale.startsWith("ar")
   const productHref = `/product/${product.slug}`
+  const trimmedName = product.name.trim()
+
+  const description = product.description?.trim()
 
   const imageUrl = product.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedImageUrl !== imageUrl
@@ -55,6 +80,21 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const wishlisted = isInWishlist(product.id)
   const wishlistBusy = isWishlistPending(product.id)
+  const isCartButtonDisabled = !inStock || isAdding
+
+  const showLoginRequiredToast = (action: "wishlist" | "cart") => {
+    toast.error(
+      action === "wishlist"
+        ? t("LOGIN_REQUIRED_WISHLIST")
+        : t("LOGIN_REQUIRED_CART"),
+      {
+        action: {
+          label: t("SIGN_IN_ACTION"),
+          onClick: () => router.push(APP_ROUTES.AUTH.LOGIN),
+        },
+      }
+    )
+  }
 
   const handleWishlistClick = async (
     event: React.MouseEvent<HTMLButtonElement>
@@ -62,7 +102,16 @@ export function ProductCard({ product }: ProductCardProps) {
     event.preventDefault()
     event.stopPropagation()
     if (wishlistBusy) return
-    await toggleWishlist(product.id)
+
+    const result = await toggleWishlist(product.id)
+    if (!result.success) {
+      if (isAuthError(result.error)) {
+        showLoginRequiredToast("wishlist")
+        return
+      }
+
+      toast.error(t("WISHLIST_UPDATE_ERROR"))
+    }
   }
 
   const handleDirectAddToCart = async (
@@ -70,42 +119,52 @@ export function ProductCard({ product }: ProductCardProps) {
   ) => {
     event.preventDefault()
     event.stopPropagation()
-    if (!inStock || isCartPending) return
-    await addItem({
-      product_id: product.id,
-      quantity: 1,
-    })
+    if (isCartButtonDisabled) return
+
+    setIsAdding(true)
+    try {
+      const result = await addItem({
+        product_id: product.id,
+        quantity: 1,
+      })
+      if (!result.success) {
+        if (isAuthError(result.error)) {
+          showLoginRequiredToast("cart")
+          return
+        }
+
+        toast.error(t("ADD_TO_CART_ERROR"))
+      }
+    } catch {
+      toast.error(t("ADD_TO_CART_UNEXPECTED_ERROR"))
+    } finally {
+      setIsAdding(false)
+    }
   }
 
   const cartButtonAriaLabel = hasVariants
-    ? isRtl
-      ? `اختيار خيارات ${product.name}`
-      : `Select options for ${product.name}`
-    : isRtl
-      ? `إضافة ${product.name} إلى السلة`
-      : `Add ${product.name} to cart`
+    ? t("SELECT_OPTIONS_ARIA", { name: trimmedName })
+    : t("ADD_TO_CART_ARIA", { name: trimmedName })
 
   const wishlistButtonAriaLabel = wishlisted
-    ? isRtl
-      ? `إزالة ${product.name} من المفضلة`
-      : `Remove ${product.name} from wishlist`
-    : isRtl
-      ? `إضافة ${product.name} إلى المفضلة`
-      : `Add ${product.name} to wishlist`
+    ? t("REMOVE_FROM_WISHLIST_ARIA", { name: trimmedName })
+    : t("ADD_TO_WISHLIST_ARIA", { name: trimmedName })
 
   const cartButtonNode = (
     <button
       type="button"
-      disabled={!inStock || isCartPending}
+      disabled={isCartButtonDisabled}
       onClick={hasVariants ? undefined : handleDirectAddToCart}
       aria-label={cartButtonAriaLabel}
-      aria-busy={isCartPending}
+      aria-disabled={isCartButtonDisabled}
+      aria-busy={isAdding}
       className={cn(
-        "relative z-20 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground motion-reduce:transition-none",
-        !hasVariants && "pointer-events-auto"
+        "relative z-20 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition outline-none hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        !inStock && "bg-muted text-muted-foreground",
+        !hasVariants && !isCartButtonDisabled && "pointer-events-auto"
       )}
     >
-      {isCartPending ? (
+      {isAdding ? (
         <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
       ) : (
         <PlusIcon aria-hidden="true" className="size-4.5" />
@@ -120,7 +179,7 @@ export function ProductCard({ product }: ProductCardProps) {
         {showImage ? (
           <Image
             src={imageUrl}
-            alt={product.name}
+            alt={trimmedName}
             fill
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
             onError={() => setFailedImageUrl(imageUrl)}
@@ -135,6 +194,20 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
+        {/* شارة خصم مصغّرة مع أيقونة البرق فوق الصورة */}
+        {inStock && discountPercent > 0 && (
+          <span className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] text-white">
+            <ZapIcon aria-hidden="true" className="size-2.5 shrink-0" />
+            <span>
+              {t("DISCOUNT_BADGE", {
+                percent: format.number(discountPercent / 100, {
+                  style: "percent",
+                }),
+              })}
+            </span>
+          </span>
+        )}
+
         {/* زر القلب للمفضلة */}
         <button
           type="button"
@@ -144,7 +217,7 @@ export function ProductCard({ product }: ProductCardProps) {
           disabled={wishlistBusy}
           onClick={handleWishlistClick}
           className={cn(
-            "absolute inset-e-2.5 top-2.5 z-20 flex size-9 items-center justify-center rounded-full bg-background/70 text-foreground/70 outline-none backdrop-blur-md transition hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:opacity-60 motion-reduce:transition-none",
+            "absolute inset-e-2.5 top-2.5 z-20 flex size-9 items-center justify-center rounded-full bg-background/70 text-foreground/70 backdrop-blur-md transition outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
             wishlisted && "text-destructive hover:text-destructive"
           )}
         >
@@ -156,33 +229,33 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col px-1 pt-3 sm:pt-4">
-        {/* سطر واحد: نفاد المخزون أهم من الخصم. ارتفاعه ثابت لتتحاذى البطاقات */}
-        <p
-          className={cn(
-            "h-4 truncate text-xs leading-4 font-medium",
-            inStock ? "text-destructive" : "text-muted-foreground"
-          )}
-        >
-          {!inStock
-            ? t("OUT_OF_STOCK_BADGE")
-            : discountPercent > 0
-              ? t("DISCOUNT_BADGE", {
-                  percent: format.number(discountPercent / 100, {
-                    style: "percent",
-                  }),
-                })
-              : null}
+        {/* سطر ثابت الارتفاع لحالة نفاد المخزون */}
+        <p className="h-4 truncate text-xs leading-4 font-medium text-muted-foreground">
+          {!inStock ? t("OUT_OF_STOCK_BADGE") : null}
         </p>
 
-        <h3 className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 font-medium text-foreground sm:min-h-12 sm:text-base sm:leading-6">
+        <h3 className="mt-1 line-clamp-2 text-sm leading-5 font-medium text-foreground sm:text-base sm:leading-6">
           {/* after يمدّ مساحة النقر لتشمل البطاقة كلها */}
           <Link
             href={productHref}
             className="outline-none after:absolute after:inset-0 after:z-10"
           >
-            <bdi>{product.name.trim()}</bdi>
+            <bdi>{trimmedName}</bdi>
           </Link>
         </h3>
+
+        {/* مقتطف من الوصف: dir="auto" يضبط الاتجاه حسب لغة النص */}
+        {description && (
+          <p
+            dir="auto"
+            className={cn(
+              "mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-[13px]",
+              isRtl ? "text-right" : "text-left"
+            )}
+          >
+            {description}
+          </p>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -210,10 +283,11 @@ export function ProductCard({ product }: ProductCardProps) {
             <div className="relative z-20 shrink-0">
               <QuickShopPicker
                 productId={product.id}
-                productName={product.name.trim()}
+                productName={trimmedName}
                 product={product}
-                isRtl={isRtl}
                 formatPrice={formatPrice}
+                isAdding={isAdding}
+                onAddingChange={setIsAdding}
               >
                 {cartButtonNode}
               </QuickShopPicker>

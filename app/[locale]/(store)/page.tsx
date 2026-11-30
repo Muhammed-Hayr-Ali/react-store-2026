@@ -5,7 +5,6 @@
 
 import { Suspense } from "react"
 
-import FeaturedHeroSlider from "@/components/store/featured-hero-slider/featured-hero-slider"
 import { FeaturedHeroSliderSkeleton } from "@/components/store/featured-hero-slider/featured-hero-slider-skeleton"
 import CategoryCarousel from "@/components/store/shop-by-category-slider/category-carousel"
 import { CategoryCarouselSkeleton } from "@/components/store/shop-by-category-slider/category-carousel-skeleton"
@@ -15,6 +14,7 @@ import { getTranslations } from "next-intl/server"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import PromoModal from "@/components/store/promo-modal/promo-modal"
+import FeaturedHeroSlider from "@/components/store/featured-hero-slider/featured-hero-slider"
 
 export async function generateMetadata() {
   const t = await getTranslations("Home")

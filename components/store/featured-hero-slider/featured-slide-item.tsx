@@ -11,7 +11,6 @@ import {
   ArrowRightIcon,
   ImageIcon,
   ShoppingBagIcon,
-  StarIcon,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -46,21 +45,10 @@ export function FeaturedSlideItem({
   onPickerOpenChange,
 }: FeaturedSlideItemProps) {
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
-  const { details } = slide
   const imageUrl = slide.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedUrl !== imageUrl
 
-  const description = details?.description
-    ?.replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-
   const { price, compare_at_price: compareAtPrice } = slide
-  const brandName = (isRtl && details?.brandNameAr) || details?.brandName
-  const categoryName =
-    (isRtl && details?.categoryNameAr) || details?.categoryName
-
   const stockSources =
     slide.product_variants.length > 0 ? slide.product_variants : [slide]
   const inStock = stockSources.some(
@@ -110,7 +98,7 @@ export function FeaturedSlideItem({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={imageUrl}
-              alt={details?.imageAlt || slide.name}
+              alt={slide.name}
               loading={index === 0 ? "eager" : "lazy"}
               fetchPriority={index === 0 ? "high" : "auto"}
               decoding="async"
@@ -137,24 +125,6 @@ export function FeaturedSlideItem({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-2.5 p-5 text-start md:order-1 md:gap-3 md:p-8 lg:gap-4 lg:p-12">
-          <p
-            className={cn(
-              revealClass(isActive),
-              "flex max-w-full items-center gap-2 text-xs font-medium text-primary"
-            )}
-          >
-            <span className="truncate">{brandName}</span>
-            {brandName && categoryName && (
-              <span
-                aria-hidden="true"
-                className="size-1 rounded-full bg-current"
-              />
-            )}
-            <span className="truncate text-muted-foreground">
-              {categoryName}
-            </span>
-          </p>
-
           <h2
             className={cn(
               revealClass(isActive),
@@ -163,37 +133,6 @@ export function FeaturedSlideItem({
           >
             {slide.name}
           </h2>
-
-          {description && (
-            <p
-              className={cn(
-                revealClass(isActive),
-                "line-clamp-2 max-w-md text-sm leading-relaxed text-muted-foreground delay-100 max-md:hidden"
-              )}
-            >
-              {description}
-            </p>
-          )}
-
-          {details && details.reviewCount > 0 && (
-            <p
-              className={cn(
-                revealClass(isActive),
-                "flex items-center gap-1.5 text-xs text-muted-foreground delay-150"
-              )}
-            >
-              <StarIcon
-                aria-hidden="true"
-                className="size-3.5 fill-amber-400 text-amber-400"
-              />
-              <span className="sr-only">{t("rating")}:</span>
-              <span className="font-medium text-foreground">
-                {details.rating.toFixed(1)}
-              </span>
-              <span className="sr-only">{t("reviews")}:</span>
-              <span>({details.reviewCount})</span>
-            </p>
-          )}
 
           {!inStock && (
             <p

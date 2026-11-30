@@ -6,11 +6,9 @@
 
 import { cache } from "react"
 import { notFound } from "next/navigation"
-import { cookies } from "next/headers"
-import { APP_CONFIG, COOKIES_KEYS, PRODUCT_MODE } from "@/lib/config/app_config"
+import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { getCategoryByFilter } from "@/lib/actions/store/queries/get_category_by_filter"
-import { CategoryProducts } from "@/components/store/product-grid/category-products"
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
@@ -52,19 +50,7 @@ export default async function Page({ params }: PageProps) {
 
   if (!category) notFound()
 
-  // طريقة العرض المحفوظة في الكوكيز
-  const cookieStore = await cookies()
-  const viewMode =
-    cookieStore.get(COOKIES_KEYS.PRODUCT_MODE)?.value === PRODUCT_MODE.LIST
-      ? PRODUCT_MODE.LIST
-      : PRODUCT_MODE.GRID
+  
 
-  return (
-    <CategoryProducts
-      categoryId={category.id}
-      name={category.name}
-      description={category.description}
-      viewMode={viewMode}
-    />
-  )
+  return <></>
 }

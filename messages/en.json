@@ -1719,17 +1719,8 @@
     "prev": "Previous categories",
     "next": "Next categories"
   },
-  "LatestProducts": {
-    "SECTION_TITLE": "Latest products",
-    "SECTION_DESCRIPTION": "Discover what's new in our store",
-    "VIEW_ALL_BUTTON": "View all",
-    "OUT_OF_STOCK_BADGE": "Out of stock",
-    "DISCOUNT_BADGE": "{percent} off",
-    "RATING_SUMMARY": "Rated {rating} out of 5, number of reviews: {count}",
-    "PRICE_UNAVAILABLE": "Price unavailable",
-    "CURRENT_PRICE_LABEL": "Current price:",
-    "OLD_PRICE_LABEL": "Previous price:"
-  },
+
+
   "lastUpdatedAgo": "Last Updated Ago",
   "StoreLayout": {
     "skipToContent": "Skip To Content"
@@ -1738,6 +1729,38 @@
     "CLOSE": "Close promotion",
     "DISMISS": "Maybe later",
     "DEFAULT_CTA": "Explore Offers"
+  },"LatestProducts": {
+    "SECTION_TITLE": "Latest Products",
+    "SECTION_DESCRIPTION": "Explore the newest arrivals in our store",
+    "VIEW_ALL_BUTTON": "View All",
+    "OUT_OF_STOCK_BADGE": "Out of Stock",
+    "DISCOUNT_BADGE": "{percent} OFF",
+    "PRICE_UNAVAILABLE": "Price unavailable",
+    "CURRENT_PRICE_LABEL": "Current price:",
+    "OLD_PRICE_LABEL": "Original price:",
+    "ADD_TO_CART_ARIA": "Add {name} to cart",
+    "SELECT_OPTIONS_ARIA": "Select options for {name}",
+    "ADD_TO_WISHLIST_ARIA": "Add {name} to wishlist",
+    "REMOVE_FROM_WISHLIST_ARIA": "Remove {name} from wishlist",
+    "WISHLIST_UPDATE_ERROR": "Couldn't update wishlist. Please try again.",
+    "ADD_TO_CART_ERROR": "Couldn't add item to cart.",
+    "ADD_TO_CART_UNEXPECTED_ERROR": "An unexpected error occurred while adding to cart.",
+    "LOGIN_REQUIRED_WISHLIST": "Please sign in to save items to your wishlist.",
+    "LOGIN_REQUIRED_CART": "Please sign in to add items to your cart.",
+    "SIGN_IN_ACTION": "Sign in",
+    "CHOOSE_QUANTITY_HEADING": "Choose quantity",
+    "SELECT_OPTION_HEADING": "Select an option",
+    "OPTION_FALLBACK": "Option {index}",
+    "OUT_OF_STOCK": "Out of stock",
+    "STOCK_LEFT": "{count} left",
+    "IN_STOCK": "In stock",
+    "DECREASE_QUANTITY_ARIA": "Decrease quantity",
+    "INCREASE_QUANTITY_ARIA": "Increase quantity",
+    "UNAVAILABLE_CTA": "Unavailable",
+    "ADDING_CTA": "Adding...",
+    "ADD_TO_CART_CTA": "Add to cart"
+
+
   },
   "log_out": "Log Out",
   "profile": "Profile",

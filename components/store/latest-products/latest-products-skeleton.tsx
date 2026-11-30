@@ -47,13 +47,18 @@ export function LatestProductsSkeleton({
                 {/* حالة المنتج: الخصم أو النفاد */}
                 <div className="h-4" />
 
-                {/* اسم المنتج: سطران */}
+                {/* اسم المنتج */}
+                <div className="mt-1 flex h-5 items-center sm:h-6">
+                  <Skeleton className="h-3.5 w-3/4" />
+                </div>
+
+                {/* الوصف: سطران */}
                 <div className="mt-1">
-                  <div className="flex h-5 items-center sm:h-6">
-                    <Skeleton className="h-3.5 w-full" />
+                  <div className="flex h-5 items-center">
+                    <Skeleton className="h-3 w-full" />
                   </div>
-                  <div className="flex h-5 items-center sm:h-6">
-                    <Skeleton className="h-3.5 w-2/3" />
+                  <div className="flex h-5 items-center">
+                    <Skeleton className="h-3 w-2/3" />
                   </div>
                 </div>
 

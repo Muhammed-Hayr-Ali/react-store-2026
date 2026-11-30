@@ -89,7 +89,10 @@ export function FeaturedHeroSliderClient({
   const sectionRef = React.useRef<HTMLElement>(null)
   const animationsRef = React.useRef<Animation[]>([])
   const isPausedRef = React.useRef(isPaused)
-  isPausedRef.current = isPaused
+
+  React.useEffect(() => {
+    isPausedRef.current = isPaused
+  }, [isPaused])
 
   React.useEffect(() => {
     if (!emblaApi) return

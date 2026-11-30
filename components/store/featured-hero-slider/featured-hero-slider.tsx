@@ -20,14 +20,12 @@ export default async function FeaturedHeroSlider() {
     return null
   }
 
-  const slides = featuredResult.data.map((product) => ({
-    ...product,
-    details: product,
-  }))
-
-  if (slides.length === 0) return null
+  if (featuredResult.data.length === 0) return null
 
   return (
-    <FeaturedHeroSliderClient slides={slides} exchangeRate={exchangeRate} />
+    <FeaturedHeroSliderClient
+      slides={featuredResult.data}
+      exchangeRate={exchangeRate}
+    />
   )
 }

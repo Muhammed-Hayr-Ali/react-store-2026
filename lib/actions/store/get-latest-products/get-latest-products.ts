@@ -36,6 +36,7 @@ export async function getLatestProducts(
           compare_at_price,
           stock_quantity,
           track_inventory,
+          description, 
           product_variants (
             id,
             name,
@@ -69,6 +70,7 @@ export async function getLatestProducts(
       compare_at_price: row.compare_at_price,
       stock_quantity: row.stock_quantity,
       track_inventory: row.track_inventory,
+      description: row.description,
       product_variants: row.product_variants ?? [],
     }))
 

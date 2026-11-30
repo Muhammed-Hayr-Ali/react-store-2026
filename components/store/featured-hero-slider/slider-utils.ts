@@ -3,18 +3,15 @@
  * @description ثوابت ودوال مساعدة لتنسيق سعر الصرف والوقت النسبي والحركة في سلايدر المنتجات المميزة.
  */
 
-import type { useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
-import type { SimpliProduct } from "@/lib/actions/store/get-latest-products/get-latest-products"
 import type { FeaturedProductItem } from "@/lib/actions/store/get-featured-products/types"
 
 export type SliderTranslations = ReturnType<
   typeof useTranslations<"FeaturedHeroSlider">
 >
 
-export type FeaturedSlide = FeaturedProductItem & {
-  details?: SimpliProduct
-}
+export type FeaturedSlide = FeaturedProductItem
 
 export const AUTOPLAY_DELAY = 6000
 
@@ -64,5 +61,6 @@ export function formatRelativeUpdate(
 }
 
 export function formatRateNumber(value: number): string {
-  return Number(value).toFixed(2)
+  const numericValue = Number(value)
+  return Number.isFinite(numericValue) ? numericValue.toFixed(2) : "0.00"
 }

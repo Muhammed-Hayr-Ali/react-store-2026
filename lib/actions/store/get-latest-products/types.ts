@@ -29,6 +29,7 @@ export interface LatestProductsItem
     | "compare_at_price"
     | "stock_quantity"
     | "track_inventory"
+    | "description"
   > {
   // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
   product_variants: LatestProductsVariant[]
