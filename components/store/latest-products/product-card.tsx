@@ -22,7 +22,6 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCurrency } from "@/lib/context/currency-context"
-import { useCart } from "@/lib/context/cart-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "./quick-shop-picker"
@@ -48,7 +47,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const format = useFormatter()
   const router = useRouter()
   const { formatPrice } = useCurrency()
-  const { addItem } = useCart()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
@@ -114,34 +112,6 @@ export function ProductCard({ product }: ProductCardProps) {
     }
   }
 
-  const handleDirectAddToCart = async (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (isCartButtonDisabled) return
-
-    setIsAdding(true)
-    try {
-      const result = await addItem({
-        product_id: product.id,
-        quantity: 1,
-      })
-      if (!result.success) {
-        if (isAuthError(result.error)) {
-          showLoginRequiredToast("cart")
-          return
-        }
-
-        toast.error(t("ADD_TO_CART_ERROR"))
-      }
-    } catch {
-      toast.error(t("ADD_TO_CART_UNEXPECTED_ERROR"))
-    } finally {
-      setIsAdding(false)
-    }
-  }
-
   const cartButtonAriaLabel = hasVariants
     ? t("SELECT_OPTIONS_ARIA", { name: trimmedName })
     : t("ADD_TO_CART_ARIA", { name: trimmedName })
@@ -154,14 +124,12 @@ export function ProductCard({ product }: ProductCardProps) {
     <button
       type="button"
       disabled={isCartButtonDisabled}
-      onClick={hasVariants ? undefined : handleDirectAddToCart}
       aria-label={cartButtonAriaLabel}
       aria-disabled={isCartButtonDisabled}
       aria-busy={isAdding}
       className={cn(
         "relative z-20 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition outline-none hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
-        !inStock && "bg-muted text-muted-foreground",
-        !hasVariants && !isCartButtonDisabled && "pointer-events-auto"
+        !inStock && "bg-muted text-muted-foreground"
       )}
     >
       {isAdding ? (
@@ -279,7 +247,7 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          {hasVariants && inStock ? (
+          {inStock ? (
             <div className="relative z-20 shrink-0">
               <QuickShopPicker
                 productId={product.id}
