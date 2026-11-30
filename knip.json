@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignore": [
+    "components/shared/screen_size_indicator.tsx",
+    "lib/database/supabase/database.types.ts",
+    "components/shared/icons.tsx",
+    "components/ui/**"
+  ],
+  "ignoreExportsUsedInFile": true
+}
