@@ -1,16 +1,18 @@
 /**
  * @file lib/config/voice-ai.ts
  * @role Server-only configuration for the Voice Product Entry AI pipeline.
- *       Resolves the primary provider (Google Gemini) and the optional fallback
- *       (Groq) from environment variables. Credentials are read lazily on each
- *       call so a missing key never breaks module import, and they are never
- *       prefixed with `NEXT_PUBLIC_` — they must not reach the browser bundle.
- * @inputs `process.env.GEMINI_API_KEY` (primary), `process.env.GROQ_API_KEY`
- *         (fallback), optional `GEMINI_MODEL` / `GROQ_MODEL` overrides.
+ *       Resolves the primary provider (Groq) and the optional fallback
+ *       (Google Gemini) from environment variables. Credentials are read lazily
+ *       on each call so a missing key never breaks module import, and they are
+ *       never prefixed with `NEXT_PUBLIC_` — they must not reach the browser bundle.
+ * @inputs `process.env.GROQ_API_KEY` (primary), `process.env.GEMINI_API_KEY`
+ *         (fallback), optional `GROQ_MODEL` / `GEMINI_MODEL` /
+ *         `GEMINI_FALLBACK_MODEL` overrides.
  * @outputs `getVoiceAiConfig()` → `ApiResult<VoiceAiConfig>` where `data` is
  *          `{ primary, fallback }` credentials (each `{ provider, apiKey, model }`),
  *          or `VOICE_AI_NOT_CONFIGURED` when no key is present.
  *          `isVoiceAiConfigured()` → boolean shortcut for the UI/action.
+ *          `getVoiceAiProviderChain()` → ordered list of provider attempts.
  *          `VOICE_AI_MODELS` → the default model ids.
  *
  * @note Never import this module from a Client Component. `server-only` makes
@@ -23,11 +25,12 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 
 /** المعرّفات الافتراضية للنماذج. يمكن تجاوزها عبر متغيرات البيئة. */
 export const VOICE_AI_MODELS = {
-  gemini: "gemini-2.5-flash",
-  groq: "llama-3.3-70b-versatile",
+  groq: "qwen/qwen3.8-27b",
+  gemini: "gemini-3.8-flash",
+  geminiFallback: "gemini-3.5-flash-lite",
 } as const
 
-export type VoiceAiProvider = keyof typeof VOICE_AI_MODELS
+export type VoiceAiProvider = "groq" | "gemini"
 
 /** بيانات اعتماد مزوّد واحد بعد التحقق من وجود المفتاح. */
 export interface VoiceAiCredentials {
@@ -55,22 +58,13 @@ function readModel(value: string | undefined, fallbackModel: string): string {
 /**
  * يجمع إعدادات المزوّدين من متغيرات البيئة.
  *
- * - Gemini أساسي دائماً إن وُجد مفتاحه.
- * - Groq احتياطي، ويُستخدم أساسياً فقط إذا غاب مفتاح Gemini.
+ * - Groq أساسي دائماً إن وُجد مفتاحه.
+ * - Gemini احتياطي، ويُستخدم أساسياً فقط إذا غاب مفتاح Groq.
  * - غياب المفتاحين معاً ⇒ `VOICE_AI_NOT_CONFIGURED` (فشل مغلق، دون رمي استثناء).
  */
 export function getVoiceAiConfig(): ApiResult<VoiceAiConfig> {
-  // الوصول المباشر إلى process.env يمنع أي استبدال وقت البناء لقيم حساسة
-  const geminiKey = readKey(process.env.GEMINI_API_KEY)
   const groqKey = readKey(process.env.GROQ_API_KEY)
-
-  const gemini: VoiceAiCredentials | null = geminiKey
-    ? {
-        provider: "gemini",
-        apiKey: geminiKey,
-        model: readModel(process.env.GEMINI_MODEL, VOICE_AI_MODELS.gemini),
-      }
-    : null
+  const geminiKey = readKey(process.env.GEMINI_API_KEY)
 
   const groq: VoiceAiCredentials | null = groqKey
     ? {
@@ -80,13 +74,21 @@ export function getVoiceAiConfig(): ApiResult<VoiceAiConfig> {
       }
     : null
 
-  if (gemini) {
-    return { success: true, data: { primary: gemini, fallback: groq } }
+  const gemini: VoiceAiCredentials | null = geminiKey
+    ? {
+        provider: "gemini",
+        apiKey: geminiKey,
+        model: readModel(process.env.GEMINI_MODEL, VOICE_AI_MODELS.gemini),
+      }
+    : null
+
+  if (groq) {
+    return { success: true, data: { primary: groq, fallback: gemini } }
   }
 
-  // لا مفتاح Gemini: يعمل Groq كأساسي بلا احتياطي
-  if (groq) {
-    return { success: true, data: { primary: groq, fallback: null } }
+  // لا مفتاح Groq: يعمل Gemini كأساسي بلا احتياطي
+  if (gemini) {
+    return { success: true, data: { primary: gemini, fallback: null } }
   }
 
   return { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
@@ -98,14 +100,46 @@ export function isVoiceAiConfigured(): boolean {
 }
 
 /**
- * تعيد المزوّدين بالترتيب الذي يجب تجربته: الأساسي ثم الاحتياطي.
- * تُستخدم في الخطوة التالية (النداء الفعلي) دون تكرار منطق الاختيار.
+ * تعيد سلسلة محاولات المزوّدين بالترتيب:
+ * 1. Groq الأساسي (`qwen/qwen3.8-27b`)
+ * 2. Gemini الاحتياطي (`gemini-3.8-flash`)
+ * 3. Gemini الاحتياطي الخفيف (`gemini-3.5-flash-lite`)
  */
 export function getVoiceAiProviderChain(): VoiceAiCredentials[] {
   const config = getVoiceAiConfig()
   if (!config.success) return []
 
-  return config.data.fallback
-    ? [config.data.primary, config.data.fallback]
-    : [config.data.primary]
+  const chain: VoiceAiCredentials[] = [config.data.primary]
+
+  if (config.data.fallback) {
+    chain.push(config.data.fallback)
+
+    if (config.data.fallback.provider === "gemini") {
+      const secondaryModel = readModel(
+        process.env.GEMINI_FALLBACK_MODEL,
+        VOICE_AI_MODELS.geminiFallback
+      )
+      if (secondaryModel !== config.data.fallback.model) {
+        chain.push({
+          provider: "gemini",
+          apiKey: config.data.fallback.apiKey,
+          model: secondaryModel,
+        })
+      }
+    }
+  } else if (config.data.primary.provider === "gemini") {
+    const secondaryModel = readModel(
+      process.env.GEMINI_FALLBACK_MODEL,
+      VOICE_AI_MODELS.geminiFallback
+    )
+    if (secondaryModel !== config.data.primary.model) {
+      chain.push({
+        provider: "gemini",
+        apiKey: config.data.primary.apiKey,
+        model: secondaryModel,
+      })
+    }
+  }
+
+  return chain
 }
