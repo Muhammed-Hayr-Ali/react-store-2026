@@ -8,6 +8,8 @@
 import React from "react"
 
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { sendEmail } from "@/lib/services/email/send-email"
 import NewsletterBroadcastEmail from "@/lib/services/email/templates/newsletter-broadcast-email"
@@ -49,6 +51,10 @@ export async function sendNewsletterEmail(
   }
 
   const { subscriberIds, subject, message, locale } = validation.data
+
+  const denied = await requirePermission(PERMISSIONS.MANAGE_NEWSLETTER)
+  if (denied) return denied
+
   const supabase = await createServerClient()
   const { data: recipients, error } = await supabase
     .from("newsletter_subscribers")
@@ -56,11 +62,11 @@ export async function sendNewsletterEmail(
     .in("id", subscriberIds)
 
   if (error) {
-    return {
-      success: false,
-      error: "GET_NEWSLETTER_SUBSCRIBERS_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[sendNewsletterEmail] Recipient lookup failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "GET_NEWSLETTER_SUBSCRIBERS_ERROR" }
   }
 
   const activeRecipients = (recipients ?? []).filter(

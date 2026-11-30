@@ -60,11 +60,11 @@ export async function requestPasswordReset(
       })
 
     if (dbError) {
-      return {
-        success: false,
-        error: "CREATE_RESET_TOKEN_ERROR",
-        details: { database: [dbError.message] },
-      }
+      console.error("[requestPasswordReset] Token insert failed", {
+        code: dbError.code,
+        message: dbError.message,
+      })
+      return { success: false, error: "CREATE_RESET_TOKEN_ERROR" }
     }
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
@@ -87,12 +87,7 @@ export async function requestPasswordReset(
 
     return { success: true, data: null }
   } catch (error) {
-    return {
-      success: false,
-      error: "REQUEST_PASSWORD_RESET_ERROR",
-      details: {
-        system: [error instanceof Error ? error.message : "Unknown error"],
-      },
-    }
+    console.error("[requestPasswordReset] Unexpected error", error)
+    return { success: false, error: "REQUEST_PASSWORD_RESET_ERROR" }
   }
 }

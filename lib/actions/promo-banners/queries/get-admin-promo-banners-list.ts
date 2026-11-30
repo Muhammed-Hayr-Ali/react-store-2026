@@ -29,7 +29,6 @@ export async function getAdminPromoBannersList(): Promise<
     return {
       success: false,
       error: "GET_ADMIN_PROMO_BANNERS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

@@ -8,6 +8,8 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -26,6 +28,9 @@ export async function deleteCategory(
     }
   }
 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES)
+  if (denied) return denied
+
   const supabase = await createServerClient()
   const { data, error } = await supabase
     .from("categories")
@@ -35,11 +40,11 @@ export async function deleteCategory(
     .maybeSingle()
 
   if (error) {
-    return {
-      success: false,
-      error: "DELETE_CATEGORY_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[deleteCategory] Database delete failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "DELETE_CATEGORY_ERROR" }
   }
 
   if (!data) {

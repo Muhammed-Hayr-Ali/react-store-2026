@@ -22,7 +22,12 @@ interface LatestProductsSectionProps {
 export async function LatestProductsSection({
   viewAllHref,
 }: LatestProductsSectionProps) {
-  const result = await getLatestProducts({ limit: LATEST_PRODUCTS_LIMIT })
+  // المنتجات المميّزة لها سلايدر خاص في الصفحة الرئيسية، لذا نستثنيها هنا
+  // بشكل صريح بدل أن يكون الاستثناء سلوكاً افتراضياً مخفياً في الاستعلام.
+  const result = await getLatestProducts({
+    limit: LATEST_PRODUCTS_LIMIT,
+    excludeFeatured: true,
+  })
 
   if (!result.success || !result.data?.length) return null
 

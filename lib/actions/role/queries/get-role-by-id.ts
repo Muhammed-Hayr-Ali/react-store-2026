@@ -43,10 +43,14 @@ export async function getRoleById(
         error: "ROLE_NOT_FOUND",
       }
     }
+    console.error("[get-role-by-id] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_ROLE_ERROR",
-      details: { database: [error.message] },
     }
   }
 

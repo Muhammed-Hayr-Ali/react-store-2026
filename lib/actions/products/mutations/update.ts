@@ -8,6 +8,8 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { updateProductSchema, type UpdateProductInput } from "../schemas"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
@@ -64,6 +66,10 @@ export async function updateProduct(
     }
 
     const { id, variants, ...productData } = validation.data
+
+    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+    if (denied) return denied
+
     const supabase = await createServerClient()
 
     const { count: slugCount, error: slugError } = await supabase
@@ -77,7 +83,6 @@ export async function updateProduct(
       return {
         success: false,
         error: "DATABASE_ERROR",
-        details: { database: [slugError.message] },
       }
     }
 
@@ -102,7 +107,6 @@ export async function updateProduct(
         return {
           success: false,
           error: "DATABASE_ERROR",
-          details: { database: [skuCheckError.message] },
         }
       }
 
@@ -134,7 +138,6 @@ export async function updateProduct(
       return {
         success: false,
         error: "UPDATE_PRODUCT_FAILED",
-        details: { database: [updateError.message] },
       }
     }
 
@@ -192,7 +195,6 @@ export async function updateProduct(
             updateVariantError.code === "23505"
               ? "VARIANT_SKU_ALREADY_EXISTS"
               : "UPDATE_VARIANTS_FAILED",
-          details: { database: [updateVariantError.message] },
         }
       }
     }
@@ -210,7 +212,6 @@ export async function updateProduct(
             insertVariantsError.code === "23505"
               ? "VARIANT_SKU_ALREADY_EXISTS"
               : "UPDATE_VARIANTS_FAILED",
-          details: { database: [insertVariantsError.message] },
         }
       }
     }
@@ -235,7 +236,6 @@ export async function updateProduct(
       return {
         success: false,
         error: "SYNC_VARIANTS_FAILED",
-        details: { database: [deleteVariantsError.message] },
       }
     }
 

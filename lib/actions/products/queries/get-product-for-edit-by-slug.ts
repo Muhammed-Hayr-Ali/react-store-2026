@@ -89,13 +89,6 @@ export async function getProductForEditBySlug(
     return {
       success: false,
       error: "FETCH_PRODUCT_ERROR",
-      details: {
-        database: [
-          [error.code, error.message, error.details, error.hint]
-            .filter(Boolean)
-            .join(" | "),
-        ],
-      },
     }
   }
 

@@ -36,8 +36,7 @@ import {
 } from "@/components/ui/sheet"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import { updateReview } from "@/lib/actions/reviews/mutations/update-review"
-import { UpdateReviewInput } from "@/lib/actions/reviews/schemas"
+import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 
 interface ReviewStatusSheetProps {
   open: boolean
@@ -90,13 +89,11 @@ export function ReviewStatusSheet({
 
     startTransition(async () => {
       try {
-        // تم تعديل الاستدعاء ليتوافق مع المعرف `reviewId` المطلوب في السيرفر أكشن
-        const result = await updateReview({
-          reviewId: review.id,
-          rating: review.rating,
-          content: review.content,
+        // اعتماد/رفض التقييم إجراء منفصل محمي بصلاحية manage_reviews
+        const result = await updateReviewStatus({
+          id: review.id,
           is_approved: formValues.is_approved,
-        } as UpdateReviewInput)
+        })
 
         if (!result.success) {
           toast.error(

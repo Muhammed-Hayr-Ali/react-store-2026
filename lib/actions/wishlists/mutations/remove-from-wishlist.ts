@@ -45,10 +45,14 @@ export async function removeFromWishlist(
     .maybeSingle()
 
   if (error) {
+    console.error("[remove-from-wishlist] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "REMOVE_FROM_WISHLIST_ERROR",
-      details: { database: [error.message] },
     }
   }
 

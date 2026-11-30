@@ -1,5 +1,13 @@
 "use server"
 
+/**
+ * @file lib/actions/authentication/mutations/request-mobile-password-reset-otp.ts
+ * @description Issues a password-reset OTP for a registered email address.
+ *
+ * The code is sent by email and only its hash is persisted. The endpoint is
+ * intentionally rate limited by the number of active codes per user.
+ */
+
 import crypto from "crypto"
 import React from "react"
 import { z } from "zod"
@@ -10,8 +18,12 @@ import { resolveEmailLocale } from "@/lib/services/email/locale"
 import { sendEmail } from "@/lib/services/email/send-email"
 import ResetPasswordOtpEmail from "@/lib/services/email/templates/reset-password-otp-email"
 
-const MAX_ACTIVE_CODES = 5
-const CODE_TTL_MINUTES = 15
+import {
+  hashOtp,
+  normalizeOtpEmail,
+  OTP_MAX_ACTIVE_CODES,
+  OTP_TTL_MINUTES,
+} from "../password-reset-otp"
 
 const requestMobileOtpSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
@@ -34,6 +46,7 @@ export async function requestMobilePasswordResetOtp(
   }
 
   const { email, locale } = parsed.data
+  const normalizedEmail = normalizeOtpEmail(email)
   const emailLocale = resolveEmailLocale(locale)
 
   try {
@@ -42,7 +55,7 @@ export async function requestMobilePasswordResetOtp(
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("id, first_name, email")
-      .eq("email", email)
+      .eq("email", normalizedEmail)
       .single()
 
     // تجنب كشف وجود البريد الإلكتروني في النظام
@@ -62,14 +75,14 @@ export async function requestMobilePasswordResetOtp(
       .order("expires_at", { ascending: true })
 
     if (activeError) {
-      return {
-        success: false,
-        error: "CHECK_ACTIVE_CODES_ERROR",
-        details: { database: [activeError.message] },
-      }
+      console.error("[requestMobilePasswordResetOtp] Active code lookup failed", {
+        code: activeError.code,
+        message: activeError.message,
+      })
+      return { success: false, error: "CHECK_ACTIVE_CODES_ERROR" }
     }
 
-    if (activeTokens && activeTokens.length >= MAX_ACTIVE_CODES) {
+    if (activeTokens && activeTokens.length >= OTP_MAX_ACTIVE_CODES) {
       const earliestExpiryMs = new Date(activeTokens[0].expires_at).getTime()
       const retryAfterSeconds = Math.max(
         1,
@@ -86,28 +99,31 @@ export async function requestMobilePasswordResetOtp(
     }
 
     const otpCode = crypto.randomInt(100000, 1000000).toString()
-    const expiresAt = new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000)
+    const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000)
 
     const { error: insertError } = await supabaseAdmin
       .from("password_reset_tokens")
       .insert({
         user_id: profile.id,
-        email: profile.email ?? email,
-        otp_code: otpCode,
+        email: profile.email ?? normalizedEmail,
+        // لا يُخزَّن الرمز نصاً صريحاً — فقط بصمته
+        otp_code: null,
+        otp_hash: hashOtp(normalizedEmail, otpCode),
+        attempts: 0,
         token: crypto.randomUUID(),
         expires_at: expiresAt.toISOString(),
       })
 
     if (insertError) {
-      return {
-        success: false,
-        error: "CREATE_RESET_TOKEN_ERROR",
-        details: { database: [insertError.message] },
-      }
+      console.error("[requestMobilePasswordResetOtp] Token insert failed", {
+        code: insertError.code,
+        message: insertError.message,
+      })
+      return { success: false, error: "CREATE_RESET_TOKEN_ERROR" }
     }
 
     await sendEmail({
-      to: email,
+      to: normalizedEmail,
       subject:
         emailLocale === "ar"
           ? "رمز التحقق لاستعادة كلمة المرور 🔒"
@@ -117,18 +133,13 @@ export async function requestMobilePasswordResetOtp(
         firstName:
           profile.first_name || (emailLocale === "ar" ? "عميلنا" : "Customer"),
         otpCode,
-        expiresInMinutes: CODE_TTL_MINUTES,
+        expiresInMinutes: OTP_TTL_MINUTES,
       }),
     })
 
     return { success: true, data: {} }
   } catch (error) {
-    return {
-      success: false,
-      error: "REQUEST_PASSWORD_RESET_ERROR",
-      details: {
-        system: [error instanceof Error ? error.message : "Unknown error"],
-      },
-    }
+    console.error("[requestMobilePasswordResetOtp] Unexpected error", error)
+    return { success: false, error: "REQUEST_PASSWORD_RESET_ERROR" }
   }
 }

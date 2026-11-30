@@ -10,7 +10,7 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { createProductSchema, type CreateProductInput } from "../schemas"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { CACHE_TAG } from "@/lib/config/app_config"
-import { hasPermission } from "@/lib/actions/role/permission-checker"
+import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 
 export type CreateProductResult =
@@ -26,9 +26,8 @@ export async function createProduct(
   input: CreateProductInput
 ): Promise<CreateProductResult> {
   try {
-    if (!(await hasPermission(PERMISSIONS.MANAGE_PRODUCTS))) {
-      return { success: false, error: "FORBIDDEN" }
-    }
+    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+    if (denied) return denied
 
     const validation = createProductSchema.safeParse(input)
     if (!validation.success) {

@@ -58,17 +58,25 @@ export async function addToWishlist(
     )
 
     if (error.code === "23505") {
+      console.error("[add-to-wishlist] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "WISHLIST_ITEM_ALREADY_EXISTS",
-        details: { database: [error.message] },
       }
     }
+
+    console.error("[add-to-wishlist] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
 
     return {
       success: false,
       error: "ADD_TO_WISHLIST_ERROR",
-      details: { database: [error.message] },
     }
   }
 

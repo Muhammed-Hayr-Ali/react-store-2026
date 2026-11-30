@@ -25,10 +25,14 @@ export async function getStaffAccessUsersWithRoles(): Promise<
     .order("created_at", { ascending: false })
 
   if (profilesError) {
+    console.error("[get-staff-access-users-with-roles] database query failed", {
+      code: profilesError.code,
+      message: profilesError.message,
+    })
+
     return {
       success: false,
       error: "GET_PROFILES_ERROR",
-      details: { database: [profilesError.message] },
     }
   }
 
@@ -55,10 +59,14 @@ export async function getStaffAccessUsersWithRoles(): Promise<
     )
 
   if (rolesError) {
+    console.error("[get-staff-access-users-with-roles] database query failed", {
+      code: rolesError.code,
+      message: rolesError.message,
+    })
+
     return {
       success: false,
       error: "GET_USER_ROLES_ERROR",
-      details: { database: [rolesError.message] },
     }
   }
 

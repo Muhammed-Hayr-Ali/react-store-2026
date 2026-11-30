@@ -60,10 +60,14 @@ export async function updateReview(
       message: updateError.message,
       details: updateError.details,
     })
+    console.error("[update-review] database query failed", {
+      code: updateError.code,
+      message: updateError.message,
+    })
+
     return {
       success: false,
       error: "UPDATE_REVIEW_ERROR",
-      details: { database: [updateError.message] },
     }
   }
 

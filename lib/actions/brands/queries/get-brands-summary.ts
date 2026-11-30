@@ -14,10 +14,14 @@ export async function getBrandsSummary(): Promise<ApiResult<BrandsSummary>> {
   const { data, error } = await supabase.from("brands").select("is_active")
 
   if (error) {
+    console.error("[get-brands-summary] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_BRANDS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

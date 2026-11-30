@@ -10,6 +10,8 @@ import { z } from "zod"
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import { createServerClient } from "@/lib/database/supabase/server"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import type { ApiResult } from "../../types/utils"
 import { getValidationDetails } from "../../validation"
 import { CACHE_TAG } from "@/lib/config/app_config"
@@ -17,6 +19,9 @@ import { CACHE_TAG } from "@/lib/config/app_config"
 export async function deleteProduct(
   productId: string
 ): Promise<ApiResult<{ id: string }>> {
+  const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+  if (denied) return denied
+
   // 1. التحقق من صحة المعرف (UUID)
   const idValidation = z
     .string()
@@ -43,11 +48,12 @@ export async function deleteProduct(
     .single()
 
   if (fetchError || !product) {
-    return {
-      success: false,
-      error: "PRODUCT_NOT_FOUND",
-      details: { database: [fetchError?.message || "Product not found."] },
-    }
+    console.error("[deleteProduct] Product lookup failed", {
+      productId: validProductId,
+      code: fetchError?.code,
+      message: fetchError?.message,
+    })
+    return { success: false, error: "PRODUCT_NOT_FOUND" }
   }
 
   // 4. حذف المنتج (جداول variants و reviews ستحذف تلقائياً بفضل CASCADE)
@@ -57,11 +63,12 @@ export async function deleteProduct(
     .eq("id", validProductId)
 
   if (deleteError) {
-    return {
-      success: false,
-      error: "DELETE_PRODUCT_ERROR",
-      details: { database: [deleteError.message] },
-    }
+    console.error("[deleteProduct] Database delete failed", {
+      productId: validProductId,
+      code: deleteError.code,
+      message: deleteError.message,
+    })
+    return { success: false, error: "DELETE_PRODUCT_ERROR" }
   }
 
   revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })

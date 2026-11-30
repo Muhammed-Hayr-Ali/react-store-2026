@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -16,7 +18,9 @@ import { getValidationDetails } from "../../validation"
 export async function removeRoleFromUser(
   input: AssignUserRoleInput
 ): Promise<ApiResult<null>> {
- 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_ROLES)
+  if (denied) return denied
+
   const validation = assignUserRoleSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -35,11 +39,11 @@ export async function removeRoleFromUser(
     .eq("role_id", roleId)
 
   if (error) {
-    return {
-      success: false,
-      error: "REMOVE_ROLE_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[removeRoleFromUser] Database delete failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "REMOVE_ROLE_ERROR" }
   }
 
   revalidatePath("/", "layout")

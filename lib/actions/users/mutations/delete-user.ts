@@ -10,6 +10,8 @@ import { z } from "zod"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createAdminClient } from "@/lib/database/supabase/admin"
 
 interface DeleteUserInput {
@@ -19,6 +21,9 @@ interface DeleteUserInput {
 export async function deleteUser(
   input: DeleteUserInput
 ): Promise<ApiResult<null>> {
+  const denied = await requirePermission(PERMISSIONS.MANAGE_USERS)
+  if (denied) return denied
+
   const idValidation = z.string().uuid().safeParse(input.userId)
   if (!idValidation.success) {
     return { success: false, error: "INVALID_USER_ID" }
@@ -31,11 +36,10 @@ export async function deleteUser(
       input.userId
     )
     if (authError) {
-      return {
-        success: false,
-        error: "DELETE_USER_AUTH_ERROR",
-        details: { database: [authError.message] },
-      }
+      console.error("[deleteUser] Auth deletion failed", {
+        message: authError.message,
+      })
+      return { success: false, error: "DELETE_USER_AUTH_ERROR" }
     }
 
     // Explicitly delete the profile as a safeguard if cascade cleanup fails.

@@ -40,10 +40,14 @@ export async function getBrands(
   const { data, error } = await query
 
   if (error) {
+    console.error("[get-brands] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_BRANDS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

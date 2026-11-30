@@ -56,11 +56,7 @@ export async function deleteReview(
       code: deleteError.code,
       message: deleteError.message,
     })
-    return {
-      success: false,
-      error: "DELETE_REVIEW_ERROR",
-      details: { database: [deleteError.message] },
-    }
+    return { success: false, error: "DELETE_REVIEW_ERROR" }
   }
 
   revalidatePath("/", "layout")

@@ -158,10 +158,14 @@ export async function getWishlistProducts(
       code: error.code,
       message: error.message,
     })
+    console.error("[get-wishlist] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "FETCH_PRODUCTS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

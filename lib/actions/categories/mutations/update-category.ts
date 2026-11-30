@@ -8,6 +8,8 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -27,6 +29,9 @@ export async function updateCategory(
       details: getValidationDetails(validation.error),
     }
   }
+
+  const denied = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES)
+  if (denied) return denied
 
   const { id, ...category } = validation.data
 
@@ -50,22 +55,19 @@ export async function updateCategory(
     .maybeSingle()
 
   if (error) {
+    console.error("[updateCategory] Database update failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     if (
       error.code === "23505" &&
       error.message.toLowerCase().includes("slug")
     ) {
-      return {
-        success: false,
-        error: "CATEGORY_SLUG_ALREADY_EXISTS",
-        details: { database: [error.message] },
-      }
+      return { success: false, error: "CATEGORY_SLUG_ALREADY_EXISTS" }
     }
 
-    return {
-      success: false,
-      error: "UPDATE_CATEGORY_ERROR",
-      details: { database: [error.message] },
-    }
+    return { success: false, error: "UPDATE_CATEGORY_ERROR" }
   }
 
   if (!data) {

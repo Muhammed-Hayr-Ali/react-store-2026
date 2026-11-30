@@ -8,6 +8,8 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -30,6 +32,9 @@ export async function createBrand(
     }
   }
 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
+  if (denied) return denied
+
   const supabase = await createServerClient()
 
   const { data, error } = await supabase
@@ -42,22 +47,19 @@ export async function createBrand(
     .single()
 
   if (error) {
+    console.error("[createBrand] Database insert failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     if (
       error.code === "23505" &&
       error.message.toLowerCase().includes("slug")
     ) {
-      return {
-        success: false,
-        error: "BRAND_SLUG_ALREADY_EXISTS",
-        details: { database: [error.message] },
-      }
+      return { success: false, error: "BRAND_SLUG_ALREADY_EXISTS" }
     }
 
-    return {
-      success: false,
-      error: "CREATE_BRAND_ERROR",
-      details: { database: [error.message] },
-    }
+    return { success: false, error: "CREATE_BRAND_ERROR" }
   }
 
   revalidateTag(CACHE_TAG.BRANDS, { expire: 0 })

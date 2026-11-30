@@ -84,7 +84,7 @@ interface SeoConfig {
  */
 export function createMetadata({
   title,
-  description = APP_CONFIG.DESCIRIPTION,
+  description = APP_CONFIG.DESCRIPTION,
   path = "",
   keywords,
   locale = APP_CONFIG.LOCALE,

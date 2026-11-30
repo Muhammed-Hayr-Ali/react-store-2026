@@ -9,6 +9,8 @@ import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -20,6 +22,12 @@ import {
 export async function updateUserStatus(
   input: UpdateUserStatusFormValues
 ): Promise<ApiResult<null>> {
+  // تغيير حالة الحساب صلاحية إدارية صريحة.
+  // سياسة RLS + trigger prevent_profile_privileged_updates يمنعان
+  // أي محاولة من المستخدم نفسه لتغيير status / banned_at.
+  const denied = await requirePermission(PERMISSIONS.MANAGE_USERS)
+  if (denied) return denied
+
   const validation = updateUserStatusSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -44,17 +52,23 @@ export async function updateUserStatus(
       updated_at: new Date().toISOString(),
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
       .update(updatePayload)
       .eq("id", userId)
+      .select("id")
+      .maybeSingle()
 
     if (error) {
-      return {
-        success: false,
-        error: "UPDATE_STATUS_ERROR",
-        details: { database: [error.message] },
-      }
+      console.error("[updateUserStatus] Database update failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "UPDATE_STATUS_ERROR" }
+    }
+
+    if (!data) {
+      return { success: false, error: "INVALID_USER_ID" }
     }
 
     revalidatePath("/", "layout")

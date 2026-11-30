@@ -54,10 +54,14 @@ export async function createNewsletterSubscriber(
       .single()
 
     if (error) {
+      console.error("[create-newsletter-subscriber] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "CREATE_NEWSLETTER_SUBSCRIBER_ERROR",
-        details: { database: [error.message] },
       }
     }
     if (!data) {
@@ -110,11 +114,6 @@ export async function createNewsletterSubscriber(
     return {
       success: false,
       error: "CREATE_NEWSLETTER_SUBSCRIBER_ERROR",
-      details: {
-        system: [
-          error instanceof Error ? error.message : "Unknown newsletter error",
-        ],
-      },
     }
   }
 }

@@ -13,6 +13,7 @@ import { LatestProductsSkeleton } from "@/components/store/latest-products/lates
 import { getTranslations } from "next-intl/server"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { APP_CONFIG } from "@/lib/config/app_config"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import PromoModal from "@/components/store/promo-modal/promo-modal"
 import FeaturedHeroSlider from "@/components/store/featured-hero-slider/featured-hero-slider"
 
@@ -44,7 +45,7 @@ export default function HomePage() {
 
       {/* 3. أحدث المنتجات */}
       <Suspense fallback={<LatestProductsSkeleton showViewAll />}>
-        <LatestProductsSection viewAllHref="/products" />
+        <LatestProductsSection viewAllHref={APP_ROUTES.PRODUCTS} />
       </Suspense>
     </>
   )

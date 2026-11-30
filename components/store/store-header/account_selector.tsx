@@ -9,7 +9,6 @@ import {
   Loader2Icon,
   LogIn,
   LogOutIcon,
-  Package,
   UserIcon,
   UserPlus,
 } from "lucide-react"
@@ -133,17 +132,6 @@ function AccountMenuContent({
           <span className={labelClass}>
             <UserIcon aria-hidden="true" className={iconClass} />
             <span>{t("profile")}</span>
-          </span>
-        </Link>
-
-        <Link
-          href={`${APP_ROUTES.ACCOUNT}/orders`}
-          onClick={onClose}
-          className={itemClass}
-        >
-          <span className={labelClass}>
-            <Package aria-hidden="true" className={iconClass} />
-            <span>{t("my_orders")}</span>
           </span>
         </Link>
 

@@ -29,10 +29,14 @@ export async function getWishlistProductIds(): Promise<ApiResult<string[]>> {
     .eq("user_id", user.id)
 
   if (error) {
+    console.error("[get-wishlist-product-ids] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_WISHLIST_IDS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

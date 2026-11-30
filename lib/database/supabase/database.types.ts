@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -284,31 +284,43 @@ export type Database = {
       }
       password_reset_tokens: {
         Row: {
+          attempts: number
           created_at: string
           email: string | null
           expires_at: string
           id: string
+          last_attempt_at: string | null
+          locked_until: string | null
           otp_code: string | null
+          otp_hash: string | null
           token: string
           used_at: string | null
           user_id: string
         }
         Insert: {
+          attempts?: number
           created_at?: string
           email?: string | null
           expires_at: string
           id?: string
+          last_attempt_at?: string | null
+          locked_until?: string | null
           otp_code?: string | null
+          otp_hash?: string | null
           token: string
           used_at?: string | null
           user_id: string
         }
         Update: {
+          attempts?: number
           created_at?: string
           email?: string | null
           expires_at?: string
           id?: string
+          last_attempt_at?: string | null
+          locked_until?: string | null
           otp_code?: string | null
+          otp_hash?: string | null
           token?: string
           used_at?: string | null
           user_id?: string

@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -17,7 +19,9 @@ import { createRoleSchema, type CreateRoleInput } from "../schemas"
 export async function createRole(
   input: CreateRoleInput
 ): Promise<ApiResult<RoleRecord>> {
- 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_ROLES)
+  if (denied) return denied
+
   const validation = createRoleSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -42,22 +46,19 @@ export async function createRole(
     .single()
 
   if (error) {
+    console.error("[createRole] Database insert failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     if (
       error.code === "23505" &&
       error.message.toLowerCase().includes("roles_name_key")
     ) {
-      return {
-        success: false,
-        error: "ROLE_ALREADY_EXISTS",
-        details: { database: [error.message] },
-      }
+      return { success: false, error: "ROLE_ALREADY_EXISTS" }
     }
 
-    return {
-      success: false,
-      error: "CREATE_ROLE_ERROR",
-      details: { database: [error.message] },
-    }
+    return { success: false, error: "CREATE_ROLE_ERROR" }
   }
 
   const role = newRole ? toRoleRecord(newRole) : null

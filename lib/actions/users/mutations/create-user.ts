@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createAdminClient } from "@/lib/database/supabase/admin"
 
 import { getValidationDetails } from "../../validation"
@@ -17,6 +19,10 @@ import type { AdminUserSummary } from "../types"
 export async function createUser(
   input: CreateUserFormValues
 ): Promise<ApiResult<AdminUserSummary>> {
+  // إنشاء الحسابات يستخدم مفتاح service_role، لذا الحارس هنا إلزامي
+  const denied = await requirePermission(PERMISSIONS.MANAGE_USERS)
+  if (denied) return denied
+
   const validation = createUserSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -51,11 +57,10 @@ export async function createUser(
       ) {
         return { success: false, error: "EMAIL_ALREADY_EXISTS" }
       }
-      return {
-        success: false,
-        error: "CREATE_USER_ERROR",
-        details: { database: [authError?.message || "Failed to create user"] },
-      }
+      console.error("[createUser] Auth user creation failed", {
+        message: authError?.message,
+      })
+      return { success: false, error: "CREATE_USER_ERROR" }
     }
 
     const userId = authData.user.id

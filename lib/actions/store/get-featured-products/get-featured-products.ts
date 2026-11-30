@@ -58,8 +58,11 @@ export async function getFeaturedProducts(
       .limit(limit)
 
     if (error) {
-      console.error("[products] getFeaturedProducts query failed", error)
-      return { success: false, error: "FAILED_TO_FETCH_FEATURED_PRODUCTS" }
+      console.error("[products] getFeaturedProducts query failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "FETCH_FEATURED_PRODUCTS_ERROR" }
     }
 
     const items: FeaturedProductItem[] = (data ?? []).map((row) => ({
@@ -84,7 +87,7 @@ export async function getFeaturedProducts(
     console.error("[products] getFeaturedProducts failed", err)
     return {
       success: false,
-      error: "FAILED_TO_FETCH_FEATURED_PRODUCTS",
+      error: "FETCH_FEATURED_PRODUCTS_ERROR",
     }
   }
 }

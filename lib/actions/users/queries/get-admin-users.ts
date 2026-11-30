@@ -44,10 +44,14 @@ export async function getAdminUsers(
         hint: error.hint,
       })
 
+      console.error("[get-admin-users] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "GET_USERS_ERROR",
-        details: { database: [error.message] },
       }
     }
 
@@ -72,12 +76,10 @@ export async function getAdminUsers(
 
     return { success: true, data: users }
   } catch (error) {
+    console.error("[getAdminUsers] Unexpected error", error)
     return {
       success: false,
       error: "UNEXPECTED_ERROR",
-      details: {
-        system: [error instanceof Error ? error.message : "Unknown error"],
-      },
     }
   }
 }

@@ -28,7 +28,7 @@ export const footerConfig = {
       { key: "faq", label: "faq", href: "/faq" },
       { key: "shipping", label: "shipping", href: "/shipping" },
       { key: "returns", label: "returns", href: "/returns" },
-      { key: "terms_and_privacy", label: "terms_and_privacy", href: "/terms-and-privacy" },
+      { key: "terms_and_privacy", label: "terms_and_privacy", href: "/terms" },
     ],
   },
   socialLinks: [

@@ -41,17 +41,18 @@ export async function signInWithPassword(
   })
 
   if (error) {
+    console.error("[signInWithPassword] Authentication failed", {
+      status: error.status,
+      message: error.message,
+    })
+
     const errorCode = error.message.includes("Invalid login credentials")
       ? "INVALID_CREDENTIALS"
       : error.message.includes("Email not confirmed")
         ? "EMAIL_NOT_CONFIRMED"
         : "SIGN_IN_USER_ERROR"
 
-    return {
-      success: false,
-      error: errorCode,
-      details: { auth: [error.message] },
-    }
+    return { success: false, error: errorCode }
   }
 
   if (!data.session || !data.user) {

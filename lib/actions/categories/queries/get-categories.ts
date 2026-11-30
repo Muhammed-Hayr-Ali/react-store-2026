@@ -54,10 +54,14 @@ export async function getCategories(
       offset + CATEGORIES_PAGE_SIZE - 1
     )
     if (error) {
+      console.error("[get-categories] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "GET_CATEGORIES_ERROR",
-        details: { database: [error.message] },
       }
     }
 

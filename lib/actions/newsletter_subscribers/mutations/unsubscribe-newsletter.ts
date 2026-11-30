@@ -57,10 +57,14 @@ export async function unsubscribeNewsletter(
       .maybeSingle()
 
     if (error) {
+      console.error("[unsubscribe-newsletter] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "NEWSLETTER_UNSUBSCRIBE_ERROR",
-        details: { database: [error.message] },
       }
     }
 
@@ -73,10 +77,14 @@ export async function unsubscribeNewsletter(
       .maybeSingle()
 
     if (lookupError) {
+      console.error("[unsubscribe-newsletter] database query failed", {
+        code: lookupError.code,
+        message: lookupError.message,
+      })
+
       return {
         success: false,
         error: "NEWSLETTER_UNSUBSCRIBE_ERROR",
-        details: { database: [lookupError.message] },
       }
     }
 
@@ -93,11 +101,6 @@ export async function unsubscribeNewsletter(
     return {
       success: false,
       error: "NEWSLETTER_UNSUBSCRIBE_ERROR",
-      details: {
-        system: [
-          error instanceof Error ? error.message : "Unknown unsubscribe error",
-        ],
-      },
     }
   }
 }

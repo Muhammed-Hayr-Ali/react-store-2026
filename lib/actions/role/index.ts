@@ -5,6 +5,7 @@
 
 // Permission Checker
 export { hasPermission } from "./permission-checker"
+export { requirePermission } from "./guards"
 
 // Mutations
 export { createRole } from "./mutations/create-role"

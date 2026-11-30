@@ -18,10 +18,14 @@ export async function getReviewsSummary(): Promise<
     .select("is_approved")
 
   if (error) {
+    console.error("[get-reviews-summary] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_REVIEWS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

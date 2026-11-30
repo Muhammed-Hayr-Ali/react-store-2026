@@ -32,10 +32,14 @@ export async function getAdminProductsSummary(): Promise<
     )
 
   if (error) {
+    console.error("[get-admin-products-summary] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "FETCH_ADMIN_PRODUCTS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

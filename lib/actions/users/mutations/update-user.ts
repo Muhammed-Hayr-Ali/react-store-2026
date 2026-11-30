@@ -9,6 +9,8 @@ import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -17,6 +19,9 @@ import { updateUserSchema, type UpdateUserFormValues } from "../schemas"
 export async function updateUser(
   input: UpdateUserFormValues
 ): Promise<ApiResult<null>> {
+  const denied = await requirePermission(PERMISSIONS.MANAGE_USERS)
+  if (denied) return denied
+
   const validation = updateUserSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -42,11 +47,11 @@ export async function updateUser(
       .eq("id", validatedInput.userId)
 
     if (error) {
-      return {
-        success: false,
-        error: "UPDATE_USER_ERROR",
-        details: { database: [error.message] },
-      }
+      console.error("[updateUser] Database update failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "UPDATE_USER_ERROR" }
     }
 
     revalidatePath("/", "layout")

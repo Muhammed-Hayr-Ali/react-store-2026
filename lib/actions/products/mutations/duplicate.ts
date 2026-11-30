@@ -8,6 +8,8 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
 export type DuplicateProductResult =
@@ -18,6 +20,9 @@ export async function duplicateProduct(
   productId: string
 ): Promise<DuplicateProductResult> {
   try {
+    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+    if (denied) return denied
+
     const supabase = await createServerClient()
 
     const { data: originalProduct, error: fetchError } = await supabase

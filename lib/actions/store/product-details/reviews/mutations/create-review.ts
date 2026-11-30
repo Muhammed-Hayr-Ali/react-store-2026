@@ -63,7 +63,8 @@ export async function createReview(
   }
 
   // 3. إدراج التقييم الجديد في قاعدة البيانات
-  // ملاحظة: is_approved يتم تعيينها افتراضياً حسب إعدادات الجدول (true أو false للمراجعة الإدارية)
+  // يبدأ التقييم دائماً بحالة «قيد المراجعة»، وسياسة RLS + trigger
+  // prevent_review_approval_tampering يمنعان الكاتب من اعتماده بنفسه.
   const { data: insertedReview, error: insertError } = await supabase
     .from("product_reviews")
     .insert({
@@ -71,7 +72,7 @@ export async function createReview(
       user_id: currentUser.id,
       rating,
       content: content?.trim() ?? "",
-      is_approved: true, // أو false إذا كان يتطلب موافقة الإدارة مسبقاً
+      is_approved: false,
     })
     .select("id")
     .single()
@@ -94,12 +95,11 @@ export async function createReview(
       code: insertError?.code,
       message: insertError?.message,
     })
+    // لا نمرّر رسالة قاعدة البيانات الداخلية إلى العميل
     return {
       success: false,
       error: "CREATE_REVIEW_ERROR",
-      details: {
-        database: [insertError?.message || "Failed to create review."],
-      },
+      details: { database: ["Failed to create review."] },
     }
   }
 

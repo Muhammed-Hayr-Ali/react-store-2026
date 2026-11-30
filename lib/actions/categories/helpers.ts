@@ -31,10 +31,14 @@ export async function validateCategoryParent(
       .maybeSingle()
 
     if (error) {
+      console.error("[helpers] database query failed", {
+        code: error.code,
+        message: error.message,
+      })
+
       return {
         success: false,
         error: "CHECK_CATEGORY_PARENT_ERROR",
-        details: { database: [error.message] },
       }
     }
 

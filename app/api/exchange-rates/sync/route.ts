@@ -6,10 +6,22 @@ export const dynamic = "force-dynamic"
 export async function GET(request: Request) {
   try {
     // 1. التحقق من مفتاح الحماية الخاص بـ Cron
+    //    Vercel يرسل: Authorization: Bearer $CRON_SECRET
+    //    إن لم يكن المتغير معرّفاً نفشل مغلقين (500) بدل تخطي الحماية.
     const authHeader = request.headers.get("authorization")
-    const cronSecret = process.env.EXCHANGE_RATE_CRON_SECRET
+    const cronSecret = process.env.CRON_SECRET
 
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret) {
+      console.error(
+        "[exchange-rates/sync] CRON_SECRET is not configured; refusing to run."
+      )
+      return NextResponse.json(
+        { ok: false, error: "Cron secret is not configured" },
+        { status: 500 }
+      )
+    }
+
+    if (authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json(
         { ok: false, error: "Unauthorized" },
         { status: 401 }

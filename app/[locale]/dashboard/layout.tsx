@@ -28,7 +28,19 @@ export default async function DashboardLayout({
     redirect(APP_ROUTES.AUTH.LOGIN)
   }
 
-  const permission = await hasPermission(PERMISSIONS.VIEW_WISHLISTS_DASHBOARD)
+  // بوابة اللوحة: يكفي أن يملك المستخدم أي صلاحية عرض لإحدى وحدات اللوحة
+  // (كانت البوابة مرتبطة بـ view_wishlists_dashboard وهي صلاحية غير مستخدمة).
+  const permission = await hasPermission([
+    PERMISSIONS.VIEW_DASHBOARD,
+    PERMISSIONS.VIEW_CATEGORIES_DASHBOARD,
+    PERMISSIONS.VIEW_BRANDS_DASHBOARD,
+    PERMISSIONS.VIEW_PROMO_BANNERS_DASHBOARD,
+    PERMISSIONS.VIEW_PRODUCTS_DASHBOARD,
+    PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
+    PERMISSIONS.VIEW_USERS_DASHBOARD,
+    PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
+    PERMISSIONS.VIEW_ROLES_DASHBOARD,
+  ])
 
   if (!permission) {
     return notFound()

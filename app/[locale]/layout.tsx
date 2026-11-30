@@ -41,8 +41,8 @@ const plexArabic = IBM_Plex_Sans_Arabic({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // لا نمنع التكبير: منعه يخالف معيار WCAG 1.4.4 ويضرّ مستخدمي ضعف البصر
+  userScalable: true,
 }
 
 export const metadata: Metadata = {
@@ -73,23 +73,32 @@ export default async function RootLayout({
     cookieStore.get(COOKIES_KEYS.APP_THEME)?.value || "system"
   const isDark = initialTheme === "dark"
 
-  // 1. Fetch current authenticated user
-  const currentUserResult = await getCurrentUser()
+  // 1. نجلب كل حالة المستخدم بالتوازي بدل تسلسل رحلات متعددة إلى Supabase
+  //    في كل طلب (كان التخطيط الجذري ينتظر 5 استعلامات بالتتابع).
+  const [
+    currentUserResult,
+    exchangeRateResult,
+    wishlistResult,
+    cartResult,
+  ] = await Promise.all([
+    getCurrentUser(),
+    getStoreExchangeRate("USD", "new"),
+    getWishlistProductIds(),
+    getCart(),
+  ])
+
   const currentUser = currentUserResult.success ? currentUserResult.data : null
   const permissions = currentUser?.permissions || []
 
-  // 2. Fetch store exchange rate from database (USD -> SYP new unit)
-  const exchangeRateResult = await getStoreExchangeRate("USD", "new")
+  // 2. سعر الصرف من قاعدة البيانات (USD → SYP بالوحدة الجديدة)
   const exchangeRateData = exchangeRateResult.ok ? exchangeRateResult.rate : null
 
   const savedCurrency = cookieStore.get(COOKIES_KEYS.CURRENCY)?.value || "USD"
 
-  // 3. Fetch wishlist product IDs
-  const wishlistResult = await getWishlistProductIds()
+  // 3. معرفات قائمة الرغبات
   const wishlistIds = wishlistResult.success ? wishlistResult.data : []
 
-  // 4. Fetch initial shopping cart state
-  const cartResult = await getCart()
+  // 4. الحالة الأولية للسلة
   const initialCart: ActiveCartData | null = cartResult.success
     ? (cartResult.data as ActiveCartData)
     : null

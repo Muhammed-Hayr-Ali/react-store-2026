@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_CONFIG.NAME,
     short_name: APP_CONFIG.NAME,
-    description: APP_CONFIG.DESCIRIPTION,
+    description: APP_CONFIG.DESCRIPTION,
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

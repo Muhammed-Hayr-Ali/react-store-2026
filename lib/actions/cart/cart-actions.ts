@@ -210,10 +210,11 @@ export async function addToCart(
       .single()
 
     if (createErr || !created) {
-      return {
-        success: false,
-        error: createErr?.message ?? "FAILED_TO_CREATE_CART",
-      }
+      console.error("[cart] Failed to create the cart", {
+        code: createErr?.code,
+        message: createErr?.message,
+      })
+      return { success: false, error: "CART_CREATE_ERROR" }
     }
     cartId = created.id
   }
@@ -239,7 +240,13 @@ export async function addToCart(
       .eq("id", existingItem.id)
       .eq("cart_id", cartId)
 
-    if (updErr) return { success: false, error: updErr.message }
+    if (updErr) {
+      console.error("[cart] Failed to update the cart item", {
+        code: updErr.code,
+        message: updErr.message,
+      })
+      return { success: false, error: "CART_UPDATE_ERROR" }
+    }
   } else {
     const { error: insErr } = await supabase.from("cart_items").insert({
       cart_id: cartId,
@@ -250,7 +257,13 @@ export async function addToCart(
       updated_at: nowIso,
     })
 
-    if (insErr) return { success: false, error: insErr.message }
+    if (insErr) {
+      console.error("[cart] Failed to insert the cart item", {
+        code: insErr.code,
+        message: insErr.message,
+      })
+      return { success: false, error: "CART_UPDATE_ERROR" }
+    }
   }
 
   await supabase.from("carts").update({ updated_at: nowIso }).eq("id", cartId)
@@ -328,7 +341,13 @@ export async function updateCartItem(
       .eq("id", input.item_id)
       .eq("cart_id", cart.id)
 
-    if (delErr) return { success: false, error: delErr.message }
+    if (delErr) {
+      console.error("[cart] Failed to delete the cart item", {
+        code: delErr.code,
+        message: delErr.message,
+      })
+      return { success: false, error: "CART_UPDATE_ERROR" }
+    }
   } else {
     const { data: targetItem, error: itemErr } = await supabase
       .from("cart_items")
@@ -362,7 +381,13 @@ export async function updateCartItem(
       .eq("id", targetItem.id)
       .eq("cart_id", cart.id)
 
-    if (updErr) return { success: false, error: updErr.message }
+    if (updErr) {
+      console.error("[cart] Failed to update the cart item quantity", {
+        code: updErr.code,
+        message: updErr.message,
+      })
+      return { success: false, error: "CART_UPDATE_ERROR" }
+    }
   }
 
   await supabase.from("carts").update({ updated_at: nowIso }).eq("id", cart.id)
@@ -409,7 +434,11 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       .maybeSingle()
 
     if (cartErr) {
-      return { success: false, error: cartErr.message }
+      console.error("[cart] Failed to load the cart", {
+        code: cartErr.code,
+        message: cartErr.message,
+      })
+      return { success: false, error: "CART_LOAD_ERROR" }
     }
 
     if (!cart) {
@@ -434,7 +463,11 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       .order("created_at", { ascending: true })
 
     if (itemsErr) {
-      return { success: false, error: itemsErr.message }
+      console.error("[cart] Failed to load the cart items", {
+        code: itemsErr.code,
+        message: itemsErr.message,
+      })
+      return { success: false, error: "CART_LOAD_ERROR" }
     }
 
     rawEntries = (dbItems ?? []).map((row) => ({
@@ -482,7 +515,11 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
 
   const queryError = productsErr ?? variantsErr
   if (queryError) {
-    return { success: false, error: queryError.message }
+    console.error("[cart] Failed to load cart product details", {
+      code: queryError.code,
+      message: queryError.message,
+    })
+    return { success: false, error: "CART_LOAD_ERROR" }
   }
 
   const productMap = new Map((products ?? []).map((p) => [p.id, p]))

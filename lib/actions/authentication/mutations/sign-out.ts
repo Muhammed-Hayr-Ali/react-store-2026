@@ -6,7 +6,6 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -21,24 +20,17 @@ export async function signOut(): Promise<ApiResult<null>> {
     const { error } = await supabase.auth.signOut()
 
     if (error) {
-      return {
-        success: false,
-        error: "SIGN_OUT_USER_ERROR",
-        details: { auth: [error.message] },
-      }
+      console.error("[signOut] Failed to terminate the session", {
+        message: error.message,
+      })
+      return { success: false, error: "SIGN_OUT_USER_ERROR" }
     }
-
 
     revalidatePath("/", "layout")
 
     return { success: true, data: null }
   } catch (error) {
-    return {
-      success: false,
-      error: "SIGN_OUT_USER_ERROR",
-      details: {
-        system: [error instanceof Error ? error.message : "Unknown error"],
-      },
-    }
+    console.error("[signOut] Unexpected error", error)
+    return { success: false, error: "SIGN_OUT_USER_ERROR" }
   }
 }

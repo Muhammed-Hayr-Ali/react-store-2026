@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -20,6 +22,9 @@ import { toRoleRecord, type RoleRecord } from "../types"
 export async function updateRole(
   input: UpdateRolePermissionsInput
 ): Promise<ApiResult<RoleRecord>> {
+  const denied = await requirePermission(PERMISSIONS.MANAGE_ROLES)
+  if (denied) return denied
+
   const validation = updateRolePermissionsSchema.safeParse(input)
   if (!validation.success) {
     const validationDetails = getValidationDetails(validation.error)
@@ -50,12 +55,11 @@ export async function updateRole(
     .single()
 
   if (error) {
-    console.error("[updateRole] Database Error:", error.message, error)
-    return {
-      success: false,
-      error: "UPDATE_ROLE_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[updateRole] Database update failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "UPDATE_ROLE_ERROR" }
   }
 
   const role = updatedRole ? toRoleRecord(updatedRole) : null

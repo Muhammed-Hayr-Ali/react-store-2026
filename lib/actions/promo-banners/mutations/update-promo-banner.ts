@@ -44,7 +44,6 @@ export async function updatePromoBanner(
     return {
       success: false,
       error: "UPDATE_PROMO_BANNER_ERROR",
-      details: { database: [error.message] },
     }
   }
 
@@ -52,7 +51,7 @@ export async function updatePromoBanner(
     return { success: false, error: "PROMO_BANNER_NOT_FOUND" }
   }
 
-  revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
+  revalidateTag(CACHE_TAG.PROMO_BANNERS, { expire: 0 })
   revalidatePath("/", "layout")
 
   return { success: true, data }

@@ -18,10 +18,14 @@ export async function getCategoriesSummary(): Promise<
     .select("is_active")
 
   if (error) {
+    console.error("[get-categories-summary] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_CATEGORIES_ERROR",
-      details: { database: [error.message] },
     }
   }
 

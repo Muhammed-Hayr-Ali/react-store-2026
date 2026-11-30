@@ -39,10 +39,14 @@ export const getCurrentUser = cache(
       const { data, error } = await supabase.rpc("get_current_user")
 
       if (error) {
+        console.error("[get-current-user] database query failed", {
+          code: error.code,
+          message: error.message,
+        })
+
         return {
           success: false,
           error: "GET_CURRENT_USER_ERROR",
-          details: { database: [error.message] },
         }
       }
 
@@ -71,9 +75,6 @@ export const getCurrentUser = cache(
       return {
         success: false,
         error: "UNEXPECTED_ERROR",
-        details: {
-          system: [error instanceof Error ? error.message : "Unknown error"],
-        },
       }
     }
   }

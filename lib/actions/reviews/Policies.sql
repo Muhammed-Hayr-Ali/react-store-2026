@@ -1,71 +1,17 @@
-product_reviews_policies
-
-
--- ==========================================
--- 1. إزالة جميع السياسات السابقة المتعلقة بجدول product_reviews
--- ==========================================
-DROP POLICY IF EXISTS "product_reviews_select_policy" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "product_reviews_insert_policy" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "product_reviews_update_policy" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "product_reviews_delete_policy" ON "public"."product_reviews";
-
--- (في حال كانت هناك أسماء قديمة أخرى للسياسات تم إنشاؤها مسبقاً)
-DROP POLICY IF EXISTS "Enable read access for all users" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "Enable insert for authenticated users only" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "Enable update for users based on email" ON "public"."product_reviews";
-DROP POLICY IF EXISTS "Enable delete for users based on user_id" ON "public"."product_reviews";
-
-
--- ==========================================
--- 2. إضافة السياسات الجديدة بناءً على الصلاحيات الدقيقة (CRUD)
--- ==========================================
-
--- أ. سياسة القراءة (SELECT)
-CREATE POLICY "product_reviews_select_policy"
-ON "public"."product_reviews"
-FOR SELECT
-TO authenticated, anon
-USING (true);
-
--- ب. سياسة الإضافة (INSERT)
-CREATE POLICY "product_reviews_insert_policy"
-ON "public"."product_reviews"
-FOR INSERT
-TO authenticated
-WITH CHECK (
-  (auth.uid() = user_id) 
-  OR public.has_permission('create_review'::text) 
-  OR public.has_permission('manage_reviews'::text)
-);
-
--- ج. سياسة التعديل (UPDATE)
-CREATE POLICY "product_reviews_update_policy"
-ON "public"."product_reviews"
-FOR UPDATE
-TO authenticated
-USING (
-  (auth.uid() = user_id) 
-  OR public.has_permission('update_review'::text) 
-  OR public.has_permission('manage_reviews'::text)
-)
-WITH CHECK (
-  (auth.uid() = user_id) 
-  OR public.has_permission('update_review'::text) 
-  OR public.has_permission('manage_reviews'::text)
-);
-
--- د. سياسة الحذف (DELETE)
-CREATE POLICY "product_reviews_delete_policy"
-ON "public"."product_reviews"
-FOR DELETE
-TO authenticated
-USING (
-  (auth.uid() = user_id) 
-  OR public.has_permission('delete_review'::text) 
-  OR public.has_permission('manage_reviews'::text)
-);
-
--- ==========================================
--- 3. إعادة تحميل مخطط قاعدة البيانات لتطبيق التغييرات فوراً
--- ==========================================
-NOTIFY pgrst, 'reload schema';
+-- =========================================================
+-- جدول product_reviews (تقييمات المنتجات)
+-- =========================================================
+-- ⚠️ هذا الملف للتوثيق فقط؛ مصدر الحقيقة الوحيد هو:
+--    supabase/migrations/20261130120100_product_reviews_rls_hardening.sql
+--
+-- ملخص السياسات المعتمدة:
+--   SELECT : is_approved = true OR auth.uid() = user_id OR manage_reviews
+--   INSERT : auth.uid() = user_id AND (is_approved = false OR manage_reviews)
+--   UPDATE : auth.uid() = user_id OR manage_reviews
+--            + trigger "prevent_review_approval_tampering" يحمي
+--              (is_approved, user_id, product_id) من تغيير الكاتب.
+--   DELETE : auth.uid() = user_id OR manage_reviews
+--
+-- التقييمات الجديدة تُنشأ الآن بحالة "قيد المراجعة" افتراضياً،
+-- ولا يعتمدها إلا من يملك manage_reviews.
+-- =========================================================

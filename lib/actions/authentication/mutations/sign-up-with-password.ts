@@ -63,16 +63,17 @@ export async function signUpWithPassword(
   })
 
   if (error) {
+    console.error("[signUpWithPassword] Sign-up failed", {
+      status: error.status,
+      message: error.message,
+    })
+
     const errorCode =
       error.message.includes("User already registered") || error.status === 422
         ? "EMAIL_ALREADY_EXISTS"
         : "SIGN_UP_USER_ERROR"
 
-    return {
-      success: false,
-      error: errorCode,
-      details: { auth: [error.message] },
-    }
+    return { success: false, error: errorCode }
   }
 
   if (data.session) {

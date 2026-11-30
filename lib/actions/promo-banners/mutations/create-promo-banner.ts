@@ -39,11 +39,10 @@ export async function createPromoBanner(
     return {
       success: false,
       error: "CREATE_PROMO_BANNER_ERROR",
-      details: { database: [error.message] },
     }
   }
 
-  revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
+  revalidateTag(CACHE_TAG.PROMO_BANNERS, { expire: 0 })
   revalidatePath("/", "layout")
 
   return { success: true, data }

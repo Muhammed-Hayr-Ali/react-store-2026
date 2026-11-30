@@ -6,6 +6,7 @@
 export const APP_ROUTES = {
   HOME: "/",
   EXPLORE: "/explore",
+  PRODUCTS: "/products",
   SEARCH: "/search",
   WISHLIST: "/wishlist",
   CART: "/shop-cart",
@@ -15,6 +16,7 @@ export const APP_ROUTES = {
   NEWSLETTER_UNSUBSCRIBE: "/unsubscribe",
   CATEGORIES: "/categories",
   CATEGORY: "/category",
+  BANNED: "/banned",
   COLLECTIONS: {
     NEWEST: "/explore?sort=newest",
     FEATURED: "/explore?featured=true",
@@ -27,7 +29,6 @@ export const APP_ROUTES = {
     FORGOT_PASSWORD: "/auth/forgot-password",
     RESET_PASSWORD: "/auth/reset-password",
     CALLBACK: "/auth/callback",
-    VERIFY_OTP: "/auth/verify-otp",
   },
   DASHBOARD: {
     OVERVIEW: "/dashboard",

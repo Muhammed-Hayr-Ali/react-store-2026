@@ -25,10 +25,14 @@ export async function getStaffAccessRoles(): Promise<
     .order("created_at", { ascending: true })
 
   if (error) {
+    console.error("[get-staff-access-roles] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_ALL_ROLES_ERROR",
-      details: { database: [error.message] },
     }
   }
 

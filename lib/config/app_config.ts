@@ -1,10 +1,8 @@
-import { cn } from "../utils"
-
 export const APP_NAME = "Marketna"
 
 export const APP_CONFIG = {
   NAME: APP_NAME,
-  DESCIRIPTION: `Marketna: Your smart destination for everyday essentials where quality, variety, and speed come together.`,
+  DESCRIPTION: `Marketna: Your smart destination for everyday essentials where quality, variety, and speed come together.`,
   URL: "https://marketna.vercel.app",
   ROBOTS: "index, follow",
   KEYWORDS: [

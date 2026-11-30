@@ -40,19 +40,14 @@ export async function handleAuthCallback(
   )
 
   if (error) {
-    return {
-      success: false,
-      error: "EXCHANGE_OAUTH_CODE_ERROR",
-      details: { auth: [error.message] },
-    }
+    console.error("[handleAuthCallback] OAuth code exchange failed", {
+      message: error.message,
+    })
+    return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
   }
 
   if (!data.session || !data.user) {
-    return {
-      success: false,
-      error: "EXCHANGE_OAUTH_CODE_ERROR",
-      details: { auth: ["The authorization code did not create an active session."] },
-    }
+    return { success: false, error: "HANDLE_OAUTH_CALLBACK_ERROR" }
   }
 
   try {

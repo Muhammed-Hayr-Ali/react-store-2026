@@ -37,11 +37,13 @@ export async function confirmPasswordReset(
     )
 
     if (verifyError || !userId) {
-      return {
-        success: false,
-        error: "VERIFY_RESET_TOKEN_ERROR",
-        details: verifyError ? { rpc: [verifyError.message] } : undefined,
+      if (verifyError) {
+        console.error("[confirmPasswordReset] Token verification failed", {
+          code: verifyError.code,
+          message: verifyError.message,
+        })
       }
+      return { success: false, error: "VERIFY_RESET_TOKEN_ERROR" }
     }
 
     const { error: updateError } =
@@ -50,21 +52,15 @@ export async function confirmPasswordReset(
       })
 
     if (updateError) {
-      return {
-        success: false,
-        error: "UPDATE_USER_PASSWORD_ERROR",
-        details: { auth: [updateError.message] },
-      }
+      console.error("[confirmPasswordReset] Password update failed", {
+        message: updateError.message,
+      })
+      return { success: false, error: "UPDATE_USER_PASSWORD_ERROR" }
     }
 
     return { success: true, data: null }
   } catch (error) {
-    return {
-      success: false,
-      error: "CONFIRM_PASSWORD_RESET_ERROR",
-      details: {
-        system: [error instanceof Error ? error.message : "Unknown error"],
-      },
-    }
+    console.error("[confirmPasswordReset] Unexpected error", error)
+    return { success: false, error: "CONFIRM_PASSWORD_RESET_ERROR" }
   }
 }

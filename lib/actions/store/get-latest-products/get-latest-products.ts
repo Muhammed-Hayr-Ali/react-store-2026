@@ -18,12 +18,12 @@ export async function getLatestProducts(
     }
   }
 
-  const { limit = 8 } = parsed.data
+  const { limit = 8, excludeFeatured = false } = parsed.data
 
   try {
     const supabase = await createClient()
 
-    const { data, error } = await supabase
+    let query = supabase
       .from("products")
       .select(
         `
@@ -51,13 +51,23 @@ export async function getLatestProducts(
         `
       )
       .eq("is_active", true)
-      .eq("is_featured", false)
+
+    // المنتجات المميّزة لا تُستثنى إلا بطلب صريح (الصفحة الرئيسية تفعل ذلك
+    // لأن المميّزة تُعرض أصلاً في السلايدر).
+    if (excludeFeatured) {
+      query = query.eq("is_featured", false)
+    }
+
+    const { data, error } = await query
       .order("created_at", { ascending: false })
       .limit(limit)
 
     if (error) {
-      console.error("[products] getLatestProductss query failed", error)
-      return { success: false, error: "FAILED_TO_FETCH_FEATURED_PRODUCTS" }
+      console.error("[products] getLatestProducts query failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "FETCH_LATEST_PRODUCTS_ERROR" }
     }
 
     const items: LatestProductsItem[] = (data ?? []).map((row) => ({
@@ -80,10 +90,10 @@ export async function getLatestProducts(
       totalCount: items.length,
     }
   } catch (err) {
-    console.error("[products] getLatestProductss failed", err)
+    console.error("[products] getLatestProducts failed", err)
     return {
       success: false,
-      error: "FAILED_TO_FETCH_FEATURED_PRODUCTS",
+      error: "FETCH_LATEST_PRODUCTS_ERROR",
     }
   }
 }

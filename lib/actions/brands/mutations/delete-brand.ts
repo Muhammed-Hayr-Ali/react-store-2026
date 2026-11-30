@@ -8,6 +8,8 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
  import { getValidationDetails } from "../../validation"
@@ -29,6 +31,9 @@ export async function deleteBrand(
     }
   }
 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
+  if (denied) return denied
+
   const supabase = await createServerClient()
   const { data, error } = await supabase
     .from("brands")
@@ -38,11 +43,11 @@ export async function deleteBrand(
     .maybeSingle()
 
   if (error) {
-    return {
-      success: false,
-      error: "DELETE_BRAND_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[deleteBrand] Database delete failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "DELETE_BRAND_ERROR" }
   }
 
   if (!data) {

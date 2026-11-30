@@ -8,11 +8,17 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
- 
 export async function deleteReview(id: string): Promise<ApiResult<null>> {
- 
+  const denied = await requirePermission([
+    PERMISSIONS.MANAGE_REVIEWS,
+    PERMISSIONS.DELETE_REVIEW,
+  ])
+  if (denied) return denied
+
   if (!id) {
     return { success: false, error: "VALIDATION_ERROR" }
   }
@@ -26,11 +32,11 @@ export async function deleteReview(id: string): Promise<ApiResult<null>> {
     .eq("id", id)
 
   if (error) {
-    return {
-      success: false,
-      error: "DELETE_REVIEW_ERROR",
-      details: { database: [error.message] },
-    }
+    console.error("[deleteReview] Database delete failed", {
+      code: error.code,
+      message: error.message,
+    })
+    return { success: false, error: "DELETE_REVIEW_ERROR" }
   }
 
   // 3. تحديث الكاش لتختفي المراجعة من المتجر ولوحة التحكم

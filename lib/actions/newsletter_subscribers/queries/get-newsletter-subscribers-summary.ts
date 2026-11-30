@@ -20,10 +20,14 @@ export async function getNewsletterSubscribersSummary(): Promise<
     .select("status")
 
   if (error) {
+    console.error("[get-newsletter-subscribers-summary] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_NEWSLETTER_SUBSCRIBERS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

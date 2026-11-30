@@ -8,6 +8,8 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -30,6 +32,9 @@ export async function updateBrand(
     }
   }
 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
+  if (denied) return denied
+
   const { id, ...brand } = validation.data
 
   const supabase = await createServerClient()
@@ -46,22 +51,19 @@ export async function updateBrand(
     .maybeSingle()
 
   if (error) {
+    console.error("[updateBrand] Database update failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     if (
       error.code === "23505" &&
       error.message.toLowerCase().includes("slug")
     ) {
-      return {
-        success: false,
-        error: "BRAND_SLUG_ALREADY_EXISTS",
-        details: { database: [error.message] },
-      }
+      return { success: false, error: "BRAND_SLUG_ALREADY_EXISTS" }
     }
 
-    return {
-      success: false,
-      error: "UPDATE_BRAND_ERROR",
-      details: { database: [error.message] },
-    }
+    return { success: false, error: "UPDATE_BRAND_ERROR" }
   }
 
   if (!data) {

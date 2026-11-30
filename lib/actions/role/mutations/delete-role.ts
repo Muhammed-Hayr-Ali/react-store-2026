@@ -8,6 +8,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
@@ -16,7 +18,9 @@ import { getValidationDetails } from "../../validation"
 export async function deleteRole(
   input: DeleteRoleInput
 ): Promise<ApiResult<null>> {
- 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_ROLES)
+  if (denied) return denied
+
   const validation = deleteRoleSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -33,11 +37,11 @@ export async function deleteRole(
     .eq("role_id", validation.data.roleId)
 
   if (assignmentsError) {
-    return {
-      success: false,
-      error: "CHECK_ROLE_ASSIGNMENTS_ERROR",
-      details: { database: [assignmentsError.message] },
-    }
+    console.error("[deleteRole] Assignment check failed", {
+      code: assignmentsError.code,
+      message: assignmentsError.message,
+    })
+    return { success: false, error: "CHECK_ROLE_ASSIGNMENTS_ERROR" }
   }
 
   if (count && count > 0) {
@@ -53,10 +57,13 @@ export async function deleteRole(
     .maybeSingle()
 
   if (error) {
+    console.error("[deleteRole] Database delete failed", {
+      code: error.code,
+      message: error.message,
+    })
     return {
       success: false,
       error: error.code === "23503" ? "ROLE_IN_USE" : "DELETE_ROLE_ERROR",
-      details: { database: [error.message] },
     }
   }
 

@@ -10,6 +10,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeftIcon, ArrowRightIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Link } from "@/i18n/navigation"
 import type { ActivePromoBanner } from "@/lib/actions/store/queries/get-active-promo-banner"
 import { Button } from "@/components/ui/button"
@@ -83,7 +84,7 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
   const badgeText = (isRtl && banner.badge_text_ar) || banner.badge_text
   const ctaLabel =
     (isRtl && banner.cta_label_ar) || banner.cta_label || t("DEFAULT_CTA")
-  const ctaHref = banner.cta_href || "/products"
+  const ctaHref = banner.cta_href || APP_ROUTES.PRODUCTS
 
   const showImage =
     Boolean(banner.image_url) && failedImageUrl !== banner.image_url

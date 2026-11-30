@@ -51,10 +51,14 @@ export async function getAdminProductsList(): Promise<
     .order("created_at", { ascending: false })
 
   if (error) {
+    console.error("[get-admin-products-list] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "FETCH_ADMIN_PRODUCTS_ERROR",
-      details: { database: [error.message] },
     }
   }
 

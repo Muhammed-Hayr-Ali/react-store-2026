@@ -29,10 +29,14 @@ export async function getRoles(): Promise<ApiResult<RoleRecord[]>> {
       details: error.details,
       hint: error.hint,
     })
+    console.error("[get-roles] database query failed", {
+      code: error.code,
+      message: error.message,
+    })
+
     return {
       success: false,
       error: "GET_ALL_ROLES_ERROR",
-      details: { database: [error.message] },
     }
   }
 

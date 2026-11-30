@@ -55,7 +55,7 @@ const getCachedActivePromoBanner = unstable_cache(
   ["active-promo-banner-v1"],
   {
     revalidate: 300,
-    tags: [CACHE_TAG.PRODUCTS],
+    tags: [CACHE_TAG.PROMO_BANNERS],
   }
 )
 

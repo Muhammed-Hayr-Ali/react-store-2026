@@ -1,5 +1,51 @@
 {
   "ActionErrors": {
+    "ADD_TO_WISHLIST_ERROR": "Could not add this item to your wishlist. Please try again.",
+    "AUTH_REQUIRED": "Please sign in to continue.",
+    "BRAND_SLUG_ALREADY_EXISTS": "A brand with this URL slug already exists.",
+    "CART_ITEM_NOT_FOUND": "This item is no longer in your cart.",
+    "CHECK_ACTIVE_CODES_ERROR": "Could not verify your verification codes. Please try again.",
+    "CREATE_BRAND_ERROR": "Could not create the brand. Please try again.",
+    "CREATE_REVIEW_ERROR": "Could not submit your review. Please try again.",
+    "DELETE_BRAND_ERROR": "Could not delete the brand. Please try again.",
+    "DELETE_REVIEW_ERROR": "Could not delete the review. Please try again.",
+    "DUPLICATE_PRODUCT_FAILED": "Could not duplicate the product. Please try again.",
+    "DUPLICATE_VARIANTS_FAILED": "Could not duplicate the product variants. Please try again.",
+    "DUPLICATE_VARIANT_SKU": "Two variants share the same SKU. Each variant needs a unique SKU.",
+    "FAILED_TO_SEND_EMAIL": "The email could not be sent. Please try again later.",
+    "FETCH_ORIGINAL_PRODUCT_FAILED": "Could not load the original product.",
+    "FETCH_PRODUCTS_ERROR": "Could not load the products. Please try again.",
+    "FETCH_REVIEWS_ERROR": "Could not load the reviews. Please try again.",
+    "GET_ACTIVE_PROMO_BANNER_ERROR": "Could not load the promotional banner.",
+    "GET_PRODUCTS_ERROR": "Could not load the products. Please try again.",
+    "GET_REVIEWS_ERROR": "Could not load the reviews. Please try again.",
+    "GET_STORE_CATEGORIES_ERROR": "Could not load the categories. Please try again.",
+    "GET_WISHLIST_IDS_ERROR": "Could not load your wishlist.",
+    "INTERNAL_SERVER_ERROR": "Something went wrong on our side. Please try again.",
+    "INVALID_CART_ITEM": "This cart item is invalid.",
+    "INVALID_OR_EXPIRED_OTP": "The verification code is invalid or has expired.",
+    "INVALID_RATING": "Choose a rating between 1 and 5.",
+    "INVALID_REQUEST_BODY": "The request could not be read.",
+    "INVALID_REVIEW_ID": "The review identifier is invalid.",
+    "MARK_TOKEN_USED_ERROR": "Could not complete the reset. Please request a new code.",
+    "MISSING_EMAIL_FIELDS": "An email address is required.",
+    "MISSING_FILTER": "A filter value is required.",
+    "OTP_LOCKED": "Too many incorrect attempts. Please request a new code later.",
+    "OTP_RATE_LIMIT_EXCEEDED": "Too many reset requests. Please try again later.",
+    "OUT_OF_STOCK": "This item is out of stock.",
+    "PRODUCT_OR_VARIANT_UNAVAILABLE": "This product or option is no longer available.",
+    "REMOVE_FROM_WISHLIST_ERROR": "Could not remove this item from your wishlist.",
+    "REVIEW_ALREADY_EXISTS": "You have already reviewed this product.",
+    "REVIEW_NOT_FOUND": "The review could not be found.",
+    "REVIEW_NOT_FOUND_OR_FORBIDDEN": "The review was not found, or you are not allowed to modify it.",
+    "UNAUTHORIZED": "You need to be signed in to do that.",
+    "UPDATE_BRAND_ERROR": "Could not update the brand. Please try again.",
+    "UPDATE_REVIEW_ERROR": "Could not update the review. Please try again.",
+    "VARIANT_SKU_ALREADY_EXISTS": "A variant with this SKU already exists.",
+    "VARIANT_UNAVAILABLE": "The selected option is no longer available.",
+    "WISHLIST_ITEM_ALREADY_EXISTS": "This item is already in your wishlist.",
+    "WISHLIST_ITEM_NOT_FOUND": "This item is not in your wishlist.",
+    "CART_LOAD_ERROR": "Could not load your cart. Please try again.",
     "EMAIL_NOT_CONFIRMED_ERROR": "Please verify your email address before signing in.",
     "INVALID_CREDENTIALS_ERROR": "Invalid email or password. Please verify your credentials.",
     "ASSIGN_ROLE_ERROR": "Could not assign the role. Please try again.",
@@ -128,7 +174,6 @@
     "UPDATE_PRODUCT_ERROR": "Could not update the product. Please try again.",
     "UPDATE_VARIANTS_ERROR": "Could not update product variants. Please try again.",
     "PRODUCT_SLUG_ALREADY_EXISTS": "A product with this URL slug already exists.",
-    "VARIANT_SKU_ALREADY_EXISTS": "One or more variant SKUs are already in use. Choose different SKUs.",
     "CREATE_PRODUCT_FAILED": "Could not create the product. Please try again.",
     "CREATE_VARIANTS_FAILED": "Could not save product variants. Please try again.",
     "CREATE_IMAGES_FAILED": "Could not save product images. Please try again.",
@@ -1007,7 +1052,7 @@
     "DELETE_REVIEW_ERROR": "Failed to delete review",
     "CREATE_REVIEW_DIALOG_TITLE": "Write a Review",
     "CREATE_REVIEW_DIALOG_DESCRIPTION": "Share your thoughts about this product with other customers.",
-    "CREATE_REVIEW_SUCCESS": "Review submitted successfully",
+    "CREATE_REVIEW_SUCCESS": "Review submitted. It will appear once our team approves it.",
     "CREATE_REVIEW_ERROR": "Failed to submit review",
     "ALREADY_REVIEWED_MESSAGE": "Thank you! You have already reviewed this product.",
     "JUST_NOW": "Just now",
@@ -1720,7 +1765,6 @@
     "next": "Next categories"
   },
 
-
   "lastUpdatedAgo": "Last Updated Ago",
   "StoreLayout": {
     "skipToContent": "Skip To Content"
@@ -1729,7 +1773,8 @@
     "CLOSE": "Close promotion",
     "DISMISS": "Maybe later",
     "DEFAULT_CTA": "Explore Offers"
-  },"LatestProducts": {
+  },
+  "LatestProducts": {
     "SECTION_TITLE": "Latest Products",
     "SECTION_DESCRIPTION": "Explore the newest arrivals in our store",
     "VIEW_ALL_BUTTON": "View All",
@@ -1759,13 +1804,187 @@
     "UNAVAILABLE_CTA": "Unavailable",
     "ADDING_CTA": "Adding...",
     "ADD_TO_CART_CTA": "Add to cart"
-
-
   },
   "log_out": "Log Out",
   "profile": "Profile",
   "my_orders": "My Orders",
   "dashboard": "Dashboard",
   "signIn": "Sign In",
-  "CONTINUE_WITH_GOOGLE": "Continue With Google"
+  "CONTINUE_WITH_GOOGLE": "Continue With Google",
+  "ProductListing": {
+    "PAGE_TITLE": "All Products",
+    "PAGE_DESCRIPTION": "Browse everything available in our store.",
+    "META_TITLE": "All Products",
+    "META_DESCRIPTION": "Browse the full Marketna catalogue: groceries, household items and everyday essentials.",
+    "EXPLORE_TITLE": "Explore",
+    "EXPLORE_DESCRIPTION": "Newest arrivals, featured picks and current offers.",
+    "META_EXPLORE_TITLE": "Explore Collections",
+    "META_EXPLORE_DESCRIPTION": "Discover new arrivals, featured products and the latest offers at Marketna.",
+    "EMPTY_TITLE": "No products found",
+    "EMPTY_DESCRIPTION": "There are no products to display right now. Try a different search or browse the full catalogue.",
+    "BROWSE_ALL": "Browse all products",
+    "ERROR_TITLE": "Could not load products",
+    "ERROR_DESCRIPTION": "Something went wrong while loading the products. Please try again.",
+    "PAGINATION_ARIA": "Pagination",
+    "PREVIOUS": "Previous",
+    "NEXT": "Next",
+    "PAGE_OF": "Page {page} of {totalPages}",
+    "RESULTS_COUNT": "{count, plural, =0 {No results} one {1 result} other {# results}}"
+  },
+  "CategoriesIndex": {
+    "PAGE_TITLE": "Shop by Category",
+    "PAGE_DESCRIPTION": "Pick a category to browse its products.",
+    "META_TITLE": "All Categories",
+    "META_DESCRIPTION": "Browse every product category available at Marketna.",
+    "EMPTY": "No categories are available right now."
+  },
+  "InfoPages": {
+    "common": {
+      "needHelp": "Still need help?",
+      "contactUs": "Contact our support team"
+    },
+    "about": {
+      "title": "About Marketna",
+      "intro": "Marketna is a smart destination for everyday essentials, bringing quality, variety and speed together in one place.",
+      "sections": {
+        "mission": {
+          "heading": "Our mission",
+          "body": "We make everyday shopping simple: a carefully curated catalogue, clear prices and a checkout that works on any device."
+        },
+        "quality": {
+          "heading": "Quality and freshness",
+          "body": "We work with trusted suppliers and keep stock information up to date so that what you see is what you get."
+        },
+        "service": {
+          "heading": "Customer service",
+          "body": "Our team is available to answer questions about products, orders and returns. Reach out any time and we will get back to you."
+        }
+      }
+    },
+    "contact": {
+      "title": "Contact Us",
+      "intro": "We are happy to help with any question about a product, an order or your account.",
+      "sections": {
+        "email": {
+          "heading": "Email",
+          "body": "Write to support@marketna.app and we usually reply within one business day."
+        },
+        "hours": {
+          "heading": "Support hours",
+          "body": "Saturday to Thursday, 9:00 to 18:00 (Damascus time)."
+        },
+        "orders": {
+          "heading": "About an order",
+          "body": "Include your order reference in the message so we can look into it faster."
+        }
+      }
+    },
+    "faq": {
+      "title": "Frequently Asked Questions",
+      "intro": "Quick answers to the questions we receive most often.",
+      "sections": {
+        "account": {
+          "heading": "Do I need an account to order?",
+          "body": "You can fill your cart as a guest, but signing in lets you keep your cart, save items to your wishlist and track your account."
+        },
+        "stock": {
+          "heading": "Why is an item shown as unavailable?",
+          "body": "Availability is updated from our stock. If an item sells out, it stays visible with an out-of-stock badge until it is restocked."
+        },
+        "prices": {
+          "heading": "Which currency are the prices in?",
+          "body": "Prices are stored in USD and can be displayed in the local currency using the currency selector in the header."
+        },
+        "reviews": {
+          "heading": "How do reviews work?",
+          "body": "Reviews are read by our team before they appear on the product page. This keeps the feedback you read genuine."
+        }
+      }
+    },
+    "shipping": {
+      "title": "Shipping Policy",
+      "intro": "How and when we deliver your orders.",
+      "sections": {
+        "coverage": {
+          "heading": "Delivery areas",
+          "body": "We deliver within the areas shown at checkout. If your address is not listed, contact support and we will check availability."
+        },
+        "times": {
+          "heading": "Delivery times",
+          "body": "Orders placed before 15:00 are usually prepared the same day. Delivery time depends on your area and is confirmed at checkout."
+        },
+        "fees": {
+          "heading": "Shipping fees",
+          "body": "The shipping fee is calculated at checkout based on your address and order size. It is always shown before you confirm the order."
+        }
+      }
+    },
+    "returns": {
+      "title": "Returns and Refunds",
+      "intro": "If something is not right, we want to fix it quickly.",
+      "sections": {
+        "window": {
+          "heading": "Return window",
+          "body": "Please report any problem within 48 hours of delivery so we can review it."
+        },
+        "condition": {
+          "heading": "Condition of the item",
+          "body": "Items should be unused and in their original packaging. Perishable goods are handled case by case."
+        },
+        "refund": {
+          "heading": "Refunds",
+          "body": "Once a return is approved, the refund is issued to the original payment method. Timing depends on your provider."
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms and Conditions",
+      "intro": "These terms apply when you browse or order from Marketna.",
+      "sections": {
+        "use": {
+          "heading": "Using the store",
+          "body": "You agree to use the store lawfully and to provide accurate information when creating an account or placing an order."
+        },
+        "pricing": {
+          "heading": "Prices and availability",
+          "body": "Prices and stock can change without prior notice. We confirm the final price and availability when an order is accepted."
+        },
+        "accounts": {
+          "heading": "Accounts",
+          "body": "You are responsible for keeping your credentials safe. We may suspend accounts that violate these terms."
+        }
+      }
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "What we collect, why we collect it and how we protect it.",
+      "sections": {
+        "collection": {
+          "heading": "Data we collect",
+          "body": "Account details you provide (name, email, phone), your cart and wishlist, and technical logs needed to keep the service secure."
+        },
+        "use": {
+          "heading": "How we use it",
+          "body": "To process orders, provide support, send the emails you asked for and keep the store secure. We do not sell personal data."
+        },
+        "rights": {
+          "heading": "Your rights",
+          "body": "You may request access to, correction of, or deletion of your personal data by contacting support."
+        }
+      }
+    }
+  },
+  "Banned": {
+    "TITLE": "Your account is restricted",
+    "DESCRIPTION": "Access to this account has been suspended. If you believe this is a mistake, please contact our support team.",
+    "CHECK_FAILED_TITLE": "We could not verify your account",
+    "CHECK_FAILED_DESCRIPTION": "The account status could not be checked right now, so access is paused for your security. Please try again in a moment.",
+    "REASON_LABEL": "Reason",
+    "RETRY": "Try again",
+    "SIGN_OUT": "Sign out",
+    "SIGNING_OUT": "Signing out...",
+    "SIGN_OUT_ERROR": "Could not sign out. Please try again.",
+    "CONTACT_SUPPORT": "Contact support",
+    "SUPPORT_EMAIL": "support@marketna.app"
+  }
 }
