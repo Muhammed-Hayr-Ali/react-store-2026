@@ -191,6 +191,10 @@ export const ACTION_ERROR_KEYS = [
   "CART_CREATE_ERROR",
   "CART_UPDATE_ERROR",
   "CART_LOAD_ERROR",
+  // --- الإدخال الصوتي للمنتجات (Voice Product Entry) ---
+  "VOICE_TRANSCRIPT_REQUIRED",
+  "VOICE_AI_NOT_CONFIGURED",
+  "VOICE_PARSE_FAILED",
 ] as const
 
 export type ActionErrorKey = (typeof ACTION_ERROR_KEYS)[number]

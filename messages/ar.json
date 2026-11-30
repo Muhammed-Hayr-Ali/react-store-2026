@@ -46,8 +46,10 @@
     "VARIANT_UNAVAILABLE": "الخيار المحدد لم يعد متوفراً.",
     "WISHLIST_ITEM_ALREADY_EXISTS": "هذا العنصر موجود مسبقاً في قائمة رغباتك.",
     "WISHLIST_ITEM_NOT_FOUND": "هذا العنصر غير موجود في قائمة رغباتك.",
-
     "CART_LOAD_ERROR": "تعذّر تحميل سلتك. حاول مرة أخرى.",
+    "VOICE_TRANSCRIPT_REQUIRED": "يرجى تقديم نص صوتي لا يقل عن حرفين.",
+    "VOICE_AI_NOT_CONFIGURED": "الإدخال الصوتي غير مهيأ على هذا الخادم. اطلب من المسؤول ضبط مفتاح الذكاء الاصطناعي.",
+    "VOICE_PARSE_FAILED": "تعذّر فهم التسجيل. حاول مرة أخرى أو اكتب بيانات المنتج يدوياً.",
     "EMAIL_NOT_CONFIRMED_ERROR": "يرجى تأكيد عنوان بريدك الإلكتروني قبل تسجيل الدخول.",
     "INVALID_CREDENTIALS_ERROR": "البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى التحقق من بياناتك.",
     "ASSIGN_ROLE_ERROR": "تعذّر تعيين الدور. يرجى المحاولة مرة أخرى.",
@@ -1753,7 +1755,8 @@
     "sourceInfoAriaLabel": "معلومات مصدر سعر الصرف",
     "sourceDisclaimerPrefix": "سعر الصرف مقدَّم من موقع",
     "sourceSiteName": "الليرة اليوم (sp-today.com)"
-  },"LatestProducts": {
+  },
+  "LatestProducts": {
     "SECTION_TITLE": "أحدث المنتجات",
     "SECTION_DESCRIPTION": "تصفّح أحدث الإضافات المختارة في متجرنا",
     "VIEW_ALL_BUTTON": "عرض الكل",
@@ -1980,5 +1983,41 @@
     "SIGN_OUT_ERROR": "تعذّر تسجيل الخروج. حاول مرة أخرى.",
     "CONTACT_SUPPORT": "تواصل مع الدعم",
     "SUPPORT_EMAIL": "support@marketna.app"
+  },
+  "VoiceProductEntry": {
+    "TRIGGER": "إضافة بالصوت",
+    "TRIGGER_ARIA": "إنشاء منتج بالتحدث",
+    "DIALOG_TITLE": "إدخال منتج بالصوت",
+    "DIALOG_DESCRIPTION": "صِف المنتج بكلماتك وسنملأ النموذج لك.",
+    "TRANSCRIPT_LABEL": "ما تم قوله",
+    "TRANSCRIPT_PLACEHOLDER": "مثال: حليب سوناتا، ليتر واحد، السعر 12، التصنيف ألبان",
+    "TRANSCRIPT_HINT": "يمكنك تعديل النص قبل التحليل.",
+    "RECORD_START": "بدء التسجيل",
+    "RECORD_STOP": "إيقاف التسجيل",
+    "RECORDING": "جارٍ التسجيل…",
+    "RECORD_UNSUPPORTED": "تسجيل الصوت غير مدعوم في هذا المتصفح. يمكنك كتابة النص بدلاً من ذلك.",
+    "MIC_DENIED": "تم رفض الوصول إلى الميكروفون. يمكنك كتابة النص بدلاً من ذلك.",
+    "PARSE_ACTION": "تحليل",
+    "PARSING": "جارٍ التحليل…",
+    "PREVIEW_TITLE": "مراجعة المسودة",
+    "PREVIEW_DESCRIPTION": "راجع القيم المستخرجة قبل إضافتها إلى النموذج.",
+    "UNCERTAIN_TITLE": "بحاجة إلى تأكيد",
+    "UNCERTAIN_HINT": "هذه الحقول غير واضحة: {fields}",
+    "APPLY_DRAFT": "استخدام هذه المسودة",
+    "DISCARD": "تجاهل",
+    "EMPTY_TRANSCRIPT": "لم يتم التقاط أي نص بعد.",
+    "NOT_CONFIGURED_TITLE": "الإدخال الصوتي غير متاح",
+    "NOT_CONFIGURED_DESCRIPTION": "لا يوجد مفتاح مزوّد ذكاء اصطناعي مُهيأ على الخادم، لذا لا يمكن تشغيل التحليل الصوتي.",
+    "APPLIED": "تم تطبيق المسودة على النموذج.",
+    "FIELDS": {
+      "name": "اسم المنتج",
+      "sku": "رمز المنتج (SKU)",
+      "price": "السعر",
+      "compare_at_price": "السعر قبل الخصم",
+      "stock_quantity": "كمية المخزون",
+      "description": "الوصف",
+      "category_id": "التصنيف",
+      "brand_id": "العلامة التجارية"
+    }
   }
 }

@@ -1,8 +1,14 @@
 /**
  * @file components/dashboard/product/product-form.tsx
- * @role Form component for creating and updating products and optional variants with strict typing (No Any) and bilingual support (name_ar).
- * @inputs product, categories, brands
- * @outputs Rendered JSX.
+ * @role Form component for creating and updating products and optional variants
+ *       with strict typing (no `any`) and bilingual support. On the create flow it
+ *       also hosts the Voice Product Entry panel, which prefills the form (it
+ *       never submits it) via `handleApplyVoiceDraft`.
+ * @inputs `product` (edit mode), `categories`, `brands` — supplied by the create/
+ *         edit pages; the voice panel receives the same category/brand lists.
+ * @outputs Rendered product form, validated by `createProductSchema` through
+ *          React Hook Form; calls `createProduct` / `updateProduct`, toasts, and
+ *          redirects to the products table on success.
  */
 
 "use client"
@@ -89,6 +95,7 @@ import { updateProduct } from "@/lib/actions/products/mutations/update"
 import type {
   CreateProductInput,
   ProductWithRelations,
+  VoiceProductDraft,
 } from "@/lib/actions/products/types"
 import { createProductSchema } from "@/lib/actions/products/schemas"
 
@@ -99,6 +106,7 @@ import { CategoryFormSheet } from "@/components/dashboard/categories/category-fo
 import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-category-dialog"
 import { BrandFormSheet } from "@/components/dashboard/brands/brand-form-sheet"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
+import { VoiceProductInput } from "@/components/dashboard/product/voice-product-input"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 
 type FormInputValues = z.input<typeof createProductSchema>
@@ -696,8 +704,49 @@ export default function ProductForm({
     })
   }
 
-  const renderOrganizationFields = () => (
-    <FieldGroup className="space-y-3.5">
+  /**
+   * يطبّق مسودة الإدخال الصوتي على النموذج فقط (بلا إرسال تلقائي).
+   * الحقول الفارغة في المسودة (`null`) تُترك كما هي في النموذج.
+   * الأسعار هنا بالوحدة الكبرى، وهي نفس وحدة حقل النموذج (التحويل ×100 يحدث
+   * في `onSubmit` فقط).
+   */
+  const handleApplyVoiceDraft = (draft: VoiceProductDraft) => {
+    const options = { shouldValidate: true, shouldDirty: true } as const
+
+    if (draft.name !== null) {
+      setValue("name", draft.name, options)
+
+      // نفس سلوك الكتابة اليدوية: تحديث الرابط تلقائياً أثناء الإنشاء
+      if (!isEditing && (!dirtyFields.slug || !isSlugLockedRef.current)) {
+        setValue("slug", generateSlug(draft.name), options)
+      }
+    }
+
+    if (draft.sku !== null) setValue("sku", draft.sku, options)
+    if (draft.price !== null) setValue("price", draft.price, options)
+    if (draft.stock_quantity !== null) {
+      setValue("stock_quantity", draft.stock_quantity, options)
+    }
+    if (draft.description !== null) {
+      setValue("description", draft.description, options)
+    }
+    if (draft.category_id !== null) {
+      setValue("category_id", draft.category_id, options)
+    }
+    if (draft.brand_id !== null) setValue("brand_id", draft.brand_id, options)
+
+    // السعر المقارن يُطبَّق فقط إن بقي أكبر من السعر الفعلي بعد التطبيق،
+    // حتى لا يُدخل النموذج في خطأ `COMPARE_AT_PRICE_MUST_BE_GREATER`.
+    if (draft.compare_at_price !== null) {
+      const effectivePrice = draft.price ?? Number(getValues("price") ?? 0)
+
+      if (draft.compare_at_price > effectivePrice) {
+        setValue("compare_at_price", draft.compare_at_price, options)
+      }
+    }
+  }
+
+  const renderOrganizationFields = () => (    <FieldGroup className="space-y-3.5">
       {/* Category */}
       <Controller
         name="category_id"
@@ -1049,6 +1098,18 @@ export default function ProductForm({
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            {/* Voice Product Entry — إنشاء فقط، ويعبّئ النموذج دون إرساله */}
+            {!isEditing && (
+              <div className="order-0 lg:order-none">
+                <VoiceProductInput
+                  categories={categoriesList}
+                  brands={brandsList}
+                  onApply={handleApplyVoiceDraft}
+                  disabled={isBusy}
+                />
+              </div>
+            )}
+
             {/* Basic Information */}
             <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">

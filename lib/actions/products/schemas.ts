@@ -1,8 +1,13 @@
 /**
  * @file lib/actions/products/schemas.ts
- * @role Zod validation schemas for products with product-level pricing/inventory, a required default image, and optional variants.
+ * @role Zod validation schemas for products with product-level pricing/inventory,
+ *       a required default image, optional variants, and the Voice Product Entry
+ *       pair (`parseVoiceProductInputSchema` for action input,
+ *       `voiceProductDraftSchema` for AI output).
  * @inputs None (types/schemas/re-exports only).
- * @outputs createProductSchema, updateProductSchema, CreateProductInput, UpdateProductInput
+ * @outputs createProductSchema, updateProductSchema, parseVoiceProductInputSchema,
+ *          voiceProductDraftSchema, CreateProductInput, UpdateProductInput,
+ *          ParseVoiceProductInput, VoiceProductDraft, and the VOICE_* limits.
  */
 import { z } from "zod"
 
@@ -126,3 +131,151 @@ export const updateProductSchema = createProductSchema.extend({
 })
 
 export type UpdateProductInput = z.infer<typeof updateProductSchema>
+
+// ============================================================================
+// 3. الإدخال الصوتي (Voice Product Entry)
+// ============================================================================
+// يُستخدم في خطوتين:
+//   1) parseVoiceProductInputSchema  ← يتحقق من مدخلات الأكشن (النص + القوائم المرجعية)
+//   2) voiceProductDraftSchema       ← يتحقق من مخرجات النموذج قبل عرضها كنموذج أولي
+//
+// مبدأ التصميم: مخرجات النموذج غير موثوقة، لذلك لا نُفشل التحليل بسبب قيمة
+// واحدة رديئة — نحوّلها إلى `null` (أي «لم يُذكر في النص») بدل رمي خطأ.
+// حقول `uncertain_fields` تُخبر الواجهة بما يجب أن يؤكده المستخدم يدوياً.
+
+/** حد أدنى/أقصى لطول النص المنسوخ من الصوت */
+export const VOICE_TRANSCRIPT_MIN_LENGTH = 2
+export const VOICE_TRANSCRIPT_MAX_LENGTH = 1000
+
+/** حد أعلى لعدد التصنيفات/العلامات المرجعية الممرّرة للنموذج */
+export const VOICE_REFERENCE_LIST_MAX = 200
+
+/** سقف أمان للقيم الرقمية القادمة من النموذج */
+const VOICE_NUMBER_LIMIT = 1_000_000_000
+
+const VOICE_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/** مرجع خفيف (تصنيف/علامة) يُمرَّر للنموذج ليربط الاسم بالمعرّف */
+const voiceReferenceSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+})
+
+/**
+ * مدخلات تحليل النص الصوتي إلى مسودة منتج.
+ */
+export const parseVoiceProductInputSchema = z.object({
+  transcript: z
+    .string()
+    .trim()
+    .min(VOICE_TRANSCRIPT_MIN_LENGTH, "VOICE_TRANSCRIPT_REQUIRED")
+    .max(VOICE_TRANSCRIPT_MAX_LENGTH, "VALIDATION_ERROR"),
+  locale: z.enum(["ar", "en"], { message: "VALIDATION_ERROR" }),
+  categories: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
+  brands: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
+})
+
+export type ParseVoiceProductInput = z.infer<
+  typeof parseVoiceProductInputSchema
+>
+
+/** يحوّل الأرقام العربية/الفارسية إلى لاتينية قبل التحويل الرقمي */
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (digit) =>
+      String(digit.charCodeAt(0) - 0x0660)
+    )
+    .replace(/[\u06f0-\u06f9]/g, (digit) =>
+      String(digit.charCodeAt(0) - 0x06f0)
+    )
+}
+
+/**
+ * تحويل رقمي آمن: `null` عند الغياب أو عدم الصلاحية أو القيم غير المنطقية.
+ * يتعامل مع "1,200" و"1 200" و"١٢٠٠" و"12.5" و"12٫5".
+ */
+function toNullableNumber(
+  value: string | number | null | undefined
+): number | null {
+  if (value === null || value === undefined) return null
+
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 && value <= VOICE_NUMBER_LIMIT
+      ? value
+      : null
+  }
+
+  const normalized = normalizeDigits(value)
+    .trim()
+    .replace(/[\s,_\u066c]/g, "")
+    .replace(/[\u066b\u060c]/g, ".")
+
+  if (!normalized) return null
+
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= VOICE_NUMBER_LIMIT
+    ? parsed
+    : null
+}
+
+/** يقبل رقماً أو نصاً أو `null`، ويعيد `number | null` */
+const nullableMoney = z
+  .union([z.number(), z.string(), z.null()])
+  .optional()
+  .transform((value) => toNullableNumber(value))
+
+/** كالأسعار لكن مع تقريب إلى عدد صحيح (كمّيات المخزون) */
+const nullableQuantity = z
+  .union([z.number(), z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const parsed = toNullableNumber(value)
+    return parsed === null ? null : Math.round(parsed)
+  })
+
+/** نص اختياري: يُقلَّم ويُقصّ إلى الحد الأقصى، والفراغ يصبح `null` */
+const nullableText = (maxLength: number) =>
+  z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim() ?? ""
+      return trimmed ? trimmed.slice(0, maxLength) : null
+    })
+
+/** معرّف UUID اختياري: أي قيمة غير صالحة تصبح `null` بدل إفشال المسودة */
+const nullableUuid = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim() ?? ""
+    return VOICE_UUID_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null
+  })
+
+/**
+ * المسودة المنظمة التي يعيدها النموذج. كل حقل يقابل حقلاً في `createProductSchema`،
+ * وكلها تقبل `null` («لم يُذكر») حتى لا يُجبَر المستخدم على قيم مخمّنة.
+ *
+ * ملاحظة: `slug` و`default_image_url` و`is_active`/`is_featured` وتفاصيل المتغيرات
+ * ليست من مخرجات النموذج — تُكمَل في النموذج/الأكشن (الخطوة الثانية).
+ */
+export const voiceProductDraftSchema = z.object({
+  name: nullableText(255),
+  sku: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim().toUpperCase() ?? ""
+      return trimmed ? trimmed.slice(0, 100) : null
+    }),
+  price: nullableMoney,
+  compare_at_price: nullableMoney,
+  stock_quantity: nullableQuantity,
+  description: nullableText(5000),
+  category_id: nullableUuid,
+  brand_id: nullableUuid,
+  uncertain_fields: z.array(z.string().trim().min(1)).max(20).default([]),
+})
+
+export type VoiceProductDraft = z.infer<typeof voiceProductDraftSchema>

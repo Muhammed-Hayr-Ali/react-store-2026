@@ -1,13 +1,27 @@
 /**
  * @file lib/actions/products/types.ts
- * @role Pure TypeScript type definitions and interfaces for the products domain.
- * @inputs product: Pick<Tables<"products">, "default_image_url">, variant?: Pick<Tables<"product_variants">, "image_url"> | null
- * @outputs string
+ * @role Pure TypeScript type definitions and interfaces for the products domain,
+ *       including the Voice Product Entry input/draft types inferred from Zod.
+ * @inputs None (types only); `resolveProductImageUrl` takes the product image
+ *         columns and an optional variant.
+ * @outputs `CreateProductInput`, `UpdateProductInput`, `ParseVoiceProductInput`,
+ *          `VoiceProductDraft`, the relational view types, and the
+ *          `resolveProductImageUrl` / `isStringAttributes` helpers.
  */
 // ============================================================================
 // 1 & 2. أنواع الإدخال الرئيسية (Create & Update)
 // ============================================================================
 export type { CreateProductInput, UpdateProductInput } from "./schemas"
+
+// ============================================================================
+// 3. الإدخال الصوتي (Voice Product Entry)
+// ============================================================================
+// الأنواع مُعرَّفة في `schemas.ts` بجانب مخططاتها، وتُعاد تصديرها هنا حتى
+// تستوردها الواجهة من مكان واحد.
+export type {
+  ParseVoiceProductInput,
+  VoiceProductDraft,
+} from "./schemas"
 
 // ============================================================================
 // Relational Entity Types (للاستخدام في الواجهات والمكونات Client/Server)

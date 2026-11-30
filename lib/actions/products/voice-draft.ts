@@ -1,0 +1,100 @@
+/**
+ * @file lib/actions/products/voice-draft.ts
+ * @role Pure, side-effect-free helpers for the Voice Product Entry pipeline:
+ *       transcript normalisation (Eastern-Arabic / Persian digits + whitespace)
+ *       and post-parse sanitisation of the AI draft (allow-listed ids and the
+ *       `check_compare_at_price_greater` database constraint).
+ * @inputs `normalizeVoiceTranscript(raw)` — raw ASR text.
+ *         `sanitizeVoiceDraft(draft, { allowedCategoryIds, allowedBrandIds })` —
+ *         the Zod-validated draft plus the id lists that were sent to the model.
+ * @outputs Normalised transcript string, or a `VoiceProductDraft` whose ids are
+ *          guaranteed to exist in the provided lists and whose
+ *          `compare_at_price` never violates the database constraint.
+ *          No I/O, no environment access — safe to unit test.
+ */
+
+import type { VoiceProductDraft } from "./schemas"
+
+const EASTERN_ARABIC_DIGITS = /[\u0660-\u0669]/g
+const PERSIAN_DIGITS = /[\u06f0-\u06f9]/g
+/** علامات اتجاه/عرض صفرية تنتجها محوّلات الكلام إلى نص */
+const INVISIBLE_MARKS = /[\u200b-\u200f\u202a-\u202e\ufeff]/g
+
+/** فاصل الآلاف العربي (٬) يُحذف، والفاصلة العشرية العربية (٫) تصبح نقطة */
+const ARABIC_THOUSANDS = /\u066c/g
+const ARABIC_DECIMAL = /\u066b/g
+
+/**
+ * يطبّع النص المنسوخ قبل إرساله إلى النموذج:
+ *  - تحويل الأرقام العربية الشرقية (٠-٩) والفارسية (۰-۹) إلى ASCII.
+ *  - إزالة علامات الاتجاه غير المرئية.
+ *  - توحيد فواصل الآلاف/العشرية والأسطر والمسافات.
+ */
+export function normalizeVoiceTranscript(raw: string): string {
+  return raw
+    .replace(EASTERN_ARABIC_DIGITS, (digit) =>
+      String(digit.charCodeAt(0) - 0x0660)
+    )
+    .replace(PERSIAN_DIGITS, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(INVISIBLE_MARKS, "")
+    .replace(ARABIC_THOUSANDS, "")
+    .replace(ARABIC_DECIMAL, ".")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+}
+
+export interface VoiceDraftSanitizationOptions {
+  /** معرّفات التصنيفات التي أُرسلت للنموذج (المسموح بها فقط) */
+  allowedCategoryIds: readonly string[]
+  /** معرّفات العلامات التجارية التي أُرسلت للنموذج */
+  allowedBrandIds: readonly string[]
+}
+
+/**
+ * يفرض سلامة المسودة قبل إعادتها للواجهة:
+ *  1. `category_id` / `brand_id` يجب أن يكونا ضمن القوائم المُمرَّرة، وإلا `null`.
+ *  2. قيد قاعدة البيانات `check_compare_at_price_greater`:
+ *     إذا كان `compare_at_price <= price` يُصفَّر السعر المقارن ويُضاف
+ *     `"compare_at_price"` إلى `uncertain_fields` كي يؤكده المستخدم يدوياً.
+ */
+export function sanitizeVoiceDraft(
+  draft: VoiceProductDraft,
+  {
+    allowedCategoryIds,
+    allowedBrandIds,
+  }: VoiceDraftSanitizationOptions
+): VoiceProductDraft {
+  const allowedCategories = new Set(allowedCategoryIds)
+  const allowedBrands = new Set(allowedBrandIds)
+
+  const categoryId =
+    draft.category_id !== null && allowedCategories.has(draft.category_id)
+      ? draft.category_id
+      : null
+
+  const brandId =
+    draft.brand_id !== null && allowedBrands.has(draft.brand_id)
+      ? draft.brand_id
+      : null
+
+  let compareAtPrice = draft.compare_at_price
+  const uncertainFields = new Set(draft.uncertain_fields)
+
+  if (
+    draft.price !== null &&
+    compareAtPrice !== null &&
+    compareAtPrice <= draft.price
+  ) {
+    compareAtPrice = null
+    uncertainFields.add("compare_at_price")
+  }
+
+  return {
+    ...draft,
+    category_id: categoryId,
+    brand_id: brandId,
+    compare_at_price: compareAtPrice,
+    uncertain_fields: [...uncertainFields],
+  }
+}
