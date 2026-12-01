@@ -14,7 +14,7 @@
  *          No I/O, no environment access — safe to unit test.
  */
 
-import type { VoiceProductDraft } from "./schemas"
+import { extractVoiceImageUrl, type VoiceProductDraft } from "./schemas"
 import { generateDeterministicProductSku } from "./sku"
 
 const EASTERN_ARABIC_DIGITS = /[\u0660-\u0669]/g
@@ -109,6 +109,7 @@ export interface VoiceDraftSanitizationOptions {
   allowedBrandIds: readonly string[]
   /** المسودة السابقة التي يجب الحفاظ على قيمها ما لم يحدّثها المستخدم */
   currentDraft?: Partial<VoiceProductDraft> | null
+  latestTranscript?: string
 }
 
 /**
@@ -124,6 +125,7 @@ export function sanitizeVoiceDraft(
     allowedCategoryIds,
     allowedBrandIds,
     currentDraft = null,
+    latestTranscript = "",
   }: VoiceDraftSanitizationOptions
 ): VoiceProductDraft {
   if (draft.intent === "reset") {
@@ -132,6 +134,7 @@ export function sanitizeVoiceDraft(
       name: null,
       sku: null,
       barcode: null,
+      image_url: null,
       price: null,
       compare_at_price: null,
       stock_quantity: null,
@@ -187,6 +190,11 @@ export function sanitizeVoiceDraft(
     name,
     sku,
     barcode: draft.barcode ?? currentDraft?.barcode ?? null,
+    image_url:
+      extractVoiceImageUrl(latestTranscript) ??
+      draft.image_url ??
+      currentDraft?.image_url ??
+      null,
     price: draft.price ?? currentDraft?.price ?? null,
     compare_at_price:
       draft.compare_at_price ?? currentDraft?.compare_at_price ?? null,

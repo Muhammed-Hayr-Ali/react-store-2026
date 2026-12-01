@@ -242,6 +242,41 @@ const nullableText = (maxLength: number) =>
       return trimmed ? trimmed.slice(0, maxLength) : null
     })
 
+const nullableBarcode = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim() ?? ""
+    return trimmed && trimmed.length <= 128 && /^[\x20-\x7e]+$/.test(trimmed)
+      ? trimmed
+      : null
+  })
+
+const nullableHttpUrl = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim() ?? ""
+    if (!trimmed || trimmed.length > 2048) return null
+
+    try {
+      const url = new URL(trimmed)
+      return url.protocol === "http:" || url.protocol === "https:"
+        ? trimmed
+        : null
+    } catch {
+      return null
+    }
+  })
+
+export function extractVoiceImageUrl(value: string): string | null {
+  const candidate = value
+    .match(/https?:\/\/[^\s<>"']+/i)?.[0]
+    ?.replace(/[),.!?;:،؛؟。！？、]+$/u, "")
+
+  return candidate ? nullableHttpUrl.parse(candidate) : null
+}
+
 /** معرّف UUID اختياري: أي قيمة غير صالحة تصبح `null` بدل إفشال المسودة */
 const nullableUuid = z
   .union([z.string(), z.null()])
@@ -255,8 +290,8 @@ const nullableUuid = z
  * المسودة المنظمة التي يعيدها النموذج. كل حقل يقابل حقلاً في `createProductSchema`،
  * وكلها تقبل `null` («لم يُذكر») حتى لا يُجبَر المستخدم على قيم مخمّنة.
  *
- * ملاحظة: `slug` و`default_image_url` و`is_active` وتفاصيل المتغيرات
- * ليست من مخرجات النموذج — تُكمَل في النموذج/الأكشن (الخطوة الثانية).
+ * ملاحظة: `image_url` يُحوَّل إلى `default_image_url` في النموذج؛ أما `slug`
+ * و`is_active` وتفاصيل المتغيرات فتُكمَل في النموذج/الأكشن.
  */
 export const voiceProductDraftSchema = z.object({
   name: nullableText(255),
@@ -267,7 +302,8 @@ export const voiceProductDraftSchema = z.object({
       const trimmed = value?.trim().toUpperCase() ?? ""
       return trimmed ? trimmed.slice(0, 100) : null
     }),
-  barcode: nullableText(128),
+  barcode: nullableBarcode,
+  image_url: nullableHttpUrl,
   price: nullableMoney,
   compare_at_price: nullableMoney,
   stock_quantity: nullableQuantity,

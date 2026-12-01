@@ -76,6 +76,7 @@ function buildVoicePrompts(
     '  "name": string | null,',
     '  "sku": string | null,',
     '  "barcode": string | null,',
+    '  "image_url": string | null,',
     '  "price": number | null,',
     '  "compare_at_price": number | null,',
     '  "stock_quantity": integer | null,',
@@ -98,7 +99,7 @@ function buildVoicePrompts(
     "4. Match existing categories and brands from the supplied lists first. Use only their exact ids. If the user clearly names an unmatched category or brand, set its new_*_name and ask naturally whether to add it; never substitute an unrelated id. If they decline, clear that pending name. Keep a valid current id unless corrected.",
     "5. Merge new facts with currentDraft. Preserve every non-null existing value unless clearly corrected or removed. If an existing id is matched, clear the corresponding new_*_name.",
     "6. price, compare_at_price, and stock_quantity must be plain non-negative numbers. expiration_date must be an explicitly mentioned valid YYYY-MM-DD date, otherwise null. is_featured is true/false only when stated or confirmed, otherwise null.",
-    "7. Extract barcode or SKU only if the user explicitly says it; never ask for either. Do not invent a barcode or SKU. description stays in the user's language without added marketing copy.",
+    "7. Extract barcode or SKU only if the user explicitly says it or barcode is present in CURRENT_DRAFT; never ask for either. Do not invent a barcode or SKU. Extract the first valid http(s) image URL pasted in the latest turn into image_url; otherwise preserve the current image_url. description stays in the user's language without added marketing copy.",
     "8. Keep assistant_reply to one natural, friendly sentence of about 5-12 words in the requested locale. Vary the wording and don't repeat the previous assistant reply. Never use literal laughter syllables.",
     "9. If speech is unclear or noisy, respond warmly and lightly, then ask for the relevant detail again without blaming the user or using literal laughter.",
     "10. If name, price, or stock_quantity is missing, ask one direct, context-aware question about the most useful missing core detail. Never ask again for a known detail.",
@@ -349,6 +350,7 @@ export async function parseVoiceProductDraft(
         allowedCategoryIds,
         allowedBrandIds,
         currentDraft,
+        latestTranscript: normalizedTranscript,
       })
 
       return { success: true, data: draft }

@@ -755,6 +755,10 @@ export default function ProductForm({
       setValue("sku", generateDeterministicProductSku(draft.name), options)
     }
     if (draft.barcode !== null) setValue("barcode", draft.barcode, options)
+    if (draft.image_url !== null) {
+      setFailedDefaultImageUrl(null)
+      setValue("default_image_url", draft.image_url, options)
+    }
     if (draft.price !== null) setValue("price", draft.price, options)
     if (draft.stock_quantity !== null) {
       setValue("stock_quantity", draft.stock_quantity, options)
