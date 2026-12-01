@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { SearchIcon } from "lucide-react"
+import { MicIcon, SearchIcon, SquareIcon } from "lucide-react"
 import { TypewriterClass } from "typewriter-effect"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -10,15 +10,52 @@ import { cn } from "@/lib/utils"
 import { useRouter } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 
-// text-base على الجوال: أي خط أصغر من 16px يجعل iOS يكبّر الصفحة عند التركيز
+interface SpeechRecognitionAlternativeLike {
+  transcript: string
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean
+  0: SpeechRecognitionAlternativeLike
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number
+  results: ArrayLike<SpeechRecognitionResultLike>
+}
+
+interface SpeechRecognitionInstanceLike {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort?: () => void
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstanceLike
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null
+  const win = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor
+    webkitSpeechRecognition?: SpeechRecognitionCtor
+  }
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null
+}
+
+// text-base على الجوال: أي خط أصغر من 16px يجعل iOS يكبّر الصفحة عند التركيز[cite: 2]
 const searchInputVariants = cva(
   "w-full appearance-none rounded-xl border border-border/80 text-base font-normal transition-all outline-none placeholder:text-muted-foreground focus:border-primary/50 focus:bg-background focus:ring-2 focus:ring-primary/15 md:text-[13px] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
   {
     variants: {
       variant: {
-        default: "h-11 bg-muted/40 ps-4 pe-11",
-        compact: "h-10 bg-muted/40 ps-3.5 pe-11",
-        sticky: "h-10 bg-background ps-3.5 pe-11",
+        default: "h-11 bg-muted/40 ps-4 pe-18",
+        compact: "h-10 bg-muted/40 ps-3.5 pe-18",
+        sticky: "h-10 bg-background ps-3.5 pe-18",
       },
     },
     defaultVariants: {
@@ -44,9 +81,19 @@ export function StoreSearchInput({
 
   const formRef = React.useRef<HTMLFormElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const recognitionRef = React.useRef<SpeechRecognitionInstanceLike | null>(null)
+  const shouldAutoSearchRef = React.useRef(false)
+
   const [query, setQuery] = React.useState("")
   const [isFocused, setIsFocused] = React.useState(false)
   const [isVisible, setIsVisible] = React.useState(true)
+  const [isListening, setIsListening] = React.useState(false)
+
+  const isSpeechSupported = React.useSyncExternalStore(
+    () => () => {},
+    () => Boolean(getSpeechRecognitionCtor()),
+    () => false
+  )
 
   const prefix = t("searchPlaceholderPrefix")
   const phrases = React.useMemo(() => {
@@ -55,7 +102,7 @@ export function StoreSearchInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, locale])
 
-  // مراقبة ظهور الحقل على الشاشة حتى لا تعمل 3 مؤقتات في وقت واحد
+  // مراقبة ظهور الحقل على الشاشة حتى لا تعمل 3 مؤقتات في وقت واحد[cite: 2]
   React.useEffect(() => {
     const el = formRef.current
     if (!el || typeof IntersectionObserver === "undefined") return
@@ -73,7 +120,7 @@ export function StoreSearchInput({
     const input = inputRef.current
     if (!input || phrases.length === 0) return
 
-    // احترام إعداد تقليل الحركة في الجهاز
+    // احترام إعداد تقليل الحركة في الجهاز[cite: 2]
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
@@ -82,9 +129,14 @@ export function StoreSearchInput({
       prefersReducedMotion ||
       !isVisible ||
       isFocused ||
+      isListening ||
       query.trim().length > 0
     ) {
-      input.placeholder = `${prefix}${phrases[0]}`
+      input.placeholder = isListening
+        ? locale === "ar"
+          ? "جاري الاستماع..."
+          : "Listening..."
+        : `${prefix}${phrases[0]}`
       return
     }
 
@@ -122,13 +174,115 @@ export function StoreSearchInput({
     return () => {
       typewriter.stop()
     }
-  }, [locale, prefix, phrases, isVisible, isFocused, query])
+  }, [locale, prefix, phrases, isVisible, isFocused, isListening, query])
 
-  // التنقل عبر راوتر next-intl يحافظ على بادئة اللغة (نموذج GET العادي كان يتجاوزها)
+  const stopVoiceInput = React.useCallback((autoSearch = false) => {
+    shouldAutoSearchRef.current = autoSearch
+    const active = recognitionRef.current
+    recognitionRef.current = null
+    setIsListening(false)
+    if (active) {
+      try {
+        active.stop()
+      } catch {
+        // تجاهل خطأ الإيقاف إذا كان قد توقف بالفعل
+      }
+    }
+  }, [])
+
+  React.useEffect(() => {
+    return () => {
+      shouldAutoSearchRef.current = false
+      const active = recognitionRef.current
+      recognitionRef.current = null
+      if (active?.abort) {
+        try {
+          active.abort()
+        } catch {
+          // تجاهل أخطاء التنظيف عند التفكيك
+        }
+      }
+    }
+  }, [])
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      stopVoiceInput(true)
+      return
+    }
+
+    const SpeechRecognitionCtor = getSpeechRecognitionCtor()
+    if (!SpeechRecognitionCtor) return
+
+    try {
+      const recognition = new SpeechRecognitionCtor()
+      recognition.lang = locale === "ar" ? "ar-SA" : "en-US"
+      recognition.interimResults = true
+      recognition.continuous = false
+      shouldAutoSearchRef.current = false
+
+      let finalTranscript = ""
+
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        let interimTranscript = ""
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i]
+          const text = result[0]?.transcript ?? ""
+          if (result.isFinal) {
+            finalTranscript += `${text} `
+          } else {
+            interimTranscript += text
+          }
+        }
+
+        const combined = `${finalTranscript}${interimTranscript}`.trim()
+        if (combined) {
+          setQuery(combined)
+          if (finalTranscript.trim()) {
+            shouldAutoSearchRef.current = true
+          }
+        }
+      }
+
+      recognition.onerror = () => {
+        shouldAutoSearchRef.current = false
+        recognitionRef.current = null
+        setIsListening(false)
+      }
+
+      recognition.onend = () => {
+        recognitionRef.current = null
+        setIsListening(false)
+
+        if (shouldAutoSearchRef.current) {
+          shouldAutoSearchRef.current = false
+          setQuery((latestQuery) => {
+            const trimmed = latestQuery.trim()
+            if (trimmed) {
+              router.push(
+                `${APP_ROUTES.SEARCH}?q=${encodeURIComponent(trimmed)}`
+              )
+            }
+            return latestQuery
+          })
+        }
+      }
+
+      recognitionRef.current = recognition
+      setIsListening(true)
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+    }
+  }
+
+  // التنقل عبر راوتر next-intl يحافظ على بادئة اللغة (نموذج GET العادي كان يتجاوزها)[cite: 2]
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const trimmed = query.trim()
+    stopVoiceInput(false)
 
+    const trimmed = query.trim()
     if (!trimmed) {
       inputRef.current?.focus()
       return
@@ -159,17 +313,75 @@ export function StoreSearchInput({
         onBlur={() => setIsFocused(false)}
         placeholder={`${prefix}${phrases[0] ?? ""}`}
         aria-label={t("searchPlaceholder")}
-        className={cn(searchInputVariants({ variant }), inputClassName)}
+        className={cn(
+          searchInputVariants({ variant }),
+          isListening &&
+            "border-primary/60 bg-background ring-2 ring-primary/15",
+          inputClassName
+        )}
       />
 
-      {/* الأيقونة صارت زر إرسال فعلياً بدل أيقونة زخرفية */}
-      <button
-        type="submit"
-        aria-label={t("search")}
-        className="absolute inset-e-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/60"
-      >
-        <SearchIcon aria-hidden="true" className="size-4" />
-      </button>
+      {/* حاوية أزرار الإجراءات في نهاية الحقل (الميكروفون + البحث) */}
+      <div className="absolute inset-e-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+        {isSpeechSupported && (
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            aria-pressed={isListening}
+            aria-label={
+              isListening
+                ? locale === "ar"
+                  ? "إيقاف الاستماع الصوتي"
+                  : "Stop voice search"
+                : locale === "ar"
+                  ? "البحث بالصوت"
+                  : "Search by voice"
+            }
+            className={cn(
+              "relative flex size-8 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              isListening
+                ? "bg-primary/12 text-primary"
+                : "text-muted-foreground hover:text-primary"
+            )}
+          >
+            {/* أنيميشن نبض هادئ وبسيط أثناء الاستماع */}
+            {isListening && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0.5 rounded-lg bg-primary/20 motion-safe:animate-ping"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none relative flex items-center gap-0.5"
+                >
+                  <span className="h-3 w-0.5 rounded-full bg-primary motion-safe:animate-pulse" />
+                  <span className="h-4 w-0.5 rounded-full bg-primary motion-safe:animate-bounce" />
+                  <span className="h-2.5 w-0.5 rounded-full bg-primary motion-safe:animate-pulse" />
+                </span>
+              </>
+            )}
+
+            {!isListening && <MicIcon aria-hidden="true" className="size-4" />}
+
+            {isListening && (
+              <SquareIcon
+                aria-hidden="true"
+                className="sr-only size-3.5"
+              />
+            )}
+          </button>
+        )}
+
+        {/* الأيقونة صارت زر إرسال فعلياً بدل أيقونة زخرفية[cite: 2] */}
+        <button
+          type="submit"
+          aria-label={t("search")}
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/60"
+        >
+          <SearchIcon aria-hidden="true" className="size-4" />
+        </button>
+      </div>
     </form>
   )
 }

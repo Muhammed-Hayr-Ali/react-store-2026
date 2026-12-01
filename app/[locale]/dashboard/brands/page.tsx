@@ -48,7 +48,7 @@ export default async function Page() {
 
   const { brands, brandImages, isMobile } = pageDataResult.data
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <header className="flex items-center gap-2 border-b border-border/40 pb-4">
         <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
           <TagsIcon className="size-4" />
@@ -68,6 +68,6 @@ export default async function Page() {
         brandImages={brandImages}
         initialIsMobile={isMobile}
       />
-    </main>
+    </div>
   )
 }

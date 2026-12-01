@@ -60,11 +60,23 @@ export interface VoiceDraftSanitizationOptions {
  */
 export function sanitizeVoiceDraft(
   draft: VoiceProductDraft,
-  {
-    allowedCategoryIds,
-    allowedBrandIds,
-  }: VoiceDraftSanitizationOptions
+  { allowedCategoryIds, allowedBrandIds }: VoiceDraftSanitizationOptions
 ): VoiceProductDraft {
+  if (draft.intent === "reset") {
+    return {
+      ...draft,
+      name: null,
+      sku: null,
+      price: null,
+      compare_at_price: null,
+      stock_quantity: null,
+      description: null,
+      category_id: null,
+      brand_id: null,
+      uncertain_fields: [],
+    }
+  }
+
   const allowedCategories = new Set(allowedCategoryIds)
   const allowedBrands = new Set(allowedBrandIds)
 

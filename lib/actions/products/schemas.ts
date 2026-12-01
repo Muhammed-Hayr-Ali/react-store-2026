@@ -136,7 +136,7 @@ export type UpdateProductInput = z.infer<typeof updateProductSchema>
 // 3. الإدخال الصوتي (Voice Product Entry)
 // ============================================================================
 // يُستخدم في خطوتين:
-//   1) parseVoiceProductInputSchema  ← يتحقق من مدخلات الأكشن (النص + القوائم المرجعية)
+//   1) parseVoiceProductInputSchema  ← يتحقق من النص والسياق والقوائم المرجعية
 //   2) voiceProductDraftSchema       ← يتحقق من مخرجات النموذج قبل عرضها كنموذج أولي
 //
 // مبدأ التصميم: مخرجات النموذج غير موثوقة، لذلك لا نُفشل التحليل بسبب قيمة
@@ -161,24 +161,6 @@ const voiceReferenceSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
 })
-
-/**
- * مدخلات تحليل النص الصوتي إلى مسودة منتج.
- */
-export const parseVoiceProductInputSchema = z.object({
-  transcript: z
-    .string()
-    .trim()
-    .min(VOICE_TRANSCRIPT_MIN_LENGTH, "VOICE_TRANSCRIPT_REQUIRED")
-    .max(VOICE_TRANSCRIPT_MAX_LENGTH, "VALIDATION_ERROR"),
-  locale: z.enum(["ar", "en"], { message: "VALIDATION_ERROR" }),
-  categories: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
-  brands: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
-})
-
-export type ParseVoiceProductInput = z.infer<
-  typeof parseVoiceProductInputSchema
->
 
 /** يحوّل الأرقام العربية/الفارسية إلى لاتينية قبل التحويل الرقمي */
 function normalizeDigits(value: string): string {
@@ -276,6 +258,36 @@ export const voiceProductDraftSchema = z.object({
   category_id: nullableUuid,
   brand_id: nullableUuid,
   uncertain_fields: z.array(z.string().trim().min(1)).max(20).default([]),
+  assistant_reply: z.string().trim().min(1).max(1000),
+  intent: z.enum(["ask", "apply", "reset"]),
 })
 
 export type VoiceProductDraft = z.infer<typeof voiceProductDraftSchema>
+
+/**
+ * مدخلات تحليل آخر دور صوتي وسياق المحادثة الحالية.
+ */
+export const parseVoiceProductInputSchema = z.object({
+  transcript: z
+    .string()
+    .trim()
+    .min(VOICE_TRANSCRIPT_MIN_LENGTH, "VOICE_TRANSCRIPT_REQUIRED")
+    .max(VOICE_TRANSCRIPT_MAX_LENGTH, "VALIDATION_ERROR"),
+  locale: z.enum(["ar", "en"], { message: "VALIDATION_ERROR" }),
+  categories: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
+  brands: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().min(1).max(VOICE_TRANSCRIPT_MAX_LENGTH),
+      })
+    )
+    .max(30)
+    .optional(),
+  currentDraft: voiceProductDraftSchema.partial().nullable().optional(),
+})
+
+export type ParseVoiceProductInput = z.infer<
+  typeof parseVoiceProductInputSchema
+>

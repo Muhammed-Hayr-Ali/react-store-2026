@@ -61,7 +61,7 @@ export default async function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-4 md:px-6 md:py-6">{children}</main>
+        <div className="flex-1 px-4 py-4 md:px-6 md:py-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   )
