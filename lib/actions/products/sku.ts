@@ -27,3 +27,19 @@ export function generateDeterministicProductSku(name: string): string {
   const suffix = (hash >>> 0).toString(36).toUpperCase().padStart(7, "0")
   return `${cleanSkuPart(name) || "PRD"}-${suffix}`
 }
+
+/**
+ * Stable SKU for an assistant-created variant. The product hash keeps it
+ * distinct across products, even for Arabic names that have no Latin part.
+ */
+export function generateDeterministicVariantSku(
+  productName: string,
+  variantLabel: string
+): string {
+  const combined = generateDeterministicProductSku(
+    `${productName}|${variantLabel}`
+  )
+  const suffix = combined.slice(combined.lastIndexOf("-") + 1)
+  const parts = [cleanSkuPart(productName) || "PRD", cleanSkuPart(variantLabel)]
+  return [...parts.filter(Boolean), suffix].join("-")
+}

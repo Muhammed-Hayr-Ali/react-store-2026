@@ -2,8 +2,8 @@
  * @file lib/actions/products/index.ts
  * @role Public barrel for the products domain.
  * @inputs None (types/schemas/re-exports only).
- * @outputs Product mutations/queries, `parseVoiceProductDraft`, the Zod schemas,
- *          and the create/update/voice input + view types.
+ * @outputs Product mutations/queries, `parseProductAssistantDraft`, the Zod schemas,
+ *          and the create/update/assistant input + view types.
  */
 // Mutations
 export { createProduct } from "./mutations/create"
@@ -13,9 +13,8 @@ export type { UpdateProductResult } from "./mutations/update"
 export { deleteProduct } from "./mutations/delete"
 export { duplicateProduct } from "./mutations/duplicate"
 export type { DuplicateProductResult } from "./mutations/duplicate"
-export { parseVoiceProductDraft } from "./mutations/parse-voice-product"
-export { synthesizeVoiceReply } from "./mutations/synthesize-voice-reply"
-export { transcribeVoiceAudio } from "./mutations/transcribe-voice-audio"
+export { parseProductAssistantDraft } from "./mutations/parse-product-assistant"
+export { resolveProductAssistantReferences } from "./mutations/resolve-product-assistant-references"
 
 // Queries
 export { getAdminProductsList } from "./queries/get-admin-products-list"
@@ -25,15 +24,16 @@ export { getProductForEditBySlug } from "./queries/get-product-for-edit-by-slug"
 // Schemas
 export {
   createProductSchema,
-  parseVoiceProductInputSchema,
+  parseProductAssistantInputSchema,
   updateProductSchema,
-  voiceProductDraftSchema,
+  productAssistantDraftSchema,
 } from "./schemas"
 export type {
   CreateProductInput,
-  ParseVoiceProductInput,
+  ParseProductAssistantInput,
   UpdateProductInput,
-  VoiceProductDraft,
+  ProductAssistantDraft,
+  ProductAssistantVariant,
 } from "./schemas"
 
 // Types

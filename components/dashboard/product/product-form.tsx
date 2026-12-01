@@ -1,11 +1,12 @@
 /**
  * @file components/dashboard/product/product-form.tsx
  * @role Form component for creating and updating products and optional variants
- *       with strict typing (no `any`) and bilingual support. On the create flow it
- *       also hosts the Voice Product Entry panel, which prefills the form (it
- *       never submits it) via `handleApplyVoiceDraft`.
+ *       with strict typing (no `any`) and bilingual support. The create flow has
+ *       two views over one form state: the conversational assistant, which fills
+ *       the form via `handleApplyProductAssistantDraft` (it never submits), and
+ *       the sectioned manual form. The save bar is shared.
  * @inputs `product` (edit mode), `categories`, `brands` — supplied by the create/
- *         edit pages; the voice panel receives the same category/brand lists.
+ *         edit pages; the assistant receives the same category/brand lists.
  * @outputs Rendered product form, validated by `createProductSchema` through
  *          React Hook Form; calls `createProduct` / `updateProduct`, toasts, and
  *          redirects to the products table on success.
@@ -49,6 +50,9 @@ import {
   CornerDownRightIcon,
   ImageOffIcon,
   BarcodeIcon,
+  CheckIcon,
+  ClipboardListIcon,
+  BoxesIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -95,13 +99,17 @@ import { updateProduct } from "@/lib/actions/products/mutations/update"
 import type {
   CreateProductInput,
   ProductWithRelations,
-  VoiceProductDraft,
+  ProductAssistantDraft,
 } from "@/lib/actions/products/types"
 import { createProductSchema } from "@/lib/actions/products/schemas"
 import {
   generateDeterministicProductSku,
   generateRandomSku,
 } from "@/lib/actions/products/sku"
+import {
+  resolveProductPrice,
+  type ProductAssistantValueField,
+} from "@/lib/actions/products/product-assistant-draft"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -110,7 +118,7 @@ import { CategoryFormSheet } from "@/components/dashboard/categories/category-fo
 import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-category-dialog"
 import { BrandFormSheet } from "@/components/dashboard/brands/brand-form-sheet"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
-import { VoiceProductInput } from "@/components/dashboard/product/voice-product-input"
+import { SmartProductInput } from "@/components/dashboard/product/smart-product-input"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 
 type FormInputValues = z.input<typeof createProductSchema>
@@ -214,6 +222,9 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   sort_order: 1,
 }
 
+const CARD_CLASS =
+  "min-w-0 scroll-mt-6 rounded-xl border border-border bg-card p-5 shadow-xs"
+
 const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
 
 type NumberInputProps = Omit<
@@ -286,13 +297,18 @@ export default function ProductForm({
   const [failedDefaultImageUrl, setFailedDefaultImageUrl] = React.useState<
     string | null
   >(null)
-  const [voiceCreatedCategories, setVoiceCreatedCategories] = React.useState<
+  const [assistantCreatedCategories, setAssistantCreatedCategories] = React.useState<
     Category[]
   >([])
-  const [voiceCreatedBrands, setVoiceCreatedBrands] = React.useState<
+  const [assistantCreatedBrands, setAssistantCreatedBrands] = React.useState<
     BrandRecord[]
   >([])
   const formRef = React.useRef<HTMLFormElement>(null)
+  const [mode, setMode] = React.useState<"assistant" | "form">(
+    product ? "form" : "assistant"
+  )
+  const [hasPendingAssistantDraft, setHasPendingAssistantDraft] =
+    React.useState(false)
 
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
@@ -303,17 +319,26 @@ export default function ProductForm({
     const items = new Map(
       (initialCategories ?? []).map((category) => [category.id, category])
     )
-    voiceCreatedCategories.forEach((category) => items.set(category.id, category))
+    assistantCreatedCategories.forEach((category) =>
+      items.set(category.id, category)
+    )
     return [...items.values()]
-  }, [initialCategories, voiceCreatedCategories])
-  const categoryTree = flattenCategoryTree(categoriesList)
+  }, [assistantCreatedCategories, initialCategories])
+  const categoryTree = React.useMemo(
+    () => flattenCategoryTree(categoriesList),
+    [categoriesList]
+  )
+  const assistantCategories = React.useMemo(
+    () => categoryTree.map(({ category }) => category),
+    [categoryTree]
+  )
   const brandsList = React.useMemo(() => {
     const items = new Map(
       (initialBrands ?? []).map((brand) => [brand.id, brand])
     )
-    voiceCreatedBrands.forEach((brand) => items.set(brand.id, brand))
+    assistantCreatedBrands.forEach((brand) => items.set(brand.id, brand))
     return [...items.values()]
-  }, [initialBrands, voiceCreatedBrands])
+  }, [assistantCreatedBrands, initialBrands])
 
   const [brandModal, setBrandModal] = React.useState<{
     type: "create" | "update" | "delete" | null
@@ -391,7 +416,7 @@ export default function ProductForm({
   })
 
   const {
-    formState: { isSubmitting, isDirty, dirtyFields },
+    formState: { isSubmitting, isDirty, dirtyFields, errors },
     control,
     setValue,
     setFocus,
@@ -400,20 +425,22 @@ export default function ProductForm({
   } = form
 
   const isBusy = isSubmitting || isRedirecting
+  // An assistant draft that was not applied yet is also unsaved work.
+  const hasUnsavedWork = isDirty || hasPendingAssistantDraft
   const isSlugLockedRef = React.useRef(isEditing)
 
   React.useEffect(() => {
-    if (!isDirty || isRedirecting) return
+    if (!hasUnsavedWork || isRedirecting) return
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ""
     }
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
-  }, [isDirty, isRedirecting])
+  }, [hasUnsavedWork, isRedirecting])
 
   React.useEffect(() => {
-    if (!isDirty || isRedirecting) return
+    if (!hasUnsavedWork || isRedirecting) return
 
     const interceptInternalLinks = (event: MouseEvent) => {
       if (
@@ -469,13 +496,14 @@ export default function ProductForm({
     document.addEventListener("click", interceptInternalLinks, true)
     return () =>
       document.removeEventListener("click", interceptInternalLinks, true)
-  }, [isDirty, isRedirecting])
+  }, [hasUnsavedWork, isRedirecting])
 
   const {
     fields: variantFields,
     append: appendVariant,
     remove: removeVariant,
     insert: insertVariant,
+    replace: replaceVariants,
   } = useFieldArray({
     control,
     name: "variants",
@@ -489,6 +517,16 @@ export default function ProductForm({
     useWatch({ control, name: "track_inventory" }) ?? true
   const selectedBrandId = useWatch({ control, name: "brand_id" })
   const selectedCategoryId = useWatch({ control, name: "category_id" })
+  const slugValue = useWatch({ control, name: "slug" }) || ""
+  const priceValue = Number(useWatch({ control, name: "price" }) ?? 0)
+  const compareAtValue = useWatch({ control, name: "compare_at_price" })
+  const metaTitleValue = useWatch({ control, name: "meta_title" }) || ""
+  const metaDescriptionValue =
+    useWatch({ control, name: "meta_description" }) || ""
+  const discountPercent =
+    priceValue > 0 && compareAtValue && Number(compareAtValue) > priceValue
+      ? Math.round((1 - priceValue / Number(compareAtValue)) * 100)
+      : null
 
   const hasDefaultImageError =
     Boolean(defaultImageUrl) && failedDefaultImageUrl === defaultImageUrl
@@ -653,6 +691,8 @@ export default function ProductForm({
 
   const onInvalid = () => {
     setErrorMessage(t("FORM_VALIDATION_ERROR"))
+    // Hidden fields cannot be scrolled to or focused.
+    setMode("form")
 
     window.setTimeout(() => {
       const invalidField = Array.from(
@@ -675,7 +715,7 @@ export default function ProductForm({
   }
 
   const handleDiscard = () => {
-    if (isDirty) {
+    if (hasUnsavedWork) {
       setPendingHref(null)
       setIsDiscardDialogOpen(true)
       return
@@ -713,84 +753,148 @@ export default function ProductForm({
   }
 
   /**
-   * يطبّق مسودة الإدخال الصوتي على النموذج فقط (بلا إرسال تلقائي).
-   * الحقول الفارغة في المسودة (`null`) تُترك كما هي في النموذج.
-   * الأسعار هنا بالوحدة الكبرى، وهي نفس وحدة حقل النموذج (التحويل ×100 يحدث
-   * في `onSubmit` فقط).
+   * يطبّق مسودة المساعد على النموذج فقط (بلا إرسال تلقائي).
+   * تُكتب فقط الحقول التي تغيّرت منذ آخر تطبيق، حتى لا تُمحى التعديلات
+   * اليدوية. الحقل الذي أصبح `null` يعود إلى قيمته الافتراضية.
+   * الأسعار هنا بالوحدة الكبرى (التحويل ×100 يحدث في `onSubmit` فقط).
    */
-  const handleApplyVoiceDraft = (
-    draft: VoiceProductDraft,
-    references: { category: Category | null; brand: BrandRecord | null }
+  const handleApplyProductAssistantDraft = (
+    draft: ProductAssistantDraft,
+    references: { category: Category | null; brand: BrandRecord | null },
+    changedFields: ProductAssistantValueField[]
   ) => {
     const options = { shouldValidate: true, shouldDirty: true } as const
-    const category = references.category
-    const brand = references.brand
+    const changed = new Set<ProductAssistantValueField>(changedFields)
+    const { category, brand } = references
     if (category) {
-      setVoiceCreatedCategories((current) =>
+      setAssistantCreatedCategories((current) =>
         current.some((item) => item.id === category.id)
           ? current
           : [...current, category]
       )
     }
     if (brand) {
-      setVoiceCreatedBrands((current) =>
+      setAssistantCreatedBrands((current) =>
         current.some((item) => item.id === brand.id)
           ? current
           : [...current, brand]
       )
     }
 
-    if (draft.name !== null) {
-      setValue("name", draft.name, options)
-
-      // نفس سلوك الكتابة اليدوية: تحديث الرابط تلقائياً أثناء الإنشاء
-      if (!isEditing && (!dirtyFields.slug || !isSlugLockedRef.current)) {
-        setValue("slug", generateSlug(draft.name), options)
+    const write = <K extends keyof FormInputValues>(
+      draftField: ProductAssistantValueField,
+      formField: K,
+      value: FormInputValues[K]
+    ) => {
+      if (changed.has(draftField)) {
+        setValue(formField, value as never, options)
       }
     }
 
-    if (draft.sku !== null) {
-      setValue("sku", draft.sku, options)
-    } else if (draft.name) {
-      setValue("sku", generateDeterministicProductSku(draft.name), options)
+    write("name", "name", draft.name ?? "")
+    // نفس سلوك الكتابة اليدوية: لا يُستبدل رابط عدّله المستخدم بنفسه.
+    if (
+      (changed.has("name") || changed.has("slug")) &&
+      !isEditing &&
+      (!dirtyFields.slug || !isSlugLockedRef.current)
+    ) {
+      // الأسماء غير اللاتينية قد لا تنتج رابطاً، فيُستخدم SKU كبديل.
+      const slug =
+        draft.slug ||
+        generateSlug(draft.name ?? "") ||
+        generateSlug(draft.sku ?? "")
+      setValue("slug", slug, options)
     }
-    if (draft.barcode !== null) setValue("barcode", draft.barcode, options)
-    if (draft.image_url !== null) {
-      setFailedDefaultImageUrl(null)
-      setValue("default_image_url", draft.image_url, options)
+
+    write(
+      "sku",
+      "sku",
+      draft.sku ??
+        (draft.name ? generateDeterministicProductSku(draft.name) : "")
+    )
+    write("barcode", "barcode", draft.barcode ?? "")
+    if (changed.has("image_url")) setFailedDefaultImageUrl(null)
+    write("image_url", "default_image_url", draft.image_url ?? "")
+
+    const productPrice = resolveProductPrice(draft)
+    if (changed.has("price") || (changed.has("variants") && draft.price === null)) {
+      setValue("price", productPrice ?? 0, options)
     }
-    if (draft.price !== null) setValue("price", draft.price, options)
-    if (draft.stock_quantity !== null) {
-      setValue("stock_quantity", draft.stock_quantity, options)
-    }
-    if (draft.description !== null) {
-      setValue("description", draft.description, options)
-    }
-    const categoryId = category?.id ?? draft.category_id
-    if (categoryId !== null) {
-      setValue("category_id", categoryId, options)
-    }
-    const brandId = brand?.id ?? draft.brand_id
-    if (brandId !== null) setValue("brand_id", brandId, options)
-    if (draft.is_featured !== null) {
-      setValue("is_featured", draft.is_featured, options)
-    }
-    if (draft.expiration_date !== null) {
-      setValue("expiration_date", draft.expiration_date, options)
-    }
+    write("stock_quantity", "stock_quantity", draft.stock_quantity ?? 0)
+    write("track_inventory", "track_inventory", draft.track_inventory ?? true)
+    write(
+      "low_stock_threshold",
+      "low_stock_threshold",
+      draft.low_stock_threshold ?? 5
+    )
+    write("expiration_date", "expiration_date", draft.expiration_date ?? "")
+    write("description", "description", draft.description)
+    write("category_id", "category_id", draft.category_id ?? "")
+    write("brand_id", "brand_id", draft.brand_id ?? "")
+    write("is_featured", "is_featured", draft.is_featured ?? false)
+    write("is_active", "is_active", draft.is_active ?? true)
+    write("meta_title", "meta_title", draft.meta_title)
+    write("meta_description", "meta_description", draft.meta_description)
 
     // السعر المقارن يُطبَّق فقط إن بقي أكبر من السعر الفعلي بعد التطبيق،
     // حتى لا يُدخل النموذج في خطأ `COMPARE_AT_PRICE_MUST_BE_GREATER`.
-    if (draft.compare_at_price !== null) {
-      const effectivePrice = draft.price ?? Number(getValues("price") ?? 0)
+    if (changed.has("compare_at_price")) {
+      const effectivePrice = Number(getValues("price") ?? 0)
+      setValue(
+        "compare_at_price",
+        draft.compare_at_price !== null &&
+          draft.compare_at_price > effectivePrice
+          ? draft.compare_at_price
+          : null,
+        options
+      )
+    } else {
+      void trigger("compare_at_price")
+    }
 
-      if (draft.compare_at_price > effectivePrice) {
-        setValue("compare_at_price", draft.compare_at_price, options)
-      }
+    // المتغيرات ترث بعض قيم المنتج، لذا يُعاد بناؤها عند تغيّرها.
+    const inheritedFields = [
+      "price",
+      "track_inventory",
+      "low_stock_threshold",
+    ] as const
+    if (
+      changed.has("variants") ||
+      (draft.variants?.length &&
+        inheritedFields.some((field) => changed.has(field)))
+    ) {
+      replaceVariants(
+        (draft.variants ?? []).map((variant, index) => {
+          const price = variant.price ?? productPrice ?? 0
+          return {
+            ...DEFAULT_VARIANT,
+            sku: variant.sku ?? "",
+            barcode: variant.barcode ?? "",
+            name: variant.name ?? Object.values(variant.attributes).join(" / "),
+            attributes: variant.attributes,
+            image_url: variant.image_url ?? "",
+            price,
+            compare_at_price:
+              variant.compare_at_price !== null &&
+              variant.compare_at_price > price
+                ? variant.compare_at_price
+                : null,
+            stock_quantity: variant.stock_quantity ?? 0,
+            track_inventory:
+              variant.track_inventory ?? draft.track_inventory ?? true,
+            low_stock_threshold:
+              variant.low_stock_threshold ?? draft.low_stock_threshold ?? 5,
+            expiration_date: variant.expiration_date ?? "",
+            is_active: variant.is_active ?? true,
+            sort_order: index + 1,
+          }
+        })
+      )
     }
   }
 
-  const renderOrganizationFields = () => (    <FieldGroup className="space-y-3.5">
+  const renderOrganizationFields = () => (
+    <FieldGroup className="space-y-3.5">
       {/* Category */}
       <Controller
         name="category_id"
@@ -804,7 +908,7 @@ export default function ProductForm({
             <div className="flex items-center gap-1.5">
               <Select
                 onValueChange={(val) =>
-                  field.onChange(val === "none" ? "" : val)
+                  val && field.onChange(val === "none" ? "" : val)
                 }
                 value={field.value || "none"}
               >
@@ -1109,6 +1213,75 @@ export default function ProductForm({
     </FieldGroup>
   )
 
+  const hasError = (...fields: (keyof FormInputValues)[]) =>
+    fields.some((field) => Boolean(errors[field]))
+  const sections = [
+    {
+      id: "section-basics",
+      label: t("BASIC_INFORMATION"),
+      icon: PackageIcon,
+      invalid: hasError(
+        "name",
+        "slug",
+        "default_image_url",
+        "barcode",
+        "sku",
+        "description"
+      ),
+      complete: Boolean(currentProductName && slugValue && defaultImageUrl),
+    },
+    {
+      id: "section-pricing",
+      label: t("PRICING_INVENTORY"),
+      icon: BoxesIcon,
+      invalid: hasError(
+        "price",
+        "compare_at_price",
+        "stock_quantity",
+        "low_stock_threshold",
+        "expiration_date"
+      ),
+      complete: priceValue > 0,
+    },
+    {
+      id: "section-organization",
+      label: t("ORGANIZATION"),
+      icon: TagIcon,
+      invalid: hasError("category_id", "brand_id"),
+      complete: Boolean(selectedCategoryId && selectedBrandId),
+    },
+    {
+      id: "section-variants",
+      label: t("VARIANTS_PRICING"),
+      icon: LayersIcon,
+      invalid: hasError("variants"),
+      complete: variantFields.length > 0,
+    },
+    {
+      id: "section-seo",
+      label: t("SEO_DETAILS"),
+      icon: GlobeIcon,
+      invalid: hasError("meta_title", "meta_description"),
+      complete: Boolean(metaTitleValue && metaDescriptionValue),
+    },
+    {
+      id: "section-status",
+      label: t("PRODUCT_STATUS"),
+      icon: SparklesIcon,
+      invalid: false,
+      complete: false,
+    },
+  ]
+  const requiredValues = [
+    currentProductName.trim(),
+    slugValue,
+    defaultImageUrl,
+    priceValue > 0,
+    selectedCategoryId,
+    selectedBrandId,
+  ]
+  const completedRequired = requiredValues.filter(Boolean).length
+
   return (
     <>
       <form
@@ -1140,22 +1313,104 @@ export default function ProductForm({
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            {/* Voice Product Entry — إنشاء فقط، ويعبّئ النموذج دون إرساله */}
-            {!isEditing && (
-              <div className="order-0 lg:order-none">
-                <VoiceProductInput
-                  categories={categoriesList}
-                  brands={brandsList}
-                  onApply={handleApplyVoiceDraft}
-                  disabled={isBusy}
-                />
-              </div>
-            )}
+        {!isEditing && (
+          <div
+            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit"
+            role="tablist"
+          >
+            {(
+              [
+                ["assistant", "MODE_ASSISTANT", SparklesIcon],
+                ["form", "MODE_FORM", ClipboardListIcon],
+              ] as const
+            ).map(([value, labelKey, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                id={`product-tab-${value}`}
+                aria-selected={mode === value}
+                aria-controls={`product-panel-${value}`}
+                onClick={() => setMode(value)}
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                  mode === value
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="size-3.5" />
+                {t(labelKey)}
+              </button>
+            ))}
+          </div>
+        )}
 
+        {/* Both views stay mounted so the conversation survives switching. */}
+        {!isEditing && (
+          <div
+            id="product-panel-assistant"
+            role="tabpanel"
+            aria-labelledby="product-tab-assistant"
+            hidden={mode !== "assistant"}
+          >
+            <SmartProductInput
+              categories={assistantCategories}
+              brands={brandsList}
+              onApply={handleApplyProductAssistantDraft}
+              onPendingChange={setHasPendingAssistantDraft}
+              onReview={() => {
+                setMode("form")
+                window.scrollTo({ top: 0, behavior: "smooth" })
+              }}
+              disabled={isBusy}
+            />
+          </div>
+        )}
+
+        <div
+          id="product-panel-form"
+          role={isEditing ? undefined : "tabpanel"}
+          aria-labelledby={isEditing ? undefined : "product-tab-form"}
+          hidden={mode !== "form"}
+        >
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+            <nav
+              aria-label={t("SECTION_NAV_LABEL")}
+              className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-6 lg:flex-col lg:overflow-visible"
+            >
+              {sections.map(({ id, label, icon: Icon, invalid, complete }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() =>
+                    document
+                      .getElementById(id)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }
+                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-start text-xs font-medium text-foreground hover:bg-muted/60 lg:border-transparent lg:bg-transparent"
+                >
+                  <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="flex-1 whitespace-nowrap lg:whitespace-normal">
+                    {label}
+                  </span>
+                  {invalid ? (
+                    <AlertCircleIcon
+                      className="size-3.5 shrink-0 text-destructive"
+                      aria-label={t("SECTION_HAS_ERRORS")}
+                    />
+                  ) : complete ? (
+                    <CheckIcon
+                      className="size-3.5 shrink-0 text-primary"
+                      aria-label={t("SECTION_COMPLETE")}
+                    />
+                  ) : null}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex min-w-0 flex-col gap-6">
             {/* Basic Information */}
-            <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div id="section-basics" className={CARD_CLASS}>
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <PackageIcon className="size-4 text-primary" />
                 <div>
@@ -1388,6 +1643,68 @@ export default function ProductForm({
                   />
                 </div>
 
+                {/* Description */}
+                <Controller
+                  name="description"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <div className="flex items-center justify-between">
+                        <FieldLabel
+                          htmlFor="product-description"
+                          className="text-xs"
+                        >
+                          {t("DESCRIPTION")}
+                        </FieldLabel>
+                        <span
+                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {descriptionValue.length}/500
+                        </span>
+                      </div>
+                      <InputGroup className="bg-background">
+                        <InputGroupTextarea
+                          {...field}
+                          id="product-description"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value || null)
+                          }
+                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
+                          rows={4}
+                          maxLength={500}
+                          className="resize-y text-xs"
+                        />
+                      </InputGroup>
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </FieldGroup>
+            </div>
+
+            {/* Pricing & Inventory */}
+            <div id="section-pricing" className={CARD_CLASS}>
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <BoxesIcon className="size-4 text-primary" />
+                <div className="flex-1">
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("PRICING_INVENTORY")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("PRICING_INVENTORY_DESCRIPTION")}
+                  </p>
+                </div>
+                {discountPercent !== null && discountPercent > 0 && (
+                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    {t("DISCOUNT_PERCENT", { percent: discountPercent })}
+                  </span>
+                )}
+              </div>
+
+              <FieldGroup className="space-y-4">
                 {/* Base Pricing & Inventory */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {/* Price */}
@@ -1595,51 +1912,27 @@ export default function ProductForm({
                     )}
                   />
                 </div>
-
-                {/* Description */}
-                <Controller
-                  name="description"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <div className="flex items-center justify-between">
-                        <FieldLabel
-                          htmlFor="product-description"
-                          className="text-xs"
-                        >
-                          {t("DESCRIPTION")}
-                        </FieldLabel>
-                        <span
-                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
-                        >
-                          {descriptionValue.length}/500
-                        </span>
-                      </div>
-                      <InputGroup className="bg-background">
-                        <InputGroupTextarea
-                          {...field}
-                          id="product-description"
-                          value={field.value ?? ""}
-                          onChange={(e) =>
-                            field.onChange(e.target.value || null)
-                          }
-                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
-                          rows={4}
-                          maxLength={500}
-                          className="resize-y text-xs"
-                        />
-                      </InputGroup>
-                      {fieldState.invalid && (
-                        <ProductFieldError error={fieldState.error} />
-                      )}
-                    </Field>
-                  )}
-                />
               </FieldGroup>
             </div>
 
+            {/* Organization */}
+            <div id="section-organization" className={CARD_CLASS}>
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <TagIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("ORGANIZATION")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("ORGANIZATION_DESCRIPTION")}
+                  </p>
+                </div>
+              </div>
+              {renderOrganizationFields()}
+            </div>
+
             {/* Optional Variants */}
-            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div id="section-variants" className={CARD_CLASS}>
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
@@ -1690,87 +1983,9 @@ export default function ProductForm({
                 </p>
               )}
             </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            {/* Product Status */}
-            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <SparklesIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("PRODUCT_STATUS")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("PRODUCT_STATUS_DESCRIPTION")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <Controller
-                  name="is_active"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-semibold">
-                          {t("ACTIVE")}
-                        </span>
-                        <p className="text-[11px] text-muted-foreground">
-                          {t("VISIBLE_FOR_PURCHASE")}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={Boolean(field.value)}
-                        onCheckedChange={field.onChange}
-                      />
-                    </div>
-                  )}
-                />
-
-                <Controller
-                  name="is_featured"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-semibold">
-                          {t("FEATURED")}
-                        </span>
-                        <p className="text-[11px] text-muted-foreground">
-                          {t("FEATURED_DESCRIPTION")}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={Boolean(field.value)}
-                        onCheckedChange={field.onChange}
-                      />
-                    </div>
-                  )}
-                />
-              </div>
-            </div>
-
-            {/* Organization */}
-            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <TagIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("ORGANIZATION")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("ORGANIZATION_DESCRIPTION")}
-                  </p>
-                </div>
-              </div>
-              {renderOrganizationFields()}
-            </div>
 
             {/* SEO Details */}
-            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div id="section-seo" className={CARD_CLASS}>
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <GlobeIcon className="size-4 text-primary" />
@@ -1794,6 +2009,23 @@ export default function ProductForm({
                   <Wand2Icon className="size-3" />
                   {t("GENERATE_SEO")}
                 </Button>
+              </div>
+
+              <div className="mb-4 rounded-lg border border-border bg-background p-3">
+                <p className="mb-1 text-[10px] font-medium text-muted-foreground">
+                  {t("SEARCH_PREVIEW")}
+                </p>
+                <p className="truncate text-sm font-medium text-primary" dir="auto">
+                  {metaTitleValue || currentProductName || t("PRODUCT_NAME")}
+                </p>
+                <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
+                  /{slugValue}
+                </p>
+                <p className="line-clamp-2 text-xs text-muted-foreground" dir="auto">
+                  {metaDescriptionValue ||
+                    descriptionValue ||
+                    t("META_DESCRIPTION_PLACEHOLDER")}
+                </p>
               </div>
 
               <FieldGroup className="space-y-3.5">
@@ -1868,43 +2100,111 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            {/* Actions */}
-            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
-              <div className="mb-4 border-b border-border/60 pb-3">
-                <h2 className="text-sm font-semibold text-card-foreground">
-                  {t("ACTIONS")}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {t("ACTIONS_DESCRIPTION")}
-                </p>
+            {/* Product Status */}
+            <div id="section-status" className={CARD_CLASS}>
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <SparklesIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("PRODUCT_STATUS")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("PRODUCT_STATUS_DESCRIPTION")}
+                  </p>
+                </div>
               </div>
-              <div className="flex flex-col gap-2">
-                <Button
-                  type="submit"
-                  disabled={isBusy}
-                  className="w-full cursor-pointer text-xs shadow-xs"
-                >
-                  {isBusy ? (
-                    <>
-                      <Spinner className="me-2 size-4" />
-                      {t("SAVING")}
-                    </>
-                  ) : (
-                    <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
-                  )}
-                </Button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isBusy}
-                  onClick={handleDiscard}
-                  className="w-full text-xs"
-                >
-                  {t("DISCARD_CHANGES")}
-                </Button>
+              <div className="space-y-3">
+                <Controller
+                  name="is_active"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold">
+                          {t("ACTIVE")}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("VISIBLE_FOR_PURCHASE")}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={field.onChange}
+                      />
+                    </div>
+                  )}
+                />
+
+                <Controller
+                  name="is_featured"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold">
+                          {t("FEATURED")}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("FEATURED_DESCRIPTION")}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={field.onChange}
+                      />
+                    </div>
+                  )}
+                />
               </div>
             </div>
+
+            </div>
+          </div>
+        </div>
+
+        {/* Shared save bar */}
+        <div
+          className={`flex flex-col gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between ${
+            // Not sticky over the chat, where it would cover the composer.
+            mode === "form" ? "sticky bottom-0 z-20" : ""
+          }`}
+        >
+          <p className="text-xs text-muted-foreground">
+            {t("REQUIRED_PROGRESS", {
+              completed: completedRequired,
+              total: requiredValues.length,
+            })}
+            {hasPendingAssistantDraft && (
+              <span className="block font-medium text-amber-600 dark:text-amber-500">
+                {t("PENDING_DRAFT_HINT")}
+              </span>
+            )}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isBusy}
+              onClick={handleDiscard}
+              className="flex-1 text-xs sm:flex-none"
+            >
+              {t("DISCARD_CHANGES")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isBusy}
+              className="flex-1 cursor-pointer text-xs shadow-xs sm:min-w-36 sm:flex-none"
+            >
+              {isBusy ? (
+                <>
+                  <Spinner className="me-2 size-4" />
+                  {t("SAVING")}
+                </>
+              ) : (
+                <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
+              )}
+            </Button>
           </div>
         </div>
       </form>

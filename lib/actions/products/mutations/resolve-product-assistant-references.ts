@@ -1,6 +1,6 @@
 /**
- * @file lib/actions/products/mutations/resolve-voice-product-references.ts
- * @role Resolve or create pending voice-draft categories and brands after the
+ * @file lib/actions/products/mutations/resolve-product-assistant-references.ts
+ * @role Resolve or create pending product-assistant categories and brands after the
  *       user applies the draft; no record is created on intermediate turns.
  */
 "use server"
@@ -17,9 +17,9 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
-import { resolveVoiceProductReferencesInputSchema } from "../schemas"
+import { resolveProductAssistantReferencesInputSchema } from "../schemas"
 
-type ResolvedVoiceReferences = {
+type ResolvedProductAssistantReferences = {
   category: Category | null
   brand: BrandRecord | null
 }
@@ -47,11 +47,11 @@ function createSlugCandidate(baseSlug: string, attempt: number): string {
   return `${stem || "product-reference"}${suffix}`
 }
 
-export async function resolveVoiceProductReferences(
+export async function resolveProductAssistantReferences(
   input: unknown
-): Promise<ApiResult<ResolvedVoiceReferences>> {
+): Promise<ApiResult<ResolvedProductAssistantReferences>> {
   const validation =
-    resolveVoiceProductReferencesInputSchema.safeParse(input)
+    resolveProductAssistantReferencesInputSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
@@ -63,8 +63,14 @@ export async function resolveVoiceProductReferences(
   const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
   if (denied) return denied
 
-  const { locale, new_category_name, new_brand_name } = validation.data
+  const {
+    locale,
+    new_category_name,
+    new_category_parent_id,
+    new_brand_name,
+  } = validation.data
   const categoryName = new_category_name?.trim() || null
+  const categoryParentId = categoryName ? new_category_parent_id ?? null : null
   const brandName = new_brand_name?.trim() || null
   if (!categoryName && !brandName) {
     return { success: true, data: { category: null, brand: null } }
@@ -77,7 +83,7 @@ export async function resolveVoiceProductReferences(
   if (categoryName) {
     const { data, error } = await supabase.from("categories").select("*")
     if (error) {
-      console.error("[resolveVoiceProductReferences] Category lookup failed", {
+      console.error("[resolveProductAssistantReferences] Category lookup failed", {
         code: error.code,
         message: error.message,
       })
@@ -87,11 +93,16 @@ export async function resolveVoiceProductReferences(
     category =
       data.find(
         (item) =>
-          normalizeName(item.name) === normalizeName(categoryName) ||
-          normalizeName(item.name_ar ?? "") === normalizeName(categoryName)
+          (!categoryParentId || item.parent_id === categoryParentId) &&
+          (normalizeName(item.name) === normalizeName(categoryName) ||
+            normalizeName(item.name_ar ?? "") === normalizeName(categoryName))
       ) ?? null
 
     if (!category) {
+      if (categoryParentId && !data.some((item) => item.id === categoryParentId)) {
+        return { success: false, error: "PARENT_CATEGORY_NOT_FOUND" }
+      }
+
       const categoryPermission = await requirePermission(
         PERMISSIONS.MANAGE_CATEGORIES
       )
@@ -105,7 +116,7 @@ export async function resolveVoiceProductReferences(
           name: categoryName,
           name_ar: locale === "ar" ? categoryName : null,
           slug,
-          parent_id: null,
+          parent_id: categoryParentId,
           description: null,
           description_ar: null,
           image_url: null,
@@ -134,7 +145,7 @@ export async function resolveVoiceProductReferences(
   if (brandName) {
     const { data, error } = await supabase.from("brands").select("*")
     if (error) {
-      console.error("[resolveVoiceProductReferences] Brand lookup failed", {
+      console.error("[resolveProductAssistantReferences] Brand lookup failed", {
         code: error.code,
         message: error.message,
       })

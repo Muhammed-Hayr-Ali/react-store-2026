@@ -1,14 +1,12 @@
 /**
  * @file lib/actions/products/schemas.ts
  * @role Zod validation schemas for products with product-level pricing/inventory,
- *       a required default image, optional variants, and the Voice Product Entry
- *       pair (`parseVoiceProductInputSchema` for action input,
- *       `voiceProductDraftSchema` for AI output).
+ *       a required default image, optional variants, and the product assistant
+ *       schemas for action input and AI output.
  * @inputs None (types/schemas/re-exports only).
- * @outputs createProductSchema, updateProductSchema, parseVoiceProductInputSchema,
- *          voiceProductDraftSchema, resolveVoiceProductReferencesInputSchema,
- *          CreateProductInput, UpdateProductInput, ParseVoiceProductInput,
- *          VoiceProductDraft, and the VOICE_* limits.
+ * @outputs createProductSchema, updateProductSchema,
+ *          parseProductAssistantInputSchema, productAssistantDraftSchema,
+ *          resolveProductAssistantReferencesInputSchema, and related types.
  */
 import { z } from "zod"
 
@@ -134,31 +132,48 @@ export const updateProductSchema = createProductSchema.extend({
 export type UpdateProductInput = z.infer<typeof updateProductSchema>
 
 // ============================================================================
-// 3. الإدخال الصوتي (Voice Product Entry)
+// 3. Product assistant
 // ============================================================================
-// يُستخدم في خطوتين:
-//   1) parseVoiceProductInputSchema  ← يتحقق من النص والسياق والقوائم المرجعية
-//   2) voiceProductDraftSchema       ← يتحقق من مخرجات النموذج قبل عرضها كنموذج أولي
+// Validates the user's text/context and the untrusted model draft separately.
 //
 // مبدأ التصميم: مخرجات النموذج غير موثوقة، لذلك لا نُفشل التحليل بسبب قيمة
 // واحدة رديئة — نحوّلها إلى `null` (أي «لم يُذكر في النص») بدل رمي خطأ.
 // حقول `uncertain_fields` تُخبر الواجهة بما يجب أن يؤكده المستخدم يدوياً.
 
-/** حد أدنى/أقصى لطول النص المنسوخ من الصوت */
-export const VOICE_TRANSCRIPT_MIN_LENGTH = 2
-export const VOICE_TRANSCRIPT_MAX_LENGTH = 1000
+/** Product assistant message size limits. */
+export const PRODUCT_ASSISTANT_MESSAGE_MIN_LENGTH = 2
+export const PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH = 2000
 
-/** حد أعلى لعدد التصنيفات/العلامات المرجعية الممرّرة للنموذج */
-export const VOICE_REFERENCE_LIST_MAX = 200
+/** Same limits as the form inputs, so an applied draft is never rejected. */
+export const PRODUCT_ASSISTANT_DESCRIPTION_MAX_LENGTH = 500
+export const PRODUCT_ASSISTANT_META_TITLE_MAX_LENGTH = 70
+export const PRODUCT_ASSISTANT_META_DESCRIPTION_MAX_LENGTH = 160
+export const PRODUCT_ASSISTANT_REPLY_MAX_LENGTH = 600
+export const PRODUCT_ASSISTANT_VARIANTS_MAX = 30
 
-/** سقف أمان للقيم الرقمية القادمة من النموذج */
-const VOICE_NUMBER_LIMIT = 1_000_000_000
+/** Fields the model may explicitly clear at the user's request. */
+export const PRODUCT_ASSISTANT_CLEARABLE_FIELDS = [
+  "name", "slug", "sku", "barcode", "image_url", "price", "compare_at_price",
+  "stock_quantity", "track_inventory", "low_stock_threshold",
+  "expiration_date", "description", "category_id", "brand_id",
+  "new_category_name", "new_brand_name", "is_featured", "is_active",
+  "meta_title", "meta_description", "variants",
+] as const
 
-const VOICE_UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+export type ProductAssistantClearableField =
+  (typeof PRODUCT_ASSISTANT_CLEARABLE_FIELDS)[number]
 
-/** مرجع خفيف (تصنيف/علامة) يُمرَّر للنموذج ليربط الاسم بالمعرّف */
-const voiceReferenceSchema = z.object({
+/** Maximum reference-list size passed to the model. */
+export const PRODUCT_ASSISTANT_REFERENCE_LIST_MAX = 200
+
+/** Safety limit for numeric values returned by the model. */
+const PRODUCT_ASSISTANT_NUMBER_LIMIT = 1_000_000_000
+
+const PRODUCT_ASSISTANT_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Lightweight category/brand reference passed to the model. */
+const productAssistantReferenceSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
 })
@@ -184,7 +199,11 @@ function toNullableNumber(
   if (value === null || value === undefined) return null
 
   if (typeof value === "number") {
-    return Number.isFinite(value) && value >= 0 && value <= VOICE_NUMBER_LIMIT
+    return (
+      Number.isFinite(value) &&
+      value >= 0 &&
+      value <= PRODUCT_ASSISTANT_NUMBER_LIMIT
+    )
       ? value
       : null
   }
@@ -197,7 +216,11 @@ function toNullableNumber(
   if (!normalized) return null
 
   const parsed = Number(normalized)
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= VOICE_NUMBER_LIMIT
+  return (
+    Number.isFinite(parsed) &&
+    parsed >= 0 &&
+    parsed <= PRODUCT_ASSISTANT_NUMBER_LIMIT
+  )
     ? parsed
     : null
 }
@@ -269,7 +292,7 @@ const nullableHttpUrl = z
     }
   })
 
-export function extractVoiceImageUrl(value: string): string | null {
+export function extractProductImageUrl(value: string): string | null {
   const candidate = value
     .match(/https?:\/\/[^\s<>"']+/i)?.[0]
     ?.replace(/[),.!?;:،؛؟。！？、]+$/u, "")
@@ -283,82 +306,202 @@ const nullableUuid = z
   .optional()
   .transform((value) => {
     const trimmed = value?.trim() ?? ""
-    return VOICE_UUID_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null
+    return PRODUCT_ASSISTANT_UUID_PATTERN.test(trimmed)
+      ? trimmed.toLowerCase()
+      : null
   })
+
+const nullableBoolean = z
+  .boolean()
+  .nullable()
+  .optional()
+  .catch(null)
+  .transform((value) => value ?? null)
+
+const nullableSku = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const normalized = value?.trim().replace(/\s+/g, "-").toUpperCase() ?? ""
+    return normalized ? normalized.slice(0, 100) : null
+  })
+
+/** Latin-only URL slug. Anything unusable becomes `null`. */
+const nullableSlug = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const slug = (value ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, "-")
+      .replace(/[^a-z0-9-]/g, "")
+      .replace(/-{2,}/g, "-")
+      .slice(0, 200)
+      .replace(/^-+|-+$/g, "")
+    return slug || null
+  })
+
+/** `{ color: "red" }`. Non-text values and empty entries are dropped. */
+const variantAttributes = z
+  .record(z.string(), z.unknown())
+  .nullable()
+  .optional()
+  .catch(null)
+  .transform((value) => {
+    const entries = Object.entries(value ?? {})
+      .map(([key, item]) => [
+        key.trim().toLowerCase().slice(0, 50),
+        typeof item === "string" || typeof item === "number"
+          ? String(item).trim().slice(0, 100)
+          : "",
+      ])
+      .filter(([key, item]) => key && item)
+      .slice(0, 10)
+    return Object.fromEntries(entries) as Record<string, string>
+  })
+
+export const productAssistantVariantSchema = z.object({
+  /** Stable id inside the conversation, used to merge edits. */
+  key: nullableText(40),
+  name: nullableText(255),
+  attributes: variantAttributes,
+  sku: nullableSku,
+  barcode: nullableBarcode,
+  image_url: nullableHttpUrl,
+  /** `null` means "same as the product price". */
+  price: nullableMoney,
+  compare_at_price: nullableMoney,
+  stock_quantity: nullableQuantity,
+  track_inventory: nullableBoolean,
+  low_stock_threshold: nullableQuantity,
+  expiration_date: nullableDate,
+  is_active: nullableBoolean,
+})
+
+export type ProductAssistantVariant = z.infer<
+  typeof productAssistantVariantSchema
+>
+
+/** `null` means "unchanged". Malformed rows are dropped, not fatal. */
+const nullableVariants = z
+  .array(z.unknown())
+  .nullable()
+  .optional()
+  .catch(null)
+  .transform((rows) => {
+    if (!rows) return null
+    return rows.slice(0, PRODUCT_ASSISTANT_VARIANTS_MAX).flatMap((row) => {
+      const parsed = productAssistantVariantSchema.safeParse(row)
+      return parsed.success ? [parsed.data] : []
+    })
+  })
+
+/** Keeps the valid strings of a model-provided list. */
+const looseStringList = (maxItems: number, maxLength: number) =>
+  z
+    .array(z.unknown())
+    .nullable()
+    .optional()
+    .catch([])
+    .transform((items) =>
+      (items ?? [])
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim().slice(0, maxLength))
+        .filter(Boolean)
+        .slice(0, maxItems)
+    )
 
 /**
  * المسودة المنظمة التي يعيدها النموذج. كل حقل يقابل حقلاً في `createProductSchema`،
  * وكلها تقبل `null` («لم يُذكر») حتى لا يُجبَر المستخدم على قيم مخمّنة.
  *
- * ملاحظة: `image_url` يُحوَّل إلى `default_image_url` في النموذج؛ أما `slug`
- * و`is_active` وتفاصيل المتغيرات فتُكمَل في النموذج/الأكشن.
+ * ملاحظة: `image_url` يُحوَّل إلى `default_image_url` في النموذج.
+ * للحذف الصريح يستخدم النموذج `cleared_fields` لأن `null` تعني «بلا تغيير».
  */
-export const voiceProductDraftSchema = z.object({
+export const productAssistantDraftSchema = z.object({
   name: nullableText(255),
-  sku: z
-    .union([z.string(), z.null()])
-    .optional()
-    .transform((value) => {
-      const trimmed = value?.trim().toUpperCase() ?? ""
-      return trimmed ? trimmed.slice(0, 100) : null
-    }),
+  slug: nullableSlug,
+  sku: nullableSku,
   barcode: nullableBarcode,
   image_url: nullableHttpUrl,
   price: nullableMoney,
   compare_at_price: nullableMoney,
   stock_quantity: nullableQuantity,
-  description: nullableText(5000),
+  track_inventory: nullableBoolean,
+  low_stock_threshold: nullableQuantity,
+  description: nullableText(PRODUCT_ASSISTANT_DESCRIPTION_MAX_LENGTH),
   category_id: nullableUuid,
   brand_id: nullableUuid,
   new_category_name: nullableText(255),
+  new_category_parent_id: nullableUuid,
   new_brand_name: nullableText(255),
-  is_featured: z
-    .boolean()
-    .nullable()
-    .optional()
-    .transform((value) => value ?? null),
+  is_featured: nullableBoolean,
+  is_active: nullableBoolean,
   expiration_date: nullableDate,
-  uncertain_fields: z.array(z.string().trim().min(1)).max(20).default([]),
-  assistant_reply: z.string().trim().min(1).max(200),
-  intent: z.enum(["ask", "apply", "reset"]),
-})
-
-export type VoiceProductDraft = z.infer<typeof voiceProductDraftSchema>
-
-/**
- * مدخلات تحليل آخر دور صوتي وسياق المحادثة الحالية.
- */
-export const parseVoiceProductInputSchema = z.object({
-  transcript: z
+  meta_title: nullableText(PRODUCT_ASSISTANT_META_TITLE_MAX_LENGTH),
+  meta_description: nullableText(PRODUCT_ASSISTANT_META_DESCRIPTION_MAX_LENGTH),
+  variants: nullableVariants,
+  cleared_fields: looseStringList(30, 40),
+  uncertain_fields: looseStringList(20, 60),
+  quick_replies: looseStringList(4, 40),
+  assistant_reply: z
     .string()
     .trim()
-    .min(VOICE_TRANSCRIPT_MIN_LENGTH, "VOICE_TRANSCRIPT_REQUIRED")
-    .max(VOICE_TRANSCRIPT_MAX_LENGTH, "VALIDATION_ERROR"),
+    .min(1)
+    .transform((value) => value.slice(0, PRODUCT_ASSISTANT_REPLY_MAX_LENGTH)),
+  intent: z.enum(["ask", "apply", "reset", "undo"]).catch("ask"),
+  next_step: z.enum(["continue", "select_category"]).catch("continue"),
+})
+
+export type ProductAssistantDraft = z.infer<typeof productAssistantDraftSchema>
+
+/**
+ * Input for the latest user message and current conversation context.
+ */
+export const parseProductAssistantInputSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(
+      PRODUCT_ASSISTANT_MESSAGE_MIN_LENGTH,
+      "PRODUCT_ASSISTANT_MESSAGE_REQUIRED"
+    )
+    .max(PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH, "VALIDATION_ERROR"),
   locale: z.enum(["ar", "en"], { message: "VALIDATION_ERROR" }),
-  categories: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
-  brands: z.array(voiceReferenceSchema).max(VOICE_REFERENCE_LIST_MAX),
+  categories: z
+    .array(productAssistantReferenceSchema)
+    .max(PRODUCT_ASSISTANT_REFERENCE_LIST_MAX),
+  brands: z
+    .array(productAssistantReferenceSchema)
+    .max(PRODUCT_ASSISTANT_REFERENCE_LIST_MAX),
   history: z
     .array(
       z.object({
         role: z.enum(["user", "assistant"]),
-        content: z.string().trim().min(1).max(VOICE_TRANSCRIPT_MAX_LENGTH),
+        content: z
+          .string()
+          .trim()
+          .min(1)
+          .max(PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH),
       })
     )
     .max(30)
     .optional(),
-  currentDraft: voiceProductDraftSchema.partial().nullable().optional(),
+  currentDraft: productAssistantDraftSchema.partial().nullable().optional(),
 })
 
-export type ParseVoiceProductInput = z.infer<
-  typeof parseVoiceProductInputSchema
+export type ParseProductAssistantInput = z.infer<
+  typeof parseProductAssistantInputSchema
 >
 
-export const resolveVoiceProductReferencesInputSchema = z.object({
+export const resolveProductAssistantReferencesInputSchema = z.object({
   locale: z.enum(["ar", "en"]),
   new_category_name: z.string().trim().max(255).nullable().optional(),
+  new_category_parent_id: nullableUuid,
   new_brand_name: z.string().trim().max(255).nullable().optional(),
 })
 
-export type ResolveVoiceProductReferencesInput = z.infer<
-  typeof resolveVoiceProductReferencesInputSchema
+export type ResolveProductAssistantReferencesInput = z.infer<
+  typeof resolveProductAssistantReferencesInputSchema
 >

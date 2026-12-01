@@ -1,11 +1,11 @@
 /**
  * @file lib/actions/products/types.ts
  * @role Pure TypeScript type definitions and interfaces for the products domain,
- *       including the Voice Product Entry input/draft types inferred from Zod.
+ *       including product assistant input/draft types inferred from Zod.
  * @inputs None (types only); `resolveProductImageUrl` takes the product image
  *         columns and an optional variant.
- * @outputs `CreateProductInput`, `UpdateProductInput`, `ParseVoiceProductInput`,
- *          `VoiceProductDraft`, the relational view types, and the
+ * @outputs `CreateProductInput`, `UpdateProductInput`,
+ *          `ParseProductAssistantInput`, `ProductAssistantDraft`, the relational view types, and the
  *          `resolveProductImageUrl` / `isStringAttributes` helpers.
  */
 // ============================================================================
@@ -14,13 +14,12 @@
 export type { CreateProductInput, UpdateProductInput } from "./schemas"
 
 // ============================================================================
-// 3. الإدخال الصوتي (Voice Product Entry)
+// 3. Product assistant
 // ============================================================================
-// الأنواع مُعرَّفة في `schemas.ts` بجانب مخططاتها، وتُعاد تصديرها هنا حتى
-// تستوردها الواجهة من مكان واحد.
 export type {
-  ParseVoiceProductInput,
-  VoiceProductDraft,
+  ParseProductAssistantInput,
+  ProductAssistantDraft,
+  ProductAssistantVariant,
 } from "./schemas"
 
 // ============================================================================
