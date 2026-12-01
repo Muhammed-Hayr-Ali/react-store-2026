@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/promo-modal/promo-modal-client.tsx
- * @description مكوّن الإعلان الترويجي في منتصف الشاشة مع دعم RTL/LTR وحفظ الإغلاق للجلسة الحالية.
+ * @description مكوّن الإعلان الترويجي في منتصف الشاشة مع دعم RTL/LTR وحفظ الإغلاق بشكل دائم.
  */
 
 import * as React from "react"
@@ -10,7 +10,6 @@ import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeftIcon, ArrowRightIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Link } from "@/i18n/navigation"
 import type { ActivePromoBanner } from "@/lib/actions/store/queries/get-active-promo-banner"
 import { Button } from "@/components/ui/button"
@@ -21,6 +20,16 @@ interface PromoModalClientProps {
 
 const STORAGE_KEY_PREFIX = "marketna_promo_dismissed_"
 const SHOW_DELAY_MS = 700
+
+function pickLocalizedText(
+  isRtl: boolean,
+  arValue: string | null | undefined,
+  enValue: string | null | undefined
+): string | null {
+  const chosen = isRtl ? (arValue ?? enValue) : (enValue ?? arValue)
+  const trimmed = chosen?.trim()
+  return trimmed ? trimmed : null
+}
 
 export function PromoModalClient({ banner }: PromoModalClientProps) {
   const t = useTranslations("PromoModal")
@@ -34,7 +43,7 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
 
   React.useEffect(() => {
     try {
-      if (window.sessionStorage.getItem(storageKey) === "1") {
+      if (window.localStorage.getItem(storageKey) === "1") {
         return
       }
     } catch {
@@ -51,7 +60,7 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
   const dismissBanner = React.useCallback(() => {
     setOpen(false)
     try {
-      window.sessionStorage.setItem(storageKey, "1")
+      window.localStorage.setItem(storageKey, "1")
     } catch {
       // تجاهل أخطاء التخزين
     }
@@ -79,15 +88,19 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
 
   if (!open) return null
 
-  const title = (isRtl && banner.title_ar) || banner.title
-  const subtitle = (isRtl && banner.subtitle_ar) || banner.subtitle
-  const badgeText = (isRtl && banner.badge_text_ar) || banner.badge_text
-  const ctaLabel =
-    (isRtl && banner.cta_label_ar) || banner.cta_label || t("DEFAULT_CTA")
-  const ctaHref = banner.cta_href || APP_ROUTES.PRODUCTS
+  const title = pickLocalizedText(isRtl, banner.title_ar, banner.title)
+  const subtitle = pickLocalizedText(isRtl, banner.subtitle_ar, banner.subtitle)
+  const badgeText = pickLocalizedText(
+    isRtl,
+    banner.badge_text_ar,
+    banner.badge_text
+  )
+  const ctaLabel = pickLocalizedText(isRtl, banner.cta_label_ar, banner.cta_label)
+  const ctaHref = banner.cta_href?.trim() || null
+  const showCta = Boolean(ctaLabel && ctaHref)
 
-  const showImage =
-    Boolean(banner.image_url) && failedImageUrl !== banner.image_url
+  const imageUrl = banner.image_url?.trim() || null
+  const showImage = Boolean(imageUrl) && failedImageUrl !== imageUrl
 
   const ArrowIcon = isRtl ? ArrowLeftIcon : ArrowRightIcon
 
@@ -95,7 +108,7 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={title ?? t("DIALOG_LABEL")}
       dir={isRtl ? "rtl" : "ltr"}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
     >
@@ -119,13 +132,13 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
         </button>
 
         {/* صورة الإعلان العلوية إن وجدت */}
-        {showImage && (
-          <div className="relative aspect-16/9 w-full overflow-hidden bg-muted/50">
+        {showImage && imageUrl && (
+          <div className="relative aspect-video w-full overflow-hidden bg-muted/50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={banner.image_url!}
-              alt={banner.image_alt || title}
-              onError={() => setFailedImageUrl(banner.image_url ?? null)}
+              src={imageUrl}
+              alt={banner.image_alt?.trim() || title || ""}
+              onError={() => setFailedImageUrl(imageUrl)}
               className="size-full object-cover"
             />
           </div>
@@ -139,9 +152,11 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
             </span>
           )}
 
-          <h2 className="text-xl leading-snug font-bold tracking-tight text-foreground sm:text-2xl">
-            {title}
-          </h2>
+          {title && (
+            <h2 className="text-xl leading-snug font-bold tracking-tight text-foreground sm:text-2xl">
+              {title}
+            </h2>
+          )}
 
           {subtitle && (
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -159,19 +174,24 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
               {t("DISMISS")}
             </Button>
 
-            <Button
-              asChild
-              onClick={dismissBanner}
-              className="h-10 rounded-xl px-5 text-xs font-semibold sm:h-9"
-            >
-              <Link href={ctaHref} className="inline-flex items-center gap-1.5">
-                <span>{ctaLabel}</span>
-                <ArrowIcon
-                  aria-hidden="true"
-                  className={cn("size-3.5 transition-transform")}
-                />
-              </Link>
-            </Button>
+            {showCta && ctaHref && ctaLabel && (
+              <Button
+                asChild
+                onClick={dismissBanner}
+                className="h-10 rounded-xl px-5 text-xs font-semibold sm:h-9"
+              >
+                <Link
+                  href={ctaHref}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <span>{ctaLabel}</span>
+                  <ArrowIcon
+                    aria-hidden="true"
+                    className={cn("size-3.5 transition-transform")}
+                  />
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>

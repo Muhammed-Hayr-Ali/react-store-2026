@@ -7,10 +7,12 @@
  *       never prefixed with `NEXT_PUBLIC_` — they must not reach the browser bundle.
  * @inputs `process.env.GROQ_API_KEY` (primary), `process.env.GEMINI_API_KEY`
  *         (fallback), optional `GROQ_MODEL` / `GEMINI_MODEL` /
- *         `GEMINI_FALLBACK_MODEL` overrides.
+ *         `GEMINI_FALLBACK_MODEL` / `GROQ_WHISPER_MODEL` overrides.
  * @outputs `getVoiceAiConfig()` → `ApiResult<VoiceAiConfig>` where `data` is
  *          `{ primary, fallback }` credentials (each `{ provider, apiKey, model }`),
  *          or `VOICE_AI_NOT_CONFIGURED` when no key is present.
+ *          `getVoiceWhisperConfig()` → `ApiResult<{ apiKey, model }>` for
+ *          Groq audio transcription, or `VOICE_AI_NOT_CONFIGURED`.
  *          `isVoiceAiConfigured()` → boolean shortcut for the UI/action.
  *          `getVoiceAiProviderChain()` → ordered list of provider attempts.
  *          `VOICE_AI_MODELS` → the default model ids.
@@ -26,6 +28,7 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 /** المعرّفات الافتراضية للنماذج. يمكن تجاوزها عبر متغيرات البيئة. */
 export const VOICE_AI_MODELS = {
   groq: "qwen/qwen3.8-27b",
+  groqWhisper: "whisper-large-v3-turbo",
   gemini: "gemini-3.8-flash",
   geminiFallback: "gemini-3.5-flash-lite",
 } as const
@@ -92,6 +95,28 @@ export function getVoiceAiConfig(): ApiResult<VoiceAiConfig> {
   }
 
   return { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
+}
+
+/** Returns the Groq credentials and model used for audio transcription. */
+export function getVoiceWhisperConfig(): ApiResult<{
+  apiKey: string
+  model: string
+}> {
+  const apiKey = readKey(process.env.GROQ_API_KEY)
+  if (!apiKey) {
+    return { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
+  }
+
+  return {
+    success: true,
+    data: {
+      apiKey,
+      model: readModel(
+        process.env.GROQ_WHISPER_MODEL,
+        VOICE_AI_MODELS.groqWhisper
+      ),
+    },
+  }
 }
 
 /** هل يوجد مزوّد واحد صالح على الأقل؟ */
