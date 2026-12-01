@@ -4,7 +4,8 @@ import * as React from "react"
 import { TypewriterClass } from "typewriter-effect"
 
 interface Options {
-  inputRef: React.RefObject<HTMLInputElement | null>
+  /** يجب أن تكون ثابتة المرجع (useCallback) */
+  write: (text: string) => void
   containerRef: React.RefObject<HTMLElement | null>
   prefix: string
   phrases: string[]
@@ -15,7 +16,7 @@ interface Options {
 }
 
 export function useTypewriterPlaceholder({
-  inputRef,
+  write,
   containerRef,
   prefix,
   phrases,
@@ -38,9 +39,6 @@ export function useTypewriterPlaceholder({
   }, [containerRef])
 
   React.useEffect(() => {
-    const input = inputRef.current
-    if (!input) return
-
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
@@ -52,14 +50,12 @@ export function useTypewriterPlaceholder({
       prefersReducedMotion ||
       phrases.length === 0
     ) {
-      input.placeholder = override ?? `${prefix}${phrases[0] ?? ""}`
+      write(override ?? `${prefix}${phrases[0] ?? ""}`)
       return
     }
 
     let currentText = ""
-    const render = () => {
-      input.placeholder = `${prefix}${currentText}`
-    }
+    const render = () => write(`${prefix}${currentText}`)
     render()
 
     const typewriter = new TypewriterClass(null, {
@@ -88,5 +84,5 @@ export function useTypewriterPlaceholder({
     return () => {
       typewriter.stop()
     }
-  }, [inputRef, prefix, phrases, paused, override, isVisible])
+  }, [write, prefix, phrases, paused, override, isVisible])
 }

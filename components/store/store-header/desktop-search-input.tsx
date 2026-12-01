@@ -44,8 +44,12 @@ export function DesktopSearchInput({
     [t]
   )
 
+  const writePlaceholder = React.useCallback((text: string) => {
+    if (inputRef.current) inputRef.current.placeholder = text
+  }, [])
+
   useTypewriterPlaceholder({
-    inputRef,
+    write: writePlaceholder,
     containerRef: formRef,
     prefix,
     phrases,

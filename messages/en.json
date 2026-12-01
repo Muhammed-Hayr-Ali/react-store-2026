@@ -204,7 +204,8 @@
     "CART_FETCH_ERROR": "Error retrieving the shopping cart",
     "CART_CREATE_ERROR": "Error creating shopping cart",
     "CART_UPDATE_ERROR": "An error occurred while updating the shopping cart.",
-    "CART_ADD_ERROR": "Error adding the product to the shopping cart"
+    "CART_ADD_ERROR": "Error adding the product to the shopping cart",
+    "UNCERTAIN_HINT": "An enigmatic hint"
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -2004,12 +2005,15 @@
     "DIALOG_DESCRIPTION": "Have a natural conversation with the assistant to build a product draft.",
     "VOICE_START": "Start Voice Conversation",
     "VOICE_END": "End Conversation",
-    "GREETING": "Hi! Let's create a product together. What is its name?",
+    "GREETING_ONE": "Hey! What product are we adding today?",
+    "GREETING_TWO": "Let's get this product listed. What's its name?",
+    "GREETING_THREE": "Ready when you are—what are we putting on the shelf?",
     "LISTENING": "Listening…",
     "STARTING_AUDIO": "Starting microphone…",
     "TRANSCRIBING": "Transcribing…",
     "THINKING": "Thinking…",
     "SPEAKING": "Speaking…",
+    "APPLYING": "Applying the draft…",
     "STOP_APPLY_NOW": "Stop / Apply Now",
     "REPLAY_REPLY": "Replay assistant reply",
     "ASSISTANT_LABEL": "Assistant",
@@ -2025,18 +2029,25 @@
     "PREVIEW_DESCRIPTION": "The latest product details gathered in the conversation.",
     "UNCERTAIN_TITLE": "Needs confirmation",
     "UNCERTAIN_HINT": "These fields were unclear: {fields}",
+    "PENDING_CATEGORY": "New category: {name}",
+    "PENDING_BRAND": "New brand: {name}",
+    "FEATURED": "Featured",
+    "REGULAR": "Regular",
     "NOT_CONFIGURED_TITLE": "Voice entry is unavailable",
     "NOT_CONFIGURED_DESCRIPTION": "The AI assistant or Whisper transcription service is not configured on the server, so the conversation cannot continue.",
     "APPLIED": "Draft applied to the form.",
     "FIELDS": {
       "name": "Product name",
       "sku": "SKU",
+      "barcode": "Barcode",
       "price": "Price",
       "compare_at_price": "Compare-at price",
       "stock_quantity": "Stock quantity",
       "description": "Description",
       "category_id": "Category",
-      "brand_id": "Brand"
+      "brand_id": "Brand",
+      "is_featured": "Featured status",
+      "expiration_date": "Expiration date"
     }
   }
 }

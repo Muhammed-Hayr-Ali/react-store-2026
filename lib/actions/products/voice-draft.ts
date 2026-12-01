@@ -5,15 +5,17 @@
  *       and post-parse sanitisation of the AI draft (allow-listed ids and the
  *       `check_compare_at_price_greater` database constraint).
  * @inputs `normalizeVoiceTranscript(raw)` — raw ASR text.
- *         `sanitizeVoiceDraft(draft, { allowedCategoryIds, allowedBrandIds })` —
- *         the Zod-validated draft plus the id lists that were sent to the model.
+ *         `sanitizeVoiceDraft(draft, { allowedCategoryIds, allowedBrandIds, currentDraft })` —
+ *         the Zod-validated draft, reference lists, and prior conversation draft.
  * @outputs Normalised transcript string, or a `VoiceProductDraft` whose ids are
  *          guaranteed to exist in the provided lists and whose
- *          `compare_at_price` never violates the database constraint.
+ *          `compare_at_price` never violates the database constraint, retains
+ *          confirmed prior values, and receives a deterministic SKU when needed.
  *          No I/O, no environment access — safe to unit test.
  */
 
 import type { VoiceProductDraft } from "./schemas"
+import { generateDeterministicProductSku } from "./sku"
 
 const EASTERN_ARABIC_DIGITS = /[\u0660-\u0669]/g
 const PERSIAN_DIGITS = /[\u06f0-\u06f9]/g
@@ -105,6 +107,8 @@ export interface VoiceDraftSanitizationOptions {
   allowedCategoryIds: readonly string[]
   /** معرّفات العلامات التجارية التي أُرسلت للنموذج */
   allowedBrandIds: readonly string[]
+  /** المسودة السابقة التي يجب الحفاظ على قيمها ما لم يحدّثها المستخدم */
+  currentDraft?: Partial<VoiceProductDraft> | null
 }
 
 /**
@@ -116,19 +120,28 @@ export interface VoiceDraftSanitizationOptions {
  */
 export function sanitizeVoiceDraft(
   draft: VoiceProductDraft,
-  { allowedCategoryIds, allowedBrandIds }: VoiceDraftSanitizationOptions
+  {
+    allowedCategoryIds,
+    allowedBrandIds,
+    currentDraft = null,
+  }: VoiceDraftSanitizationOptions
 ): VoiceProductDraft {
   if (draft.intent === "reset") {
     return {
       ...draft,
       name: null,
       sku: null,
+      barcode: null,
       price: null,
       compare_at_price: null,
       stock_quantity: null,
       description: null,
       category_id: null,
       brand_id: null,
+      new_category_name: null,
+      new_brand_name: null,
+      is_featured: null,
+      expiration_date: null,
       uncertain_fields: [],
     }
   }
@@ -136,32 +149,77 @@ export function sanitizeVoiceDraft(
   const allowedCategories = new Set(allowedCategoryIds)
   const allowedBrands = new Set(allowedBrandIds)
 
+  const name = draft.name ?? currentDraft?.name ?? null
+  let sku = draft.sku ?? currentDraft?.sku ?? null
+  const previousAutoSku = currentDraft?.name
+    ? generateDeterministicProductSku(currentDraft.name)
+    : null
+  if (
+    name &&
+    currentDraft?.name &&
+    name !== currentDraft.name &&
+    currentDraft.sku === previousAutoSku &&
+    (!draft.sku || draft.sku === currentDraft.sku)
+  ) {
+    sku = generateDeterministicProductSku(name)
+  } else if (name && !sku) {
+    sku = generateDeterministicProductSku(name)
+  }
+
   const categoryId =
-    draft.category_id !== null && allowedCategories.has(draft.category_id)
+    draft.category_id && allowedCategories.has(draft.category_id)
       ? draft.category_id
-      : null
-
+      : !draft.new_category_name &&
+          currentDraft?.category_id &&
+          allowedCategories.has(currentDraft.category_id)
+        ? currentDraft.category_id
+        : null
   const brandId =
-    draft.brand_id !== null && allowedBrands.has(draft.brand_id)
+    draft.brand_id && allowedBrands.has(draft.brand_id)
       ? draft.brand_id
-      : null
+      : !draft.new_brand_name &&
+          currentDraft?.brand_id &&
+          allowedBrands.has(currentDraft.brand_id)
+        ? currentDraft.brand_id
+        : null
+  const mergedDraft: VoiceProductDraft = {
+    ...draft,
+    name,
+    sku,
+    barcode: draft.barcode ?? currentDraft?.barcode ?? null,
+    price: draft.price ?? currentDraft?.price ?? null,
+    compare_at_price:
+      draft.compare_at_price ?? currentDraft?.compare_at_price ?? null,
+    stock_quantity:
+      draft.stock_quantity ?? currentDraft?.stock_quantity ?? null,
+    description: draft.description ?? currentDraft?.description ?? null,
+    category_id: categoryId,
+    brand_id: brandId,
+    new_category_name: categoryId
+      ? null
+      : draft.new_category_name ?? currentDraft?.new_category_name ?? null,
+    new_brand_name: brandId
+      ? null
+      : draft.new_brand_name ?? currentDraft?.new_brand_name ?? null,
+    is_featured: draft.is_featured ?? currentDraft?.is_featured ?? null,
+    expiration_date:
+      draft.expiration_date ?? currentDraft?.expiration_date ?? null,
+  }
 
-  let compareAtPrice = draft.compare_at_price
-  const uncertainFields = new Set(draft.uncertain_fields)
+  let compareAtPrice = mergedDraft.compare_at_price
+  const uncertainFields = new Set(mergedDraft.uncertain_fields)
 
   if (
-    draft.price !== null &&
+    mergedDraft.price !== null &&
     compareAtPrice !== null &&
-    compareAtPrice <= draft.price
+    compareAtPrice <= mergedDraft.price
   ) {
     compareAtPrice = null
     uncertainFields.add("compare_at_price")
   }
 
   return {
-    ...draft,
-    category_id: categoryId,
-    brand_id: brandId,
+    ...mergedDraft,
     compare_at_price: compareAtPrice,
     uncertain_fields: [...uncertainFields],
   }

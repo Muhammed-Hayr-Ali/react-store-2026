@@ -25,14 +25,17 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
+import type { Category } from "@/lib/actions/categories"
+import type { BrandRecord } from "@/lib/actions/brands/types"
 import {
   parseVoiceProductDraft,
   synthesizeVoiceReply,
   transcribeVoiceAudio,
 } from "@/lib/actions/products"
+import { resolveVoiceProductReferences } from "@/lib/actions/products/mutations/resolve-voice-product-references"
 import type { VoiceProductDraft } from "@/lib/actions/products/types"
 
 export interface VoiceReferenceItem {
@@ -44,7 +47,10 @@ export interface VoiceReferenceItem {
 interface VoiceProductInputProps {
   categories: readonly VoiceReferenceItem[]
   brands: readonly VoiceReferenceItem[]
-  onApply: (draft: VoiceProductDraft) => void
+  onApply: (
+    draft: VoiceProductDraft,
+    references: { category: Category | null; brand: BrandRecord | null }
+  ) => void
   disabled?: boolean
 }
 
@@ -62,12 +68,15 @@ type VoiceNotice =
 const DRAFT_FIELDS = [
   "name",
   "sku",
+  "barcode",
   "price",
   "compare_at_price",
   "stock_quantity",
   "description",
   "category_id",
   "brand_id",
+  "is_featured",
+  "expiration_date",
 ] as const
 
 type DraftField = (typeof DRAFT_FIELDS)[number]
@@ -134,6 +143,7 @@ export function VoiceProductInput({
   const [isTranscribing, setIsTranscribing] = React.useState(false)
   const [isParsing, setIsParsing] = React.useState(false)
   const [isSpeaking, setIsSpeaking] = React.useState(false)
+  const [isApplying, setIsApplying] = React.useState(false)
   const [history, setHistory] = React.useState<VoiceMessage[]>([])
   const [draft, setDraft] = React.useState<VoiceProductDraft | null>(null)
   const [notice, setNotice] = React.useState<VoiceNotice | null>(null)
@@ -166,6 +176,7 @@ export function VoiceProductInput({
   const recordingRequestRef = React.useRef(0)
   const transcriptionRequestRef = React.useRef(0)
   const isTtsMutedRef = React.useRef(isTtsMuted)
+  const isApplyingRef = React.useRef(false)
   const startRecordingRef = React.useRef<() => void>(() => {})
   const mediaRecorderSupported = useMediaRecorderSupport()
 
@@ -292,15 +303,51 @@ export function VoiceProductInput({
     [voiceLocale]
   )
 
-  const applyDraft = React.useCallback(() => {
+  const applyDraft = React.useCallback(async () => {
     const currentDraft = draftRef.current
-    if (!currentDraft) return
-    draftRef.current = null
-    setDraft(null)
+    if (!currentDraft || isApplyingRef.current) return
+    isApplyingRef.current = true
+    setIsApplying(true)
+    setActionError(null)
     endSession()
-    onApply(currentDraft)
-    toast.success(t("APPLIED"))
-  }, [endSession, onApply, t])
+
+    try {
+      let references: { category: Category | null; brand: BrandRecord | null } =
+        { category: null, brand: null }
+      if (currentDraft.new_category_name || currentDraft.new_brand_name) {
+        const result = await resolveVoiceProductReferences({
+          locale: voiceLocale,
+          new_category_name: currentDraft.new_category_name,
+          new_brand_name: currentDraft.new_brand_name,
+        })
+        if (!mountedRef.current) return
+        if (!result.success) {
+          setActionError(result.error)
+          return
+        }
+        references = result.data
+      }
+
+      if (!mountedRef.current) return
+      const resolvedDraft: VoiceProductDraft = {
+        ...currentDraft,
+        category_id: references.category?.id ?? currentDraft.category_id,
+        brand_id: references.brand?.id ?? currentDraft.brand_id,
+        new_category_name: null,
+        new_brand_name: null,
+      }
+      onApply(resolvedDraft, references)
+      draftRef.current = null
+      setDraft(null)
+      toast.success(t("APPLIED"))
+    } catch (error) {
+      console.error("[VoiceProductInput] Applying voice draft failed", error)
+      if (mountedRef.current) setActionError("UNEXPECTED_ERROR")
+    } finally {
+      isApplyingRef.current = false
+      if (mountedRef.current) setIsApplying(false)
+    }
+  }, [endSession, onApply, t, voiceLocale])
 
   const speakReply = React.useCallback(
     (text: string, onFinished: () => void, resumeConversation = true) => {
@@ -315,10 +362,7 @@ export function VoiceProductInput({
         previousAudio.removeAttribute("src")
         previousAudio.load()
       }
-      if (
-        typeof window !== "undefined" &&
-        "speechSynthesis" in window
-      ) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel()
       }
       const finish = () => {
@@ -354,10 +398,7 @@ export function VoiceProductInput({
           audioElement.removeAttribute("src")
           audioElement.load()
         }
-        if (
-          typeof window === "undefined" ||
-          !("speechSynthesis" in window)
-        ) {
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) {
           finish()
           return
         }
@@ -401,7 +442,10 @@ export function VoiceProductInput({
           void audioElement.play().catch(startBrowserSpeech)
         })
         .catch((error: unknown) => {
-          console.error("[VoiceProductInput] Groq speech playback failed", error)
+          console.error(
+            "[VoiceProductInput] Speech playback synthesis failed",
+            error
+          )
           startBrowserSpeech()
         })
     },
@@ -510,6 +554,10 @@ export function VoiceProductInput({
           new File([audioBlob], `voice-entry.${extension}`, { type: mimeType })
         )
         formData.append("locale", voiceLocale)
+        categoriesForAi.forEach((category) =>
+          formData.append("category", category.name)
+        )
+        brandsForAi.forEach((brand) => formData.append("brand", brand.name))
 
         const result = await transcribeVoiceAudio(formData)
         if (
@@ -551,7 +599,7 @@ export function VoiceProductInput({
         }
       }
     },
-    [endSession, processTranscript, voiceLocale]
+    [brandsForAi, categoriesForAi, endSession, processTranscript, voiceLocale]
   )
 
   const startRecording = React.useCallback(async () => {
@@ -731,7 +779,12 @@ export function VoiceProductInput({
 
     cleanupVoiceActivity()
     sessionActiveRef.current = true
-    const greeting = t("GREETING")
+    const greetings = [
+      t("GREETING_ONE"),
+      t("GREETING_TWO"),
+      t("GREETING_THREE"),
+    ]
+    const greeting = greetings[Math.floor(Math.random() * greetings.length)]
     setNotice(null)
     setActionError(null)
     draftRef.current = null
@@ -789,6 +842,10 @@ export function VoiceProductInput({
         return resolveLabel(categories, draft.category_id)
       case "brand_id":
         return resolveLabel(brands, draft.brand_id)
+      case "is_featured":
+        return draft.is_featured === null
+          ? null
+          : t(draft.is_featured ? "FEATURED" : "REGULAR")
       case "price":
       case "compare_at_price":
         return draft[field] === null
@@ -879,63 +936,64 @@ export function VoiceProductInput({
           </Alert>
         )}
 
-        <div
-          ref={historyContainerRef}
-          className="flex max-h-56 flex-col gap-2 overflow-y-auto p-1"
-          role="log"
-          aria-live="polite"
-          aria-relevant="additions text"
-          dir={isRtl ? "rtl" : "ltr"}
-        >
-          {history.map((message, index) => (
-            <Card
-              key={`${index}-${message.role}`}
-              className={cn(
-                "w-fit max-w-[90%] gap-0 py-0 shadow-none",
-                message.role === "assistant"
-                  ? "self-start bg-background text-foreground"
-                  : "self-end border-primary bg-primary text-primary-foreground"
-              )}
-              dir={isRtl ? "rtl" : "ltr"}
-            >
-              <CardContent className="flex items-start gap-2 p-3">
-                <div className="min-w-0 flex-1">
-                  <Badge
-                    variant={
-                      message.role === "assistant" ? "secondary" : "outline"
-                    }
+        {history.length > 0 && (
+          <Card
+            ref={historyContainerRef}
+            className="flex max-h-64 w-full flex-col gap-2.5 overflow-y-auto overscroll-contain px-3 py-2.5"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions text"
+            dir={isRtl ? "rtl" : "ltr"}
+          >
+            {history.map((message, index) => {
+              const isAssistant = message.role === "assistant"
+
+              return (
+                <div
+                  key={`${index}-${message.role}`}
+                  className={cn(
+                    "flex w-full min-w-0 shrink-0 flex-col gap-1",
+                    isAssistant ? "items-start" : "items-end"
+                  )}
+                >
+                  <span className="px-1 text-[10px] font-medium text-muted-foreground">
+                    {t(isAssistant ? "ASSISTANT_LABEL" : "USER_LABEL")}
+                  </span>
+
+                  <div
                     className={cn(
-                      "mb-1 text-[10px]",
-                      message.role === "user" &&
-                        "border-primary-foreground/30 text-primary-foreground"
+                      "flex max-w-[85%] min-w-0 items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words",
+                      isAssistant
+                        ? "rounded-ss-xs bg-muted text-foreground"
+                        : "rounded-se-xs bg-primary text-primary-foreground"
                     )}
                   >
-                    {t(
-                      message.role === "assistant"
-                        ? "ASSISTANT_LABEL"
-                        : "USER_LABEL"
+                    <p className="min-w-0 flex-1 whitespace-pre-line">
+                      {message.content}
+                    </p>
+
+                    {isAssistant && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-6 shrink-0 cursor-pointer rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                        aria-label={t("REPLAY_REPLY")}
+                        title={t("REPLAY_REPLY")}
+                        disabled={isSessionActive || isSpeaking || disabled}
+                        onClick={() =>
+                          speakReply(message.content, () => {}, false)
+                        }
+                      >
+                        <PlayIcon className="size-3" aria-hidden="true" />
+                      </Button>
                     )}
-                  </Badge>
-                  <p className="text-xs leading-relaxed">{message.content}</p>
+                  </div>
                 </div>
-                {message.role === "assistant" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-7 shrink-0 cursor-pointer"
-                    aria-label={t("REPLAY_REPLY")}
-                    title={t("REPLAY_REPLY")}
-                    disabled={isSessionActive || isSpeaking || disabled}
-                    onClick={() => speakReply(message.content, () => {}, false)}
-                  >
-                    <PlayIcon className="size-3.5" aria-hidden="true" />
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              )
+            })}
+          </Card>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -944,7 +1002,7 @@ export function VoiceProductInput({
             size="sm"
             className="cursor-pointer gap-1.5 text-xs"
             onClick={handleToggleSession}
-            disabled={disabled}
+            disabled={disabled || isApplying}
             aria-pressed={isSessionActive}
           >
             {isSessionActive ? (
@@ -961,7 +1019,13 @@ export function VoiceProductInput({
               size="sm"
               className="cursor-pointer gap-1.5 text-xs"
               onClick={applyDraft}
-              disabled={disabled || !draft || isParsing || isTranscribing}
+              disabled={
+                disabled ||
+                !draft ||
+                isParsing ||
+                isTranscribing ||
+                isApplying
+              }
             >
               <CheckIcon className="size-3.5" aria-hidden="true" />
               {t("STOP_APPLY_NOW")}
@@ -972,7 +1036,8 @@ export function VoiceProductInput({
             isStartingAudio ||
             isTranscribing ||
             isParsing ||
-            isSpeaking) && (
+            isSpeaking ||
+            isApplying) && (
             <span
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
               aria-live="polite"
@@ -995,7 +1060,9 @@ export function VoiceProductInput({
                         ? "THINKING"
                         : isSpeaking
                           ? "SPEAKING"
-                          : "STARTING_AUDIO"
+                          : isApplying
+                            ? "APPLYING"
+                            : "STARTING_AUDIO"
                   )}
                 </>
               )}
@@ -1013,6 +1080,23 @@ export function VoiceProductInput({
                 {t("PREVIEW_DESCRIPTION")}
               </p>
             </div>
+
+            {(draft.new_category_name || draft.new_brand_name) && (
+              <div className="flex flex-wrap gap-2">
+                {draft.new_category_name && (
+                  <Badge variant="secondary">
+                    {t("PENDING_CATEGORY", {
+                      name: draft.new_category_name,
+                    })}
+                  </Badge>
+                )}
+                {draft.new_brand_name && (
+                  <Badge variant="secondary">
+                    {t("PENDING_BRAND", { name: draft.new_brand_name })}
+                  </Badge>
+                )}
+              </div>
+            )}
 
             <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DRAFT_FIELDS.map((field) => {

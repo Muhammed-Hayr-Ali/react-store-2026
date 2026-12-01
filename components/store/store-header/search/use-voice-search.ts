@@ -15,6 +15,7 @@ interface UseVoiceSearchOptions {
   onTranscript: (transcript: string) => void
   /** انتهت الجلسة ويجب البحث. النص فارغ إذا أوقفها المستخدم قبل أن يتكلم */
   onComplete: (transcript: string) => void
+  onError?: () => void
 }
 
 const subscribeNoop = () => () => {}
@@ -23,6 +24,7 @@ export function useVoiceSearch({
   locale,
   onTranscript,
   onComplete,
+  onError,
 }: UseVoiceSearchOptions) {
   const isSupported = React.useSyncExternalStore(
     subscribeNoop,
@@ -36,9 +38,9 @@ export function useVoiceSearch({
   const stopRequestedRef = React.useRef(false)
 
   // أحدث نسخة من الدوال، لأن أحداث المتصفح تصل بعد إعادة الرسم
-  const callbacksRef = React.useRef({ onTranscript, onComplete })
+  const callbacksRef = React.useRef({ onTranscript, onComplete, onError })
   React.useEffect(() => {
-    callbacksRef.current = { onTranscript, onComplete }
+    callbacksRef.current = { onTranscript, onComplete, onError }
   })
 
   const clearPauseTimer = React.useCallback(() => {
@@ -104,7 +106,10 @@ export function useVoiceSearch({
         }
       }
 
-      recognition.onerror = () => abort()
+      recognition.onerror = () => {
+        abort()
+        callbacksRef.current.onError?.()
+      }
 
       recognition.onend = () => {
         clearPauseTimer()

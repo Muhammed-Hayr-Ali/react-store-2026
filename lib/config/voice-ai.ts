@@ -1,19 +1,23 @@
 /**
  * @file lib/config/voice-ai.ts
  * @role Server-only configuration for the Voice Product Entry AI pipeline.
- *       Resolves the primary provider (Groq) and the optional fallback
- *       (Google Gemini) from environment variables. Credentials are read lazily
- *       on each call so a missing key never breaks module import, and they are
- *       never prefixed with `NEXT_PUBLIC_` — they must not reach the browser bundle.
+ *       Resolves the Groq/Gemini LLM chain and swappable Munsit/Groq audio
+ *       provider chains. Credentials are read lazily and never reach clients.
  * @inputs `process.env.GROQ_API_KEY` (primary), `process.env.GEMINI_API_KEY`
  *         (fallback), optional `GROQ_MODEL` / `GEMINI_MODEL` /
- *         `GEMINI_FALLBACK_MODEL` / `GROQ_WHISPER_MODEL` overrides.
+ *         `GEMINI_FALLBACK_MODEL` / `GROQ_WHISPER_MODEL` overrides, optional
+ *         `MUNSIT_API_KEY`, `VOICE_STT_PROVIDER` / `VOICE_TTS_PROVIDER`
+ *         (`auto` | `munsit` | `groq`), `MUNSIT_TTS_MODEL`,
+ *         `MUNSIT_TTS_VOICE_AR`, and optional `MUNSIT_TTS_VOICE_EN`.
  * @outputs `getVoiceAiConfig()` → `ApiResult<VoiceAiConfig>` where `data` is
  *          `{ primary, fallback }` credentials (each `{ provider, apiKey, model }`),
  *          or `VOICE_AI_NOT_CONFIGURED` when no key is present.
  *          `getVoiceWhisperConfig()` → `ApiResult<{ apiKey, model }>` for
  *          Groq audio transcription, or `VOICE_AI_NOT_CONFIGURED`.
  *          `getVoiceSpeechConfig(locale)` → Groq speech model, voice, and key.
+ *          `getVoiceTranscriptionProviderChain(locale)` and
+ *          `getVoiceSpeechProviderChain(locale)` → preferred provider and
+ *          configured fallback, with Munsit preferred by `auto`.
  *          `isVoiceAiConfigured()` → boolean shortcut for the UI/action.
  *          `getVoiceAiProviderChain()` → ordered list of provider attempts.
  *          `VOICE_AI_MODELS` → the default model ids.
@@ -23,6 +27,8 @@
  */
 
 import "server-only"
+
+import { z } from "zod"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 
@@ -37,6 +43,10 @@ export const VOICE_AI_MODELS = {
 } as const
 
 export type VoiceAiProvider = "groq" | "gemini"
+export type VoiceAudioProvider = "groq" | "munsit"
+type VoiceAudioProviderPreference = "auto" | VoiceAudioProvider
+
+const voiceAudioProviderPreferenceSchema = z.enum(["auto", "groq", "munsit"])
 
 /** بيانات اعتماد مزوّد واحد بعد التحقق من وجود المفتاح. */
 export interface VoiceAiCredentials {
@@ -50,6 +60,26 @@ export interface VoiceAiConfig {
   primary: VoiceAiCredentials
   fallback: VoiceAiCredentials | null
 }
+
+export type VoiceTranscriptionProviderCredentials = {
+  provider: VoiceAudioProvider
+  apiKey: string
+  model: string
+}
+
+export type VoiceSpeechProviderCredentials =
+  | {
+      provider: "munsit"
+      apiKey: string
+      model: string
+      voiceId: string
+    }
+  | {
+      provider: "groq"
+      apiKey: string
+      model: string
+      voice: string
+    }
 
 function readKey(value: string | undefined): string | null {
   const trimmed = value?.trim()
@@ -122,6 +152,54 @@ export function getVoiceWhisperConfig(): ApiResult<{
   }
 }
 
+function getVoiceAudioProviderOrder(
+  preferenceEnv: string | undefined
+): ApiResult<VoiceAudioProvider[]> {
+  const parsedPreference = voiceAudioProviderPreferenceSchema.safeParse(
+    readKey(preferenceEnv) ?? "auto"
+  )
+  if (!parsedPreference.success) {
+    return { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
+  }
+
+  const preference: VoiceAudioProviderPreference = parsedPreference.data
+  return {
+    success: true,
+    data: preference === "groq" ? ["groq", "munsit"] : ["munsit", "groq"],
+  }
+}
+
+/** Returns the configured transcription providers in preferred/fallback order. */
+export function getVoiceTranscriptionProviderChain(
+  locale: "ar" | "en"
+): ApiResult<VoiceTranscriptionProviderCredentials[]> {
+  const order = getVoiceAudioProviderOrder(process.env.VOICE_STT_PROVIDER)
+  if (!order.success) return order
+
+  const groqConfig = getVoiceWhisperConfig()
+  const munsitKey = readKey(process.env.MUNSIT_API_KEY)
+  const providers: VoiceTranscriptionProviderCredentials[] = []
+
+  for (const provider of order.data) {
+    if (provider === "munsit" && munsitKey) {
+      providers.push({
+        provider,
+        apiKey: munsitKey,
+        model: locale === "ar" ? "munsit" : "munsit-en-ar",
+      })
+    } else if (provider === "groq" && groqConfig.success) {
+      providers.push({
+        provider,
+        ...groqConfig.data,
+      })
+    }
+  }
+
+  return providers.length > 0
+    ? { success: true, data: providers }
+    : { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
+}
+
 /** Returns the locale-specific Groq speech model and voice. */
 export function getVoiceSpeechConfig(
   locale: "ar" | "en"
@@ -142,6 +220,45 @@ export function getVoiceSpeechConfig(
       voice: locale === "ar" ? "noura" : "hannah",
     },
   }
+}
+
+/** Returns configured TTS providers in preferred/fallback order. */
+export function getVoiceSpeechProviderChain(
+  locale: "ar" | "en"
+): ApiResult<VoiceSpeechProviderCredentials[]> {
+  const order = getVoiceAudioProviderOrder(process.env.VOICE_TTS_PROVIDER)
+  if (!order.success) return order
+
+  const groqConfig = getVoiceSpeechConfig(locale)
+  const munsitKey = readKey(process.env.MUNSIT_API_KEY)
+  const munsitVoiceId =
+    locale === "ar"
+      ? readModel(process.env.MUNSIT_TTS_VOICE_AR, "ar-najdi-male-2")
+      : readKey(process.env.MUNSIT_TTS_VOICE_EN)
+  const providers: VoiceSpeechProviderCredentials[] = []
+
+  for (const provider of order.data) {
+    if (provider === "munsit" && munsitKey && munsitVoiceId) {
+      providers.push({
+        provider,
+        apiKey: munsitKey,
+        model: readModel(
+          process.env.MUNSIT_TTS_MODEL,
+          "faseeh-v1-preview"
+        ),
+        voiceId: munsitVoiceId,
+      })
+    } else if (provider === "groq" && groqConfig.success) {
+      providers.push({
+        provider,
+        ...groqConfig.data,
+      })
+    }
+  }
+
+  return providers.length > 0
+    ? { success: true, data: providers }
+    : { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
 }
 
 /** هل يوجد مزوّد واحد صالح على الأقل؟ */

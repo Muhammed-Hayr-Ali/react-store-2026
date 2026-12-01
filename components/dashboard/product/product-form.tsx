@@ -98,6 +98,10 @@ import type {
   VoiceProductDraft,
 } from "@/lib/actions/products/types"
 import { createProductSchema } from "@/lib/actions/products/schemas"
+import {
+  generateDeterministicProductSku,
+  generateRandomSku,
+} from "@/lib/actions/products/sku"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -259,20 +263,6 @@ function generateSlug(name: string): string {
   })
 }
 
-function generateRandomSku(productName?: string, variantName?: string): string {
-  const cleanWord = (text?: string) =>
-    (text || "")
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .slice(0, 4)
-      .toUpperCase()
-
-  const pPart = cleanWord(productName) || "PRD"
-  const vPart = cleanWord(variantName)
-  const rand = Math.random().toString(36).substring(2, 6).toUpperCase()
-
-  return vPart ? `${pPart}-${vPart}-${rand}` : `${pPart}-${rand}`
-}
-
 interface ProductFormProps {
   product?: ProductWithRelations | null
   categories: Category[] | null
@@ -296,6 +286,12 @@ export default function ProductForm({
   const [failedDefaultImageUrl, setFailedDefaultImageUrl] = React.useState<
     string | null
   >(null)
+  const [voiceCreatedCategories, setVoiceCreatedCategories] = React.useState<
+    Category[]
+  >([])
+  const [voiceCreatedBrands, setVoiceCreatedBrands] = React.useState<
+    BrandRecord[]
+  >([])
   const formRef = React.useRef<HTMLFormElement>(null)
 
   const expirationMinDate = startOfToday()
@@ -303,9 +299,21 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
 
-  const categoriesList = initialCategories ?? []
+  const categoriesList = React.useMemo(() => {
+    const items = new Map(
+      (initialCategories ?? []).map((category) => [category.id, category])
+    )
+    voiceCreatedCategories.forEach((category) => items.set(category.id, category))
+    return [...items.values()]
+  }, [initialCategories, voiceCreatedCategories])
   const categoryTree = flattenCategoryTree(categoriesList)
-  const brandsList = initialBrands ?? []
+  const brandsList = React.useMemo(() => {
+    const items = new Map(
+      (initialBrands ?? []).map((brand) => [brand.id, brand])
+    )
+    voiceCreatedBrands.forEach((brand) => items.set(brand.id, brand))
+    return [...items.values()]
+  }, [initialBrands, voiceCreatedBrands])
 
   const [brandModal, setBrandModal] = React.useState<{
     type: "create" | "update" | "delete" | null
@@ -710,8 +718,27 @@ export default function ProductForm({
    * الأسعار هنا بالوحدة الكبرى، وهي نفس وحدة حقل النموذج (التحويل ×100 يحدث
    * في `onSubmit` فقط).
    */
-  const handleApplyVoiceDraft = (draft: VoiceProductDraft) => {
+  const handleApplyVoiceDraft = (
+    draft: VoiceProductDraft,
+    references: { category: Category | null; brand: BrandRecord | null }
+  ) => {
     const options = { shouldValidate: true, shouldDirty: true } as const
+    const category = references.category
+    const brand = references.brand
+    if (category) {
+      setVoiceCreatedCategories((current) =>
+        current.some((item) => item.id === category.id)
+          ? current
+          : [...current, category]
+      )
+    }
+    if (brand) {
+      setVoiceCreatedBrands((current) =>
+        current.some((item) => item.id === brand.id)
+          ? current
+          : [...current, brand]
+      )
+    }
 
     if (draft.name !== null) {
       setValue("name", draft.name, options)
@@ -722,7 +749,12 @@ export default function ProductForm({
       }
     }
 
-    if (draft.sku !== null) setValue("sku", draft.sku, options)
+    if (draft.sku !== null) {
+      setValue("sku", draft.sku, options)
+    } else if (draft.name) {
+      setValue("sku", generateDeterministicProductSku(draft.name), options)
+    }
+    if (draft.barcode !== null) setValue("barcode", draft.barcode, options)
     if (draft.price !== null) setValue("price", draft.price, options)
     if (draft.stock_quantity !== null) {
       setValue("stock_quantity", draft.stock_quantity, options)
@@ -730,10 +762,18 @@ export default function ProductForm({
     if (draft.description !== null) {
       setValue("description", draft.description, options)
     }
-    if (draft.category_id !== null) {
-      setValue("category_id", draft.category_id, options)
+    const categoryId = category?.id ?? draft.category_id
+    if (categoryId !== null) {
+      setValue("category_id", categoryId, options)
     }
-    if (draft.brand_id !== null) setValue("brand_id", draft.brand_id, options)
+    const brandId = brand?.id ?? draft.brand_id
+    if (brandId !== null) setValue("brand_id", brandId, options)
+    if (draft.is_featured !== null) {
+      setValue("is_featured", draft.is_featured, options)
+    }
+    if (draft.expiration_date !== null) {
+      setValue("expiration_date", draft.expiration_date, options)
+    }
 
     // السعر المقارن يُطبَّق فقط إن بقي أكبر من السعر الفعلي بعد التطبيق،
     // حتى لا يُدخل النموذج في خطأ `COMPARE_AT_PRICE_MUST_BE_GREATER`.

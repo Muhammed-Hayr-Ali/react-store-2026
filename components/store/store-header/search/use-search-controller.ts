@@ -13,12 +13,14 @@ interface UseSearchControllerOptions {
   /** يُستدعى لحظة تنفيذ البحث، قبل التنقل مباشرة */
   onCommit?: (term: string) => void
   onEmptySubmit?: () => void
+  onVoiceError?: () => void
 }
 
-/** المنطق المشترك بين حقل سطح المكتب وشاشة الجوال */
+/** المنطق المشترك بين حقل سطح المكتب وشريط الجوال وشاشة البحث */
 export function useSearchController({
   onCommit,
   onEmptySubmit,
+  onVoiceError,
 }: UseSearchControllerOptions = {}) {
   const locale = useLocale()
   const router = useRouter()
@@ -55,6 +57,7 @@ export function useSearchController({
   const voice = useVoiceSearch({
     locale,
     onTranscript: updateQuery,
+    onError: onVoiceError,
     onComplete: (transcript) => scheduleSubmit(transcript || queryRef.current),
   })
 

@@ -6,8 +6,9 @@
  *       `voiceProductDraftSchema` for AI output).
  * @inputs None (types/schemas/re-exports only).
  * @outputs createProductSchema, updateProductSchema, parseVoiceProductInputSchema,
- *          voiceProductDraftSchema, CreateProductInput, UpdateProductInput,
- *          ParseVoiceProductInput, VoiceProductDraft, and the VOICE_* limits.
+ *          voiceProductDraftSchema, resolveVoiceProductReferencesInputSchema,
+ *          CreateProductInput, UpdateProductInput, ParseVoiceProductInput,
+ *          VoiceProductDraft, and the VOICE_* limits.
  */
 import { z } from "zod"
 
@@ -216,6 +217,21 @@ const nullableQuantity = z
     return parsed === null ? null : Math.round(parsed)
   })
 
+/** تاريخ صالح بصيغة ISO، مع تحويل القيم المفقودة أو غير الصالحة إلى null */
+const nullableDate = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    const date = value?.trim() ?? ""
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+
+    const parsed = new Date(`${date}T00:00:00.000Z`)
+    return Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== date
+      ? null
+      : date
+  })
+
 /** نص اختياري: يُقلَّم ويُقصّ إلى الحد الأقصى، والفراغ يصبح `null` */
 const nullableText = (maxLength: number) =>
   z
@@ -239,7 +255,7 @@ const nullableUuid = z
  * المسودة المنظمة التي يعيدها النموذج. كل حقل يقابل حقلاً في `createProductSchema`،
  * وكلها تقبل `null` («لم يُذكر») حتى لا يُجبَر المستخدم على قيم مخمّنة.
  *
- * ملاحظة: `slug` و`default_image_url` و`is_active`/`is_featured` وتفاصيل المتغيرات
+ * ملاحظة: `slug` و`default_image_url` و`is_active` وتفاصيل المتغيرات
  * ليست من مخرجات النموذج — تُكمَل في النموذج/الأكشن (الخطوة الثانية).
  */
 export const voiceProductDraftSchema = z.object({
@@ -251,12 +267,21 @@ export const voiceProductDraftSchema = z.object({
       const trimmed = value?.trim().toUpperCase() ?? ""
       return trimmed ? trimmed.slice(0, 100) : null
     }),
+  barcode: nullableText(128),
   price: nullableMoney,
   compare_at_price: nullableMoney,
   stock_quantity: nullableQuantity,
   description: nullableText(5000),
   category_id: nullableUuid,
   brand_id: nullableUuid,
+  new_category_name: nullableText(255),
+  new_brand_name: nullableText(255),
+  is_featured: z
+    .boolean()
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
+  expiration_date: nullableDate,
   uncertain_fields: z.array(z.string().trim().min(1)).max(20).default([]),
   assistant_reply: z.string().trim().min(1).max(200),
   intent: z.enum(["ask", "apply", "reset"]),
@@ -290,4 +315,14 @@ export const parseVoiceProductInputSchema = z.object({
 
 export type ParseVoiceProductInput = z.infer<
   typeof parseVoiceProductInputSchema
+>
+
+export const resolveVoiceProductReferencesInputSchema = z.object({
+  locale: z.enum(["ar", "en"]),
+  new_category_name: z.string().trim().max(255).nullable().optional(),
+  new_brand_name: z.string().trim().max(255).nullable().optional(),
+})
+
+export type ResolveVoiceProductReferencesInput = z.infer<
+  typeof resolveVoiceProductReferencesInputSchema
 >

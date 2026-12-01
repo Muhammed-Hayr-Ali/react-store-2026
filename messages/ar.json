@@ -204,7 +204,8 @@
     "CART_FETCH_ERROR": "حدث خطأ أثناء جلب سلة التسوق",
     "CART_CREATE_ERROR": "حدث خطأ أثناء إنشاء سلة التسوق",
     "CART_UPDATE_ERROR": "حدث خطأ أثناء تحديث سلة التسوق.",
-    "CART_ADD_ERROR": "حدث خطأ أثناء إضافة المنتج إلى سلة التسوق"
+    "CART_ADD_ERROR": "حدث خطأ أثناء إضافة المنتج إلى سلة التسوق",
+    "UNCERTAIN_HINT": "تلميحٌ غامض"
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -2004,12 +2005,15 @@
     "DIALOG_DESCRIPTION": "تحدّث مع المساعد بشكل طبيعي لإنشاء مسودة منتج.",
     "VOICE_START": "ابدأ المحادثة الصوتية",
     "VOICE_END": "إنهاء المحادثة",
-    "GREETING": "مرحباً! لننشئ منتجاً معاً. ما اسم المنتج؟",
+    "GREETING_ONE": "أهلًا! ما المنتج الذي نضيفه اليوم؟",
+    "GREETING_TWO": "خلّينا نضيف منتجًا جديدًا، ما اسمه؟",
+    "GREETING_THREE": "جاهز، ما المنتج الذي نضعه على الرف؟",
     "LISTENING": "أستمع إليك…",
     "STARTING_AUDIO": "جارٍ تشغيل الميكروفون…",
     "TRANSCRIBING": "جارٍ تحويل الصوت إلى نص…",
     "THINKING": "أفكر…",
     "SPEAKING": "أتحدث…",
+    "APPLYING": "جارٍ تطبيق المسودة…",
     "STOP_APPLY_NOW": "إيقاف وتطبيق الآن",
     "REPLAY_REPLY": "أعد تشغيل رد المساعد",
     "ASSISTANT_LABEL": "المساعد",
@@ -2025,18 +2029,25 @@
     "PREVIEW_DESCRIPTION": "أحدث تفاصيل المنتج التي جُمعت أثناء المحادثة.",
     "UNCERTAIN_TITLE": "بحاجة إلى تأكيد",
     "UNCERTAIN_HINT": "هذه الحقول غير واضحة: {fields}",
+    "PENDING_CATEGORY": "تصنيف جديد: {name}",
+    "PENDING_BRAND": "علامة تجارية جديدة: {name}",
+    "FEATURED": "مميز",
+    "REGULAR": "عادي",
     "NOT_CONFIGURED_TITLE": "الإدخال الصوتي غير متاح",
     "NOT_CONFIGURED_DESCRIPTION": "مساعد الذكاء الاصطناعي أو خدمة تحويل الصوت إلى نص غير مهيأة على الخادم، لذا لا يمكن متابعة المحادثة.",
     "APPLIED": "تم تطبيق المسودة على النموذج.",
     "FIELDS": {
       "name": "اسم المنتج",
       "sku": "رمز المنتج (SKU)",
+      "barcode": "الباركود",
       "price": "السعر",
       "compare_at_price": "السعر قبل الخصم",
       "stock_quantity": "كمية المخزون",
       "description": "الوصف",
       "category_id": "التصنيف",
-      "brand_id": "العلامة التجارية"
+      "brand_id": "العلامة التجارية",
+      "is_featured": "حالة التميّز",
+      "expiration_date": "تاريخ الصلاحية"
     }
   }
 }

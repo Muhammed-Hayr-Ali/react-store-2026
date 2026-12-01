@@ -37,7 +37,7 @@ export function MobileSearchScreen({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="start-0 end-0 top-0 bottom-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 ring-0 rtl:translate-x-0 sm:max-w-none"
+        className="inset-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 ring-0 sm:max-w-none"
       >
         <DialogTitle className="sr-only">{t("searchScreenTitle")}</DialogTitle>
         <DialogDescription className="sr-only">
