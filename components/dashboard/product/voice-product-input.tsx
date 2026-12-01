@@ -962,7 +962,7 @@ export function VoiceProductInput({
 
                   <div
                     className={cn(
-                      "flex max-w-[85%] min-w-0 items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words",
+                      "flex max-w-[85%] min-w-0 items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs leading-relaxed wrap-break-word",
                       isAssistant
                         ? "rounded-ss-xs bg-muted text-foreground"
                         : "rounded-se-xs bg-primary text-primary-foreground"
@@ -1020,11 +1020,7 @@ export function VoiceProductInput({
               className="cursor-pointer gap-1.5 text-xs"
               onClick={applyDraft}
               disabled={
-                disabled ||
-                !draft ||
-                isParsing ||
-                isTranscribing ||
-                isApplying
+                disabled || !draft || isParsing || isTranscribing || isApplying
               }
             >
               <CheckIcon className="size-3.5" aria-hidden="true" />
