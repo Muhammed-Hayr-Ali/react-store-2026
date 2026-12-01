@@ -16,6 +16,7 @@
 
 import {
   extractProductImageUrl,
+  productAssistantDraftSchema,
   PRODUCT_ASSISTANT_CLEARABLE_FIELDS,
   type ProductAssistantClearableField,
   type ProductAssistantDraft,
@@ -63,6 +64,23 @@ export interface ProductAssistantDraftSanitizationOptions {
   /** المسودة السابقة التي يجب الحفاظ على قيمها ما لم يحدّثها المستخدم */
   currentDraft?: Partial<ProductAssistantDraft> | null
   latestMessage?: string
+  /** `edit`: a saved product, so no SKU is generated for what already exists. */
+  mode?: ProductAssistantMode
+}
+
+export type ProductAssistantMode = "create" | "edit"
+
+/** Equality that ignores object key order. */
+function isSameValue(left: unknown, right: unknown): boolean {
+  const stable = (value: unknown) =>
+    JSON.stringify(value ?? null, (_key, item: unknown) =>
+      item && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(
+            Object.entries(item).sort(([a], [b]) => a.localeCompare(b))
+          )
+        : item
+    )
+  return stable(left) === stable(right)
 }
 
 /** Every draft field that describes the product itself. */
@@ -113,10 +131,56 @@ export function diffProductAssistantDrafts(
   next: ProductAssistantDraft | null
 ): ProductAssistantValueField[] {
   return PRODUCT_ASSISTANT_VALUE_FIELDS.filter(
-    (field) =>
-      JSON.stringify(previous?.[field] ?? null) !==
-      JSON.stringify(next?.[field] ?? null)
+    (field) => !isSameValue(previous?.[field], next?.[field])
   )
+}
+
+/** Copy of `target` with the listed fields taken from `source`. */
+export function copyProductAssistantFields(
+  target: ProductAssistantDraft,
+  source: ProductAssistantDraft,
+  fields: readonly ProductAssistantValueField[]
+): ProductAssistantDraft {
+  const copy: Record<string, unknown> = { ...target }
+  for (const field of fields) copy[field] = source[field]
+  return copy as ProductAssistantDraft
+}
+
+/**
+ * Keeps the real values of everything the model did not change.
+ *
+ * The server normalises the draft it receives (text limits, http-only images,
+ * lower-case attribute keys). Without this step, those rules would silently
+ * rewrite saved product data. The same schema is applied to `base` here, so a
+ * value that only differs by normalisation counts as unchanged.
+ */
+export function preserveUnchangedValues(
+  base: ProductAssistantDraft,
+  result: ProductAssistantDraft
+): ProductAssistantDraft {
+  const baseline = productAssistantDraftSchema.parse(base)
+  const unchanged = PRODUCT_ASSISTANT_VALUE_FIELDS.filter((field) =>
+    isSameValue(result[field], baseline[field])
+  )
+  const merged = copyProductAssistantFields(result, base, unchanged)
+
+  if (!unchanged.includes("variants") && result.variants) {
+    merged.variants = result.variants.map((variant) => {
+      const normalized = baseline.variants?.find(
+        (item) => item.key === variant.key
+      )
+      const original = base.variants?.find((item) => item.key === variant.key)
+      if (!normalized || !original) return variant
+
+      const row: Record<string, unknown> = { ...variant }
+      for (const key of Object.keys(variant) as (keyof typeof variant)[]) {
+        if (isSameValue(variant[key], normalized[key])) row[key] = original[key]
+      }
+      return row as ProductAssistantVariant
+    })
+  }
+
+  return merged
 }
 
 /** Human label of a variant: its name, otherwise its attribute values. */
@@ -220,7 +284,8 @@ function mergeVariants(
   previous: ProductAssistantVariant[],
   productName: string | null,
   productPrice: number | null,
-  uncertainFields: Set<string>
+  uncertainFields: Set<string>,
+  mode: ProductAssistantMode
 ): ProductAssistantVariant[] {
   const unused = new Set(previous)
   const usedKeys = new Set<string>()
@@ -244,15 +309,16 @@ function mergeVariants(
     matches[index] = match
   })
 
+  // Keys of removed rows stay reserved, so a new row never inherits one.
   const reservedKeys = new Set(
-    matches.flatMap((match) => (match?.key ? [match.key] : []))
+    previous.flatMap((item) => (item.key ? [item.key] : []))
   )
   let keyCounter = 0
 
   return next.map((variant, index) => {
     const old = matches[index]
     let key = old?.key ?? variant.key
-    if (!key || usedKeys.has(key)) {
+    if (!key || usedKeys.has(key) || (!old && reservedKeys.has(key))) {
       do {
         keyCounter += 1
         key = `v${keyCounter}`
@@ -282,7 +348,9 @@ function mergeVariants(
     }
 
     const label = getVariantLabel(merged)
-    if (!merged.sku && productName && label) {
+    // A saved variant without a SKU stays without one.
+    const mayGenerateSku = mode === "create" || !old
+    if (!merged.sku && mayGenerateSku && productName && label) {
       merged.sku = generateDeterministicVariantSku(productName, label)
     }
     // A duplicate SKU would make `createProductSchema` reject the product.
@@ -323,6 +391,7 @@ export function sanitizeProductAssistantDraft(
     allowedBrandIds,
     currentDraft = null,
     latestMessage = "",
+    mode = "create",
   }: ProductAssistantDraftSanitizationOptions
 ): ProductAssistantDraft {
   if (draft.intent === "reset") {
@@ -344,8 +413,11 @@ export function sanitizeProductAssistantDraft(
   for (const field of cleared) previous[field] = null
   const base = previous as Partial<ProductAssistantDraft>
 
+  // The draft's own ids stay valid even if they are not in the reference lists.
   const allowedCategories = new Set(allowedCategoryIds)
   const allowedBrands = new Set(allowedBrandIds)
+  if (currentDraft?.category_id) allowedCategories.add(currentDraft.category_id)
+  if (currentDraft?.brand_id) allowedBrands.add(currentDraft.brand_id)
   const allowed = (id: string | null | undefined, list: Set<string>) =>
     id && list.has(id) ? id : null
 
@@ -354,7 +426,9 @@ export function sanitizeProductAssistantDraft(
   const previousAutoSku = base.name
     ? generateDeterministicProductSku(base.name)
     : null
-  if (
+  if (mode === "edit") {
+    // Never invent or regenerate the SKU of a saved product.
+  } else if (
     name &&
     base.name &&
     name !== base.name &&
@@ -393,23 +467,19 @@ export function sanitizeProductAssistantDraft(
 
   // `null` or an unrequested empty list means "keep the current variants".
   const previousVariants = base.variants ?? []
-  const variants = draft.variants?.length
+  const nextVariants = draft.variants?.length
+    ? draft.variants
+    : previousVariants
+  const variants = nextVariants.length
     ? mergeVariants(
-        draft.variants,
+        nextVariants,
         previousVariants,
         name,
         price,
-        uncertainFields
+        uncertainFields,
+        mode
       )
-    : previousVariants.length
-      ? mergeVariants(
-          previousVariants,
-          previousVariants,
-          name,
-          price,
-          uncertainFields
-        )
-      : null
+    : null
 
   // A pasted link is the main image unless the model gave it to a variant.
   const pastedUrl = extractProductImageUrl(latestMessage)

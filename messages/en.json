@@ -2009,6 +2009,7 @@
     "SUPPORT_EMAIL": "support@marketna.app"
   },
   "SmartProductEntry": {
+    "PREVIEW_BUTTON" : "Preview draft",
     "CATEGORY_INVALID_REPLY": "Please choose a listed number or enter a category name.",
     "WELCOME": "Hi! Describe the product your way; you can share several details at once. What is it?",
     "TITLE": "Smart entry",

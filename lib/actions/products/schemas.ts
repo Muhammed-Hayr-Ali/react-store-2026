@@ -469,6 +469,7 @@ export const parseProductAssistantInputSchema = z.object({
     )
     .max(PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH, "VALIDATION_ERROR"),
   locale: z.enum(["ar", "en"], { message: "VALIDATION_ERROR" }),
+  mode: z.enum(["create", "edit"]).default("create"),
   categories: z
     .array(productAssistantReferenceSchema)
     .max(PRODUCT_ASSISTANT_REFERENCE_LIST_MAX),

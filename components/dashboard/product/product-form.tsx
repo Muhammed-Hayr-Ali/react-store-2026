@@ -1,10 +1,10 @@
 /**
  * @file components/dashboard/product/product-form.tsx
  * @role Form component for creating and updating products and optional variants
- *       with strict typing (no `any`) and bilingual support. The create flow has
- *       two views over one form state: the conversational assistant, which fills
- *       the form via `handleApplyProductAssistantDraft` (it never submits), and
- *       the sectioned manual form. The save bar is shared.
+ *       with strict typing (no `any`) and bilingual support. On both the create
+ *       and edit flows it hosts the Smart Entry chat, which reads the form via
+ *       `getAssistantDraft` and writes to it via
+ *       `handleApplyProductAssistantDraft` (it never submits).
  * @inputs `product` (edit mode), `categories`, `brands` — supplied by the create/
  *         edit pages; the assistant receives the same category/brand lists.
  * @outputs Rendered product form, validated by `createProductSchema` through
@@ -50,9 +50,6 @@ import {
   CornerDownRightIcon,
   ImageOffIcon,
   BarcodeIcon,
-  CheckIcon,
-  ClipboardListIcon,
-  BoxesIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -107,9 +104,11 @@ import {
   generateRandomSku,
 } from "@/lib/actions/products/sku"
 import {
+  createEmptyProductAssistantDraft,
   resolveProductPrice,
   type ProductAssistantValueField,
 } from "@/lib/actions/products/product-assistant-draft"
+import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/schemas"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -222,9 +221,6 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   sort_order: 1,
 }
 
-const CARD_CLASS =
-  "min-w-0 scroll-mt-6 rounded-xl border border-border bg-card p-5 shadow-xs"
-
 const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
 
 type NumberInputProps = Omit<
@@ -304,9 +300,6 @@ export default function ProductForm({
     BrandRecord[]
   >([])
   const formRef = React.useRef<HTMLFormElement>(null)
-  const [mode, setMode] = React.useState<"assistant" | "form">(
-    product ? "form" : "assistant"
-  )
   const [hasPendingAssistantDraft, setHasPendingAssistantDraft] =
     React.useState(false)
 
@@ -416,7 +409,7 @@ export default function ProductForm({
   })
 
   const {
-    formState: { isSubmitting, isDirty, dirtyFields, errors },
+    formState: { isSubmitting, isDirty, dirtyFields },
     control,
     setValue,
     setFocus,
@@ -425,7 +418,7 @@ export default function ProductForm({
   } = form
 
   const isBusy = isSubmitting || isRedirecting
-  // An assistant draft that was not applied yet is also unsaved work.
+  // Assistant changes that were not applied yet are also unsaved work.
   const hasUnsavedWork = isDirty || hasPendingAssistantDraft
   const isSlugLockedRef = React.useRef(isEditing)
 
@@ -517,16 +510,6 @@ export default function ProductForm({
     useWatch({ control, name: "track_inventory" }) ?? true
   const selectedBrandId = useWatch({ control, name: "brand_id" })
   const selectedCategoryId = useWatch({ control, name: "category_id" })
-  const slugValue = useWatch({ control, name: "slug" }) || ""
-  const priceValue = Number(useWatch({ control, name: "price" }) ?? 0)
-  const compareAtValue = useWatch({ control, name: "compare_at_price" })
-  const metaTitleValue = useWatch({ control, name: "meta_title" }) || ""
-  const metaDescriptionValue =
-    useWatch({ control, name: "meta_description" }) || ""
-  const discountPercent =
-    priceValue > 0 && compareAtValue && Number(compareAtValue) > priceValue
-      ? Math.round((1 - priceValue / Number(compareAtValue)) * 100)
-      : null
 
   const hasDefaultImageError =
     Boolean(defaultImageUrl) && failedDefaultImageUrl === defaultImageUrl
@@ -691,8 +674,6 @@ export default function ProductForm({
 
   const onInvalid = () => {
     setErrorMessage(t("FORM_VALIDATION_ERROR"))
-    // Hidden fields cannot be scrolled to or focused.
-    setMode("form")
 
     window.setTimeout(() => {
       const invalidField = Array.from(
@@ -753,6 +734,87 @@ export default function ProductForm({
   }
 
   /**
+   * The form is the source of truth: the assistant reads it before every action,
+   * so manual edits are never lost. When creating, an untouched default
+   * (price 0, tracking on, …) counts as "not provided yet".
+   */
+  const getAssistantDraft = (
+    lastKnown: ProductAssistantDraft | null
+  ): ProductAssistantDraft => {
+    const values = getValues()
+    const known = <T,>(
+      formField: keyof FormInputValues,
+      draftField: ProductAssistantValueField,
+      value: T
+    ): T | null =>
+      isEditing ||
+      form.getFieldState(formField).isDirty ||
+      (lastKnown?.[draftField] ?? null) !== null
+        ? value
+        : null
+    const text = (value: string | null | undefined) => value || null
+    const number = (value: unknown) =>
+      typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? value
+        : null
+    const variants = values.variants ?? []
+
+    return {
+      ...createEmptyProductAssistantDraft(),
+      name: text(values.name),
+      slug: text(values.slug),
+      sku: text(values.sku),
+      barcode: text(values.barcode),
+      image_url: text(values.default_image_url),
+      price: known("price", "price", number(values.price)),
+      compare_at_price: number(values.compare_at_price),
+      stock_quantity: known(
+        "stock_quantity",
+        "stock_quantity",
+        number(values.stock_quantity)
+      ),
+      track_inventory: known(
+        "track_inventory",
+        "track_inventory",
+        values.track_inventory
+      ),
+      low_stock_threshold: known(
+        "low_stock_threshold",
+        "low_stock_threshold",
+        number(values.low_stock_threshold)
+      ),
+      expiration_date: text(values.expiration_date),
+      description: text(values.description),
+      category_id: text(values.category_id),
+      brand_id: text(values.brand_id),
+      is_featured: known("is_featured", "is_featured", values.is_featured),
+      is_active: known("is_active", "is_active", values.is_active),
+      meta_title: text(values.meta_title),
+      meta_description: text(values.meta_description),
+      // Lists above the assistant's limit are left to manual editing.
+      variants:
+        variants.length === 0 ||
+        variants.length > PRODUCT_ASSISTANT_VARIANTS_MAX
+          ? null
+          : variants.map((variant, index) => ({
+              key: `v${index + 1}`,
+              name: text(variant.name),
+              attributes: variant.attributes ?? {},
+              sku: text(variant.sku),
+              barcode: text(variant.barcode),
+              image_url: text(variant.image_url),
+              price: number(variant.price),
+              compare_at_price: number(variant.compare_at_price),
+              stock_quantity: number(variant.stock_quantity),
+              track_inventory: variant.track_inventory,
+              low_stock_threshold: number(variant.low_stock_threshold),
+              expiration_date: text(variant.expiration_date),
+              is_active: variant.is_active,
+            })),
+    }
+  }
+
+  /**
    * يطبّق مسودة المساعد على النموذج فقط (بلا إرسال تلقائي).
    * تُكتب فقط الحقول التي تغيّرت منذ آخر تطبيق، حتى لا تُمحى التعديلات
    * اليدوية. الحقل الذي أصبح `null` يعود إلى قيمته الافتراضية.
@@ -792,10 +854,14 @@ export default function ProductForm({
     }
 
     write("name", "name", draft.name ?? "")
-    // نفس سلوك الكتابة اليدوية: لا يُستبدل رابط عدّله المستخدم بنفسه.
-    if (
+    if (isEditing) {
+      // رابط منتج محفوظ لا يتغير إلا بطلب صريح، حتى لا تنكسر روابطه.
+      if (changed.has("slug") && draft.slug) {
+        setValue("slug", draft.slug, options)
+      }
+    } else if (
+      // نفس سلوك الكتابة اليدوية: لا يُستبدل رابط عدّله المستخدم بنفسه.
       (changed.has("name") || changed.has("slug")) &&
-      !isEditing &&
       (!dirtyFields.slug || !isSlugLockedRef.current)
     ) {
       // الأسماء غير اللاتينية قد لا تنتج رابطاً، فيُستخدم SKU كبديل.
@@ -806,12 +872,7 @@ export default function ProductForm({
       setValue("slug", slug, options)
     }
 
-    write(
-      "sku",
-      "sku",
-      draft.sku ??
-        (draft.name ? generateDeterministicProductSku(draft.name) : "")
-    )
+    write("sku", "sku", draft.sku ?? "")
     write("barcode", "barcode", draft.barcode ?? "")
     if (changed.has("image_url")) setFailedDefaultImageUrl(null)
     write("image_url", "default_image_url", draft.image_url ?? "")
@@ -893,8 +954,7 @@ export default function ProductForm({
     }
   }
 
-  const renderOrganizationFields = () => (
-    <FieldGroup className="space-y-3.5">
+  const renderOrganizationFields = () => (    <FieldGroup className="space-y-3.5">
       {/* Category */}
       <Controller
         name="category_id"
@@ -1213,75 +1273,6 @@ export default function ProductForm({
     </FieldGroup>
   )
 
-  const hasError = (...fields: (keyof FormInputValues)[]) =>
-    fields.some((field) => Boolean(errors[field]))
-  const sections = [
-    {
-      id: "section-basics",
-      label: t("BASIC_INFORMATION"),
-      icon: PackageIcon,
-      invalid: hasError(
-        "name",
-        "slug",
-        "default_image_url",
-        "barcode",
-        "sku",
-        "description"
-      ),
-      complete: Boolean(currentProductName && slugValue && defaultImageUrl),
-    },
-    {
-      id: "section-pricing",
-      label: t("PRICING_INVENTORY"),
-      icon: BoxesIcon,
-      invalid: hasError(
-        "price",
-        "compare_at_price",
-        "stock_quantity",
-        "low_stock_threshold",
-        "expiration_date"
-      ),
-      complete: priceValue > 0,
-    },
-    {
-      id: "section-organization",
-      label: t("ORGANIZATION"),
-      icon: TagIcon,
-      invalid: hasError("category_id", "brand_id"),
-      complete: Boolean(selectedCategoryId && selectedBrandId),
-    },
-    {
-      id: "section-variants",
-      label: t("VARIANTS_PRICING"),
-      icon: LayersIcon,
-      invalid: hasError("variants"),
-      complete: variantFields.length > 0,
-    },
-    {
-      id: "section-seo",
-      label: t("SEO_DETAILS"),
-      icon: GlobeIcon,
-      invalid: hasError("meta_title", "meta_description"),
-      complete: Boolean(metaTitleValue && metaDescriptionValue),
-    },
-    {
-      id: "section-status",
-      label: t("PRODUCT_STATUS"),
-      icon: SparklesIcon,
-      invalid: false,
-      complete: false,
-    },
-  ]
-  const requiredValues = [
-    currentProductName.trim(),
-    slugValue,
-    defaultImageUrl,
-    priceValue > 0,
-    selectedCategoryId,
-    selectedBrandId,
-  ]
-  const completedRequired = requiredValues.filter(Boolean).length
-
   return (
     <>
       <form
@@ -1313,104 +1304,26 @@ export default function ProductForm({
           </Alert>
         )}
 
-        {!isEditing && (
-          <div
-            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit"
-            role="tablist"
-          >
-            {(
-              [
-                ["assistant", "MODE_ASSISTANT", SparklesIcon],
-                ["form", "MODE_FORM", ClipboardListIcon],
-              ] as const
-            ).map(([value, labelKey, Icon]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                id={`product-tab-${value}`}
-                aria-selected={mode === value}
-                aria-controls={`product-panel-${value}`}
-                onClick={() => setMode(value)}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                  mode === value
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="size-3.5" />
-                {t(labelKey)}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+          <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            {/* Inline Smart Entry applies chat-confirmed drafts without submitting the form. */}
+            <div className="order-0 min-w-0 lg:order-none">
+              <SmartProductInput
+                mode={isEditing ? "edit" : "create"}
+                categories={assistantCategories}
+                brands={brandsList}
+                getFormDraft={getAssistantDraft}
+                variantsLocked={
+                  variantFields.length > PRODUCT_ASSISTANT_VARIANTS_MAX
+                }
+                onApply={handleApplyProductAssistantDraft}
+                onPendingChange={setHasPendingAssistantDraft}
+                disabled={isBusy}
+              />
+            </div>
 
-        {/* Both views stay mounted so the conversation survives switching. */}
-        {!isEditing && (
-          <div
-            id="product-panel-assistant"
-            role="tabpanel"
-            aria-labelledby="product-tab-assistant"
-            hidden={mode !== "assistant"}
-          >
-            <SmartProductInput
-              categories={assistantCategories}
-              brands={brandsList}
-              onApply={handleApplyProductAssistantDraft}
-              onPendingChange={setHasPendingAssistantDraft}
-              onReview={() => {
-                setMode("form")
-                window.scrollTo({ top: 0, behavior: "smooth" })
-              }}
-              disabled={isBusy}
-            />
-          </div>
-        )}
-
-        <div
-          id="product-panel-form"
-          role={isEditing ? undefined : "tabpanel"}
-          aria-labelledby={isEditing ? undefined : "product-tab-form"}
-          hidden={mode !== "form"}
-        >
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-            <nav
-              aria-label={t("SECTION_NAV_LABEL")}
-              className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-6 lg:flex-col lg:overflow-visible"
-            >
-              {sections.map(({ id, label, icon: Icon, invalid, complete }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() =>
-                    document
-                      .getElementById(id)
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                  }
-                  className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-start text-xs font-medium text-foreground hover:bg-muted/60 lg:border-transparent lg:bg-transparent"
-                >
-                  <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="flex-1 whitespace-nowrap lg:whitespace-normal">
-                    {label}
-                  </span>
-                  {invalid ? (
-                    <AlertCircleIcon
-                      className="size-3.5 shrink-0 text-destructive"
-                      aria-label={t("SECTION_HAS_ERRORS")}
-                    />
-                  ) : complete ? (
-                    <CheckIcon
-                      className="size-3.5 shrink-0 text-primary"
-                      aria-label={t("SECTION_COMPLETE")}
-                    />
-                  ) : null}
-                </button>
-              ))}
-            </nav>
-
-            <div className="flex min-w-0 flex-col gap-6">
             {/* Basic Information */}
-            <div id="section-basics" className={CARD_CLASS}>
+            <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <PackageIcon className="size-4 text-primary" />
                 <div>
@@ -1643,68 +1556,6 @@ export default function ProductForm({
                   />
                 </div>
 
-                {/* Description */}
-                <Controller
-                  name="description"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <div className="flex items-center justify-between">
-                        <FieldLabel
-                          htmlFor="product-description"
-                          className="text-xs"
-                        >
-                          {t("DESCRIPTION")}
-                        </FieldLabel>
-                        <span
-                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
-                        >
-                          {descriptionValue.length}/500
-                        </span>
-                      </div>
-                      <InputGroup className="bg-background">
-                        <InputGroupTextarea
-                          {...field}
-                          id="product-description"
-                          value={field.value ?? ""}
-                          onChange={(e) =>
-                            field.onChange(e.target.value || null)
-                          }
-                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
-                          rows={4}
-                          maxLength={500}
-                          className="resize-y text-xs"
-                        />
-                      </InputGroup>
-                      {fieldState.invalid && (
-                        <ProductFieldError error={fieldState.error} />
-                      )}
-                    </Field>
-                  )}
-                />
-              </FieldGroup>
-            </div>
-
-            {/* Pricing & Inventory */}
-            <div id="section-pricing" className={CARD_CLASS}>
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <BoxesIcon className="size-4 text-primary" />
-                <div className="flex-1">
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("PRICING_INVENTORY")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("PRICING_INVENTORY_DESCRIPTION")}
-                  </p>
-                </div>
-                {discountPercent !== null && discountPercent > 0 && (
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                    {t("DISCOUNT_PERCENT", { percent: discountPercent })}
-                  </span>
-                )}
-              </div>
-
-              <FieldGroup className="space-y-4">
                 {/* Base Pricing & Inventory */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {/* Price */}
@@ -1912,27 +1763,51 @@ export default function ProductForm({
                     )}
                   />
                 </div>
+
+                {/* Description */}
+                <Controller
+                  name="description"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <div className="flex items-center justify-between">
+                        <FieldLabel
+                          htmlFor="product-description"
+                          className="text-xs"
+                        >
+                          {t("DESCRIPTION")}
+                        </FieldLabel>
+                        <span
+                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {descriptionValue.length}/500
+                        </span>
+                      </div>
+                      <InputGroup className="bg-background">
+                        <InputGroupTextarea
+                          {...field}
+                          id="product-description"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value || null)
+                          }
+                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
+                          rows={4}
+                          maxLength={500}
+                          className="resize-y text-xs"
+                        />
+                      </InputGroup>
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
               </FieldGroup>
             </div>
 
-            {/* Organization */}
-            <div id="section-organization" className={CARD_CLASS}>
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <TagIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("ORGANIZATION")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("ORGANIZATION_DESCRIPTION")}
-                  </p>
-                </div>
-              </div>
-              {renderOrganizationFields()}
-            </div>
-
             {/* Optional Variants */}
-            <div id="section-variants" className={CARD_CLASS}>
+            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
@@ -1983,9 +1858,87 @@ export default function ProductForm({
                 </p>
               )}
             </div>
+          </div>
+
+          {/* Sidebar */}
+          <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            {/* Product Status */}
+            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <SparklesIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("PRODUCT_STATUS")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("PRODUCT_STATUS_DESCRIPTION")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Controller
+                  name="is_active"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold">
+                          {t("ACTIVE")}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("VISIBLE_FOR_PURCHASE")}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={field.onChange}
+                      />
+                    </div>
+                  )}
+                />
+
+                <Controller
+                  name="is_featured"
+                  control={control}
+                  render={({ field }) => (
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold">
+                          {t("FEATURED")}
+                        </span>
+                        <p className="text-[11px] text-muted-foreground">
+                          {t("FEATURED_DESCRIPTION")}
+                        </p>
+                      </div>
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={field.onChange}
+                      />
+                    </div>
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* Organization */}
+            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <TagIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("ORGANIZATION")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("ORGANIZATION_DESCRIPTION")}
+                  </p>
+                </div>
+              </div>
+              {renderOrganizationFields()}
+            </div>
 
             {/* SEO Details */}
-            <div id="section-seo" className={CARD_CLASS}>
+            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <GlobeIcon className="size-4 text-primary" />
@@ -2009,23 +1962,6 @@ export default function ProductForm({
                   <Wand2Icon className="size-3" />
                   {t("GENERATE_SEO")}
                 </Button>
-              </div>
-
-              <div className="mb-4 rounded-lg border border-border bg-background p-3">
-                <p className="mb-1 text-[10px] font-medium text-muted-foreground">
-                  {t("SEARCH_PREVIEW")}
-                </p>
-                <p className="truncate text-sm font-medium text-primary" dir="auto">
-                  {metaTitleValue || currentProductName || t("PRODUCT_NAME")}
-                </p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
-                  /{slugValue}
-                </p>
-                <p className="line-clamp-2 text-xs text-muted-foreground" dir="auto">
-                  {metaDescriptionValue ||
-                    descriptionValue ||
-                    t("META_DESCRIPTION_PLACEHOLDER")}
-                </p>
               </div>
 
               <FieldGroup className="space-y-3.5">
@@ -2100,111 +2036,43 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            {/* Product Status */}
-            <div id="section-status" className={CARD_CLASS}>
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <SparklesIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("PRODUCT_STATUS")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("PRODUCT_STATUS_DESCRIPTION")}
-                  </p>
-                </div>
+            {/* Actions */}
+            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 border-b border-border/60 pb-3">
+                <h2 className="text-sm font-semibold text-card-foreground">
+                  {t("ACTIONS")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {t("ACTIONS_DESCRIPTION")}
+                </p>
               </div>
-
-              <div className="space-y-3">
-                <Controller
-                  name="is_active"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-semibold">
-                          {t("ACTIVE")}
-                        </span>
-                        <p className="text-[11px] text-muted-foreground">
-                          {t("VISIBLE_FOR_PURCHASE")}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={Boolean(field.value)}
-                        onCheckedChange={field.onChange}
-                      />
-                    </div>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="submit"
+                  disabled={isBusy}
+                  className="w-full cursor-pointer text-xs shadow-xs"
+                >
+                  {isBusy ? (
+                    <>
+                      <Spinner className="me-2 size-4" />
+                      {t("SAVING")}
+                    </>
+                  ) : (
+                    <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
                   )}
-                />
+                </Button>
 
-                <Controller
-                  name="is_featured"
-                  control={control}
-                  render={({ field }) => (
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-semibold">
-                          {t("FEATURED")}
-                        </span>
-                        <p className="text-[11px] text-muted-foreground">
-                          {t("FEATURED_DESCRIPTION")}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={Boolean(field.value)}
-                        onCheckedChange={field.onChange}
-                      />
-                    </div>
-                  )}
-                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={handleDiscard}
+                  className="w-full text-xs"
+                >
+                  {t("DISCARD_CHANGES")}
+                </Button>
               </div>
             </div>
-
-            </div>
-          </div>
-        </div>
-
-        {/* Shared save bar */}
-        <div
-          className={`flex flex-col gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between ${
-            // Not sticky over the chat, where it would cover the composer.
-            mode === "form" ? "sticky bottom-0 z-20" : ""
-          }`}
-        >
-          <p className="text-xs text-muted-foreground">
-            {t("REQUIRED_PROGRESS", {
-              completed: completedRequired,
-              total: requiredValues.length,
-            })}
-            {hasPendingAssistantDraft && (
-              <span className="block font-medium text-amber-600 dark:text-amber-500">
-                {t("PENDING_DRAFT_HINT")}
-              </span>
-            )}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              onClick={handleDiscard}
-              className="flex-1 text-xs sm:flex-none"
-            >
-              {t("DISCARD_CHANGES")}
-            </Button>
-            <Button
-              type="submit"
-              disabled={isBusy}
-              className="flex-1 cursor-pointer text-xs shadow-xs sm:min-w-36 sm:flex-none"
-            >
-              {isBusy ? (
-                <>
-                  <Spinner className="me-2 size-4" />
-                  {t("SAVING")}
-                </>
-              ) : (
-                <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
-              )}
-            </Button>
           </div>
         </div>
       </form>

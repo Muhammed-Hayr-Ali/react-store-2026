@@ -1,9 +1,9 @@
 /**
  * @file components/dashboard/product/smart-product-input.tsx
- * @role Conversational product entry covering every product property, with a
- *       live draft preview. Category choices and quick replies are tappable.
- *       Applying writes only the fields that changed since the last apply, so
- *       manual form edits are not overwritten. Nothing is saved from here.
+ * @role Chat card for creating and editing a product. The form is the source
+ *       of truth: it is re-read before every action and pending chat changes are
+ *       laid on top, so applying writes only what the conversation changed.
+ *       Nothing is saved from here.
  */
 
 "use client"
@@ -11,10 +11,13 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  LoaderCircleIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  ClipboardListIcon,
   RefreshCwIcon,
-  SendHorizontalIcon,
   SparklesIcon,
+  Trash2Icon,
+  Undo2Icon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -27,18 +30,23 @@ import {
   resolveProductAssistantReferences,
 } from "@/lib/actions/products"
 import {
-  createEmptyProductAssistantDraft,
+  copyProductAssistantFields,
   diffProductAssistantDrafts,
+  getProductAssistantReadiness,
+  preserveUnchangedValues,
+  type ProductAssistantMode,
   type ProductAssistantValueField,
 } from "@/lib/actions/products/product-assistant-draft"
 import {
   PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH,
   PRODUCT_ASSISTANT_REFERENCE_LIST_MAX,
+  PRODUCT_ASSISTANT_VARIANTS_MAX,
 } from "@/lib/actions/products/schemas"
 import type { ProductAssistantDraft } from "@/lib/actions/products/types"
 
 import {
   ProductDraftPreview,
+  toPreviewFields,
   type DraftPreviewField,
 } from "./product-draft-preview"
 
@@ -51,6 +59,13 @@ export interface ProductAssistantReferenceItem {
 }
 
 interface SmartProductInputProps {
+  mode: ProductAssistantMode
+  /** Reads the form as a draft. `lastKnown` is what was last read or applied. */
+  getFormDraft: (
+    lastKnown: ProductAssistantDraft | null
+  ) => ProductAssistantDraft
+  /** The product has more variants than the assistant can safely edit. */
+  variantsLocked?: boolean
   categories: readonly ProductAssistantReferenceItem[]
   brands: readonly ProductAssistantReferenceItem[]
   onApply: (
@@ -58,9 +73,8 @@ interface SmartProductInputProps {
     references: { category: Category | null; brand: BrandRecord | null },
     changedFields: ProductAssistantValueField[]
   ) => void
-  /** Lets the page warn before losing a draft that was not applied. */
+  /** Lets the page warn before losing changes that were not applied. */
   onPendingChange?: (hasPendingChanges: boolean) => void
-  onReview?: () => void
   disabled?: boolean
 }
 
@@ -72,16 +86,24 @@ type AssistantMessage = {
 const HISTORY_LIMIT = 30
 const UNDO_LIMIT = 20
 
+/** Only the values one turn replaced, so undo keeps later manual edits. */
+type UndoEntry = {
+  before: ProductAssistantDraft
+  fields: ProductAssistantValueField[]
+}
+
 function normalizeReply(value: string, locale: string): string {
   return value.normalize("NFKC").trim().toLocaleLowerCase(locale)
 }
 
 export function SmartProductInput({
+  mode,
+  getFormDraft,
+  variantsLocked = false,
   categories,
   brands,
   onApply,
   onPendingChange,
-  onReview,
   disabled = false,
 }: SmartProductInputProps) {
   const locale = useLocale()
@@ -90,13 +112,24 @@ export function SmartProductInput({
   const assistantLocale: "ar" | "en" = locale.startsWith("ar") ? "ar" : "en"
   const isRtl = assistantLocale === "ar"
 
+  const [session] = React.useState(() => {
+    const form = getFormDraft(null)
+    return {
+      form,
+      greeting:
+        mode === "edit"
+          ? t("WELCOME_EDIT", { name: form.name ?? "" })
+          : t("WELCOME"),
+    }
+  })
   const [history, setHistory] = React.useState<AssistantMessage[]>(() => [
-    { role: "assistant", content: t("WELCOME") },
+    { role: "assistant", content: session.greeting },
   ])
-  const [draft, setDraft] = React.useState<ProductAssistantDraft | null>(null)
-  const [appliedDraft, setAppliedDraft] =
-    React.useState<ProductAssistantDraft | null>(null)
+  /** Form snapshot, and the same snapshot with pending chat changes on top. */
+  const [formDraft, setFormDraft] = React.useState(session.form)
+  const [draft, setDraft] = React.useState(session.form)
   const [undoCount, setUndoCount] = React.useState(0)
+  const [isPreviewOpen, setIsPreviewOpen] = React.useState(false)
   const [messageText, setMessageText] = React.useState("")
   const [isParsing, setIsParsing] = React.useState(false)
   const [isApplying, setIsApplying] = React.useState(false)
@@ -112,9 +145,9 @@ export function SmartProductInput({
 
   // Refs mirror state that async handlers must read without stale closures.
   const historyRef = React.useRef(history)
-  const draftRef = React.useRef<ProductAssistantDraft | null>(null)
-  const appliedRef = React.useRef<ProductAssistantDraft | null>(null)
-  const undoStackRef = React.useRef<(ProductAssistantDraft | null)[]>([])
+  const formDraftRef = React.useRef(formDraft)
+  const draftRef = React.useRef(draft)
+  const undoStackRef = React.useRef<UndoEntry[]>([])
   const historyContainerRef = React.useRef<HTMLDivElement | null>(null)
   const composerRef = React.useRef<HTMLTextAreaElement | null>(null)
   const mountedRef = React.useRef(false)
@@ -122,8 +155,9 @@ export function SmartProductInput({
 
   const isBusy = disabled || isParsing || isApplying
   const awaitingNewCategoryName = newCategoryParentId !== undefined
-  const hasPendingChanges =
-    diffProductAssistantDrafts(appliedDraft, draft).length > 0
+  const pendingFields = diffProductAssistantDrafts(formDraft, draft)
+  const hasPendingChanges = pendingFields.length > 0
+  const readiness = getProductAssistantReadiness(draft)
 
   React.useEffect(() => {
     mountedRef.current = true
@@ -141,7 +175,7 @@ export function SmartProductInput({
       top: historyContainerRef.current.scrollHeight,
       behavior: "smooth",
     })
-  }, [history, isParsing, isApplying, pickerParentId, draft])
+  }, [history, isParsing, isApplying, pickerParentId])
 
   const appendMessage = React.useCallback((message: AssistantMessage) => {
     const next = [...historyRef.current, message].slice(-HISTORY_LIMIT)
@@ -154,20 +188,52 @@ export function SmartProductInput({
     [appendMessage]
   )
 
-  const commitDraft = React.useCallback(
-    (next: ProductAssistantDraft | null) => {
-      draftRef.current = next
-      setDraft(next)
+  const commit = React.useCallback(
+    (nextDraft: ProductAssistantDraft, nextForm = formDraftRef.current) => {
+      formDraftRef.current = nextForm
+      draftRef.current = nextDraft
+      setFormDraft(nextForm)
+      setDraft(nextDraft)
     },
     []
   )
 
-  const pushUndo = React.useCallback(() => {
-    undoStackRef.current = [...undoStackRef.current, draftRef.current].slice(
-      -UNDO_LIMIT
+  /** Re-reads the form and lays the still-pending chat changes over it. */
+  const syncWithForm = React.useCallback(() => {
+    const pending = diffProductAssistantDrafts(
+      formDraftRef.current,
+      draftRef.current
     )
-    setUndoCount(undoStackRef.current.length)
-  }, [])
+    const form = getFormDraft(formDraftRef.current)
+    const merged = copyProductAssistantFields(
+      {
+        ...form,
+        assistant_reply: draftRef.current.assistant_reply,
+        quick_replies: draftRef.current.quick_replies,
+        uncertain_fields: draftRef.current.uncertain_fields,
+      },
+      draftRef.current,
+      pending
+    )
+    commit(merged, form)
+  }, [commit, getFormDraft])
+
+  /** Replaces the draft and remembers what it replaced. */
+  const changeDraft = React.useCallback(
+    (next: ProductAssistantDraft) => {
+      const before = draftRef.current
+      const fields = diffProductAssistantDrafts(before, next)
+      if (fields.length > 0) {
+        undoStackRef.current = [
+          ...undoStackRef.current,
+          { before, fields },
+        ].slice(-UNDO_LIMIT)
+        setUndoCount(undoStackRef.current.length)
+      }
+      commit(next)
+    },
+    [commit]
+  )
 
   const closeCategoryFlow = React.useCallback(() => {
     setPickerParentId(undefined)
@@ -200,21 +266,33 @@ export function SmartProductInput({
   const categoriesForAi = React.useMemo(
     () =>
       categories
-        .filter((category) => category.is_active !== false)
+        .filter(
+          (category) =>
+            category.is_active !== false || category.id === draft.category_id
+        )
+        .sort(
+          (a, b) =>
+            Number(b.id === draft.category_id) -
+            Number(a.id === draft.category_id)
+        )
         .slice(0, PRODUCT_ASSISTANT_REFERENCE_LIST_MAX)
         .map((category) => ({
           id: category.id,
           name: categoryPath(category),
         })),
-    [categories, categoryPath]
+    [categories, categoryPath, draft.category_id]
   )
 
   const brandsForAi = React.useMemo(
     () =>
-      brands
+      [...brands]
+        .sort(
+          (a, b) =>
+            Number(b.id === draft.brand_id) - Number(a.id === draft.brand_id)
+        )
         .slice(0, PRODUCT_ASSISTANT_REFERENCE_LIST_MAX)
         .map((brand) => ({ id: brand.id, name: displayName(brand) })),
-    [brands, displayName]
+    [brands, displayName, draft.brand_id]
   )
 
   const childCategories = React.useCallback(
@@ -229,68 +307,72 @@ export function SmartProductInput({
     [categories]
   )
 
-  const applyDraft = React.useCallback(
-    async (target: ProductAssistantDraft) => {
-      setIsApplying(true)
-      try {
-        let references: {
-          category: Category | null
-          brand: BrandRecord | null
-        } = { category: null, brand: null }
+  const applyDraft = React.useCallback(async () => {
+    setIsApplying(true)
+    try {
+      syncWithForm()
+      const target = draftRef.current
+      let references: {
+        category: Category | null
+        brand: BrandRecord | null
+      } = { category: null, brand: null }
 
-        if (target.new_category_name || target.new_brand_name) {
-          const result = await resolveProductAssistantReferences({
-            locale: assistantLocale,
-            new_category_name: target.new_category_name,
-            new_category_parent_id: target.new_category_parent_id,
-            new_brand_name: target.new_brand_name,
-          })
-          if (!mountedRef.current) return
-          if (!result.success) {
-            say(tErrors(getActionErrorKey(result.error)))
-            return
-          }
-          references = result.data
+      if (target.new_category_name || target.new_brand_name) {
+        const result = await resolveProductAssistantReferences({
+          locale: assistantLocale,
+          new_category_name: target.new_category_name,
+          new_category_parent_id: target.new_category_parent_id,
+          new_brand_name: target.new_brand_name,
+        })
+        if (!mountedRef.current) return
+        if (!result.success) {
+          say(tErrors(getActionErrorKey(result.error)))
+          return
         }
-
-        const resolved: ProductAssistantDraft = {
-          ...target,
-          category_id: references.category?.id ?? target.category_id,
-          brand_id: references.brand?.id ?? target.brand_id,
-          new_category_name: null,
-          new_category_parent_id: null,
-          new_brand_name: null,
-        }
-        onApply(
-          resolved,
-          references,
-          diffProductAssistantDrafts(appliedRef.current, resolved)
-        )
-        appliedRef.current = resolved
-        setAppliedDraft(resolved)
-        commitDraft(resolved)
-        say(t("APPLIED"))
-      } catch (error) {
-        console.error("[SmartProductInput] Applying product draft failed", error)
-        if (mountedRef.current) say(tErrors("UNEXPECTED_ERROR"))
-      } finally {
-        if (mountedRef.current) setIsApplying(false)
+        references = result.data
+        // The form may have been edited while the records were created.
+        syncWithForm()
       }
-    },
-    [assistantLocale, commitDraft, onApply, say, t, tErrors]
-  )
+
+      const latest = draftRef.current
+      const resolved: ProductAssistantDraft = {
+        ...latest,
+        category_id: references.category?.id ?? latest.category_id,
+        brand_id: references.brand?.id ?? latest.brand_id,
+        new_category_name: null,
+        new_category_parent_id: null,
+        new_brand_name: null,
+      }
+      const changed = diffProductAssistantDrafts(formDraftRef.current, resolved)
+      if (changed.length === 0) {
+        say(t("NOTHING_TO_APPLY"))
+        return
+      }
+      onApply(resolved, references, changed)
+      commit(resolved, resolved)
+      setIsPreviewOpen(false)
+      say(t(mode === "edit" ? "APPLIED_EDIT" : "APPLIED"))
+    } catch (error) {
+      console.error("[SmartProductInput] Applying product draft failed", error)
+      if (mountedRef.current) say(tErrors("UNEXPECTED_ERROR"))
+    } finally {
+      if (mountedRef.current) setIsApplying(false)
+    }
+  }, [assistantLocale, commit, mode, onApply, say, syncWithForm, t, tErrors])
 
   const restorePreviousDraft = React.useCallback(() => {
-    const previous = undoStackRef.current.pop()
+    const entry = undoStackRef.current.pop()
     setUndoCount(undoStackRef.current.length)
-    if (previous === undefined) {
+    if (!entry) {
       say(t("NOTHING_TO_UNDO"))
       return
     }
-    commitDraft(previous)
+    commit(
+      copyProductAssistantFields(draftRef.current, entry.before, entry.fields)
+    )
     closeCategoryFlow()
     say(t("UNDO_APPLIED"))
-  }, [closeCategoryFlow, commitDraft, say, t])
+  }, [closeCategoryFlow, commit, say, t])
 
   /** Sends one turn to the model. The user message must already be shown. */
   const requestAssistant = React.useCallback(
@@ -303,13 +385,16 @@ export function SmartProductInput({
       }
 
       try {
+        syncWithForm()
+        const base = draftRef.current
         const result = await parseProductAssistantDraft({
+          mode,
           message,
           history: previousHistory.map((item) => ({
             role: item.role,
             content: item.content.slice(0, PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH),
           })),
-          currentDraft: draftRef.current,
+          currentDraft: base,
           locale: assistantLocale,
           categories: categoriesForAi,
           brands: brandsForAi,
@@ -325,24 +410,27 @@ export function SmartProductInput({
           return
         }
 
-        const next = result.data
-        if (next.intent === "undo") {
+        const reply = result.data
+        if (reply.intent === "undo") {
           restorePreviousDraft()
           return
         }
 
-        if (next.intent === "reset") {
-          if (draftRef.current) pushUndo()
-          commitDraft(null)
+        if (reply.intent === "reset") {
+          // A saved product is never wiped: reset only drops pending changes.
+          changeDraft(
+            mode === "edit"
+              ? formDraftRef.current
+              : { ...reply, assistant_reply: "-" }
+          )
           closeCategoryFlow()
-          say(next.assistant_reply)
+          say(reply.assistant_reply)
           return
         }
 
-        if (diffProductAssistantDrafts(draftRef.current, next).length > 0) {
-          pushUndo()
-        }
-        commitDraft(next)
+        const next = preserveUnchangedValues(base, reply)
+        if (variantsLocked) next.variants = base.variants
+        changeDraft(next)
         setPickerParentId(
           next.intent === "ask" &&
             next.next_step === "select_category" &&
@@ -353,7 +441,7 @@ export function SmartProductInput({
         )
         say(next.assistant_reply)
 
-        if (next.intent === "apply") await applyDraft(next)
+        if (next.intent === "apply") await applyDraft()
       } catch (error) {
         console.error("[SmartProductInput] Assistant request failed", error)
         if (mountedRef.current) fail(tErrors("UNEXPECTED_ERROR"))
@@ -366,11 +454,13 @@ export function SmartProductInput({
       assistantLocale,
       brandsForAi,
       categoriesForAi,
+      changeDraft,
       closeCategoryFlow,
-      commitDraft,
-      pushUndo,
+      mode,
       restorePreviousDraft,
       say,
+      syncWithForm,
+      variantsLocked,
       t,
       tErrors,
     ]
@@ -406,9 +496,9 @@ export function SmartProductInput({
       "category_id" | "new_category_name" | "new_category_parent_id"
     >
   ) => {
-    pushUndo()
-    commitDraft({
-      ...(draftRef.current ?? createEmptyProductAssistantDraft()),
+    syncWithForm()
+    changeDraft({
+      ...draftRef.current,
       ...changes,
       next_step: "continue",
     })
@@ -478,6 +568,7 @@ export function SmartProductInput({
   }
 
   const handleEditField = (field: DraftPreviewField) => {
+    setIsPreviewOpen(false)
     if (field === "category") {
       setNewCategoryParentId(undefined)
       setPickerParentId(null)
@@ -488,52 +579,66 @@ export function SmartProductInput({
     composerRef.current?.focus()
   }
 
-  const handleReset = () => {
-    if (isBusyRef.current || !draftRef.current) return
-    pushUndo()
-    commitDraft(null)
+  const handleDiscardChanges = () => {
+    if (isBusyRef.current) return
+    syncWithForm()
+    changeDraft(formDraftRef.current)
     closeCategoryFlow()
     setFailedMessage(null)
-    say(t("RESET_DONE"))
+    say(t("DISCARDED"))
   }
 
   const handleUndo = () => {
-    if (!isBusyRef.current) restorePreviousDraft()
+    if (isBusyRef.current) return
+    syncWithForm()
+    restorePreviousDraft()
   }
 
-  const handleApply = () => {
-    const target = draftRef.current
-    if (target) void runExclusive(() => applyDraft(target))
+  const handleApply = () => void runExclusive(applyDraft)
+
+  const togglePreview = () => {
+    if (!isPreviewOpen && !isBusyRef.current) syncWithForm()
+    setIsPreviewOpen((open) => !open)
   }
 
-  const selectedCategory = categories.find(
-    (category) => category.id === draft?.category_id
+  const categoryName = (source: ProductAssistantDraft) => {
+    const category = categories.find((item) => item.id === source.category_id)
+    if (category) return categoryPath(category)
+    return source.new_category_name
+      ? t("NEW_REFERENCE", { name: source.new_category_name })
+      : null
+  }
+  const brandName = (source: ProductAssistantDraft) => {
+    const brand = brands.find((item) => item.id === source.brand_id)
+    if (brand) return displayName(brand)
+    return source.new_brand_name
+      ? t("NEW_REFERENCE", { name: source.new_brand_name })
+      : null
+  }
+
+  const chipClassName =
+    "h-8 rounded-full border-border bg-card px-3.5 text-xs font-medium shadow-xs hover:border-primary/50 hover:bg-primary/5"
+
+  const renderAvatar = (className = "size-7") => (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ${className}`}
+      aria-hidden="true"
+    >
+      <SparklesIcon className="size-3.5" />
+    </span>
   )
-  const selectedBrand = brands.find((brand) => brand.id === draft?.brand_id)
-  const categoryLabel = selectedCategory
-    ? categoryPath(selectedCategory)
-    : draft?.new_category_name
-      ? t("NEW_REFERENCE", { name: draft.new_category_name })
-      : null
-  const brandLabel = selectedBrand
-    ? displayName(selectedBrand)
-    : draft?.new_brand_name
-      ? t("NEW_REFERENCE", { name: draft.new_brand_name })
-      : null
-
-  const chipClassName = "h-8 rounded-full px-3 text-xs"
 
   const renderCategoryPicker = () => {
     if (pickerParentId === undefined) return null
     const parent = categories.find((category) => category.id === pickerParentId)
     return (
-      <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
-        <p className="text-xs font-medium">
+      <div className="ms-9 space-y-2.5 rounded-2xl border border-border bg-card p-3 shadow-xs">
+        <p className="text-xs font-semibold">
           {parent
             ? t("CATEGORY_CHILD_PROMPT", { name: displayName(parent) })
             : t("CATEGORY_ROOT_PROMPT")}
         </p>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
           {childCategories(pickerParentId).map((category) => (
             <Button
               key={category.id}
@@ -552,18 +657,20 @@ export function SmartProductInput({
               type="button"
               variant="secondary"
               size="sm"
-              className={chipClassName}
+              className="h-8 rounded-full px-3.5 text-xs"
               disabled={isBusy}
               onClick={() => chooseCategory(parent, true)}
             >
               {t("CATEGORY_USE_PARENT_OPTION", { name: displayName(parent) })}
             </Button>
           )}
+        </div>
+        <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className={chipClassName}
+            className="h-7 text-xs text-primary"
             disabled={isBusy}
             onClick={() => {
               setNewCategoryParentId(pickerParentId)
@@ -574,217 +681,337 @@ export function SmartProductInput({
           >
             + {t("CATEGORY_CREATE_OPTION")}
           </Button>
-          {parent && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={chipClassName}
-              onClick={() => setPickerParentId(parent.parent_id ?? null)}
-            >
-              {t("BACK")}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() =>
+              setPickerParentId(
+                parent ? (parent.parent_id ?? null) : undefined
+              )
+            }
+          >
+            {t(parent ? "BACK" : "CLOSE")}
+          </Button>
         </div>
       </div>
     )
   }
 
   const quickReplies =
-    draft &&
     !failedMessage &&
     pickerParentId === undefined &&
     !awaitingNewCategoryName &&
     history.at(-1)?.role === "assistant" &&
-    history.at(-1)?.content === draft?.assistant_reply
+    history.at(-1)?.content === draft.assistant_reply
       ? draft.quick_replies
       : []
   const starters =
-    !draft && history.length === 1
-      ? [t("STARTER_SIMPLE"), t("STARTER_VARIANTS")]
+    history.length === 1
+      ? (mode === "edit"
+          ? ["STARTER_EDIT_PRICE", "STARTER_EDIT_STOCK", "STARTER_EDIT_TEXT"]
+          : ["STARTER_SIMPLE", "STARTER_VARIANTS"]
+        ).map((key) => t(key))
       : []
 
+  const changedLabels = toPreviewFields(pendingFields)
+    .map((field) => t(`FIELD_${field.toUpperCase()}`))
+    .join(assistantLocale === "ar" ? "، " : ", ")
+  const status =
+    mode === "edit"
+      ? t("STATUS_EDIT")
+      : readiness.ready
+        ? t("PREVIEW_READY")
+        : t("PREVIEW_MISSING_COUNT", { count: readiness.missing.length })
+
   return (
-    <section className="min-w-0 space-y-3" dir={isRtl ? "rtl" : "ltr"}>
-      <header className="flex items-center gap-2">
-        <SparklesIcon className="size-4 text-primary" aria-hidden="true" />
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{t("TITLE")}</h2>
-          <p className="text-xs text-muted-foreground">{t("DESCRIPTION")}</p>
+    <section
+      className="flex h-[34rem] max-h-[80dvh] min-h-96 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+      dir={isRtl ? "rtl" : "ltr"}
+      aria-label={t("TITLE")}
+    >
+      <header className="shrink-0 border-b border-border/60 bg-linear-to-b from-primary/5 to-transparent">
+        <div className="flex items-center gap-3 px-4 py-3">
+          {renderAvatar("size-9")}
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-sm font-semibold text-card-foreground">
+              {t(mode === "edit" ? "TITLE_EDIT" : "TITLE")}
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">{status}</p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground"
+            onClick={handleUndo}
+            disabled={isBusy || undoCount === 0}
+            aria-label={t("UNDO")}
+            title={t("UNDO")}
+          >
+            <Undo2Icon className="size-4 rtl:-scale-x-100" />
+          </Button>
+          <Button
+            type="button"
+            variant={isPreviewOpen ? "secondary" : "outline"}
+            size="sm"
+            className="h-8 gap-1.5 rounded-full px-3 text-xs"
+            onClick={togglePreview}
+            aria-expanded={isPreviewOpen}
+          >
+            <ClipboardListIcon className="size-3.5" />
+            <span className="sr-only sm:not-sr-only">{t("PREVIEW_BUTTON")}</span>
+          </Button>
         </div>
+        {mode === "create" && (
+          <div
+            className="h-0.5 bg-muted"
+            role="progressbar"
+            aria-valuenow={readiness.progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={t("PREVIEW_PROGRESS")}
+          >
+            <div
+              className="h-full bg-primary transition-all duration-500"
+              style={{ width: `${readiness.progress}%` }}
+            />
+          </div>
+        )}
       </header>
 
-      <div className="grid min-w-0 grid-cols-1 gap-4 lg:h-[calc(100dvh-16rem)] lg:min-h-128 lg:grid-cols-5">
-        <div className="flex h-[70dvh] min-h-96 min-w-0 flex-col rounded-xl border border-border bg-card shadow-xs lg:col-span-3 lg:h-auto lg:min-h-0">
-          <div
-            ref={historyContainerRef}
-            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4"
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions text"
-          >
-            {history.map((item, index) => {
-              const isAssistant = item.role === "assistant"
-              return (
-                <div
-                  key={`${index}-${item.role}`}
-                  className={`flex w-full min-w-0 shrink-0 flex-col gap-1 ${
-                    isAssistant ? "items-start" : "items-end"
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={historyContainerRef}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-muted/20 px-3 py-4 sm:px-4"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions text"
+        >
+          {history.map((item, index) => {
+            const isAssistant = item.role === "assistant"
+            const startsGroup = history[index - 1]?.role !== item.role
+            return (
+              <div
+                key={`${index}-${item.role}`}
+                className={`flex w-full min-w-0 shrink-0 items-start gap-2 ${
+                  isAssistant ? "justify-start" : "justify-end"
+                } ${startsGroup ? "mt-3 first:mt-0" : "mt-1"}`}
+              >
+                {isAssistant &&
+                  (startsGroup ? (
+                    renderAvatar()
+                  ) : (
+                    <span className="w-7 shrink-0" />
+                  ))}
+                <p
+                  dir="auto"
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line ${
+                    isAssistant
+                      ? "rounded-ss-md border border-border/60 bg-card text-foreground shadow-xs"
+                      : "rounded-se-md bg-primary text-primary-foreground"
                   }`}
                 >
-                  <span className="px-1 text-[10px] font-medium text-muted-foreground">
-                    {t(isAssistant ? "ASSISTANT_LABEL" : "USER_LABEL")}
+                  <span className="sr-only">
+                    {t(isAssistant ? "ASSISTANT_LABEL" : "USER_LABEL")}:{" "}
                   </span>
-                  <p
-                    dir="auto"
-                    className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line ${
-                      isAssistant
-                        ? "rounded-ss-xs bg-muted text-foreground"
-                        : "rounded-se-xs bg-primary text-primary-foreground"
-                    }`}
-                  >
-                    {item.content}
-                  </p>
-                </div>
-              )
-            })}
-            {(isParsing || isApplying) && (
-              <div className="flex shrink-0 items-center gap-2 self-start px-1 text-xs text-muted-foreground">
-                <LoaderCircleIcon
-                  className="size-3.5 animate-spin"
-                  aria-hidden="true"
-                />
-                {t(isApplying ? "APPLYING" : "THINKING")}
+                  {item.content}
+                </p>
               </div>
-            )}
-            {!isParsing && !isApplying && (
-              <div className="shrink-0">{renderCategoryPicker()}</div>
-            )}
-          </div>
+            )
+          })}
 
-          <div className="shrink-0 space-y-2 border-t border-border/60 p-3">
-            {(failedMessage ||
-              awaitingNewCategoryName ||
-              quickReplies.length > 0 ||
-              starters.length > 0) && (
-              <div className="flex flex-wrap gap-1.5">
-                {failedMessage && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className={`${chipClassName} gap-1.5`}
-                    disabled={isBusy}
-                    onClick={handleRetry}
-                  >
-                    <RefreshCwIcon className="size-3" />
-                    {t("RETRY")}
-                  </Button>
-                )}
-                {awaitingNewCategoryName && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className={chipClassName}
-                    onClick={() => {
-                      setNewCategoryParentId(undefined)
-                      setPickerParentId(null)
-                    }}
-                  >
-                    {t("BACK")}
-                  </Button>
-                )}
-                {quickReplies.map((reply) => (
-                  <Button
-                    key={reply}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className={chipClassName}
-                    disabled={isBusy}
-                    onClick={() => handleSend(reply)}
-                  >
-                    {reply}
-                  </Button>
+          {(isParsing || isApplying) && (
+            <div className="mt-3 flex shrink-0 items-center gap-2">
+              {renderAvatar()}
+              <div className="flex items-center gap-1 rounded-2xl rounded-ss-md border border-border/60 bg-card px-3.5 py-3 shadow-xs">
+                {["0ms", "150ms", "300ms"].map((delay) => (
+                  <span
+                    key={delay}
+                    className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 motion-reduce:animate-none"
+                    style={{ animationDelay: delay }}
+                  />
                 ))}
-                {starters.map((starter) => (
-                  <Button
-                    key={starter}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-auto rounded-full px-3 py-1.5 text-start text-xs whitespace-normal"
-                    disabled={isBusy}
-                    // Examples fill the composer; they are never sent as facts.
-                    onClick={() => {
-                      setMessageText(starter)
-                      composerRef.current?.focus()
-                    }}
-                  >
-                    {starter}
-                  </Button>
-                ))}
+                <span className="sr-only">
+                  {t(isApplying ? "APPLYING" : "THINKING")}
+                </span>
               </div>
-            )}
-            <div className="flex items-end gap-2">
-              <Textarea
-                ref={composerRef}
-                value={messageText}
-                onChange={(event) => setMessageText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
-                    event.preventDefault()
-                    handleSend(messageText)
-                  }
-                }}
-                placeholder={t(
-                  awaitingNewCategoryName
-                    ? "NEW_CATEGORY_PLACEHOLDER"
-                    : "COMPOSER_PLACEHOLDER"
-                )}
-                aria-label={t("COMPOSER_PLACEHOLDER")}
-                rows={1}
-                maxLength={PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH}
-                className="max-h-32 min-h-10 min-w-0 flex-1 resize-none text-base md:text-sm"
-                disabled={disabled}
-              />
-              <Button
-                type="button"
-                size="icon"
-                aria-label={t("SEND")}
-                title={t("SEND")}
-                disabled={isBusy || !messageText.trim()}
-                onClick={() => handleSend(messageText)}
-              >
-                <SendHorizontalIcon
-                  className={`size-4 ${isRtl ? "-scale-x-100" : ""}`}
-                  aria-hidden="true"
-                />
-              </Button>
             </div>
-          </div>
+          )}
+
+          {!isParsing && !isApplying && (
+            <div className="mt-2 shrink-0 space-y-2">
+              {renderCategoryPicker()}
+              {(failedMessage ||
+                awaitingNewCategoryName ||
+                quickReplies.length > 0 ||
+                starters.length > 0) && (
+                <div className="ms-9 flex flex-wrap gap-1.5">
+                  {failedMessage && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={`${chipClassName} gap-1.5`}
+                      disabled={isBusy}
+                      onClick={handleRetry}
+                    >
+                      <RefreshCwIcon className="size-3" />
+                      {t("RETRY")}
+                    </Button>
+                  )}
+                  {awaitingNewCategoryName && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={chipClassName}
+                      onClick={() => {
+                        setNewCategoryParentId(undefined)
+                        setPickerParentId(null)
+                      }}
+                    >
+                      {t("BACK")}
+                    </Button>
+                  )}
+                  {quickReplies.map((reply) => (
+                    <Button
+                      key={reply}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={chipClassName}
+                      disabled={isBusy}
+                      onClick={() => handleSend(reply)}
+                    >
+                      {reply}
+                    </Button>
+                  ))}
+                  {starters.map((starter) => (
+                    <Button
+                      key={starter}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className={`${chipClassName} h-auto py-1.5 text-start whitespace-normal`}
+                      disabled={isBusy}
+                      // Examples fill the composer; never sent as facts.
+                      onClick={() => {
+                        setMessageText(starter)
+                        composerRef.current?.focus()
+                      }}
+                    >
+                      {starter}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-col lg:col-span-2 [&>aside]:flex-1">
+        {isPreviewOpen && (
           <ProductDraftPreview
             draft={draft}
-            categoryLabel={categoryLabel}
-            brandLabel={brandLabel}
-            canUndo={undoCount > 0}
-            hasPendingChanges={hasPendingChanges}
-            wasApplied={appliedDraft !== null}
+            formDraft={formDraft}
+            categoryName={categoryName}
+            brandName={brandName}
             disabled={isBusy}
             onEditField={handleEditField}
-            onApply={handleApply}
-            onUndo={handleUndo}
-            onReset={handleReset}
-            onReview={onReview}
+            onClose={() => setIsPreviewOpen(false)}
           />
+        )}
+      </div>
+
+      {hasPendingChanges && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-primary/20 bg-primary/5 px-3 py-2">
+          <button
+            type="button"
+            onClick={togglePreview}
+            className="min-w-0 flex-1 cursor-pointer text-start"
+          >
+            <span className="block text-xs font-semibold text-foreground">
+              {t("PENDING_TITLE", {
+                count: toPreviewFields(pendingFields).length,
+              })}
+            </span>
+            <span className="block truncate text-[11px] text-muted-foreground">
+              {changedLabels}
+            </span>
+          </button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground hover:text-destructive"
+            onClick={handleDiscardChanges}
+            disabled={isBusy}
+            aria-label={t("DISCARD_PENDING")}
+            title={t("DISCARD_PENDING")}
+          >
+            <Trash2Icon className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 gap-1.5 rounded-full px-3.5 text-xs"
+            onClick={handleApply}
+            disabled={isBusy}
+          >
+            <CheckIcon className="size-3.5" />
+            {t("APPLY")}
+          </Button>
+        </div>
+      )}
+
+      <div className="shrink-0 space-y-1 border-t border-border/60 p-3">
+        {variantsLocked && (
+          <p className="px-1 text-[11px] text-amber-600 dark:text-amber-500">
+            {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
+          </p>
+        )}
+        <div className="flex items-end gap-2 rounded-3xl border border-border bg-background py-1.5 ps-2 pe-1.5 transition-shadow focus-within:border-primary/60 focus-within:ring-3 focus-within:ring-primary/10">
+          <Textarea
+            ref={composerRef}
+            value={messageText}
+            onChange={(event) => setMessageText(event.target.value)}
+            onFocus={() => setIsPreviewOpen(false)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault()
+                handleSend(messageText)
+              }
+            }}
+            placeholder={t(
+              awaitingNewCategoryName
+                ? "NEW_CATEGORY_PLACEHOLDER"
+                : mode === "edit"
+                  ? "COMPOSER_PLACEHOLDER_EDIT"
+                  : "COMPOSER_PLACEHOLDER"
+            )}
+            aria-label={t("COMPOSER_PLACEHOLDER")}
+            rows={1}
+            dir="auto"
+            maxLength={PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH}
+            className="field-sizing-content max-h-28 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
+            disabled={disabled}
+          />
+          <Button
+            type="button"
+            size="icon"
+            className="size-9 shrink-0 rounded-full"
+            aria-label={t("SEND")}
+            title={t("SEND")}
+            disabled={isBusy || !messageText.trim()}
+            onClick={() => handleSend(messageText)}
+          >
+            <ArrowUpIcon className="size-4" aria-hidden="true" />
+          </Button>
         </div>
       </div>
     </section>

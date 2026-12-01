@@ -2009,6 +2009,7 @@
     "SUPPORT_EMAIL": "support@marketna.app"
   },
   "SmartProductEntry": {
+    "PREVIEW_BUTTON": "معاينة المسودة",
     "CATEGORY_INVALID_REPLY": "اختر رقمًا من القائمة أو أدخل اسم تصنيف.",
     "WELCOME": "أهلاً! صف المنتج بطريقتك، ويمكنك ذكر عدة تفاصيل في رسالة واحدة. ما هو؟",
     "TITLE": "الإدخال الذكي",
