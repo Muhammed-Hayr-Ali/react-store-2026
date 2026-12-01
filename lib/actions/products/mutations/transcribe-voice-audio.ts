@@ -17,12 +17,20 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { getVoiceWhisperConfig } from "@/lib/config/voice-ai"
 
 import { VOICE_TRANSCRIPT_MIN_LENGTH } from "../schemas"
-import { normalizeVoiceTranscript } from "../voice-draft"
+import {
+  cleanShortVoiceCommandPunctuation,
+  normalizeVoiceTranscript,
+} from "../voice-draft"
 
 const VOICE_AUDIO_MAX_BYTES = 4 * 1024 * 1024
 const VOICE_TRANSCRIBE_TIMEOUT_MS = 15_000
 const GROQ_TRANSCRIPTION_URL =
   "https://api.groq.com/openai/v1/audio/transcriptions"
+
+const TRANSCRIPTION_PROMPTS = {
+  ar: "منتجات بقالة وسوبرماركت، زيت زيتون، رز، سكر، شاي، حليب، معلبات، منظفات، كيلو، غرام، لتر، علبة، كرتونة، السعر، المخزون، الكمية، اعتمد، أعد، إلغاء.",
+  en: "Grocery and supermarket products, olive oil, rice, sugar, tea, milk, canned goods, detergents, kilogram, gram, liter, pack, carton, price, stock, quantity, confirm, approve, retry, cancel.",
+} as const
 
 export async function transcribeVoiceAudio(
   formData: FormData
@@ -45,11 +53,12 @@ export async function transcribeVoiceAudio(
   if (locale !== null && locale !== "ar" && locale !== "en") {
     return { success: false, error: "VOICE_TRANSCRIBE_FAILED" }
   }
-  const language = locale ?? "en"
+  const language: "ar" | "en" = locale === "ar" ? "ar" : "en"
   const requestBody = new FormData()
   requestBody.append("file", audio, audio.name)
   requestBody.append("model", config.data.model)
   requestBody.append("language", language)
+  requestBody.append("prompt", TRANSCRIPTION_PROMPTS[language])
   requestBody.append("response_format", "json")
   requestBody.append("temperature", "0")
 
@@ -76,7 +85,10 @@ export async function transcribeVoiceAudio(
       return { success: false, error: "VOICE_TRANSCRIBE_FAILED" }
     }
 
-    const transcript = normalizeVoiceTranscript(result.text)
+    const transcript = cleanShortVoiceCommandPunctuation(
+      normalizeVoiceTranscript(result.text),
+      language
+    )
     if (transcript.length < VOICE_TRANSCRIPT_MIN_LENGTH) {
       return { success: false, error: "VOICE_TRANSCRIBE_FAILED" }
     }

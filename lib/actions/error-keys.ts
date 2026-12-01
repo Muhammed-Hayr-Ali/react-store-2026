@@ -197,6 +197,7 @@ export const ACTION_ERROR_KEYS = [
   "VOICE_PARSE_FAILED",
   "VOICE_TRANSCRIBE_FAILED",
   "VOICE_AUDIO_TOO_LARGE",
+  "VOICE_SYNTHESIS_FAILED",
 ] as const
 
 export type ActionErrorKey = (typeof ACTION_ERROR_KEYS)[number]

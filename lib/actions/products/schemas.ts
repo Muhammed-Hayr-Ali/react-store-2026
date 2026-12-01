@@ -258,7 +258,7 @@ export const voiceProductDraftSchema = z.object({
   category_id: nullableUuid,
   brand_id: nullableUuid,
   uncertain_fields: z.array(z.string().trim().min(1)).max(20).default([]),
-  assistant_reply: z.string().trim().min(1).max(1000),
+  assistant_reply: z.string().trim().min(1).max(200),
   intent: z.enum(["ask", "apply", "reset"]),
 })
 

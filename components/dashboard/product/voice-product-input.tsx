@@ -15,6 +15,7 @@ import {
   CheckIcon,
   LoaderCircleIcon,
   MicIcon,
+  PlayIcon,
   SparklesIcon,
   SquareIcon,
   Volume2Icon,
@@ -22,11 +23,14 @@ import {
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import {
   parseVoiceProductDraft,
+  synthesizeVoiceReply,
   transcribeVoiceAudio,
 } from "@/lib/actions/products"
 import type { VoiceProductDraft } from "@/lib/actions/products/types"
@@ -156,6 +160,9 @@ export function VoiceProductInput({
   > | null>(null)
   const audioContextRef = React.useRef<AudioContext | null>(null)
   const utteranceRef = React.useRef<SpeechSynthesisUtterance | null>(null)
+  const audioElementRef = React.useRef<HTMLAudioElement | null>(null)
+  const speechPlaybackTokenRef = React.useRef(0)
+  const historyContainerRef = React.useRef<HTMLDivElement | null>(null)
   const recordingRequestRef = React.useRef(0)
   const transcriptionRequestRef = React.useRef(0)
   const isTtsMutedRef = React.useRef(isTtsMuted)
@@ -194,6 +201,7 @@ export function VoiceProductInput({
     sessionIdRef.current += 1
     recordingRequestRef.current += 1
     transcriptionRequestRef.current += 1
+    speechPlaybackTokenRef.current += 1
 
     if (recordTimeoutRef.current) {
       clearTimeout(recordTimeoutRef.current)
@@ -232,6 +240,15 @@ export function VoiceProductInput({
       window.speechSynthesis.cancel()
     }
     utteranceRef.current = null
+    const audioElement = audioElementRef.current
+    audioElementRef.current = null
+    if (audioElement) {
+      audioElement.onended = null
+      audioElement.onerror = null
+      audioElement.pause()
+      audioElement.removeAttribute("src")
+      audioElement.load()
+    }
   }, [])
 
   const endSession = React.useCallback(() => {
@@ -258,6 +275,13 @@ export function VoiceProductInput({
     isTtsMutedRef.current = isTtsMuted
   }, [isTtsMuted])
 
+  React.useEffect(() => {
+    const container = historyContainerRef.current
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" })
+    }
+  }, [history])
+
   const resolveLabel = React.useCallback(
     (items: readonly VoiceReferenceItem[], id: string | null) => {
       if (!id) return null
@@ -279,36 +303,107 @@ export function VoiceProductInput({
   }, [endSession, onApply, t])
 
   const speakReply = React.useCallback(
-    (text: string, onFinished: () => void) => {
+    (text: string, onFinished: () => void, resumeConversation = true) => {
+      const playbackToken = ++speechPlaybackTokenRef.current
+      let browserFallbackStarted = false
+      const previousAudio = audioElementRef.current
+      audioElementRef.current = null
+      if (previousAudio) {
+        previousAudio.onended = null
+        previousAudio.onerror = null
+        previousAudio.pause()
+        previousAudio.removeAttribute("src")
+        previousAudio.load()
+      }
       if (
-        isTtsMutedRef.current ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window)
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window
       ) {
+        window.speechSynthesis.cancel()
+      }
+      const finish = () => {
+        if (playbackToken !== speechPlaybackTokenRef.current) return
+        utteranceRef.current = null
+        const audioElement = audioElementRef.current
+        audioElementRef.current = null
+        if (audioElement) {
+          audioElement.onended = null
+          audioElement.onerror = null
+          audioElement.pause()
+          audioElement.removeAttribute("src")
+          audioElement.load()
+        }
         setIsSpeaking(false)
-        onFinished()
+        if (resumeConversation && sessionActiveRef.current) onFinished()
+      }
+
+      const startBrowserSpeech = () => {
+        if (
+          browserFallbackStarted ||
+          playbackToken !== speechPlaybackTokenRef.current
+        ) {
+          return
+        }
+        browserFallbackStarted = true
+        const audioElement = audioElementRef.current
+        audioElementRef.current = null
+        if (audioElement) {
+          audioElement.onended = null
+          audioElement.onerror = null
+          audioElement.pause()
+          audioElement.removeAttribute("src")
+          audioElement.load()
+        }
+        if (
+          typeof window === "undefined" ||
+          !("speechSynthesis" in window)
+        ) {
+          finish()
+          return
+        }
+
+        try {
+          const utterance = new SpeechSynthesisUtterance(text)
+          utterance.lang = voiceLocale === "ar" ? "ar-SA" : "en-US"
+          utterance.onend = finish
+          utterance.onerror = finish
+          utteranceRef.current = utterance
+          window.speechSynthesis.speak(utterance)
+        } catch (error) {
+          console.error("[VoiceProductInput] Speech synthesis failed", error)
+          finish()
+        }
+      }
+
+      if (isTtsMutedRef.current || typeof window === "undefined") {
+        finish()
         return
       }
 
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = voiceLocale === "ar" ? "ar-SA" : "en-US"
-      const finish = () => {
-        if (utteranceRef.current !== utterance) return
-        utteranceRef.current = null
-        setIsSpeaking(false)
-        if (sessionActiveRef.current) onFinished()
-      }
-      utterance.onend = finish
-      utterance.onerror = finish
-      utteranceRef.current = utterance
+      utteranceRef.current = null
       setIsSpeaking(true)
-      try {
-        window.speechSynthesis.speak(utterance)
-      } catch (error) {
-        console.error("[VoiceProductInput] Speech synthesis failed", error)
-        finish()
-      }
+
+      void synthesizeVoiceReply({
+        text: text.slice(0, 200),
+        locale: voiceLocale,
+      })
+        .then((result) => {
+          if (playbackToken !== speechPlaybackTokenRef.current) return
+          if (!result.success) {
+            startBrowserSpeech()
+            return
+          }
+
+          const audioElement = new Audio(result.data.audioDataUrl)
+          audioElementRef.current = audioElement
+          audioElement.onended = finish
+          audioElement.onerror = startBrowserSpeech
+          void audioElement.play().catch(startBrowserSpeech)
+        })
+        .catch((error: unknown) => {
+          console.error("[VoiceProductInput] Groq speech playback failed", error)
+          startBrowserSpeech()
+        })
     },
     [voiceLocale]
   )
@@ -582,7 +677,7 @@ export function VoiceProductInput({
           if (volume >= 0.025) {
             hasDetectedSpeech = true
             lastSoundAt = Date.now()
-          } else if (hasDetectedSpeech && Date.now() - lastSoundAt >= 1_200) {
+          } else if (hasDetectedSpeech && Date.now() - lastSoundAt >= 1_700) {
             recorder.stop()
           }
         }, 200)
@@ -668,9 +763,19 @@ export function VoiceProductInput({
     }
     window.dispatchEvent(new Event(TTS_PREFERENCE_EVENT))
 
-    if (muted && utteranceRef.current && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel()
+    if (muted) {
+      speechPlaybackTokenRef.current += 1
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel()
       utteranceRef.current = null
+      const audioElement = audioElementRef.current
+      audioElementRef.current = null
+      if (audioElement) {
+        audioElement.onended = null
+        audioElement.onerror = null
+        audioElement.pause()
+        audioElement.removeAttribute("src")
+        audioElement.load()
+      }
       setIsSpeaking(false)
       if (sessionActiveRef.current) startRecordingRef.current()
     }
@@ -775,24 +880,60 @@ export function VoiceProductInput({
         )}
 
         <div
-          className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-border/70 bg-muted/20 p-3"
+          ref={historyContainerRef}
+          className="flex max-h-56 flex-col gap-2 overflow-y-auto p-1"
           role="log"
           aria-live="polite"
           aria-relevant="additions text"
+          dir={isRtl ? "rtl" : "ltr"}
         >
           {history.map((message, index) => (
-            <p
+            <Card
               key={`${index}-${message.role}`}
               className={cn(
-                "max-w-[90%] rounded-lg px-3 py-2 text-xs",
+                "w-fit max-w-[90%] gap-0 py-0 shadow-none",
                 message.role === "assistant"
-                  ? "bg-background text-foreground"
-                  : "ms-auto bg-primary text-primary-foreground"
+                  ? "self-start bg-background text-foreground"
+                  : "self-end border-primary bg-primary text-primary-foreground"
               )}
               dir={isRtl ? "rtl" : "ltr"}
             >
-              {message.content}
-            </p>
+              <CardContent className="flex items-start gap-2 p-3">
+                <div className="min-w-0 flex-1">
+                  <Badge
+                    variant={
+                      message.role === "assistant" ? "secondary" : "outline"
+                    }
+                    className={cn(
+                      "mb-1 text-[10px]",
+                      message.role === "user" &&
+                        "border-primary-foreground/30 text-primary-foreground"
+                    )}
+                  >
+                    {t(
+                      message.role === "assistant"
+                        ? "ASSISTANT_LABEL"
+                        : "USER_LABEL"
+                    )}
+                  </Badge>
+                  <p className="text-xs leading-relaxed">{message.content}</p>
+                </div>
+                {message.role === "assistant" && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0 cursor-pointer"
+                    aria-label={t("REPLAY_REPLY")}
+                    title={t("REPLAY_REPLY")}
+                    disabled={isSessionActive || isSpeaking || disabled}
+                    onClick={() => speakReply(message.content, () => {}, false)}
+                  >
+                    <PlayIcon className="size-3.5" aria-hidden="true" />
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
           ))}
         </div>
 

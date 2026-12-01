@@ -14,6 +14,7 @@ export { deleteProduct } from "./mutations/delete"
 export { duplicateProduct } from "./mutations/duplicate"
 export type { DuplicateProductResult } from "./mutations/duplicate"
 export { parseVoiceProductDraft } from "./mutations/parse-voice-product"
+export { synthesizeVoiceReply } from "./mutations/synthesize-voice-reply"
 export { transcribeVoiceAudio } from "./mutations/transcribe-voice-audio"
 
 // Queries

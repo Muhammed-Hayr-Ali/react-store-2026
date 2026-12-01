@@ -44,6 +44,62 @@ export function normalizeVoiceTranscript(raw: string): string {
     .trim()
 }
 
+const SHORT_VOICE_COMMANDS: Record<"ar" | "en", ReadonlySet<string>> = {
+  ar: new Set([
+    "اعتمد",
+    "أعتمد",
+    "موافق",
+    "نعم",
+    "طبق",
+    "طبّق",
+    "تم",
+    "أعد",
+    "اعد",
+    "إعادة",
+    "إلغاء",
+    "الغاء",
+    "خلص تمام نزله",
+    "خلص تمام نزّله",
+    "لا ابدأ من جديد",
+    "ابدأ من جديد",
+  ]),
+  en: new Set([
+    "confirm",
+    "yes",
+    "apply",
+    "apply now",
+    "approve",
+    "done",
+    "okay",
+    "ok",
+    "retry",
+    "again",
+    "cancel",
+    "start over",
+    "restart",
+  ]),
+} as const
+
+/**
+ * Removes Whisper's trailing punctuation only for known short voice commands.
+ */
+export function cleanShortVoiceCommandPunctuation(
+  transcript: string,
+  locale: "ar" | "en"
+): string {
+  if (transcript.length > 80) return transcript
+
+  const withoutTrailingPunctuation = transcript
+    .replace(/[.,!?،؛:؟…]+$/u, "")
+    .trim()
+
+  return SHORT_VOICE_COMMANDS[locale].has(
+    withoutTrailingPunctuation.toLocaleLowerCase(locale)
+  )
+    ? withoutTrailingPunctuation
+    : transcript
+}
+
 export interface VoiceDraftSanitizationOptions {
   /** معرّفات التصنيفات التي أُرسلت للنموذج (المسموح بها فقط) */
   allowedCategoryIds: readonly string[]

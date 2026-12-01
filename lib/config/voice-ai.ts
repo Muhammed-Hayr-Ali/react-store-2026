@@ -13,6 +13,7 @@
  *          or `VOICE_AI_NOT_CONFIGURED` when no key is present.
  *          `getVoiceWhisperConfig()` → `ApiResult<{ apiKey, model }>` for
  *          Groq audio transcription, or `VOICE_AI_NOT_CONFIGURED`.
+ *          `getVoiceSpeechConfig(locale)` → Groq speech model, voice, and key.
  *          `isVoiceAiConfigured()` → boolean shortcut for the UI/action.
  *          `getVoiceAiProviderChain()` → ordered list of provider attempts.
  *          `VOICE_AI_MODELS` → the default model ids.
@@ -29,6 +30,8 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 export const VOICE_AI_MODELS = {
   groq: "qwen/qwen3.8-27b",
   groqWhisper: "whisper-large-v3-turbo",
+  groqTtsArabic: "canopylabs/orpheus-arabic-saudi",
+  groqTtsEnglish: "canopylabs/orpheus-v1-english",
   gemini: "gemini-3.8-flash",
   geminiFallback: "gemini-3.5-flash-lite",
 } as const
@@ -115,6 +118,28 @@ export function getVoiceWhisperConfig(): ApiResult<{
         process.env.GROQ_WHISPER_MODEL,
         VOICE_AI_MODELS.groqWhisper
       ),
+    },
+  }
+}
+
+/** Returns the locale-specific Groq speech model and voice. */
+export function getVoiceSpeechConfig(
+  locale: "ar" | "en"
+): ApiResult<{ apiKey: string; model: string; voice: string }> {
+  const apiKey = readKey(process.env.GROQ_API_KEY)
+  if (!apiKey) {
+    return { success: false, error: "VOICE_AI_NOT_CONFIGURED" }
+  }
+
+  return {
+    success: true,
+    data: {
+      apiKey,
+      model:
+        locale === "ar"
+          ? VOICE_AI_MODELS.groqTtsArabic
+          : VOICE_AI_MODELS.groqTtsEnglish,
+      voice: locale === "ar" ? "noura" : "hannah",
     },
   }
 }
