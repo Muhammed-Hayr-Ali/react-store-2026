@@ -42,7 +42,10 @@ export async function transcribeVoiceAudio(
   if (!config.success) return config
 
   const locale = formData.get("locale")
-  const language = locale === "ar" || locale === "en" ? locale : "en"
+  if (locale !== null && locale !== "ar" && locale !== "en") {
+    return { success: false, error: "VOICE_TRANSCRIBE_FAILED" }
+  }
+  const language = locale ?? "en"
   const requestBody = new FormData()
   requestBody.append("file", audio, audio.name)
   requestBody.append("model", config.data.model)
