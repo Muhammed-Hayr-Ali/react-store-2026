@@ -23,20 +23,56 @@ interface ProductVariantsProps {
   onSelectOption: (optionId: string, valueId: string) => void
 }
 
-// أسماء CSS الشائعة فقط؛ أي قيمة أخرى (مثل "أحمر" أو "Midnight Blue") تعرض كنص
+// أسماء CSS الشائعة فقط؛ أي قيمة أخرى تعرض كنص إلا إذا كانت لوناً معروفاً
 const NAMED_COLORS = new Set(
   "black white red green blue yellow orange purple pink brown gray grey silver gold beige navy teal maroon olive cyan magenta ivory khaki violet indigo turquoise coral crimson lavender".split(
     " "
   )
 )
 
-function isCssColor(value: string): boolean {
-  const color = value.trim().toLowerCase()
-  return (
-    NAMED_COLORS.has(color) ||
-    /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/.test(color) ||
-    /^(rgb|hsl)a?\([\d\s.,%/]+\)$/.test(color)
-  )
+const ARABIC_COLOR_MAP: Record<string, string> = {
+  احمر: "red",
+  أحمر: "red",
+  ازرق: "blue",
+  أزرق: "blue",
+  اخضر: "green",
+  أخضر: "green",
+  اصفر: "yellow",
+  أصفر: "yellow",
+  اسود: "black",
+  أسود: "black",
+  ابيض: "white",
+  أبيض: "white",
+  برتقالي: "orange",
+  وردي: "pink",
+  بنفسجي: "purple",
+  رمادي: "gray",
+  بني: "brown",
+  ذهبي: "gold",
+  فضي: "silver",
+}
+
+function isHexColor(value: string): boolean {
+  return /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())
+}
+
+function resolveCssColor(value: string): string | null {
+  const trimmed = value.trim()
+  const lower = trimmed.toLowerCase()
+
+  if (ARABIC_COLOR_MAP[lower]) {
+    return ARABIC_COLOR_MAP[lower]
+  }
+
+  if (
+    NAMED_COLORS.has(lower) ||
+    isHexColor(lower) ||
+    /^(rgb|hsl)a?\([\d\s.,%/]+\)$/.test(lower)
+  ) {
+    return trimmed
+  }
+
+  return null
 }
 
 export function ProductVariants({
@@ -54,6 +90,9 @@ export function ProductVariants({
           key.includes("colour") ||
           key.includes("لون")
         const selected = option.values.find((v) => v.isSelected)
+        const showSelectedLabel =
+          Boolean(selected) &&
+          !(isColor && selected && isHexColor(selected.name))
 
         return (
           <fieldset key={option.id} className="min-w-0">
@@ -62,7 +101,7 @@ export function ProductVariants({
                 <bdi className="font-medium tracking-wider uppercase">
                   {option.name}
                 </bdi>
-                {selected && (
+                {showSelectedLabel && selected && (
                   <bdi className="font-semibold text-foreground">
                     {selected.name}
                   </bdi>
@@ -72,7 +111,12 @@ export function ProductVariants({
 
             <div className="flex flex-wrap gap-2.5">
               {option.values.map((val) => {
-                const isSwatch = isColor && isCssColor(val.name)
+                const swatchColor = isColor ? resolveCssColor(val.name) : null
+                const isSwatch = Boolean(swatchColor)
+                const accessibleLabel =
+                  isSwatch && isHexColor(val.name)
+                    ? `${option.name} (${val.name})`
+                    : val.name
 
                 return (
                   <button
@@ -82,8 +126,8 @@ export function ProductVariants({
                     // الخيار المختار يبقى مفعّلاً حتى لو نفد
                     disabled={val.isDisabled && !val.isSelected}
                     aria-pressed={val.isSelected}
-                    aria-label={val.name}
-                    title={val.name}
+                    aria-label={accessibleLabel}
+                    title={accessibleLabel}
                     className={cn(
                       "transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-35",
                       isSwatch
@@ -103,7 +147,7 @@ export function ProductVariants({
                     {isSwatch ? (
                       <span
                         className="block size-full rounded-full border border-foreground/15"
-                        style={{ backgroundColor: val.name }}
+                        style={{ backgroundColor: swatchColor ?? undefined }}
                       />
                     ) : (
                       val.name
