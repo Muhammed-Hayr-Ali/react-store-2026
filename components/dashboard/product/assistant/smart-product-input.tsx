@@ -1067,11 +1067,12 @@ export function SmartProductInput({
             )}
             aria-label={t("COMPOSER_PLACEHOLDER")}
             rows={1}
-            dir="auto"
+            dir={isRtl ? "rtl" : "ltr"}
             maxLength={PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH}
-            className="field-sizing-content max-h-28 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
+            className="field-sizing-content max-h-28 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-start text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
             disabled={disabled}
           />
+
           <Button
             type="button"
             size="icon"
