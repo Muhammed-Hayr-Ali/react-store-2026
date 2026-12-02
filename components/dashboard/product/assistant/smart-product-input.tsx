@@ -94,6 +94,31 @@ type UndoEntry = {
   fields: ProductAssistantValueField[]
 }
 
+function resolveAssistantText(
+  raw: string,
+  t: ReturnType<typeof useTranslations<"SmartProductEntry">>
+): string {
+  return raw
+    .split("\n")
+    .map((line) => {
+      if (!line.startsWith("i18n:")) return line
+      const rest = line.slice(5)
+      const sepIndex = rest.indexOf(":")
+      if (sepIndex === -1) {
+        return t.has(rest as never) ? t(rest as never) : line
+      }
+      const key = rest.slice(0, sepIndex)
+      const rawParams = rest.slice(sepIndex + 1)
+      try {
+        const params = JSON.parse(rawParams) as Record<string, string | number>
+        return t.has(key as never) ? t(key as never, params as never) : line
+      } catch {
+        return t.has(key as never) ? t(key as never) : line
+      }
+    })
+    .join("\n")
+}
+
 function normalizeReply(value: string, locale: string): string {
   return value.normalize("NFKC").trim().toLocaleLowerCase(locale)
 }
@@ -447,28 +472,33 @@ export function SmartProductInput({
           return
         }
 
-        if (reply.intent === "reset") {
+        const translatedReply = resolveAssistantText(reply.assistant_reply, t)
+        const translatedQuickReplies = reply.quick_replies.map((item) =>
+          resolveAssistantText(item, t)
+        )
+        const localizedReply: ProductAssistantDraft = {
+          ...reply,
+          assistant_reply: translatedReply,
+          quick_replies: translatedQuickReplies,
+        }
+
+        if (localizedReply.intent === "reset") {
           // A saved product is never wiped: reset only drops pending changes.
           changeDraft(
-            mode === "edit" ? formDraftRef.current : { ...reply, intent: "ask" }
+            mode === "edit"
+              ? formDraftRef.current
+              : { ...localizedReply, intent: "ask" }
           )
           closeCategoryFlow()
-          say(reply.assistant_reply)
+          say(translatedReply)
           return
         }
 
-        const next = preserveUnchangedValues(base, reply)
+        const next = preserveUnchangedValues(base, localizedReply)
         if (variantsLocked) next.variants = base.variants
         changeDraft(next)
-        setPickerParentId(
-          next.intent === "ask" &&
-            next.next_step === "select_category" &&
-            !next.category_id &&
-            !next.new_category_name
-            ? null
-            : undefined
-        )
-        say(next.assistant_reply)
+        setPickerParentId(undefined)
+        say(translatedReply)
 
         if (next.intent === "apply") await applyDraft()
       } catch (error) {

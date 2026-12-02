@@ -2013,7 +2013,7 @@
     "CONTACT_SUPPORT": "Contact support",
     "SUPPORT_EMAIL": "support@marketna.app"
   },
-"SmartProductEntry": {
+  "SmartProductEntry": {
     "WELCOME": "Hi! Describe the product your way; you can share several details at once. What is it?",
     "TITLE": "Smart entry",
     "ASSISTANT_LABEL": "Assistant",
@@ -2112,6 +2112,23 @@
     "VALUE_REMOVED": "Will be cleared",
     "PENDING_TITLE": "Changes ready: {count}",
     "DISCARD_PENDING": "Discard unapplied changes",
-    "VARIANTS_LOCKED": "This product has more than {max} variants, so edit variants in the form."
+    "VARIANTS_LOCKED": "This product has more than {max} variants, so edit variants in the form.",
+
+    "IMAGE_SKIPPED_NEXT_VARIANTS": "We'll skip the image for now; you can add it later. Does the product have options such as colors or sizes?",
+    "QUICK_REPLY_YES": "Yes",
+    "QUICK_REPLY_NO": "No",
+    "CATEGORY_PICKED_NEXT_BRAND": "Selected category \"{category}\". What is the product brand?",
+    "DESCRIPTION_DRAFTED_NOTICE": "I drafted a suitable description; you can edit it anytime.",
+    "CLARIFY_NAME": "I couldn't identify the product name. What is it? For example: Bluetooth headphones.",
+    "CLARIFY_PRICE": "I couldn't determine the price from that. Please enter a number, such as 5 or 12.5.",
+    "CLARIFY_STOCK": "I couldn't determine the quantity. Enter a number, such as 10, or say that stock is not tracked.",
+    "CLARIFY_CATEGORY_NUMBERED": "Reply with the category number:\n{list}",
+    "CLARIFY_CATEGORY_EMPTY": "I couldn't identify the category.",
+    "CLARIFY_BRAND_WITH_EXAMPLE": "I couldn't identify the brand. Enter its name as shown in the list, such as {example}.",
+    "CLARIFY_BRAND": "I couldn't identify the brand. Enter its name as shown in the list.",
+    "CLARIFY_IMAGE": "I couldn't identify an image link. Send a URL starting with https://, or say “skip” to leave it out.",
+    "CLARIFY_DESCRIPTION": "I couldn't identify the description change. Tell me what to change, for example: make it shorter.",
+    "CLARIFY_COMPARE_AT_PRICE": "I couldn't determine the compare-at price. Enter a number, such as 15.",
+    "CLARIFY_VARIANTS": "I couldn't identify the product options. Enter sizes or colors, such as black and white."
   }
 }

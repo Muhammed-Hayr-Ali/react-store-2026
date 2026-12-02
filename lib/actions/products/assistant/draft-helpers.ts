@@ -1,17 +1,5 @@
 /**
  * @file lib/actions/products/assistant/draft-helpers.ts
- * @role Pure, side-effect-free helpers for the product assistant:
- *       text normalisation (Eastern-Arabic / Persian digits + whitespace)
- *       and post-parse sanitisation of the AI draft (allow-listed ids and the
- *       `check_compare_at_price_greater` database constraint).
- * @inputs `normalizeProductAssistantMessage(raw)` — user text.
- *         `sanitizeProductAssistantDraft(draft, { allowedCategoryIds, allowedBrandIds, currentDraft })` —
- *         the Zod-validated draft, reference lists, and prior conversation draft.
- * @outputs Normalised message string, or a `ProductAssistantDraft` whose ids are
- *          guaranteed to exist in the provided lists and whose
- *          `compare_at_price` never violates the database constraint, retains
- *          confirmed prior values, and receives a deterministic SKU when needed.
- *          No I/O, no environment access — safe to unit test.
  */
 
 import {
@@ -31,19 +19,10 @@ import {
 
 const EASTERN_ARABIC_DIGITS = /[\u0660-\u0669]/g
 const PERSIAN_DIGITS = /[\u06f0-\u06f9]/g
-/** Invisible direction/display marks sometimes included in pasted text. */
 const INVISIBLE_MARKS = /[\u200b-\u200f\u202a-\u202e\ufeff]/g
-
-/** فاصل الآلاف العربي (٬) يُحذف، والفاصلة العشرية العربية (٫) تصبح نقطة */
 const ARABIC_THOUSANDS = /\u066c/g
 const ARABIC_DECIMAL = /\u066b/g
 
-/**
- * Normalize user text before sending it to the model:
- *  - تحويل الأرقام العربية الشرقية (٠-٩) والفارسية (۰-۹) إلى ASCII.
- *  - إزالة علامات الاتجاه غير المرئية.
- *  - توحيد فواصل الآلاف/العشرية والأسطر والمسافات.
- */
 export function normalizeProductAssistantMessage(raw: string): string {
   return raw
     .replace(EASTERN_ARABIC_DIGITS, (digit) =>
@@ -59,33 +38,22 @@ export function normalizeProductAssistantMessage(raw: string): string {
 }
 
 export interface ProductAssistantDraftSanitizationOptions {
-  /** معرّفات التصنيفات التي أُرسلت للنموذج (المسموح بها فقط) */
   allowedCategoryIds: readonly string[]
-  /** معرّفات العلامات التجارية التي أُرسلت للنموذج */
   allowedBrandIds: readonly string[]
-  /** المسودة السابقة التي يجب الحفاظ على قيمها ما لم يحدّثها المستخدم */
   currentDraft?: Partial<ProductAssistantDraft> | null
   latestMessage?: string
-  /** `edit`: a saved product, so no SKU is generated for what already exists. */
   mode?: ProductAssistantMode
-  /** Variants are read-only for the assistant: the current list is kept. */
   variantsLocked?: boolean
 }
 
 export type ProductAssistantMode = "create" | "edit"
 
-/**
- * Edit mode: slug, SKU and SEO text of a saved product change only when the
- * user's latest message is about them. This enforces in code what the prompt
- * only asks the model to do.
- */
 const EDIT_FIELD_MENTIONS = {
   slug: /slug|سلاج|رابط\s+(?:المنتج|الصفحة)|عنوان\s+الرابط/i,
   sku: /\bsku\b|رمز\s+المنتج|كود\s+المنتج|رمز\s+التخزين/i,
   seo: /\bseo\b|\bmeta\b|ميتا|سيو|محركات\s+البحث|عنوان\s+الصفحة|وصف\s+الصفحة/i,
 } as const
 
-/** Equality that ignores object key order. */
 export function isSameValue(left: unknown, right: unknown): boolean {
   const stable = (value: unknown) =>
     JSON.stringify(value ?? null, (_key, item: unknown) =>
@@ -98,7 +66,6 @@ export function isSameValue(left: unknown, right: unknown): boolean {
   return stable(left) === stable(right)
 }
 
-/** Every draft field that describes the product itself. */
 export const PRODUCT_ASSISTANT_VALUE_FIELDS = [
   ...PRODUCT_ASSISTANT_CLEARABLE_FIELDS,
   "new_category_parent_id",
@@ -107,12 +74,6 @@ export const PRODUCT_ASSISTANT_VALUE_FIELDS = [
 export type ProductAssistantValueField =
   (typeof PRODUCT_ASSISTANT_VALUE_FIELDS)[number]
 
-/**
- * The draft as the model should see it: product values and open questions
- * only. One-turn instructions (`cleared_fields`, `intent`, the last reply…)
- * are left out so the model cannot copy a stale clear request back and wipe a
- * value the user has since typed into the form.
- */
 export function toProductAssistantModelContext(
   draft: Partial<ProductAssistantDraft> | null | undefined
 ): Record<string, unknown> | null {
@@ -163,7 +124,6 @@ export function createEmptyProductAssistantDraft(): ProductAssistantDraft {
   }
 }
 
-/** Fields whose value differs between two drafts (`null` = empty draft). */
 export function diffProductAssistantDrafts(
   previous: ProductAssistantDraft | null,
   next: ProductAssistantDraft | null
@@ -173,7 +133,6 @@ export function diffProductAssistantDrafts(
   )
 }
 
-/** Copy of `target` with the listed fields taken from `source`. */
 export function copyProductAssistantFields(
   target: ProductAssistantDraft,
   source: ProductAssistantDraft,
@@ -184,14 +143,6 @@ export function copyProductAssistantFields(
   return copy as ProductAssistantDraft
 }
 
-/**
- * Keeps the real values of everything the model did not change.
- *
- * The server normalises the draft it receives (text limits, http-only images,
- * lower-case attribute keys). Without this step, those rules would silently
- * rewrite saved product data. The same schema is applied to `base` here, so a
- * value that only differs by normalisation counts as unchanged.
- */
 export function preserveUnchangedValues(
   base: ProductAssistantDraft,
   result: ProductAssistantDraft
@@ -221,7 +172,6 @@ export function preserveUnchangedValues(
   return merged
 }
 
-/** Human label of a variant: its name, otherwise its attribute values. */
 export function getVariantLabel(
   variant: Pick<ProductAssistantVariant, "name" | "attributes">
 ): string {
@@ -240,16 +190,10 @@ export type ProductAssistantRequirement =
 export interface ProductAssistantReadiness {
   required: ProductAssistantRequirement[]
   missing: ProductAssistantRequirement[]
-  /** Rounded 0–100. */
   progress: number
   ready: boolean
 }
 
-/**
- * Computed in code, not by the model: what is still needed before saving.
- * With variants, the product price may come from the cheapest variant and the
- * stock is tracked per variant.
- */
 export function getProductAssistantReadiness(
   draft: ProductAssistantDraft | null
 ): ProductAssistantReadiness {
@@ -278,7 +222,6 @@ export function getProductAssistantReadiness(
     variants: variants.every(
       (variant) =>
         (variant.price ?? draft?.price ?? null) !== null &&
-        // Same rule as the preview: a variant inherits the product setting.
         ((variant.track_inventory ?? draft?.track_inventory) === false ||
           variant.stock_quantity !== null)
     ),
@@ -295,7 +238,6 @@ export function getProductAssistantReadiness(
   }
 }
 
-/** Product price, falling back to the cheapest variant price. */
 export function resolveProductPrice(
   draft: ProductAssistantDraft | null
 ): number | null {
@@ -315,11 +257,6 @@ function variantSignature(variant: ProductAssistantVariant): string {
   return (attributes || variant.name || "").trim().toLowerCase()
 }
 
-/**
- * The model returns the full variant list. Each row is matched to a previous one
- * (by key, then by attributes/name) so unrepeated values are not lost.
- * Rows absent from the new list are removed.
- */
 function mergeVariants(
   next: ProductAssistantVariant[],
   previous: ProductAssistantVariant[],
@@ -332,7 +269,6 @@ function mergeVariants(
   const usedKeys = new Set<string>()
   const usedSkus = new Set<string>()
 
-  // Key matches are claimed first so a signature match cannot steal a row.
   const matches = next.map((variant) => {
     const match = variant.key
       ? [...unused].find((item) => item.key === variant.key)
@@ -350,7 +286,6 @@ function mergeVariants(
     matches[index] = match
   })
 
-  // Keys of removed rows stay reserved, so a new row never inherits one.
   const reservedKeys = new Set(
     previous.flatMap((item) => (item.key ? [item.key] : []))
   )
@@ -367,8 +302,6 @@ function mergeVariants(
     }
     usedKeys.add(key)
 
-    // A cleared value is reset even though `null` alone means "unchanged".
-    // A new value in the same turn wins over the clear request.
     const cleared = new Set<ProductAssistantVariantClearableField>(
       (variant.cleared_fields ?? []).filter(
         (field): field is ProductAssistantVariantClearableField =>
@@ -402,14 +335,10 @@ function mergeVariants(
     }
 
     const label = getVariantLabel(merged)
-    // A saved variant without a SKU stays without one, and so does a SKU the
-    // user just cleared.
-    const mayGenerateSku =
-      (mode === "create" || !old) && !cleared.has("sku")
+    const mayGenerateSku = (mode === "create" || !old) && !cleared.has("sku")
     if (!merged.sku && mayGenerateSku && productName && label) {
       merged.sku = generateDeterministicVariantSku(productName, label)
     }
-    // A duplicate SKU would make `createProductSchema` reject the product.
     if (merged.sku) {
       if (usedSkus.has(merged.sku)) {
         merged.sku = null
@@ -433,13 +362,21 @@ function mergeVariants(
   })
 }
 
-/**
- * Enforce draft safety before returning it to the UI:
- *  1. `category_id` / `brand_id` يجب أن يكونا ضمن القوائم المُمرَّرة، وإلا `null`.
- *  2. قيد قاعدة البيانات `check_compare_at_price_greater`:
- *     إذا كان `compare_at_price <= price` يُصفَّر السعر المقارن ويُضاف
- *     `"compare_at_price"` إلى `uncertain_fields` كي يؤكده المستخدم يدوياً.
- */
+function normalizeMetaTitle(
+  title: string | null | undefined,
+  fallbackProductName?: string | null
+): string | null {
+  const source = title?.trim() || ""
+  if (!source) {
+    return fallbackProductName ? fallbackProductName.trim().slice(0, 70) : null
+  }
+  const withoutSuffix = source
+    .split(/\s*(?:\||–|—|\/|:)\s*|\s+-\s+/)[0]
+    ?.trim()
+  if (withoutSuffix) return withoutSuffix.slice(0, 70)
+  return fallbackProductName ? fallbackProductName.trim().slice(0, 70) : null
+}
+
 export function sanitizeProductAssistantDraft(
   draft: ProductAssistantDraft,
   {
@@ -460,8 +397,6 @@ export function sanitizeProductAssistantDraft(
     }
   }
 
-  // A cleared field must not be restored from the previous draft.
-  // A new value in the same turn wins over the clear request.
   const previous: Record<string, unknown> = { ...(currentDraft ?? {}) }
   const cleared = draft.cleared_fields.filter(
     (field): field is ProductAssistantClearableField =>
@@ -470,7 +405,6 @@ export function sanitizeProductAssistantDraft(
   for (const field of cleared) previous[field] = null
   const base = previous as Partial<ProductAssistantDraft>
 
-  // The draft's own ids stay valid even if they are not in the reference lists.
   const allowedCategories = new Set(allowedCategoryIds)
   const allowedBrands = new Set(allowedBrandIds)
   if (currentDraft?.category_id) allowedCategories.add(currentDraft.category_id)
@@ -489,7 +423,7 @@ export function sanitizeProductAssistantDraft(
     ? generateDeterministicProductSku(base.name)
     : null
   if (mode === "edit") {
-    // Never invent or regenerate the SKU of a saved product.
+    // Keep saved product SKU unless explicitly requested.
   } else if (
     name &&
     base.name &&
@@ -527,7 +461,6 @@ export function sanitizeProductAssistantDraft(
     uncertainFields.add("compare_at_price")
   }
 
-  // `null` or an unrequested empty list means "keep the current variants".
   const previousVariants = base.variants ?? []
   const nextVariants =
     !variantsLocked && draft.variants?.length
@@ -538,17 +471,16 @@ export function sanitizeProductAssistantDraft(
       ? previousVariants
       : null
     : nextVariants.length
-    ? mergeVariants(
-        nextVariants,
-        previousVariants,
-        name,
-        price,
-        uncertainFields,
-        mode
-      )
-    : null
+      ? mergeVariants(
+          nextVariants,
+          previousVariants,
+          name,
+          price,
+          uncertainFields,
+          mode
+        )
+      : null
 
-  // A pasted link is the main image unless the model gave it to a variant.
   const pastedUrl = extractProductImageUrl(latestMessage)
   const isVariantImage = Boolean(
     pastedUrl && variants?.some((variant) => variant.image_url === pastedUrl)
@@ -561,6 +493,19 @@ export function sanitizeProductAssistantDraft(
     modelImage ??
     base.image_url ??
     (isVariantImage ? null : pastedUrl)
+
+  const declinedFields = [
+    ...new Set([
+      ...(currentDraft?.declined_fields ?? []),
+      ...draft.declined_fields.filter((field) => field === "image_url"),
+    ]),
+  ]
+
+  const rawMetaTitle =
+    (mayChangeSeo ? draft.meta_title : null) ?? base.meta_title ?? null
+  const metaTitle = mayChangeSeo
+    ? normalizeMetaTitle(rawMetaTitle, name)
+    : (base.meta_title ?? null)
 
   return {
     ...draft,
@@ -586,14 +531,14 @@ export function sanitizeProductAssistantDraft(
     is_featured: draft.is_featured ?? base.is_featured ?? null,
     is_active: draft.is_active ?? base.is_active ?? null,
     expiration_date: draft.expiration_date ?? base.expiration_date ?? null,
-    meta_title:
-      (mayChangeSeo ? draft.meta_title : null) ?? base.meta_title ?? null,
+    meta_title: metaTitle,
     meta_description:
       (mayChangeSeo ? draft.meta_description : null) ??
       base.meta_description ??
       null,
     variants,
     cleared_fields: cleared,
+    declined_fields: declinedFields,
     uncertain_fields: [...uncertainFields],
   }
 }
