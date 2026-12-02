@@ -50,6 +50,8 @@
     "PRODUCT_ASSISTANT_MESSAGE_REQUIRED": "أدخل حرفين على الأقل.",
     "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED": "مساعد المنتجات غير مهيأ على هذا الخادم. اطلب من المسؤول إعداده.",
     "PRODUCT_ASSISTANT_PARSE_FAILED": "تعذّر فهم الرسالة. حاول مرة أخرى.",
+    "PRODUCT_ASSISTANT_PROVIDER_ERROR": "المساعد غير متاح مؤقتاً. حاول مرة أخرى بعد قليل.",
+    "PRODUCT_ASSISTANT_RATE_LIMITED": "أرسلت طلبات كثيرة. يرجى الانتظار قليلاً قبل المحاولة مجدداً.",
     "EMAIL_NOT_CONFIRMED_ERROR": "يرجى تأكيد عنوان بريدك الإلكتروني قبل تسجيل الدخول.",
     "INVALID_CREDENTIALS_ERROR": "البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى التحقق من بياناتك.",
     "ASSIGN_ROLE_ERROR": "تعذّر تعيين الدور. يرجى المحاولة مرة أخرى.",

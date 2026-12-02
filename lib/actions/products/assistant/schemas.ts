@@ -372,6 +372,7 @@ export const productAssistantDraftSchema = z.object({
   meta_description: nullableText(PRODUCT_ASSISTANT_META_DESCRIPTION_MAX_LENGTH),
   variants: nullableVariants,
   cleared_fields: looseStringList(30, 40),
+  declined_fields: looseStringList(10, 40),
   uncertain_fields: looseStringList(20, 60),
   quick_replies: looseStringList(4, 40),
   assistant_reply: z

@@ -50,6 +50,8 @@
     "PRODUCT_ASSISTANT_MESSAGE_REQUIRED": "Enter at least two characters.",
     "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED": "The product assistant is not configured on this server. Ask an administrator to configure it.",
     "PRODUCT_ASSISTANT_PARSE_FAILED": "Could not understand that message. Please try again.",
+    "PRODUCT_ASSISTANT_PROVIDER_ERROR": "The assistant is temporarily unavailable. Please try again shortly.",
+    "PRODUCT_ASSISTANT_RATE_LIMITED": "You have sent too many requests. Please wait a moment before trying again.",
     "EMAIL_NOT_CONFIRMED_ERROR": "Please verify your email address before signing in.",
     "INVALID_CREDENTIALS_ERROR": "Invalid email or password. Please verify your credentials.",
     "ASSIGN_ROLE_ERROR": "Could not assign the role. Please try again.",

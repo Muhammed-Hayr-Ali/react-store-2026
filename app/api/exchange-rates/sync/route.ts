@@ -5,6 +5,27 @@ export const dynamic = "force-dynamic"
 
 export async function GET(request: Request) {
   try {
+    const missingEnv = [
+      !process.env.EXCHANGE_RATE_API_URL && "EXCHANGE_RATE_API_URL",
+      !process.env.SP_TODAY_API_KEY && "SP_TODAY_API_KEY",
+      !process.env.NEXT_PUBLIC_SUPABASE_URL && "NEXT_PUBLIC_SUPABASE_URL",
+      !process.env.SUPABASE_SERVICE_ROLE_KEY && "SUPABASE_SERVICE_ROLE_KEY",
+    ].filter(Boolean)
+
+    if (missingEnv.length > 0) {
+      console.error(
+        "[exchange-rates/sync] Missing env vars:",
+        missingEnv.join(", ")
+      )
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Missing required environment variables",
+          missing: missingEnv,
+        },
+        { status: 500 }
+      )
+    }
     // 1. التحقق من مفتاح الحماية الخاص بـ Cron
     //    Vercel يرسل: Authorization: Bearer $CRON_SECRET
     //    إن لم يكن المتغير معرّفاً نفشل مغلقين (500) بدل تخطي الحماية.
@@ -30,8 +51,7 @@ export async function GET(request: Request) {
 
     // 2. التحقق من متغيرات البيئة المطلوبة
     const apiUrl = process.env.EXCHANGE_RATE_API_URL
-    const apiKey =
-      process.env.SP_TODAY_API_KEY ?? process.env.EXCHANGE_RATE_API_KEY
+    const apiKey = process.env.SP_TODAY_API_KEY
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 

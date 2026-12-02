@@ -5,19 +5,19 @@ import {
   getProductAssistantReadiness,
   sanitizeProductAssistantDraft,
   toProductAssistantModelContext,
-} from "../lib/draft-helpers"
+} from "./draft-helpers"
 import {
   checkRateLimit,
   isCircuitOpen,
   recordProviderFailure,
   recordProviderSuccess,
   resetProductAssistantLimiters,
-} from "../lib/rate-limit"
+} from "./rate-limit"
 import {
   parseProductAssistantInputSchema,
   productAssistantDraftSchema,
   type ProductAssistantDraft,
-} from "../lib/schemas"
+} from "./schemas"
 
 const parseModel = (overrides: Record<string, unknown>) =>
   productAssistantDraftSchema.parse({ assistant_reply: "ok", ...overrides })
@@ -221,6 +221,22 @@ describe("readiness", () => {
     const draft = baseWithVariant({ stock_quantity: null })
     expect(getProductAssistantReadiness(draft).missing).toContain("variants")
   })
+
+  it("does not block readiness after the optional image is skipped", () => {
+    const draft: ProductAssistantDraft = {
+      ...createEmptyProductAssistantDraft(),
+      name: "Shirt",
+      price: 100,
+      stock_quantity: 3,
+      category_id: "category-id",
+      brand_id: "brand-id",
+      declined_fields: ["image_url"],
+    }
+
+    expect(getProductAssistantReadiness(draft).missing).not.toContain(
+      "image_url"
+    )
+  })
 })
 
 describe("model context", () => {
@@ -234,6 +250,7 @@ describe("model context", () => {
     }
     const context = toProductAssistantModelContext(draft)
     expect(context).toMatchObject({ name: "Shirt" })
+    expect(context).toHaveProperty("declined_fields")
     for (const key of ["cleared_fields", "quick_replies", "assistant_reply", "intent", "next_step"]) {
       expect(context).not.toHaveProperty(key)
     }

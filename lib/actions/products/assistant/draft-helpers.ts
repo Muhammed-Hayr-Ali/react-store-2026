@@ -154,6 +154,7 @@ export function createEmptyProductAssistantDraft(): ProductAssistantDraft {
     meta_description: null,
     variants: null,
     cleared_fields: [],
+    declined_fields: [],
     uncertain_fields: [],
     quick_replies: [],
     assistant_reply: "-",
@@ -254,6 +255,7 @@ export function getProductAssistantReadiness(
 ): ProductAssistantReadiness {
   const variants = draft?.variants ?? []
   const hasVariants = variants.length > 0
+  const imageDeclined = draft?.declined_fields.includes("image_url") ?? false
   const required: ProductAssistantRequirement[] = [
     "name",
     "price",
@@ -262,7 +264,7 @@ export function getProductAssistantReadiness(
       : (["stock_quantity"] as const)),
     "category",
     "brand",
-    "image_url",
+    ...(imageDeclined ? [] : (["image_url"] as const)),
     ...(hasVariants ? (["variants"] as const) : []),
   ]
 

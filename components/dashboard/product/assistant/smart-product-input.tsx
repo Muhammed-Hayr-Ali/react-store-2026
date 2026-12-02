@@ -216,6 +216,7 @@ export function SmartProductInput({
         ...form,
         assistant_reply: draftRef.current.assistant_reply,
         quick_replies: draftRef.current.quick_replies,
+        declined_fields: draftRef.current.declined_fields,
         uncertain_fields: draftRef.current.uncertain_fields,
       },
       draftRef.current,
@@ -542,6 +543,11 @@ export function SmartProductInput({
   ) => {
     if (isBusyRef.current || disabled) return
     if (!isParentChoice && childCategories(category.id).length > 0) {
+      setCategory({
+        category_id: category.id,
+        new_category_name: null,
+        new_category_parent_id: null,
+      })
       setPickerParentId(category.id)
       return
     }
