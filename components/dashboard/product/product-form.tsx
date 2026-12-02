@@ -293,9 +293,8 @@ export default function ProductForm({
   const [failedDefaultImageUrl, setFailedDefaultImageUrl] = React.useState<
     string | null
   >(null)
-  const [assistantCreatedCategories, setAssistantCreatedCategories] = React.useState<
-    Category[]
-  >([])
+  const [assistantCreatedCategories, setAssistantCreatedCategories] =
+    React.useState<Category[]>([])
   const [assistantCreatedBrands, setAssistantCreatedBrands] = React.useState<
     BrandRecord[]
   >([])
@@ -504,8 +503,7 @@ export default function ProductForm({
 
   const descriptionValue = useWatch({ control, name: "description" }) || ""
   const currentProductName = useWatch({ control, name: "name" }) || ""
-  const defaultImageUrl =
-    useWatch({ control, name: "default_image_url" }) || ""
+  const defaultImageUrl = useWatch({ control, name: "default_image_url" }) || ""
   const productTracksInventory =
     useWatch({ control, name: "track_inventory" }) ?? true
   const selectedBrandId = useWatch({ control, name: "brand_id" })
@@ -879,7 +877,10 @@ export default function ProductForm({
     write("image_url", "default_image_url", draft.image_url ?? "")
 
     const productPrice = resolveProductPrice(draft)
-    if (changed.has("price") || (changed.has("variants") && draft.price === null)) {
+    if (
+      changed.has("price") ||
+      (changed.has("variants") && draft.price === null)
+    ) {
       setValue("price", productPrice ?? 0, options)
     }
     write("stock_quantity", "stock_quantity", draft.stock_quantity ?? 0)
@@ -955,7 +956,8 @@ export default function ProductForm({
     }
   }
 
-  const renderOrganizationFields = () => (    <FieldGroup className="space-y-3.5">
+  const renderOrganizationFields = () => (
+    <FieldGroup className="space-y-3.5">
       {/* Category */}
       <Controller
         name="category_id"
@@ -1702,9 +1704,7 @@ export default function ProductForm({
                                 variant="outline"
                                 aria-invalid={fieldState.invalid}
                                 className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
-                                  field.value
-                                    ? "pe-8"
-                                    : "text-muted-foreground"
+                                  field.value ? "pe-8" : "text-muted-foreground"
                                 }`}
                               >
                                 <CalendarIcon className="size-3.5 shrink-0" />
@@ -1808,7 +1808,7 @@ export default function ProductForm({
             </div>
 
             {/* Optional Variants */}
-            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
@@ -1842,16 +1842,19 @@ export default function ProductForm({
 
               {variantFields.length > 0 ? (
                 <div className="space-y-4">
-                  {variantFields.map((field, index) => (
-                    <VariantCard
-                      key={field.id}
-                      index={index}
-                      control={control}
-                      setValue={setValue}
-                      trigger={trigger}
-                      onRemove={() => handleRemoveVariant(index)}
-                    />
-                  ))}
+                  {[...variantFields]
+                    .map((field, index) => ({ field, index }))
+                    .reverse()
+                    .map(({ field, index }) => (
+                      <VariantCard
+                        key={field.id}
+                        index={index}
+                        control={control}
+                        setValue={setValue}
+                        trigger={trigger}
+                        onRemove={() => handleRemoveVariant(index)}
+                      />
+                    ))}
                 </div>
               ) : (
                 <p className="rounded-lg border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
@@ -1864,7 +1867,7 @@ export default function ProductForm({
           {/* Sidebar */}
           <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             {/* Product Status */}
-            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <SparklesIcon className="size-4 text-primary" />
                 <div>
