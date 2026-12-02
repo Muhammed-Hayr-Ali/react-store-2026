@@ -89,24 +89,13 @@ export function ProductVariants({
           key.includes("color") ||
           key.includes("colour") ||
           key.includes("لون")
-        const selected = option.values.find((v) => v.isSelected)
-        const showSelectedLabel =
-          Boolean(selected) &&
-          !(isColor && selected && isHexColor(selected.name))
 
         return (
           <fieldset key={option.id} className="min-w-0">
             <legend className="mb-2.5 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2">
-                <bdi className="font-medium tracking-wider uppercase">
-                  {option.name}
-                </bdi>
-                {showSelectedLabel && selected && (
-                  <bdi className="font-semibold text-foreground">
-                    {selected.name}
-                  </bdi>
-                )}
-              </span>
+              <bdi className="font-medium tracking-wider uppercase">
+                {option.name}
+              </bdi>
             </legend>
 
             <div className="flex flex-wrap gap-2.5">
