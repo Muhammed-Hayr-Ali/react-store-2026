@@ -410,7 +410,7 @@ export async function parseProductAssistantDraft(
     `product-assistant:${authData.user?.id ?? "anonymous"}`
   )
   if (!rate.allowed) {
-    return { success: false, error: "PRODUCT_ASSISTANT_RATE_LIMITED" }
+    return { success: false, error: "PRODUCT_ASSISTANT_PARSE_FAILED" }
   }
 
   const prompts = buildProductAssistantPrompts(
