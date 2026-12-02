@@ -810,6 +810,7 @@ export default function ProductForm({
               low_stock_threshold: number(variant.low_stock_threshold),
               expiration_date: text(variant.expiration_date),
               is_active: variant.is_active,
+              cleared_fields: undefined,
             })),
     }
   }
