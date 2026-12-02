@@ -1,10 +1,9 @@
 /**
- * @file lib/config/product-assistant-ai.ts
- * @role Server-only configuration for the product assistant's Groq/Gemini LLM chain.
+ * @file lib/actions/products/assistant/provider-config.ts
+ * @role Server-only configuration for the product assistant's AI provider chain.
  *       Credentials are read lazily and never reach clients.
  * @inputs `process.env.GROQ_API_KEY` (primary), `process.env.GEMINI_API_KEY`
- *         (fallback), optional `GROQ_MODEL` / `GEMINI_MODEL` /
- *         `GEMINI_FALLBACK_MODEL` overrides.
+ *         and `process.env.OPENROUTER_API_KEY` (fallbacks), optional model overrides.
  * @outputs `getProductAssistantAiConfig()` → `ApiResult<ProductAssistantAiConfig>` where `data` is
  *          `{ primary, fallback }` credentials (each `{ provider, apiKey, model }`),
  *          or `PRODUCT_ASSISTANT_AI_NOT_CONFIGURED` when no key is present.
@@ -23,10 +22,12 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 export const PRODUCT_ASSISTANT_AI_MODELS = {
   groq: "qwen/qwen3.8-27b",
   gemini: "gemini-3.8-flash",
-  geminiFallback: "gemini-3.5-flash-lite",
+  geminiFallback: "gemini-3.8-flash",
+  openRouter: "google/gemini-2.0-flash",
 } as const
 
-export type ProductAssistantAiProvider = "groq" | "gemini"
+export type ProductAssistantAiProvider = "groq" | "gemini" | "openrouter"
+
 /** بيانات اعتماد مزوّد واحد بعد التحقق من وجود المفتاح. */
 export interface ProductAssistantAiCredentials {
   provider: ProductAssistantAiProvider
@@ -52,14 +53,14 @@ function readModel(value: string | undefined, fallbackModel: string): string {
 
 /**
  * يجمع إعدادات المزوّدين من متغيرات البيئة.
- *
  * - Groq أساسي دائماً إن وُجد مفتاحه.
- * - Gemini احتياطي، ويُستخدم أساسياً فقط إذا غاب مفتاح Groq.
- * - غياب المفتاحين معاً ⇒ `PRODUCT_ASSISTANT_AI_NOT_CONFIGURED` (فشل مغلق، دون رمي استثناء).
+ * - Gemini وOpenRouter احتياطيان، ويُستخدم أحدهما أساسياً عند غياب Groq.
+ * - غياب جميع المفاتيح ⇒ `PRODUCT_ASSISTANT_AI_NOT_CONFIGURED`.
  */
 export function getProductAssistantAiConfig(): ApiResult<ProductAssistantAiConfig> {
   const groqKey = readKey(process.env.GROQ_API_KEY)
   const geminiKey = readKey(process.env.GEMINI_API_KEY)
+  const openRouterKey = readKey(process.env.OPENROUTER_API_KEY)
 
   const groq: ProductAssistantAiCredentials | null = groqKey
     ? {
@@ -80,23 +81,44 @@ export function getProductAssistantAiConfig(): ApiResult<ProductAssistantAiConfi
       }
     : null
 
+  const openRouter: ProductAssistantAiCredentials | null = openRouterKey
+    ? {
+        provider: "openrouter",
+        apiKey: openRouterKey,
+        model: readModel(
+          process.env.OPENROUTER_MODEL,
+          PRODUCT_ASSISTANT_AI_MODELS.openRouter
+        ),
+      }
+    : null
+
   if (groq) {
-    return { success: true, data: { primary: groq, fallback: gemini } }
+    return {
+      success: true,
+      data: { primary: groq, fallback: gemini ?? openRouter },
+    }
   }
 
-  // لا مفتاح Groq: يعمل Gemini كأساسي بلا احتياطي
   if (gemini) {
-    return { success: true, data: { primary: gemini, fallback: null } }
+    return {
+      success: true,
+      data: { primary: gemini, fallback: openRouter },
+    }
+  }
+
+  if (openRouter) {
+    return {
+      success: true,
+      data: { primary: openRouter, fallback: null },
+    }
   }
 
   return { success: false, error: "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED" }
 }
 
 /**
- * تعيد سلسلة محاولات المزوّدين بالترتيب:
- * 1. Groq الأساسي (`qwen/qwen3.8-27b`)
- * 2. Gemini الاحتياطي (`gemini-3.8-flash`)
- * 3. Gemini الاحتياطي الخفيف (`gemini-3.5-flash-lite`)
+ * تعيد سلسلة محاولات المزوّدين بالترتيب: Groq، ثم Gemini، ثم OpenRouter
+ * عند إعداد مفاتيحهم. يمكن ضبط نموذج Gemini احتياطي عبر البيئة.
  */
 export function getProductAssistantAiProviderChain(): ProductAssistantAiCredentials[] {
   const config = getProductAssistantAiConfig()
@@ -106,29 +128,46 @@ export function getProductAssistantAiProviderChain(): ProductAssistantAiCredenti
 
   if (config.data.fallback) {
     chain.push(config.data.fallback)
+  }
 
-    if (config.data.fallback.provider === "gemini") {
-      const secondaryModel = readModel(
-        process.env.GEMINI_FALLBACK_MODEL,
-        PRODUCT_ASSISTANT_AI_MODELS.geminiFallback
-      )
-      if (secondaryModel !== config.data.fallback.model) {
-        chain.push({
-          provider: "gemini",
-          apiKey: config.data.fallback.apiKey,
-          model: secondaryModel,
-        })
-      }
-    }
-  } else if (config.data.primary.provider === "gemini") {
+  const openRouterKey = readKey(process.env.OPENROUTER_API_KEY)
+  if (
+    openRouterKey &&
+    config.data.primary.provider !== "openrouter" &&
+    config.data.fallback?.provider !== "openrouter"
+  ) {
+    chain.push({
+      provider: "openrouter",
+      apiKey: openRouterKey,
+      model: readModel(
+        process.env.OPENROUTER_MODEL,
+        PRODUCT_ASSISTANT_AI_MODELS.openRouter
+      ),
+    })
+  }
+
+  const geminiCredentials =
+    config.data.primary.provider === "gemini"
+      ? config.data.primary
+      : config.data.fallback?.provider === "gemini"
+        ? config.data.fallback
+        : null
+
+  if (geminiCredentials) {
     const secondaryModel = readModel(
       process.env.GEMINI_FALLBACK_MODEL,
-      PRODUCT_ASSISTANT_AI_MODELS.geminiFallback
+      process.env.GEMINI_MODEL || PRODUCT_ASSISTANT_AI_MODELS.geminiFallback
     )
-    if (secondaryModel !== config.data.primary.model) {
+    if (
+      !chain.some(
+        (credentials) =>
+          credentials.provider === "gemini" &&
+          credentials.model === secondaryModel
+      )
+    ) {
       chain.push({
         provider: "gemini",
-        apiKey: config.data.primary.apiKey,
+        apiKey: geminiCredentials.apiKey,
         model: secondaryModel,
       })
     }

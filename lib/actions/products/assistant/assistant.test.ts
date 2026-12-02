@@ -1,0 +1,287 @@
+import { beforeEach, describe, expect, it } from "vitest"
+
+import {
+  createEmptyProductAssistantDraft,
+  getProductAssistantReadiness,
+  sanitizeProductAssistantDraft,
+  toProductAssistantModelContext,
+} from "../lib/draft-helpers"
+import {
+  checkRateLimit,
+  isCircuitOpen,
+  recordProviderFailure,
+  recordProviderSuccess,
+  resetProductAssistantLimiters,
+} from "../lib/rate-limit"
+import {
+  parseProductAssistantInputSchema,
+  productAssistantDraftSchema,
+  type ProductAssistantDraft,
+} from "../lib/schemas"
+
+const parseModel = (overrides: Record<string, unknown>) =>
+  productAssistantDraftSchema.parse({ assistant_reply: "ok", ...overrides })
+
+const lists = { allowedCategoryIds: [], allowedBrandIds: [] }
+
+const baseWithVariant = (
+  variant: Record<string, unknown> = {}
+): ProductAssistantDraft => ({
+  ...createEmptyProductAssistantDraft(),
+  name: "Shirt",
+  price: 100,
+  variants: [
+    parseModel({
+      variants: [
+        {
+          key: "v1",
+          name: "Red",
+          sku: "SHIRT-RED",
+          price: 120,
+          compare_at_price: 150,
+          stock_quantity: 3,
+          ...variant,
+        },
+      ],
+    }).variants![0],
+  ],
+})
+
+describe("number parsing", () => {
+  const price = (value: string) => parseModel({ price: value }).price
+
+  it.each([
+    ["12.5", 12.5],
+    ["12,5", 12.5],
+    ["12،5", 12.5],
+    ["12٫5", 12.5],
+    ["1,200", 1200],
+    ["1,200,500", 1200500],
+    ["1.200,50", 1200.5],
+    ["1,200.50", 1200.5],
+    ["١٢٠٠", 1200],
+    ["1 200", 1200],
+  ])("%s -> %s", (input, expected) => {
+    expect(price(input)).toBe(expected)
+  })
+
+  it("rejects garbage and negatives", () => {
+    expect(price("abc")).toBeNull()
+    expect(price("-5")).toBeNull()
+  })
+})
+
+describe("input schema", () => {
+  const input = (message: string) =>
+    parseProductAssistantInputSchema.safeParse({
+      message,
+      locale: "ar",
+      categories: [],
+      brands: [],
+    })
+
+  it("accepts a one-character answer such as a quantity", () => {
+    expect(input("5").success).toBe(true)
+  })
+
+  it("rejects an empty message", () => {
+    expect(input("   ").success).toBe(false)
+  })
+
+  it("defaults variantsLocked to false", () => {
+    const result = input("5")
+    expect(result.success && result.data.variantsLocked).toBe(false)
+  })
+})
+
+describe("variant clearing", () => {
+  it("keeps an old value when the model sends null alone", () => {
+    const base = baseWithVariant()
+    const result = sanitizeProductAssistantDraft(
+      parseModel({ variants: [{ key: "v1", compare_at_price: null }] }),
+      { ...lists, currentDraft: base }
+    )
+    expect(result.variants?.[0].compare_at_price).toBe(150)
+  })
+
+  it("resets a value listed in the variant's cleared_fields", () => {
+    const base = baseWithVariant()
+    const result = sanitizeProductAssistantDraft(
+      parseModel({
+        variants: [
+          { key: "v1", price: null, cleared_fields: ["price", "compare_at_price"] },
+        ],
+      }),
+      { ...lists, currentDraft: base }
+    )
+    expect(result.variants?.[0].price).toBeNull()
+    expect(result.variants?.[0].compare_at_price).toBeNull()
+    expect(result.variants?.[0].stock_quantity).toBe(3)
+    expect(result.variants?.[0].cleared_fields).toBeUndefined()
+  })
+
+  it("lets a new value win over a clear request", () => {
+    const result = sanitizeProductAssistantDraft(
+      parseModel({
+        variants: [{ key: "v1", price: 90, cleared_fields: ["price"] }],
+      }),
+      { ...lists, currentDraft: baseWithVariant() }
+    )
+    expect(result.variants?.[0].price).toBe(90)
+  })
+
+  it("does not regenerate a SKU the user cleared", () => {
+    const result = sanitizeProductAssistantDraft(
+      parseModel({
+        variants: [{ key: "v1", sku: null, cleared_fields: ["sku"] }],
+      }),
+      { ...lists, currentDraft: baseWithVariant() }
+    )
+    expect(result.variants?.[0].sku).toBeNull()
+  })
+})
+
+describe("variantsLocked", () => {
+  it("ignores variants the model returns", () => {
+    const base = baseWithVariant()
+    const result = sanitizeProductAssistantDraft(
+      parseModel({
+        variants: [{ key: "v1", price: 1 }, { key: null, name: "Blue" }],
+      }),
+      { ...lists, currentDraft: base, variantsLocked: true }
+    )
+    expect(result.variants).toEqual(base.variants)
+  })
+})
+
+describe("edit mode protection", () => {
+  const saved: ProductAssistantDraft = {
+    ...createEmptyProductAssistantDraft(),
+    name: "Shirt",
+    slug: "shirt",
+    sku: "SHIRT-1",
+    meta_title: "Old title",
+    meta_description: "Old description",
+  }
+  const modelDraft = parseModel({
+    slug: "new-slug",
+    sku: "NEW-SKU",
+    meta_title: "New title",
+    meta_description: "New description",
+  })
+
+  it("keeps slug, SKU and SEO text unless the message is about them", () => {
+    const result = sanitizeProductAssistantDraft(modelDraft, {
+      ...lists,
+      currentDraft: saved,
+      mode: "edit",
+      latestMessage: "raise the price by 10%",
+    })
+    expect(result.slug).toBe("shirt")
+    expect(result.sku).toBe("SHIRT-1")
+    expect(result.meta_title).toBe("Old title")
+    expect(result.meta_description).toBe("Old description")
+  })
+
+  it("allows them when the user asks", () => {
+    const result = sanitizeProductAssistantDraft(modelDraft, {
+      ...lists,
+      currentDraft: saved,
+      mode: "edit",
+      latestMessage: "change the slug and the SKU and update the SEO text",
+    })
+    expect(result.slug).toBe("new-slug")
+    expect(result.sku).toBe("NEW-SKU")
+    expect(result.meta_title).toBe("New title")
+  })
+
+  it("does not restrict create mode", () => {
+    const result = sanitizeProductAssistantDraft(modelDraft, {
+      ...lists,
+      currentDraft: saved,
+      mode: "create",
+      latestMessage: "hello",
+    })
+    expect(result.slug).toBe("new-slug")
+  })
+})
+
+describe("readiness", () => {
+  it("treats a variant as untracked when the product is untracked", () => {
+    const draft: ProductAssistantDraft = {
+      ...baseWithVariant({ stock_quantity: null }),
+      track_inventory: false,
+    }
+    expect(getProductAssistantReadiness(draft).missing).not.toContain(
+      "variants"
+    )
+  })
+
+  it("asks for variant stock when tracking is on", () => {
+    const draft = baseWithVariant({ stock_quantity: null })
+    expect(getProductAssistantReadiness(draft).missing).toContain("variants")
+  })
+})
+
+describe("model context", () => {
+  it("drops one-turn instructions", () => {
+    const draft = {
+      ...createEmptyProductAssistantDraft(),
+      name: "Shirt",
+      cleared_fields: ["price"],
+      quick_replies: ["yes"],
+      assistant_reply: "Anything else?",
+    }
+    const context = toProductAssistantModelContext(draft)
+    expect(context).toMatchObject({ name: "Shirt" })
+    for (const key of ["cleared_fields", "quick_replies", "assistant_reply", "intent", "next_step"]) {
+      expect(context).not.toHaveProperty(key)
+    }
+  })
+
+  it("passes null through", () => {
+    expect(toProductAssistantModelContext(null)).toBeNull()
+  })
+})
+
+describe("rate limit", () => {
+  beforeEach(() => resetProductAssistantLimiters())
+
+  const rules = [{ limit: 2, windowMs: 1000 }]
+
+  it("blocks after the limit and frees up later", () => {
+    expect(checkRateLimit("u", rules, 0).allowed).toBe(true)
+    expect(checkRateLimit("u", rules, 100).allowed).toBe(true)
+    const blocked = checkRateLimit("u", rules, 200)
+    expect(blocked).toEqual({ allowed: false, retryAfterMs: 800 })
+    expect(checkRateLimit("u", rules, 1001).allowed).toBe(true)
+  })
+
+  it("counts users separately", () => {
+    checkRateLimit("a", rules, 0)
+    checkRateLimit("a", rules, 1)
+    expect(checkRateLimit("b", rules, 2).allowed).toBe(true)
+  })
+})
+
+describe("circuit breaker", () => {
+  beforeEach(() => resetProductAssistantLimiters())
+
+  it("opens after three failures and closes on success", () => {
+    recordProviderFailure("p", 0)
+    recordProviderFailure("p", 1)
+    expect(isCircuitOpen("p", 2)).toBe(false)
+    recordProviderFailure("p", 2)
+    expect(isCircuitOpen("p", 3)).toBe(true)
+    expect(isCircuitOpen("p", 60_003)).toBe(false)
+    recordProviderSuccess("p")
+    recordProviderFailure("p", 70_000)
+    expect(isCircuitOpen("p", 70_001)).toBe(false)
+  })
+
+  it("re-opens at once when the first try after the pause fails", () => {
+    for (let i = 0; i < 3; i += 1) recordProviderFailure("p", i)
+    recordProviderFailure("p", 61_000)
+    expect(isCircuitOpen("p", 61_001)).toBe(true)
+  })
+})

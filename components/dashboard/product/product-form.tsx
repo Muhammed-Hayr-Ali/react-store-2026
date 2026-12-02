@@ -107,8 +107,8 @@ import {
   createEmptyProductAssistantDraft,
   resolveProductPrice,
   type ProductAssistantValueField,
-} from "@/lib/actions/products/product-assistant-draft"
-import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/schemas"
+} from "@/lib/actions/products/assistant/draft-helpers"
+import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant/schemas"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -117,7 +117,7 @@ import { CategoryFormSheet } from "@/components/dashboard/categories/category-fo
 import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-category-dialog"
 import { BrandFormSheet } from "@/components/dashboard/brands/brand-form-sheet"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
-import { SmartProductInput } from "@/components/dashboard/product/smart-product-input"
+import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 
 type FormInputValues = z.input<typeof createProductSchema>

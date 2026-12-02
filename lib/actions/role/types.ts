@@ -90,6 +90,9 @@ export const PERMISSIONS = {
   UPDATE_ROLE: "update_role",
   DELETE_ROLE: "delete_role",
   MANAGE_ROLES: "manage_roles",
+
+  // --- 10. Orders Management ---
+  MANAGE_ORDERS: "manage_orders",
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

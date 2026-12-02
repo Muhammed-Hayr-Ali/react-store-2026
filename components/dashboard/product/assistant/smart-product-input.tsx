@@ -1,5 +1,5 @@
 /**
- * @file components/dashboard/product/smart-product-input.tsx
+ * @file components/dashboard/product/assistant/smart-product-input.tsx
  * @role Chat card for creating and editing a product. The form is the source
  *       of truth: it is re-read before every action and pending chat changes are
  *       laid on top, so applying writes only what the conversation changed.
@@ -36,12 +36,12 @@ import {
   preserveUnchangedValues,
   type ProductAssistantMode,
   type ProductAssistantValueField,
-} from "@/lib/actions/products/product-assistant-draft"
+} from "@/lib/actions/products/assistant/draft-helpers"
 import {
   PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH,
   PRODUCT_ASSISTANT_REFERENCE_LIST_MAX,
   PRODUCT_ASSISTANT_VARIANTS_MAX,
-} from "@/lib/actions/products/schemas"
+} from "@/lib/actions/products/assistant/schemas"
 import type { ProductAssistantDraft } from "@/lib/actions/products/types"
 
 import {
@@ -82,6 +82,8 @@ type AssistantMessage = {
   role: "user" | "assistant"
   content: string
 }
+
+type FailedTurn = { message: string; displayed: string }
 
 const HISTORY_LIMIT = 30
 const UNDO_LIMIT = 20
@@ -141,13 +143,17 @@ export function SmartProductInput({
   const [newCategoryParentId, setNewCategoryParentId] = React.useState<
     string | null | undefined
   >(undefined)
-  const [failedMessage, setFailedMessage] = React.useState<string | null>(null)
+  const [failedMessage, setFailedMessage] = React.useState<FailedTurn | null>(
+    null
+  )
 
   // Refs mirror state that async handlers must read without stale closures.
   const historyRef = React.useRef(history)
   const formDraftRef = React.useRef(formDraft)
   const draftRef = React.useRef(draft)
   const undoStackRef = React.useRef<UndoEntry[]>([])
+  /** A picker choice and the reply to it are one step for undo. */
+  const mergeNextUndoRef = React.useRef(false)
   const historyContainerRef = React.useRef<HTMLDivElement | null>(null)
   const composerRef = React.useRef<HTMLTextAreaElement | null>(null)
   const mountedRef = React.useRef(false)
@@ -224,10 +230,22 @@ export function SmartProductInput({
       const before = draftRef.current
       const fields = diffProductAssistantDrafts(before, next)
       if (fields.length > 0) {
-        undoStackRef.current = [
-          ...undoStackRef.current,
-          { before, fields },
-        ].slice(-UNDO_LIMIT)
+        const stack = undoStackRef.current
+        const last = stack.at(-1)
+        if (mergeNextUndoRef.current && last) {
+          mergeNextUndoRef.current = false
+          undoStackRef.current = [
+            ...stack.slice(0, -1),
+            {
+              before: last.before,
+              fields: [...new Set([...last.fields, ...fields])],
+            },
+          ]
+        } else {
+          undoStackRef.current = [...stack, { before, fields }].slice(
+            -UNDO_LIMIT
+          )
+        }
         setUndoCount(undoStackRef.current.length)
       }
       commit(next)
@@ -285,7 +303,10 @@ export function SmartProductInput({
 
   const brandsForAi = React.useMemo(
     () =>
-      [...brands]
+      brands
+        .filter(
+          (brand) => brand.is_active !== false || brand.id === draft.brand_id
+        )
         .sort(
           (a, b) =>
             Number(b.id === draft.brand_id) - Number(a.id === draft.brand_id)
@@ -350,6 +371,9 @@ export function SmartProductInput({
       }
       onApply(resolved, references, changed)
       commit(resolved, resolved)
+      // What was applied now lives in the form; undo must not reach back past it.
+      undoStackRef.current = []
+      setUndoCount(0)
       setIsPreviewOpen(false)
       say(t(mode === "edit" ? "APPLIED_EDIT" : "APPLIED"))
     } catch (error) {
@@ -376,12 +400,16 @@ export function SmartProductInput({
 
   /** Sends one turn to the model. The user message must already be shown. */
   const requestAssistant = React.useCallback(
-    async (message: string, previousHistory: AssistantMessage[]) => {
+    async (
+      message: string,
+      previousHistory: AssistantMessage[],
+      displayed: string = message
+    ) => {
       setFailedMessage(null)
       setIsParsing(true)
       const fail = (content: string) => {
         say(content)
-        setFailedMessage(message)
+        setFailedMessage({ message, displayed })
       }
 
       try {
@@ -398,6 +426,7 @@ export function SmartProductInput({
           locale: assistantLocale,
           categories: categoriesForAi,
           brands: brandsForAi,
+          variantsLocked,
         })
         if (!mountedRef.current) return
 
@@ -421,7 +450,7 @@ export function SmartProductInput({
           changeDraft(
             mode === "edit"
               ? formDraftRef.current
-              : { ...reply, assistant_reply: "-" }
+              : { ...reply, intent: "ask" }
           )
           closeCategoryFlow()
           say(reply.assistant_reply)
@@ -446,6 +475,7 @@ export function SmartProductInput({
         console.error("[SmartProductInput] Assistant request failed", error)
         if (mountedRef.current) fail(tErrors("UNEXPECTED_ERROR"))
       } finally {
+        mergeNextUndoRef.current = false
         if (mountedRef.current) setIsParsing(false)
       }
     },
@@ -485,7 +515,7 @@ export function SmartProductInput({
       runExclusive(async () => {
         const previousHistory = historyRef.current
         appendMessage({ role: "user", content: displayed })
-        await requestAssistant(message, previousHistory)
+        await requestAssistant(message, previousHistory, displayed)
       }),
     [appendMessage, requestAssistant, runExclusive]
   )
@@ -497,11 +527,13 @@ export function SmartProductInput({
     >
   ) => {
     syncWithForm()
+    const depth = undoStackRef.current.length
     changeDraft({
       ...draftRef.current,
       ...changes,
       next_step: "continue",
     })
+    mergeNextUndoRef.current = undoStackRef.current.length > depth
     closeCategoryFlow()
   }
 
@@ -560,11 +592,15 @@ export function SmartProductInput({
 
   const handleRetry = () => {
     if (!failedMessage) return
-    const message = failedMessage
-    void runExclusive(() =>
+    const { message, displayed } = failedMessage
+    void runExclusive(async () => {
       // The failed message and its error are the last two history entries.
-      requestAssistant(message, historyRef.current.slice(0, -2))
-    )
+      const previousHistory = historyRef.current.slice(0, -2)
+      historyRef.current = previousHistory
+      setHistory(previousHistory)
+      appendMessage({ role: "user", content: displayed })
+      await requestAssistant(message, previousHistory, displayed)
+    })
   }
 
   const handleEditField = (field: DraftPreviewField) => {

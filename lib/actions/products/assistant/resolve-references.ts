@@ -1,5 +1,5 @@
 /**
- * @file lib/actions/products/mutations/resolve-product-assistant-references.ts
+ * @file lib/actions/products/assistant/resolve-references.ts
  * @role Resolve or create pending product-assistant categories and brands after the
  *       user applies the draft; no record is created on intermediate turns.
  */
@@ -17,7 +17,7 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
-import { resolveProductAssistantReferencesInputSchema } from "../schemas"
+import { resolveProductAssistantReferencesInputSchema } from "./schemas"
 
 type ResolvedProductAssistantReferences = {
   category: Category | null
@@ -93,7 +93,8 @@ export async function resolveProductAssistantReferences(
     category =
       data.find(
         (item) =>
-          (!categoryParentId || item.parent_id === categoryParentId) &&
+          // Same level only: a root category must not reuse a child of the same name.
+          (item.parent_id ?? null) === categoryParentId &&
           (normalizeName(item.name) === normalizeName(categoryName) ||
             normalizeName(item.name_ar ?? "") === normalizeName(categoryName))
       ) ?? null

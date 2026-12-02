@@ -2,7 +2,7 @@
  * @file lib/actions/products/index.ts
  * @role Public barrel for the products domain.
  * @inputs None (types/schemas/re-exports only).
- * @outputs Product mutations/queries, `parseProductAssistantDraft`, the Zod schemas,
+ * @outputs Product mutations/queries, product Zod schemas, assistant APIs,
  *          and the create/update/assistant input + view types.
  */
 // Mutations
@@ -13,9 +13,6 @@ export type { UpdateProductResult } from "./mutations/update"
 export { deleteProduct } from "./mutations/delete"
 export { duplicateProduct } from "./mutations/duplicate"
 export type { DuplicateProductResult } from "./mutations/duplicate"
-export { parseProductAssistantDraft } from "./mutations/parse-product-assistant"
-export { resolveProductAssistantReferences } from "./mutations/resolve-product-assistant-references"
-
 // Queries
 export { getAdminProductsList } from "./queries/get-admin-products-list"
 export { getAdminProductsSummary } from "./queries/get-admin-products-summary"
@@ -24,17 +21,15 @@ export { getProductForEditBySlug } from "./queries/get-product-for-edit-by-slug"
 // Schemas
 export {
   createProductSchema,
-  parseProductAssistantInputSchema,
   updateProductSchema,
-  productAssistantDraftSchema,
 } from "./schemas"
 export type {
   CreateProductInput,
-  ParseProductAssistantInput,
   UpdateProductInput,
-  ProductAssistantDraft,
-  ProductAssistantVariant,
 } from "./schemas"
+
+// Product assistant
+export * from "./assistant"
 
 // Types
 export type {

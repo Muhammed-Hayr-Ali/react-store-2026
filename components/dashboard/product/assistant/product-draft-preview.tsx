@@ -1,5 +1,5 @@
 /**
- * @file components/dashboard/product/product-draft-preview.tsx
+ * @file components/dashboard/product/assistant/product-draft-preview.tsx
  * @role Read-only sheet shown over the product chat: pending changes as
  *       before → after, then every known product property. Tapping a row asks
  *       the parent to start an edit message.
@@ -19,8 +19,9 @@ import {
   diffProductAssistantDrafts,
   getProductAssistantReadiness,
   getVariantLabel,
+  isSameValue,
   type ProductAssistantValueField,
-} from "@/lib/actions/products/product-assistant-draft"
+} from "@/lib/actions/products/assistant/draft-helpers"
 import type {
   ProductAssistantDraft,
   ProductAssistantVariant,
@@ -150,7 +151,7 @@ export function ProductDraftPreview({
           const text = describeVariant(variant, draft)
           const oldText = old ? describeVariant(old, formDraft) : null
           const isEdited =
-            Boolean(old) && JSON.stringify(old) !== JSON.stringify(variant)
+            Boolean(old) && !isSameValue(old, variant)
           return (
             <li
               key={variant.key ?? index}
@@ -253,9 +254,30 @@ export function ProductDraftPreview({
     <div
       className="absolute inset-0 z-10 flex flex-col bg-card"
       role="dialog"
+      aria-modal="true"
       aria-label={t("PREVIEW_TITLE")}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onClose()
+        if (event.key === "Escape") {
+          onClose()
+          return
+        }
+        if (event.key !== "Tab") return
+        // Keep keyboard focus inside the sheet while it is open.
+        const focusable = Array.from(
+          event.currentTarget.querySelectorAll<HTMLElement>(
+            "button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"
+          )
+        )
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2">

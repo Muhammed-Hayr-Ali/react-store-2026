@@ -431,4 +431,16 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
+
+  {
+    id: "orders_group",
+    label: "orders_group",
+    permissions: [
+      {
+        key: PERMISSIONS.MANAGE_ORDERS,
+        label: "manage_orders",
+        description: "manage_orders_desc",
+      },
+    ],
+  },
 ] as const satisfies PermissionGroup[]

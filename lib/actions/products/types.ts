@@ -20,7 +20,7 @@ export type {
   ParseProductAssistantInput,
   ProductAssistantDraft,
   ProductAssistantVariant,
-} from "./schemas"
+} from "./assistant/schemas"
 
 // ============================================================================
 // Relational Entity Types (للاستخدام في الواجهات والمكونات Client/Server)

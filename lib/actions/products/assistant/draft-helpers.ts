@@ -1,5 +1,5 @@
 /**
- * @file lib/actions/products/product-assistant-draft.ts
+ * @file lib/actions/products/assistant/draft-helpers.ts
  * @role Pure, side-effect-free helpers for the product assistant:
  *       text normalisation (Eastern-Arabic / Persian digits + whitespace)
  *       and post-parse sanitisation of the AI draft (allow-listed ids and the
@@ -18,14 +18,16 @@ import {
   extractProductImageUrl,
   productAssistantDraftSchema,
   PRODUCT_ASSISTANT_CLEARABLE_FIELDS,
+  PRODUCT_ASSISTANT_VARIANT_CLEARABLE_FIELDS,
   type ProductAssistantClearableField,
+  type ProductAssistantVariantClearableField,
   type ProductAssistantDraft,
   type ProductAssistantVariant,
 } from "./schemas"
 import {
   generateDeterministicProductSku,
   generateDeterministicVariantSku,
-} from "./sku"
+} from "../sku"
 
 const EASTERN_ARABIC_DIGITS = /[\u0660-\u0669]/g
 const PERSIAN_DIGITS = /[\u06f0-\u06f9]/g
@@ -66,12 +68,25 @@ export interface ProductAssistantDraftSanitizationOptions {
   latestMessage?: string
   /** `edit`: a saved product, so no SKU is generated for what already exists. */
   mode?: ProductAssistantMode
+  /** Variants are read-only for the assistant: the current list is kept. */
+  variantsLocked?: boolean
 }
 
 export type ProductAssistantMode = "create" | "edit"
 
+/**
+ * Edit mode: slug, SKU and SEO text of a saved product change only when the
+ * user's latest message is about them. This enforces in code what the prompt
+ * only asks the model to do.
+ */
+const EDIT_FIELD_MENTIONS = {
+  slug: /slug|سلاج|رابط\s+(?:المنتج|الصفحة)|عنوان\s+الرابط/i,
+  sku: /\bsku\b|رمز\s+المنتج|كود\s+المنتج|رمز\s+التخزين/i,
+  seo: /\bseo\b|\bmeta\b|ميتا|سيو|محركات\s+البحث|عنوان\s+الصفحة|وصف\s+الصفحة/i,
+} as const
+
 /** Equality that ignores object key order. */
-function isSameValue(left: unknown, right: unknown): boolean {
+export function isSameValue(left: unknown, right: unknown): boolean {
   const stable = (value: unknown) =>
     JSON.stringify(value ?? null, (_key, item: unknown) =>
       item && typeof item === "object" && !Array.isArray(item)
@@ -91,6 +106,28 @@ export const PRODUCT_ASSISTANT_VALUE_FIELDS = [
 
 export type ProductAssistantValueField =
   (typeof PRODUCT_ASSISTANT_VALUE_FIELDS)[number]
+
+/**
+ * The draft as the model should see it: product values and open questions
+ * only. One-turn instructions (`cleared_fields`, `intent`, the last reply…)
+ * are left out so the model cannot copy a stale clear request back and wipe a
+ * value the user has since typed into the form.
+ */
+export function toProductAssistantModelContext(
+  draft: Partial<ProductAssistantDraft> | null | undefined
+): Record<string, unknown> | null {
+  if (!draft) return null
+  const turnFields = new Set([
+    "cleared_fields",
+    "quick_replies",
+    "assistant_reply",
+    "intent",
+    "next_step",
+  ])
+  return Object.fromEntries(
+    Object.entries(draft).filter(([key]) => !turnFields.has(key))
+  )
+}
 
 export function createEmptyProductAssistantDraft(): ProductAssistantDraft {
   return {
@@ -239,7 +276,9 @@ export function getProductAssistantReadiness(
     variants: variants.every(
       (variant) =>
         (variant.price ?? draft?.price ?? null) !== null &&
-        (variant.track_inventory === false || variant.stock_quantity !== null)
+        // Same rule as the preview: a variant inherits the product setting.
+        ((variant.track_inventory ?? draft?.track_inventory) === false ||
+          variant.stock_quantity !== null)
     ),
   }
   const missing = required.filter((item) => !isPresent[item])
@@ -326,30 +365,45 @@ function mergeVariants(
     }
     usedKeys.add(key)
 
+    // A cleared value is reset even though `null` alone means "unchanged".
+    // A new value in the same turn wins over the clear request.
+    const cleared = new Set<ProductAssistantVariantClearableField>(
+      (variant.cleared_fields ?? []).filter(
+        (field): field is ProductAssistantVariantClearableField =>
+          (
+            PRODUCT_ASSISTANT_VARIANT_CLEARABLE_FIELDS as readonly string[]
+          ).includes(field)
+      )
+    )
+    const pick = <K extends ProductAssistantVariantClearableField>(
+      field: K
+    ): ProductAssistantVariant[K] | null =>
+      variant[field] ?? (cleared.has(field) ? null : (old?.[field] ?? null))
+
     const merged: ProductAssistantVariant = {
       key,
-      name: variant.name ?? old?.name ?? null,
+      name: pick("name"),
       attributes: Object.keys(variant.attributes).length
         ? variant.attributes
         : (old?.attributes ?? {}),
-      sku: variant.sku ?? old?.sku ?? null,
-      barcode: variant.barcode ?? old?.barcode ?? null,
-      image_url: variant.image_url ?? old?.image_url ?? null,
-      price: variant.price ?? old?.price ?? null,
-      compare_at_price:
-        variant.compare_at_price ?? old?.compare_at_price ?? null,
-      stock_quantity: variant.stock_quantity ?? old?.stock_quantity ?? null,
-      track_inventory: variant.track_inventory ?? old?.track_inventory ?? null,
-      low_stock_threshold:
-        variant.low_stock_threshold ?? old?.low_stock_threshold ?? null,
-      expiration_date:
-        variant.expiration_date ?? old?.expiration_date ?? null,
-      is_active: variant.is_active ?? old?.is_active ?? null,
+      sku: pick("sku"),
+      barcode: pick("barcode"),
+      image_url: pick("image_url"),
+      price: pick("price"),
+      compare_at_price: pick("compare_at_price"),
+      stock_quantity: pick("stock_quantity"),
+      track_inventory: pick("track_inventory"),
+      low_stock_threshold: pick("low_stock_threshold"),
+      expiration_date: pick("expiration_date"),
+      is_active: pick("is_active"),
+      cleared_fields: undefined,
     }
 
     const label = getVariantLabel(merged)
-    // A saved variant without a SKU stays without one.
-    const mayGenerateSku = mode === "create" || !old
+    // A saved variant without a SKU stays without one, and so does a SKU the
+    // user just cleared.
+    const mayGenerateSku =
+      (mode === "create" || !old) && !cleared.has("sku")
     if (!merged.sku && mayGenerateSku && productName && label) {
       merged.sku = generateDeterministicVariantSku(productName, label)
     }
@@ -392,6 +446,7 @@ export function sanitizeProductAssistantDraft(
     currentDraft = null,
     latestMessage = "",
     mode = "create",
+    variantsLocked = false,
   }: ProductAssistantDraftSanitizationOptions
 ): ProductAssistantDraft {
   if (draft.intent === "reset") {
@@ -421,8 +476,13 @@ export function sanitizeProductAssistantDraft(
   const allowed = (id: string | null | undefined, list: Set<string>) =>
     id && list.has(id) ? id : null
 
+  const editing = mode === "edit"
+  const mayChangeSlug = !editing || EDIT_FIELD_MENTIONS.slug.test(latestMessage)
+  const mayChangeSku = !editing || EDIT_FIELD_MENTIONS.sku.test(latestMessage)
+  const mayChangeSeo = !editing || EDIT_FIELD_MENTIONS.seo.test(latestMessage)
+
   const name = draft.name ?? base.name ?? null
-  let sku = draft.sku ?? base.sku ?? null
+  let sku = (mayChangeSku ? draft.sku : null) ?? base.sku ?? null
   const previousAutoSku = base.name
     ? generateDeterministicProductSku(base.name)
     : null
@@ -467,10 +527,15 @@ export function sanitizeProductAssistantDraft(
 
   // `null` or an unrequested empty list means "keep the current variants".
   const previousVariants = base.variants ?? []
-  const nextVariants = draft.variants?.length
-    ? draft.variants
-    : previousVariants
-  const variants = nextVariants.length
+  const nextVariants =
+    !variantsLocked && draft.variants?.length
+      ? draft.variants
+      : previousVariants
+  const variants = variantsLocked
+    ? previousVariants.length
+      ? previousVariants
+      : null
+    : nextVariants.length
     ? mergeVariants(
         nextVariants,
         previousVariants,
@@ -498,7 +563,7 @@ export function sanitizeProductAssistantDraft(
   return {
     ...draft,
     name,
-    slug: draft.slug ?? base.slug ?? null,
+    slug: (mayChangeSlug ? draft.slug : null) ?? base.slug ?? null,
     sku,
     barcode: draft.barcode ?? base.barcode ?? null,
     image_url: imageUrl,
@@ -519,9 +584,12 @@ export function sanitizeProductAssistantDraft(
     is_featured: draft.is_featured ?? base.is_featured ?? null,
     is_active: draft.is_active ?? base.is_active ?? null,
     expiration_date: draft.expiration_date ?? base.expiration_date ?? null,
-    meta_title: draft.meta_title ?? base.meta_title ?? null,
+    meta_title:
+      (mayChangeSeo ? draft.meta_title : null) ?? base.meta_title ?? null,
     meta_description:
-      draft.meta_description ?? base.meta_description ?? null,
+      (mayChangeSeo ? draft.meta_description : null) ??
+      base.meta_description ??
+      null,
     variants,
     cleared_fields: cleared,
     uncertain_fields: [...uncertainFields],
