@@ -321,9 +321,7 @@ export function SmartProductInput({
       categories.filter(
         (category) =>
           category.is_active !== false &&
-          (parentId
-            ? category.parent_id === parentId
-            : !category.parent_id)
+          (parentId ? category.parent_id === parentId : !category.parent_id)
       ),
     [categories]
   )
@@ -420,7 +418,10 @@ export function SmartProductInput({
           message,
           history: previousHistory.map((item) => ({
             role: item.role,
-            content: item.content.slice(0, PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH),
+            content: item.content.slice(
+              0,
+              PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH
+            ),
           })),
           currentDraft: base,
           locale: assistantLocale,
@@ -448,9 +449,7 @@ export function SmartProductInput({
         if (reply.intent === "reset") {
           // A saved product is never wiped: reset only drops pending changes.
           changeDraft(
-            mode === "edit"
-              ? formDraftRef.current
-              : { ...reply, intent: "ask" }
+            mode === "edit" ? formDraftRef.current : { ...reply, intent: "ask" }
           )
           closeCategoryFlow()
           say(reply.assistant_reply)
@@ -723,9 +722,7 @@ export function SmartProductInput({
             size="sm"
             className="h-7 text-xs"
             onClick={() =>
-              setPickerParentId(
-                parent ? (parent.parent_id ?? null) : undefined
-              )
+              setPickerParentId(parent ? (parent.parent_id ?? null) : undefined)
             }
           >
             {t(parent ? "BACK" : "CLOSE")}
@@ -763,7 +760,7 @@ export function SmartProductInput({
 
   return (
     <section
-      className="flex h-[34rem] max-h-[80dvh] min-h-96 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+      className="flex h-136 max-h-[80dvh] min-h-96 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
       dir={isRtl ? "rtl" : "ltr"}
       aria-label={t("TITLE")}
     >
@@ -797,7 +794,9 @@ export function SmartProductInput({
             aria-expanded={isPreviewOpen}
           >
             <ClipboardListIcon className="size-3.5" />
-            <span className="sr-only sm:not-sr-only">{t("PREVIEW_BUTTON")}</span>
+            <span className="sr-only sm:not-sr-only">
+              {t("PREVIEW_BUTTON")}
+            </span>
           </Button>
         </div>
         {mode === "create" && (
