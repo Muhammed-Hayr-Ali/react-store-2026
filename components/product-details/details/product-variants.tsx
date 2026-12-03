@@ -6,6 +6,7 @@
  */
 
 import { cn } from "@/lib/utils"
+import { useTranslations } from "next-intl"
 
 export interface VariantOption {
   id: string
@@ -79,6 +80,7 @@ export function ProductVariants({
   options,
   onSelectOption,
 }: ProductVariantsProps) {
+  const t = useTranslations("ProductDetails")
   if (options.length === 0) return null
 
   return (
@@ -87,6 +89,7 @@ export function ProductVariants({
         const key = option.id.toLowerCase()
         const isColor =
           key.includes("color") ||
+          key.includes("colors") ||
           key.includes("colour") ||
           key.includes("لون")
 
@@ -94,7 +97,7 @@ export function ProductVariants({
           <fieldset key={option.id} className="min-w-0">
             <legend className="mb-2.5 text-xs text-muted-foreground">
               <bdi className="font-medium tracking-wider uppercase">
-                {option.name}
+                {t(option.name)}
               </bdi>
             </legend>
 

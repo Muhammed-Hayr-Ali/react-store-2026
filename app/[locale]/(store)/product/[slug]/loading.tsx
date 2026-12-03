@@ -16,7 +16,7 @@ export default function ProductDetailsLoading() {
   return (
     <main
       aria-busy="true"
-      className={cn(STORE_CONTAINER, "flex animate-pulse flex-col gap-6 py-6 md:py-8")}
+      className={cn(STORE_CONTAINER, "flex animate-pulse flex-col gap-6")}
     >
       <Block className="h-4 w-56" />
       <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-12 lg:gap-14">

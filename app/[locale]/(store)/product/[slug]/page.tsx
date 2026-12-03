@@ -72,7 +72,7 @@ export default async function ProductDetailsPage({
   const reviewsData = reviewsResult.success ? reviewsResult.data : null
 
   return (
-    <main className={cn(STORE_CONTAINER, "flex flex-col gap-6 py-6 md:py-8")}>
+    <main className={cn(STORE_CONTAINER, "flex flex-col gap-6")}>
       <ProductBreadcrumb
         category={product.category}
         parentCategory={product.parent_category}

@@ -70,12 +70,12 @@ export function FeaturedSlideItem({
   return (
     <div
       role="group"
-      aria-roledescription={t("slide")}
+      aria-roledescription={slide.name}
       aria-label={t("slideAriaLabel", { index: index + 1, total })}
       inert={!isActive}
       className="min-w-0 flex-[0_0_100%] ps-3"
     >
-      <article className="group/card relative isolate flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-linear-to-br from-muted/70 via-background to-primary/10 md:min-h-96 md:flex-row lg:min-h-104">
+      <article className="group/card relative isolate flex h-full flex-col overflow-hidden rounded-2xl   bg-linear-to-br from-muted/70 via-background to-primary/30 md:min-h-96 md:flex-row lg:min-h-104">
         <Link
           href={productHref}
           draggable={false}

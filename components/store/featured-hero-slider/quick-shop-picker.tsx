@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/featured-hero-slider/quick-shop-picker.tsx
- * @description منتقي المتغيرات والكمية السريع للسلايدر (BottomSheet على الجوال وPopover على الشاشات الأكبر).
+ * @description منتقي المتغيرات والكمية السريع للسلايدر (BottomSheet على الجوال وDialog على الشاشات الأكبر).
  */
 
 import * as React from "react"
@@ -19,10 +19,13 @@ import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/context/cart-context"
 import { Button } from "@/components/ui/button"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -47,6 +50,66 @@ interface QuickShopPickerProps {
 }
 
 const MAX_UNTRACKED_QUANTITY = 99
+
+const NAMED_COLORS = new Set(
+  "black white red green blue yellow orange purple pink brown gray grey silver gold beige navy teal maroon olive cyan magenta ivory khaki violet indigo turquoise coral crimson lavender".split(
+    " "
+  )
+)
+
+const ARABIC_COLOR_MAP: Record<string, string> = {
+  احمر: "red",
+  أحمر: "red",
+  ازرق: "blue",
+  أزرق: "blue",
+  اخضر: "green",
+  أخضر: "green",
+  اصفر: "yellow",
+  أصفر: "yellow",
+  اسود: "black",
+  أسود: "black",
+  ابيض: "white",
+  أبيض: "white",
+  برتقالي: "orange",
+  وردي: "pink",
+  بنفسجي: "purple",
+  رمادي: "gray",
+  بني: "brown",
+  ذهبي: "gold",
+  فضي: "silver",
+}
+
+function isHexColor(value: string): boolean {
+  return /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())
+}
+
+function resolveCssColor(value: string): string | null {
+  const trimmed = value.trim()
+  const lower = trimmed.toLowerCase()
+
+  if (ARABIC_COLOR_MAP[lower]) {
+    return ARABIC_COLOR_MAP[lower]
+  }
+
+  if (
+    NAMED_COLORS.has(lower) ||
+    isHexColor(lower) ||
+    /^(rgb|hsl)a?\([\d\s.,%/]+\)$/.test(lower)
+  ) {
+    return trimmed
+  }
+
+  return null
+}
+
+function isColorAttributeKey(key: string): boolean {
+  const lower = key.toLowerCase()
+  return (
+    lower.includes("color") ||
+    lower.includes("colour") ||
+    lower.includes("لون")
+  )
+}
 
 type StockInfo = Pick<
   FeaturedProductVariant,
@@ -80,25 +143,73 @@ function useIsMobile(breakpoint = 768) {
   )
 }
 
-function getVariantLabel(
+interface VariantPresentation {
+  swatchColor: string | null
+  textLabel: string | null
+  accessibleLabel: string
+}
+
+function getVariantPresentation(
   variant: FeaturedProductVariant,
   index: number,
   isRtl: boolean
-): string {
-  if (variant.name?.trim()) return variant.name.trim()
-  const { attributes } = variant
-  if (
-    attributes &&
-    typeof attributes === "object" &&
-    !Array.isArray(attributes)
-  ) {
-    const values = Object.values(attributes).filter(
-      (value) => value !== null && value !== undefined && value !== ""
-    )
-    if (values.length > 0) return values.join(" / ")
+): VariantPresentation {
+  const fallbackLabel = isRtl ? `الخيار ${index + 1}` : `Option ${index + 1}`
+  const attributes =
+    variant.attributes &&
+    typeof variant.attributes === "object" &&
+    !Array.isArray(variant.attributes)
+      ? variant.attributes
+      : null
+
+  let swatchColor: string | null = null
+  const nonColorParts: string[] = []
+
+  if (attributes) {
+    for (const [key, rawValue] of Object.entries(attributes)) {
+      if (rawValue === null || rawValue === undefined) continue
+      const val = String(rawValue).trim()
+      if (!val) continue
+
+      if (isColorAttributeKey(key)) {
+        const resolved = resolveCssColor(val)
+        if (resolved && !swatchColor) {
+          swatchColor = resolved
+        } else if (!isHexColor(val)) {
+          nonColorParts.push(val)
+        }
+      } else {
+        nonColorParts.push(val)
+      }
+    }
   }
-  if (variant.sku?.trim()) return variant.sku.trim()
-  return isRtl ? `الخيار ${index + 1}` : `Option ${index + 1}`
+
+  const trimmedName = variant.name?.trim() ?? ""
+  if (!swatchColor && trimmedName) {
+    const directColor = resolveCssColor(trimmedName)
+    if (directColor) {
+      swatchColor = directColor
+    }
+  }
+
+  const cleanName =
+    trimmedName && !resolveCssColor(trimmedName) && !isHexColor(trimmedName)
+      ? trimmedName
+      : ""
+
+  const textLabel =
+    nonColorParts.length > 0
+      ? nonColorParts.join(" / ")
+      : cleanName || (swatchColor ? null : variant.sku?.trim() || fallbackLabel)
+
+  const accessibleLabel =
+    [swatchColor, textLabel].filter(Boolean).join(" — ") || fallbackLabel
+
+  return {
+    swatchColor,
+    textLabel,
+    accessibleLabel,
+  }
 }
 
 function getInitialVariantId(variants: FeaturedProductVariant[]): string {
@@ -193,7 +304,8 @@ export function QuickShopPicker({
             const out = isOut(variant)
             const selected = variant.id === selectedVariant?.id
             const thumb = variant.image_url || product.default_image_url
-            const label = getVariantLabel(variant, idx, isRtl)
+            const { swatchColor, textLabel, accessibleLabel } =
+              getVariantPresentation(variant, idx, isRtl)
 
             return (
               <button
@@ -202,6 +314,8 @@ export function QuickShopPicker({
                 disabled={out}
                 onClick={() => handleSelectVariant(variant)}
                 aria-pressed={selected}
+                aria-label={accessibleLabel}
+                title={accessibleLabel}
                 className={cn(
                   "group flex items-center gap-2.5 rounded-xl border p-2 text-start transition-all",
                   selected
@@ -214,7 +328,7 @@ export function QuickShopPicker({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={`${productName} — ${label}`}
+                    alt={`${productName} — ${accessibleLabel}`}
                     loading="lazy"
                     decoding="async"
                     className="size-11 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-0.5"
@@ -222,9 +336,20 @@ export function QuickShopPicker({
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-foreground">
-                    {label}
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {swatchColor && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block size-4 shrink-0 rounded-full border border-foreground/20 shadow-xs"
+                        style={{ backgroundColor: swatchColor }}
+                      />
+                    )}
+                    {textLabel && (
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {textLabel}
+                      </p>
+                    )}
+                  </div>
                   <p className="mt-0.5 text-xs font-bold text-primary tabular-nums">
                     {formatPrice(variant.price)}
                   </p>
@@ -339,27 +464,25 @@ export function QuickShopPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        align={isRtl ? "start" : "end"}
-        side="top"
-        sideOffset={10}
-        collisionPadding={12}
-        aria-label={productName}
-        className="max-h-(--radix-popover-content-available-height) w-96 gap-0 overflow-y-auto rounded-2xl border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur-xl"
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent
+        dir={isRtl ? "rtl" : "ltr"}
+        className="max-h-[85dvh] overflow-y-auto rounded-2xl border-border/70 bg-background/95 p-5 shadow-xl backdrop-blur-xl"
       >
-        <div className="mb-3">
-          <p className="text-[11px] font-medium text-primary">{heading}</p>
-          <h3
+        <DialogHeader className="text-start">
+          <DialogDescription className="text-xs font-medium text-primary">
+            {heading}
+          </DialogDescription>
+          <DialogTitle
             dir="auto"
-            className="line-clamp-1 text-sm font-bold text-foreground"
+            className="line-clamp-1 text-base font-bold text-foreground"
           >
             {productName}
-          </h3>
-        </div>
+          </DialogTitle>
+        </DialogHeader>
         {pickerBody}
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   )
 }

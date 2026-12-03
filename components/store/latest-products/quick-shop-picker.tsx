@@ -2,14 +2,14 @@
 
 /**
  * @file components/store/home/latest-products/quick-shop-picker.tsx
- * @description منتقي المتغيرات والكمية السريع لأحدث المنتجات (BottomSheet على الجوال وPopover على الشاشات الأكبر).
+ * @description منتقي المتغيرات والكمية السريع لأحدث المنتجات (BottomSheet على الجوال وDialog على الشاشات الأكبر).
  */
 
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "@/i18n/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { Loader2Icon, MinusIcon, PlusIcon } from "lucide-react"
+import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
@@ -17,10 +17,13 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
 import { Button } from "@/components/ui/button"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -45,6 +48,66 @@ interface QuickShopPickerProps {
 }
 
 const MAX_UNTRACKED_QUANTITY = 99
+
+const NAMED_COLORS = new Set(
+  "black white red green blue yellow orange purple pink brown gray grey silver gold beige navy teal maroon olive cyan magenta ivory khaki violet indigo turquoise coral crimson lavender".split(
+    " "
+  )
+)
+
+const ARABIC_COLOR_MAP: Record<string, string> = {
+  احمر: "red",
+  أحمر: "red",
+  ازرق: "blue",
+  أزرق: "blue",
+  اخضر: "green",
+  أخضر: "green",
+  اصفر: "yellow",
+  أصفر: "yellow",
+  اسود: "black",
+  أسود: "black",
+  ابيض: "white",
+  أبيض: "white",
+  برتقالي: "orange",
+  وردي: "pink",
+  بنفسجي: "purple",
+  رمادي: "gray",
+  بني: "brown",
+  ذهبي: "gold",
+  فضي: "silver",
+}
+
+function isHexColor(value: string): boolean {
+  return /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())
+}
+
+function resolveCssColor(value: string): string | null {
+  const trimmed = value.trim()
+  const lower = trimmed.toLowerCase()
+
+  if (ARABIC_COLOR_MAP[lower]) {
+    return ARABIC_COLOR_MAP[lower]
+  }
+
+  if (
+    NAMED_COLORS.has(lower) ||
+    isHexColor(lower) ||
+    /^(rgb|hsl)a?\([\d\s.,%/]+\)$/.test(lower)
+  ) {
+    return trimmed
+  }
+
+  return null
+}
+
+function isColorAttributeKey(key: string): boolean {
+  const lower = key.toLowerCase()
+  return (
+    lower.includes("color") ||
+    lower.includes("colour") ||
+    lower.includes("لون")
+  )
+}
 
 type StockInfo = Pick<
   LatestProductsVariant,
@@ -89,25 +152,51 @@ function useIsMobile(breakpoint = 768) {
   )
 }
 
-function getVariantLabel(
+interface VariantPresentation {
+  swatchColor: string | null
+  accessibleLabel: string
+}
+
+function getVariantPresentation(
   variant: LatestProductsVariant,
-  index: number,
   fallbackLabel: string
-): string {
-  if (variant.name?.trim()) return variant.name.trim()
-  const { attributes } = variant
-  if (
-    attributes &&
-    typeof attributes === "object" &&
-    !Array.isArray(attributes)
-  ) {
-    const values = Object.values(attributes).filter(
-      (value) => value !== null && value !== undefined && value !== ""
-    )
-    if (values.length > 0) return values.join(" / ")
+): VariantPresentation {
+  const attributes =
+    variant.attributes &&
+    typeof variant.attributes === "object" &&
+    !Array.isArray(variant.attributes)
+      ? variant.attributes
+      : null
+
+  let swatchColor: string | null = null
+
+  if (attributes) {
+    for (const [key, rawValue] of Object.entries(attributes)) {
+      if (rawValue === null || rawValue === undefined) continue
+      const val = String(rawValue).trim()
+      if (!val) continue
+
+      if (isColorAttributeKey(key)) {
+        const resolved = resolveCssColor(val)
+        if (resolved && !swatchColor) {
+          swatchColor = resolved
+        }
+      }
+    }
   }
-  if (variant.sku?.trim()) return variant.sku.trim()
-  return fallbackLabel
+
+  const trimmedName = variant.name?.trim() ?? ""
+  if (!swatchColor && trimmedName) {
+    const directColor = resolveCssColor(trimmedName)
+    if (directColor) {
+      swatchColor = directColor
+    }
+  }
+
+  return {
+    swatchColor,
+    accessibleLabel: swatchColor || fallbackLabel,
+  }
 }
 
 function getInitialVariantId(variants: LatestProductsVariant[]): string {
@@ -235,9 +324,8 @@ export function QuickShopPicker({
             const out = isOut(variant)
             const selected = variant.id === selectedVariant?.id
             const thumb = variant.image_url || product.default_image_url
-            const label = getVariantLabel(
+            const { swatchColor, accessibleLabel } = getVariantPresentation(
               variant,
-              idx,
               t("OPTION_FALLBACK", { index: idx + 1 })
             )
 
@@ -248,6 +336,8 @@ export function QuickShopPicker({
                 disabled={out || isAdding}
                 onClick={() => handleSelectVariant(variant)}
                 aria-pressed={selected}
+                aria-label={accessibleLabel}
+                title={accessibleLabel}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-2xl border p-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
                   selected && !out
@@ -261,7 +351,7 @@ export function QuickShopPicker({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={`${productName} — ${label}`}
+                    alt={`${productName} — ${accessibleLabel}`}
                     loading="lazy"
                     decoding="async"
                     className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
@@ -269,10 +359,14 @@ export function QuickShopPicker({
                 )}
 
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {label}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                  {swatchColor && (
+                    <span
+                      aria-hidden="true"
+                      className="mb-1 inline-block size-4 shrink-0 rounded-full border border-foreground/20 shadow-xs"
+                      style={{ backgroundColor: swatchColor }}
+                    />
+                  )}
+                  <span className="block text-xs text-muted-foreground">
                     {out
                       ? t("OUT_OF_STOCK")
                       : variant.track_inventory
@@ -284,6 +378,12 @@ export function QuickShopPicker({
                 <bdi className="shrink-0 text-sm text-foreground tabular-nums">
                   {formatPrice(variant.price)}
                 </bdi>
+
+                {selected && !out && (
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <CheckIcon className="size-3" />
+                  </span>
+                )}
               </button>
             )
           })}
@@ -371,29 +471,27 @@ export function QuickShopPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild disabled={isAdding}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild disabled={isAdding}>
         {children}
-      </PopoverTrigger>
-      <PopoverContent
-        align={isRtl ? "start" : "end"}
-        side="top"
-        sideOffset={10}
-        collisionPadding={12}
-        aria-label={productName}
-        className="max-h-(--radix-popover-content-available-height) w-96 gap-0 overflow-y-auto rounded-3xl border-border/50 bg-background/90 p-5 shadow-2xl backdrop-blur-2xl"
+      </DialogTrigger>
+      <DialogContent
+        dir={isRtl ? "rtl" : "ltr"}
+        className="max-h-[85dvh] overflow-y-auto rounded-3xl border-border/50 bg-background/90 p-5 shadow-2xl backdrop-blur-2xl sm:max-w-md"
       >
-        <div className="mb-4">
-          <h3
+        <DialogHeader className="text-start">
+          <DialogTitle
             dir="auto"
             className="line-clamp-1 text-base font-semibold text-foreground"
           >
             {productName}
-          </h3>
-          <p className="text-xs text-muted-foreground">{heading}</p>
-        </div>
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            {heading}
+          </DialogDescription>
+        </DialogHeader>
         {pickerBody}
-      </PopoverContent>
-    </Popover>
+      </DialogContent>
+    </Dialog>
   )
 }
