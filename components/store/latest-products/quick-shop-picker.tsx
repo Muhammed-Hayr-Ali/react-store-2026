@@ -125,49 +125,62 @@ const isAuthError = (error?: string): boolean => {
 }
 
 interface VariantPresentation {
-  swatchColor: string | null
+  title: string
+  primarySwatch: string | null
   accessibleLabel: string
 }
 
 function getVariantPresentation(
   variant: LatestProductsVariant,
-  fallbackLabel: string
+  fallbackLabel: string,
+  formattedPrice: string,
+  stockLabel: string
 ): VariantPresentation {
-  const attributes =
+  const rawAttributes =
     variant.attributes &&
     typeof variant.attributes === "object" &&
     !Array.isArray(variant.attributes)
       ? variant.attributes
       : null
 
-  let swatchColor: string | null = null
+  const attributeValues: string[] = []
+  let primarySwatch: string | null = null
 
-  if (attributes) {
-    for (const [key, rawValue] of Object.entries(attributes)) {
+  if (rawAttributes) {
+    for (const [key, rawValue] of Object.entries(rawAttributes)) {
       if (rawValue === null || rawValue === undefined) continue
       const val = String(rawValue).trim()
       if (!val) continue
 
       if (isColorAttributeKey(key)) {
-        const resolved = resolveCssColor(val)
-        if (resolved && !swatchColor) {
-          swatchColor = resolved
+        const swatchColor = resolveCssColor(val)
+        if (swatchColor && !primarySwatch) {
+          primarySwatch = swatchColor
         }
       }
+
+      attributeValues.push(val)
     }
   }
 
   const trimmedName = variant.name?.trim() ?? ""
-  if (!swatchColor && trimmedName) {
-    const directColor = resolveCssColor(trimmedName)
-    if (directColor) {
-      swatchColor = directColor
-    }
+  if (!primarySwatch && trimmedName) {
+    primarySwatch = resolveCssColor(trimmedName)
   }
 
+  const valuesOnly = attributeValues.join(" · ")
+  const title = trimmedName || valuesOnly || fallbackLabel
+  const detailParts = [
+    title,
+    variant.sku?.trim() ? `SKU: ${variant.sku.trim()}` : null,
+    stockLabel,
+    formattedPrice,
+  ].filter(Boolean)
+
   return {
-    swatchColor,
-    accessibleLabel: swatchColor || fallbackLabel,
+    title,
+    primarySwatch,
+    accessibleLabel: detailParts.join(" — "),
   }
 }
 
@@ -271,10 +284,20 @@ export function QuickShopPicker({
     }
   }
 
+  const simpleStockLabel = isOutOfStock
+    ? t("OUT_OF_STOCK")
+    : product.track_inventory
+      ? t("STOCK_LEFT", { count: product.stock_quantity })
+      : t("IN_STOCK")
+  const simpleHasDiscount =
+    product.price != null &&
+    product.compare_at_price != null &&
+    product.compare_at_price > product.price
+
   const pickerBody = (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-5">
       {isSimple ? (
-        <div className="flex items-center gap-4">
+        <div className="flex w-full items-center gap-3 rounded-2xl border border-primary bg-primary/5 p-3 text-start ring-1 ring-primary">
           {product.default_image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -282,12 +305,35 @@ export function QuickShopPicker({
               alt={productName}
               loading="lazy"
               decoding="async"
-              className="size-16 shrink-0 rounded-2xl bg-muted/60 object-contain p-1"
+              className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
             />
           )}
-          <p className="text-lg font-semibold text-foreground tabular-nums">
-            <bdi>{formatPrice(product.price)}</bdi>
-          </p>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="truncate text-sm font-medium text-foreground">
+              <bdi>{productName}</bdi>
+            </p>
+            <p className="text-xs text-muted-foreground">{simpleStockLabel}</p>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+            {product.price != null && (
+              <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                {formatPrice(product.price)}
+              </bdi>
+            )}
+            {simpleHasDiscount && product.compare_at_price != null && (
+              <del className="text-xs text-muted-foreground tabular-nums">
+                <bdi>{formatPrice(product.compare_at_price)}</bdi>
+              </del>
+            )}
+          </div>
+
+          {!isOutOfStock && (
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <CheckIcon className="size-3" />
+            </span>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
@@ -295,10 +341,25 @@ export function QuickShopPicker({
             const out = isOut(variant)
             const selected = variant.id === selectedVariant?.id
             const thumb = variant.image_url || product.default_image_url
-            const { swatchColor, accessibleLabel } = getVariantPresentation(
-              variant,
-              t("OPTION_FALLBACK", { index: idx + 1 })
-            )
+            const stockLabel = out
+              ? t("OUT_OF_STOCK")
+              : variant.track_inventory
+                ? t("STOCK_LEFT", { count: variant.stock_quantity })
+                : t("IN_STOCK")
+            const formattedPrice =
+              variant.price != null ? formatPrice(variant.price) : ""
+            const hasDiscount =
+              variant.price != null &&
+              variant.compare_at_price != null &&
+              variant.compare_at_price > variant.price
+
+            const { title, primarySwatch, accessibleLabel } =
+              getVariantPresentation(
+                variant,
+                t("OPTION_FALLBACK", { index: idx + 1 }),
+                formattedPrice,
+                stockLabel
+              )
 
             return (
               <button
@@ -312,7 +373,7 @@ export function QuickShopPicker({
                 className={cn(
                   "flex w-full items-center gap-3 rounded-2xl border p-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
                   selected && !out
-                    ? "border-primary ring-1 ring-primary"
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
                     : "border-border hover:border-foreground/30",
                   out && "opacity-40",
                   isAdding && !out && "opacity-60"
@@ -322,33 +383,49 @@ export function QuickShopPicker({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={`${productName} — ${accessibleLabel}`}
+                    alt={`${productName} — ${title}`}
                     loading="lazy"
                     decoding="async"
                     className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
                   />
                 )}
 
-                <span className="min-w-0 flex-1">
-                  {swatchColor && (
-                    <span
-                      aria-hidden="true"
-                      className="mb-1 inline-block size-4 shrink-0 rounded-full border border-foreground/20 shadow-xs"
-                      style={{ backgroundColor: swatchColor }}
-                    />
-                  )}
-                  <span className="block text-xs text-muted-foreground">
-                    {out
-                      ? t("OUT_OF_STOCK")
-                      : variant.track_inventory
-                        ? t("STOCK_LEFT", { count: variant.stock_quantity })
-                        : t("IN_STOCK")}
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex items-center gap-1.5">
+                    {primarySwatch && (
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 rounded-full border border-foreground/20 shadow-xs"
+                        style={{ backgroundColor: primarySwatch }}
+                      />
+                    )}
+                    <span className="truncate text-sm font-medium text-foreground">
+                      <bdi>{title}</bdi>
+                    </span>
+                  </span>
+
+                  <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{stockLabel}</span>
+                    {variant.sku?.trim() && (
+                      <span className="tabular-nums">
+                        · <bdi>{variant.sku.trim()}</bdi>
+                      </span>
+                    )}
                   </span>
                 </span>
 
-                <bdi className="shrink-0 text-sm text-foreground tabular-nums">
-                  {formatPrice(variant.price)}
-                </bdi>
+                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+                  {variant.price != null && (
+                    <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                      {formatPrice(variant.price)}
+                    </bdi>
+                  )}
+                  {hasDiscount && variant.compare_at_price != null && (
+                    <del className="text-xs text-muted-foreground tabular-nums">
+                      <bdi>{formatPrice(variant.compare_at_price)}</bdi>
+                    </del>
+                  )}
+                </span>
 
                 {selected && !out && (
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
