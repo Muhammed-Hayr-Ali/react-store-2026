@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card with default image, description excerpt, compact discount badge with lightning icon, wishlist toggle, cart/quick-shop action, and currency-converted price.
+ * @description Product card using shadcn/ui Button for cart action, smaller border radius, compact text sizes, edge-to-edge image top, tight spacing between title and price, direct 1-qty add on PC, and BottomSheet on mobile.
  */
 
 import * as React from "react"
@@ -14,15 +14,17 @@ import {
   HeartIcon,
   ImageIcon,
   Loader2Icon,
-  PlusIcon,
+  ShoppingCartIcon,
   ZapIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
+import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "./quick-shop-picker"
 
@@ -41,6 +43,25 @@ const isAuthError = (error?: string): boolean => {
   )
 }
 
+function useIsMobile(breakpoint = 768) {
+  const query = `(max-width: ${breakpoint - 1}px)`
+
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      const mq = window.matchMedia(query)
+      mq.addEventListener("change", onChange)
+      return () => mq.removeEventListener("change", onChange)
+    },
+    [query]
+  )
+
+  return React.useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false
+  )
+}
+
 export function ProductCard({ product }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
@@ -48,6 +69,8 @@ export function ProductCard({ product }: ProductCardProps) {
   const router = useRouter()
   const { formatPrice } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
+  const { addItem } = useCart()
+  const isMobile = useIsMobile()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
     null
@@ -58,8 +81,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const productHref = `/product/${product.slug}`
   const trimmedName = product.name.trim()
 
-  const description = product.description?.trim()
-
   const imageUrl = product.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedImageUrl !== imageUrl
 
@@ -68,6 +89,12 @@ export function ProductCard({ product }: ProductCardProps) {
   const inStock = stockSources.some(
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
+
+  const defaultVariant = hasVariants
+    ? product.product_variants.find(
+        (v) => !v.track_inventory || v.stock_quantity > 0
+      ) ?? product.product_variants[0]
+    : undefined
 
   const { price, compare_at_price: compareAtPrice } = product
   const hasDiscount =
@@ -112,6 +139,34 @@ export function ProductCard({ product }: ProductCardProps) {
     }
   }
 
+  const handleDesktopDirectAdd = async (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (isCartButtonDisabled) return
+
+    setIsAdding(true)
+    try {
+      const result = await addItem({
+        product_id: product.id,
+        ...(defaultVariant ? { variant_id: defaultVariant.id } : {}),
+        quantity: 1,
+      })
+      if (!result.success) {
+        if (isAuthError(result.error)) {
+          showLoginRequiredToast("cart")
+          return
+        }
+        toast.error(t("ADD_TO_CART_ERROR"))
+      }
+    } catch {
+      toast.error(t("ADD_TO_CART_UNEXPECTED_ERROR"))
+    } finally {
+      setIsAdding(false)
+    }
+  }
+
   const cartButtonAriaLabel = hasVariants
     ? t("SELECT_OPTIONS_ARIA", { name: trimmedName })
     : t("ADD_TO_CART_ARIA", { name: trimmedName })
@@ -121,29 +176,30 @@ export function ProductCard({ product }: ProductCardProps) {
     : t("ADD_TO_WISHLIST_ARIA", { name: trimmedName })
 
   const cartButtonNode = (
-    <button
+    <Button
       type="button"
+      size="icon"
+      variant={inStock ? "default" : "secondary"}
       disabled={isCartButtonDisabled}
       aria-label={cartButtonAriaLabel}
-      aria-disabled={isCartButtonDisabled}
       aria-busy={isAdding}
+      onClick={!isMobile ? handleDesktopDirectAdd : undefined}
       className={cn(
-        "relative z-20 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition outline-none hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "relative z-20 size-8 shrink-0 active:scale-95 bg-foreground text-background hover:bg-foreground/90 hover:text-background focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
         !inStock && "bg-muted text-muted-foreground"
       )}
     >
       {isAdding ? (
         <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
       ) : (
-        <PlusIcon aria-hidden="true" className="size-4.5" />
+        <ShoppingCartIcon aria-hidden="true" className="size-4" />
       )}
-    </button>
+    </Button>
   )
 
   return (
-    <article className="group relative flex h-full flex-col">
-      {/* الحلقة تظهر حول البطاقة عند التركيز على رابط المنتج من لوحة المفاتيح */}
-      <div className="relative aspect-square overflow-hidden rounded-3xl bg-muted/60 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
+      <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
           <Image
             src={imageUrl}
@@ -162,9 +218,8 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {/* شارة خصم مصغّرة مع أيقونة البرق فوق الصورة */}
         {inStock && discountPercent > 0 && (
-          <span className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] text-white">
+          <span className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] leading-none text-white">
             <ZapIcon aria-hidden="true" className="size-2.5 shrink-0" />
             <span>
               {t("DISCOUNT_BADGE", {
@@ -176,7 +231,6 @@ export function ProductCard({ product }: ProductCardProps) {
           </span>
         )}
 
-        {/* زر القلب للمفضلة */}
         <button
           type="button"
           aria-pressed={wishlisted}
@@ -196,14 +250,20 @@ export function ProductCard({ product }: ProductCardProps) {
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col px-1 pt-3 sm:pt-4">
-        {/* سطر ثابت الارتفاع لحالة نفاد المخزون */}
-        <p className="h-4 truncate text-xs leading-4 font-medium text-muted-foreground">
-          {!inStock ? t("OUT_OF_STOCK_BADGE") : null}
-        </p>
+      <div className="flex flex-1 flex-col rounded-b-lg px-2.5 pt-1.5 pb-2.5">
+        {!inStock && (
+          <p className="mb-0.5 truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
+            {t("OUT_OF_STOCK_BADGE")}
+          </p>
+        )}
 
-        <h3 className="mt-1 line-clamp-2 text-sm leading-5 font-medium text-foreground sm:text-base sm:leading-6">
-          {/* after يمدّ مساحة النقر لتشمل البطاقة كلها */}
+        <h3
+          dir="auto"
+          className={cn(
+            "line-clamp-2 text-xs leading-4 text-muted-foreground sm:text-[13px] sm:leading-5",
+            isRtl ? "text-right" : "text-left"
+          )}
+        >
           <Link
             href={productHref}
             className="outline-none after:absolute after:inset-0 after:z-10"
@@ -212,33 +272,20 @@ export function ProductCard({ product }: ProductCardProps) {
           </Link>
         </h3>
 
-        {/* مقتطف من الوصف: dir="auto" يضبط الاتجاه حسب لغة النص */}
-        {description && (
-          <p
-            dir="auto"
-            className={cn(
-              "mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground sm:text-[13px]",
-              isRtl ? "text-right" : "text-left"
-            )}
-          >
-            {description}
-          </p>
-        )}
-
-        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             {price == null ? (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground sm:text-xs">
                 {t("PRICE_UNAVAILABLE")}
               </span>
             ) : (
               <>
-                <span className="text-sm font-semibold text-foreground tabular-nums sm:text-base">
+                <span className="text-xs text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
                   <bdi>{formatPrice(price)}</bdi>
                 </span>
                 {hasDiscount && (
-                  <del className="text-xs text-muted-foreground tabular-nums">
+                  <del className="text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
                     <bdi>{formatPrice(compareAtPrice)}</bdi>
                   </del>
@@ -247,7 +294,7 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          {inStock ? (
+          {inStock && isMobile ? (
             <div className="relative z-20 shrink-0">
               <QuickShopPicker
                 productId={product.id}

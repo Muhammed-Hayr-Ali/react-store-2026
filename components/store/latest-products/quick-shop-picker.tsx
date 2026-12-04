@@ -2,11 +2,10 @@
 
 /**
  * @file components/store/home/latest-products/quick-shop-picker.tsx
- * @description منتقي المتغيرات والكمية السريع لأحدث المنتجات (BottomSheet على الجوال وDialog على الشاشات الأكبر).
+ * @description منتقي المتغيرات والكمية السريع لأحدث المنتجات (BottomSheet فقط).
  */
 
 import * as React from "react"
-import { createPortal } from "react-dom"
 import { useRouter } from "@/i18n/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon } from "lucide-react"
@@ -16,14 +15,6 @@ import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -133,25 +124,6 @@ const isAuthError = (error?: string): boolean => {
   )
 }
 
-function useIsMobile(breakpoint = 768) {
-  const query = `(max-width: ${breakpoint - 1}px)`
-
-  const subscribe = React.useCallback(
-    (onChange: () => void) => {
-      const mq = window.matchMedia(query)
-      mq.addEventListener("change", onChange)
-      return () => mq.removeEventListener("change", onChange)
-    },
-    [query]
-  )
-
-  return React.useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false
-  )
-}
-
 interface VariantPresentation {
   swatchColor: string | null
   accessibleLabel: string
@@ -216,7 +188,6 @@ export function QuickShopPicker({
   const locale = useLocale()
   const router = useRouter()
   const isRtl = locale.startsWith("ar")
-  const isMobile = useIsMobile()
   const { addItem } = useCart()
   // حالة خاصة بهذا المنتج: isPending في useCart مشتركة بين كل المنتجات
   const [internalIsAdding, setInternalIsAdding] = React.useState(false)
@@ -444,54 +415,24 @@ export function QuickShopPicker({
     ? t("CHOOSE_QUANTITY_HEADING")
     : t("SELECT_OPTION_HEADING")
 
-  if (isMobile) {
-    return (
-      <BottomSheet open={open} onOpenChange={handleOpenChange}>
-        <BottomSheetTrigger asChild disabled={isAdding}>
-          {children}
-        </BottomSheetTrigger>
-        {createPortal(
-          <BottomSheetContent ariaLabel={productName}>
-            <BottomSheetHeader>
-              <h3
-                dir="auto"
-                className="line-clamp-1 text-lg font-semibold text-foreground"
-              >
-                {productName}
-              </h3>
-              <p className="text-sm text-muted-foreground">{heading}</p>
-            </BottomSheetHeader>
-            <BottomSheetBody>{pickerBody}</BottomSheetBody>
-            <BottomSheetFooter className="pt-0" />
-          </BottomSheetContent>,
-          document.body
-        )}
-      </BottomSheet>
-    )
-  }
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild disabled={isAdding}>
+    <BottomSheet open={open} onOpenChange={handleOpenChange}>
+      <BottomSheetTrigger asChild disabled={isAdding}>
         {children}
-      </DialogTrigger>
-      <DialogContent
-        dir={isRtl ? "rtl" : "ltr"}
-        className="max-h-[85dvh] overflow-y-auto rounded-3xl border-border/50 bg-background/90 p-5 shadow-2xl backdrop-blur-2xl sm:max-w-md"
-      >
-        <DialogHeader className="text-start">
-          <DialogTitle
+      </BottomSheetTrigger>
+      <BottomSheetContent ariaLabel={productName}>
+        <BottomSheetHeader>
+          <h3
             dir="auto"
-            className="line-clamp-1 text-base font-semibold text-foreground"
+            className="line-clamp-1 text-lg font-semibold text-foreground"
           >
             {productName}
-          </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
-            {heading}
-          </DialogDescription>
-        </DialogHeader>
-        {pickerBody}
-      </DialogContent>
-    </Dialog>
+          </h3>
+          <p className="text-sm text-muted-foreground">{heading}</p>
+        </BottomSheetHeader>
+        <BottomSheetBody>{pickerBody}</BottomSheetBody>
+        <BottomSheetFooter className="pt-0" />
+      </BottomSheetContent>
+    </BottomSheet>
   )
 }
