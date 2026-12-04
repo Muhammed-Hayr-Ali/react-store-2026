@@ -14,7 +14,7 @@ import {
   HeartIcon,
   ImageIcon,
   Loader2Icon,
-  ShoppingCartIcon,
+  ShoppingBagIcon,
   ZapIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -67,7 +67,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const locale = useLocale()
   const format = useFormatter()
   const router = useRouter()
-  const { formatPrice } = useCurrency()
+  const { formatPrice, formatRawPrice, currencySymbol } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
   const { addItem } = useCart()
   const isMobile = useIsMobile()
@@ -91,9 +91,9 @@ export function ProductCard({ product }: ProductCardProps) {
   )
 
   const defaultVariant = hasVariants
-    ? product.product_variants.find(
+    ? (product.product_variants.find(
         (v) => !v.track_inventory || v.stock_quantity > 0
-      ) ?? product.product_variants[0]
+      ) ?? product.product_variants[0])
     : undefined
 
   const { price, compare_at_price: compareAtPrice } = product
@@ -185,14 +185,14 @@ export function ProductCard({ product }: ProductCardProps) {
       aria-busy={isAdding}
       onClick={!isMobile ? handleDesktopDirectAdd : undefined}
       className={cn(
-        "relative z-20 size-8 shrink-0 active:scale-95 bg-foreground text-background hover:bg-foreground/90 hover:text-background focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+        "relative z-20 size-8 shrink-0 rounded-full shadow-2xs active:scale-95",
         !inStock && "bg-muted text-muted-foreground"
       )}
     >
       {isAdding ? (
         <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
       ) : (
-        <ShoppingCartIcon aria-hidden="true" className="size-4" />
+        <ShoppingBagIcon aria-hidden="true" className="size-4" />
       )}
     </Button>
   )
@@ -252,7 +252,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col rounded-b-lg px-2.5 pt-1.5 pb-2.5">
         {!inStock && (
-          <p className="mb-0.5 truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
+          <p className="mb-1 truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
             {t("OUT_OF_STOCK_BADGE")}
           </p>
         )}
@@ -260,7 +260,7 @@ export function ProductCard({ product }: ProductCardProps) {
         <h3
           dir="auto"
           className={cn(
-            "line-clamp-2 text-xs leading-4 text-muted-foreground sm:text-[13px] sm:leading-5",
+            "mt-1 line-clamp-2 text-xs leading-4 sm:text-sm",
             isRtl ? "text-right" : "text-left"
           )}
         >
@@ -280,14 +280,20 @@ export function ProductCard({ product }: ProductCardProps) {
               </span>
             ) : (
               <>
-                <span className="text-xs text-foreground tabular-nums sm:text-[13px]">
+                <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                  <bdi>{formatPrice(price)}</bdi>
+                  <bdi>{formatRawPrice(price)}</bdi>
+                  <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
+                    {currencySymbol}
+                  </bdi>
                 </span>
                 {hasDiscount && (
-                  <del className="text-[11px] text-muted-foreground tabular-nums sm:text-xs">
+                  <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
-                    <bdi>{formatPrice(compareAtPrice)}</bdi>
+                    <bdi>{formatRawPrice(compareAtPrice)}</bdi>
+                    <bdi className="text-[9px] sm:text-[10px]">
+                      {currencySymbol}
+                    </bdi>
                   </del>
                 )}
               </>

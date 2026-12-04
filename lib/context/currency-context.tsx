@@ -23,6 +23,18 @@ export interface StoreCurrency {
   symbol: string
 }
 
+/** أجزاء السعر المنسقة بشكل منفصل. */
+export interface FormattedPriceParts {
+  /** المبلغ المنسق كرقم (بدون رمز العملة)، مثل `"12.50"` أو `"15,000"`. */
+  amount: string
+  /** رمز العملة حسب لغة الواجهة، مثل `"$"` أو `"ل.س"` أو `"SYP"`. */
+  symbol: string
+  /** اسم العملة المترجم حسب لغة الواجهة، مثل `"دولار أمريكي"` أو `"US Dollar"`. */
+  name: string
+  /** كود العملة القياسي (`"USD"` أو `"SYP"`). */
+  code: SupportedCurrencyCode
+}
+
 const USD: StoreCurrency = {
   code: "USD",
   name: "US Dollar",
@@ -46,6 +58,10 @@ interface CurrencyContextType {
    * تعود إلى الدولار إذا اختيرت الليرة ولم يتوفر سعر صرف صالح.
    */
   currentCurrency: StoreCurrency
+  /** اسم العملة الحالية المترجم حسب لغة الواجهة (مثل `"دولار أمريكي"` أو `"US Dollar"`). */
+  currencyName: string
+  /** رمز العملة الحالية حسب لغة الواجهة (مثل `"$"` أو `"ل.س"` أو `"SYP"`). */
+  currencySymbol: string
   /**
    * يغير العملة ويحفظ الاختيار في الكوكي `app_currency` لمدة سنة.
    * الرموز غير المدعومة يتم تجاهلها.
@@ -77,11 +93,17 @@ interface CurrencyContextType {
    */
   formatPrice: (priceInCents: number) => string
   /**
-   * سعر منسق **بدون** رمز العملة، لعرض الرمز بتصميم مستقل عبر `currentCurrency.symbol`.
+   * سعر منسق **بدون** رمز العملة، لعرض الرمز بتصميم مستقل عبر `currencySymbol`.
    *
    * @param priceInCents - المبلغ بسنتات الدولار. أسعار قاعدة البيانات مخزنة بالسنتات، فمررها كما هي دون ضرب.
    */
   formatRawPrice: (priceInCents: number) => string
+  /**
+   * يعيد المبلغ المنسق واسم العملة ورمز العملة بشكل منفصل لتخصيص تصميم كل جزء.
+   *
+   * @param priceInCents - المبلغ بسنتات الدولار.
+   */
+  formatPriceParts: (priceInCents: number) => FormattedPriceParts
 }
 
 const CurrencyContext = React.createContext<CurrencyContextType | undefined>(
@@ -132,6 +154,10 @@ export function CurrencyProvider({
     selected.code === "SYP" && !hasValidRate ? USD : selected
   const isSyp = currentCurrency.code === "SYP"
 
+  const currencyName =
+    locale === "ar" ? currentCurrency.name_ar : currentCurrency.name
+  const currencySymbol = currentCurrency.symbol
+
   const convertFromCents = React.useCallback(
     (priceInCents: number): number => {
       if (!Number.isFinite(priceInCents) || priceInCents <= 0) return 0
@@ -148,7 +174,6 @@ export function CurrencyProvider({
 
   // إنشاء المنسق مكلف، لذلك ننشئه مرة واحدة لكل عملة ولغة
   const formatters = React.useMemo(() => {
-    const numberLocale = isSyp && locale === "ar" ? "en-USSY" : "en-US"
     const decimals = isSyp ? 0 : 2
     const options: Intl.NumberFormatOptions = {
       minimumFractionDigits: decimals,
@@ -156,7 +181,7 @@ export function CurrencyProvider({
     }
 
     return {
-      raw: new Intl.NumberFormat(numberLocale, options),
+      raw: new Intl.NumberFormat("en-US", options),
       full: isSyp
         ? null
         : new Intl.NumberFormat("en-US", {
@@ -165,7 +190,7 @@ export function CurrencyProvider({
             currency: "USD",
           }),
     }
-  }, [isSyp, locale])
+  }, [isSyp])
 
   const formatRawPrice = React.useCallback(
     (priceInCents: number) =>
@@ -173,19 +198,31 @@ export function CurrencyProvider({
     [formatters, convertFromCents]
   )
 
+  const formatPriceParts = React.useCallback(
+    (priceInCents: number): FormattedPriceParts => ({
+      amount: formatRawPrice(priceInCents),
+      symbol: currencySymbol,
+      name: currencyName,
+      code: currentCurrency.code,
+    }),
+    [formatRawPrice, currencySymbol, currencyName, currentCurrency.code]
+  )
+
   const formatPrice = React.useCallback(
     (priceInCents: number) => {
       const amount = convertFromCents(priceInCents)
       return formatters.full
         ? formatters.full.format(amount)
-        : `${formatters.raw.format(amount)} ${currentCurrency.symbol}`
+        : `${formatters.raw.format(amount)} ${currencySymbol}`
     },
-    [formatters, convertFromCents, currentCurrency.symbol]
+    [formatters, convertFromCents, currencySymbol]
   )
 
   const value = React.useMemo<CurrencyContextType>(
     () => ({
       currentCurrency,
+      currencyName,
+      currencySymbol,
       setCurrency,
       currencies,
       storeRate,
@@ -194,9 +231,12 @@ export function CurrencyProvider({
       convertFromCents,
       formatPrice,
       formatRawPrice,
+      formatPriceParts,
     }),
     [
       currentCurrency,
+      currencyName,
+      currencySymbol,
       setCurrency,
       currencies,
       storeRate,
@@ -205,6 +245,7 @@ export function CurrencyProvider({
       convertFromCents,
       formatPrice,
       formatRawPrice,
+      formatPriceParts,
     ]
   )
 
@@ -218,17 +259,18 @@ export function CurrencyProvider({
 /**
  * العملة الحالية وأدوات الأسعار.
  *
- * - `currentCurrency` / `currencies` / `setCurrency`: عرض العملة وتغييرها.
+ * - `currentCurrency` / `currencyName` / `currencySymbol` / `currencies` / `setCurrency`: عرض العملة وتغييرها.
  * - `formatPrice`: سعر مع رمز العملة.
  * - `formatRawPrice`: سعر بدون رمز.
+ * - `formatPriceParts`: كائن يحتوي على `{ amount, symbol, name, code }` بشكل منفصل.
  * - `convertFromCents`: الرقم بعد التحويل.
  * - `storeRate` / `hasValidRate` / `exchangeRateData`: بيانات سعر الصرف.
  *
  * **كل الدوال تستقبل سنتات الدولار، وهي الوحدة المخزنة في قاعدة البيانات.**
  *
  * @example
- * const { formatPrice } = useCurrency()
- * formatPrice(variant.price) // القيمة 200 تعرض "$2.00"
+ * const { formatPriceParts } = useCurrency()
+ * const { amount, symbol, name } = formatPriceParts(variant.price)
  *
  * @throws {Error} إذا استخدم خارج `CurrencyProvider`.
  */

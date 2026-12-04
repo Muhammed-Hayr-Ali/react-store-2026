@@ -1,12 +1,14 @@
 /**
  * @file lib/actions/store/get-featured-products/get-featured-products.ts
- * @role Implements `getFeaturedProducts` for the store domain.
+ * @role Implements `getFeaturedProducts` for the store domain with Next.js unstable_cache support.
  * @inputs rawInput: GetFeaturedProductsInput = {}
  * @outputs Promise<GetFeaturedProductsResult>
  */
 "use server"
 
-import { createClient } from "@/lib/database/supabase/server"
+import { unstable_cache } from "next/cache"
+import { createClient } from "@supabase/supabase-js"
+import { CACHE_TAG } from "@/lib/config/app_config"
 import {
   getFeaturedProductsSchema,
   type GetFeaturedProductsInput,
@@ -16,21 +18,32 @@ import type {
   GetFeaturedProductsResult,
 } from "./types"
 
-export async function getFeaturedProducts(
-  rawInput: GetFeaturedProductsInput = {}
-): Promise<GetFeaturedProductsResult> {
-  const parsed = getFeaturedProductsSchema.safeParse(rawInput)
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: "INVALID_PARAMETERS",
-    }
+/**
+ * عميل عام بدون cookies ليكون آمناً داخل unstable_cache.
+ */
+function createCacheableSupabaseClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  if (!url || !anonKey) {
+    throw new Error("Missing Supabase public environment variables")
   }
 
-  const { limit = 8 } = parsed.data
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  })
+}
 
-  try {
-    const supabase = await createClient()
+/**
+ * تُعرَّف مرة واحدة على مستوى الوحدة لإعادة استخدام نفس مدخل الكاش
+ * عبر الطلبات (مع تضمين limit تلقائياً في مفتاح الكاش).
+ */
+const getCachedFeaturedProducts = unstable_cache(
+  async (limit: number): Promise<FeaturedProductItem[]> => {
+    const supabase = createCacheableSupabaseClient()
 
     const { data, error } = await supabase
       .from("products")
@@ -64,14 +77,10 @@ export async function getFeaturedProducts(
       .limit(limit)
 
     if (error) {
-      console.error("[products] getFeaturedProducts query failed", {
-        code: error.code,
-        message: error.message,
-      })
-      return { success: false, error: "FETCH_FEATURED_PRODUCTS_ERROR" }
+      throw new Error(error.message)
     }
 
-    const items: FeaturedProductItem[] = (data ?? []).map((row) => ({
+    return (data ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       slug: row.slug,
@@ -83,14 +92,41 @@ export async function getFeaturedProducts(
       track_inventory: row.track_inventory,
       product_variants: row.product_variants ?? [],
     }))
+  },
+  ["featured-products"],
+  {
+    revalidate: 3600,
+    tags: [CACHE_TAG.PRODUCTS],
+  }
+)
+
+export async function getFeaturedProducts(
+  rawInput: GetFeaturedProductsInput = {}
+): Promise<GetFeaturedProductsResult> {
+  const parsed = getFeaturedProductsSchema.safeParse(rawInput)
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: "INVALID_PARAMETERS",
+    }
+  }
+
+  const { limit = 8 } = parsed.data
+
+  try {
+    const items = await getCachedFeaturedProducts(limit)
 
     return {
       success: true,
       data: items,
       totalCount: items.length,
     }
-  } catch (err) {
-    console.error("[products] getFeaturedProducts failed", err)
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unknown database error"
+
+    console.error("[getFeaturedProducts] Database query failed", { message })
+
     return {
       success: false,
       error: "FETCH_FEATURED_PRODUCTS_ERROR",
