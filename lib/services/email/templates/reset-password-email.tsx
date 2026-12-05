@@ -3,6 +3,7 @@ import React from "react"
 import EmailLayout from "./layout"
 import { Text, Button, Link } from "@react-email/components"
 import { routing, type AppLocale } from "@/i18n/routing"
+import { createEmailTranslator } from "@/lib/services/email/translator"
 
 interface ResetPasswordEmailProps {
   locale?: AppLocale
@@ -15,47 +16,39 @@ export default function ResetPasswordEmail({
   firstName,
   resetUrl,
 }: ResetPasswordEmailProps) {
-  const isArabic = locale === "ar"
+  const t = createEmailTranslator(locale)
 
   return (
     <EmailLayout
       locale={locale}
-      title={isArabic ? "استعادة كلمة المرور 🔒" : "Reset your password 🔒"}
+      title={t("RESET_PASSWORD_TITLE")}
     >
       <Text className="mb-4">
-        {isArabic ? `مرحباً ${firstName}،` : `Hello ${firstName},`}
+        {t("GREETING", { name: firstName })}
       </Text>
       <Text className="mb-4">
-        {isArabic
-          ? "لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في متجر Marketna."
-          : "We received a request to reset the password for your Marketna account."}
+        {t("RESET_PASSWORD_REQUEST")}
       </Text>
       <Text className="mb-6">
-        {isArabic
-          ? "إذا لم تقم بهذا الطلب، يرجى تجاهل هذه الرسالة. كلمة مرورك الحالية ستبقى آمنة."
-          : "If you did not make this request, you can ignore this email. Your current password will remain unchanged."}
+        {t("RESET_PASSWORD_IGNORE")}
       </Text>
 
       <Button
         href={resetUrl}
         className="mx-auto my-6 block w-fit rounded-xl bg-green-700 px-6 py-3 text-center font-bold text-white no-underline"
       >
-        {isArabic ? "إعادة تعيين كلمة المرور" : "Reset password"}
+        {t("RESET_PASSWORD_BUTTON")}
       </Button>
 
       <Text className="mt-8 text-sm text-gray-500">
-        {isArabic
-          ? "أو انسخ هذا الرابط والصقه في متصفحك:"
-          : "Or copy and paste this link into your browser:"}
+        {t("RESET_PASSWORD_LINK_INSTRUCTION")}
         <br />
         <Link href={resetUrl} className="break-all text-green-700">
           {resetUrl}
         </Link>
       </Text>
       <Text className="mt-4 text-xs text-gray-400">
-        {isArabic
-          ? "هذا الرابط صالح لمدة 15 دقيقة فقط وللاستخدام لمرة واحدة."
-          : "This link expires in 15 minutes and can only be used once."}
+        {t("RESET_PASSWORD_EXPIRATION")}
       </Text>
     </EmailLayout>
   )

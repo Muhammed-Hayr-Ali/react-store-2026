@@ -41,6 +41,7 @@ export default async function Page({ params }: PageProps) {
     locale,
     namespace: "CategoriesManagement",
   })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   // Fetch pre-processed page data and business logic
   const [pageDataResult, summaryResult] = await Promise.all([
@@ -49,13 +50,13 @@ export default async function Page({ params }: PageProps) {
   ])
   if (!pageDataResult.success) {
     throw new Error(
-      t(getActionErrorKey(pageDataResult.error ?? "UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(pageDataResult.error ?? "UNEXPECTED_ERROR"))
     )
   }
 
   if (!summaryResult.success) {
     throw new Error(
-      t(getActionErrorKey(summaryResult.error ?? "UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(summaryResult.error ?? "UNEXPECTED_ERROR"))
     )
   }
 

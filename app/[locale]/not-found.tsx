@@ -24,14 +24,11 @@ export default function NotFound() {
 
         {/* Clean, Apple-style Heading */}
         <h1 className="mt-5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          {t("TITLE", { default: "Page Not Found" })}
+          {t("TITLE")}
         </h1>
 
         <p className="mt-2.5 max-w-xs text-xs leading-relaxed text-muted-foreground sm:text-sm">
-          {t("DESCRIPTION", {
-            default:
-              "The page you’re looking for doesn’t exist or has been moved.",
-          })}
+          {t("DESCRIPTION")}
         </p>
 
         {/* Single Minimalist Action Button */}

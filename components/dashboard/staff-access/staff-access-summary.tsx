@@ -47,7 +47,7 @@ export function StaffAccessSummary({
         </div>
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-muted-foreground/60" />
-          <span>{t("TOTAL_STAFF_LEGEND", { default: "All staff members" })}</span>
+          <span>{t("TOTAL_STAFF_LEGEND")}</span>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ export function StaffAccessSummary({
         {/* دليل الألوان للأدوار المسندة */}
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-emerald-500" />
-          <span>{t("STATUS_LEGEND_ASSIGNED", { default: "Roles Assigned" })}</span>
+          <span>{t("STATUS_LEGEND_ASSIGNED")}</span>
         </div>
       </div>
 
@@ -91,7 +91,7 @@ export function StaffAccessSummary({
         {/* دليل الألوان لعدم وجود أدوار */}
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-amber-500" />
-          <span>{t("STATUS_LEGEND_UNASSIGNED", { default: "No Roles" })}</span>
+          <span>{t("STATUS_LEGEND_UNASSIGNED")}</span>
         </div>
       </div>
     </div>

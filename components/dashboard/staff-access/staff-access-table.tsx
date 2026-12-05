@@ -9,7 +9,7 @@
 import * as React from "react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import {
   ColumnDef,
   flexRender,
@@ -87,6 +87,7 @@ export function StaffAccessTable({
 }: StaffAccessTableProps) {
   // Resolve translations and responsive table layout.
   const t = useTranslations("StaffAccessManagement")
+  const translateActionError = useActionErrorTranslator()
   const isMobile = useIsMobile()
 
   // Track staff records, filters, search text, and role revocation requests.
@@ -126,7 +127,7 @@ export function StaffAccessTable({
         } else {
           toast.error(
             res.error
-              ? t(getActionErrorKey(res.error))
+              ? translateActionError(res.error)
               : t("FAILED_TO_REMOVE_ROLE")
           )
         }

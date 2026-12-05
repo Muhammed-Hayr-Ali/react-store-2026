@@ -2,6 +2,7 @@ import { Link, Text } from "@react-email/components"
 
 import { routing, type AppLocale } from "@/i18n/routing"
 import EmailLayout from "./layout"
+import { createEmailTranslator } from "@/lib/services/email/translator"
 
 interface NewsletterBroadcastEmailProps {
   locale: AppLocale
@@ -15,19 +16,18 @@ export default function NewsletterBroadcastEmail({
   unsubscribeUrl,
 }: NewsletterBroadcastEmailProps) {
   const isArabic = locale === "ar"
+  const t = createEmailTranslator(locale)
   const lines = message.split(/\r?\n/)
 
   return (
     <EmailLayout
       locale={locale}
-      title={isArabic ? "رسالة من Marketna" : "A message from Marketna"}
+      title={t("BROADCAST_TITLE")}
       footerContent={
         <Text className="mt-4 text-xs text-gray-500">
-          {isArabic
-            ? "لم تعد ترغب في تلقي رسائلنا؟ "
-            : "No longer want to receive our emails? "}
+          {t("NEWSLETTER_UNSUBSCRIBE_PROMPT")}{" "}
           <Link href={unsubscribeUrl} className="text-green-700 underline">
-            {isArabic ? "إلغاء الاشتراك" : "Unsubscribe"}
+            {t("UNSUBSCRIBE")}
           </Link>
         </Text>
       }

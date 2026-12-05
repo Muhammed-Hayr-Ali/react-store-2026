@@ -44,6 +44,7 @@ export default async function Page({
 
   const { slug, locale } = await params
   const t = await getTranslations({ locale, namespace: "ProductsManagement" })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   const [productResult, categoriesResult, brandsResult] = await Promise.all([
     getProductForEditBySlug(slug, { activeOnly: false }),
@@ -68,7 +69,7 @@ export default async function Page({
       error: categoriesResult.error,
       fieldErrors: categoriesResult.fieldErrors,
     })
-    throw new Error(t(getActionErrorKey(categoriesResult.error)))
+    throw new Error(errorT(getActionErrorKey(categoriesResult.error)))
   }
 
   if (!brandsResult.success) {
@@ -77,7 +78,7 @@ export default async function Page({
       error: brandsResult.error,
       fieldErrors: brandsResult.fieldErrors,
     })
-    throw new Error(t(getActionErrorKey(brandsResult.error)))
+    throw new Error(errorT(getActionErrorKey(brandsResult.error)))
   }
 
   const categories: Category[] = categoriesResult.data

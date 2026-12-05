@@ -27,7 +27,7 @@ import { Spinner } from "@/components/ui/spinner"
 
 import { deleteReview } from "@/lib/actions/reviews/mutations/delete-review"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 interface DeleteReviewDialogProps {
   review: ReviewWithUser | null
@@ -49,6 +49,7 @@ export function DeleteReviewDialog({
   children,
 }: DeleteReviewDialogProps) {
   const t = useTranslations("ReviewsManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
   const form = useForm<DeleteReviewFormValues>({
     defaultValues: { confirmName: "" },
@@ -75,7 +76,7 @@ export function DeleteReviewDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("DELETE_ERROR_TOAST")
           )
           return

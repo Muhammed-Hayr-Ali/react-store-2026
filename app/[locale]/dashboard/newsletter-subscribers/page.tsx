@@ -39,6 +39,7 @@ export default async function Page({ params }: PageProps) {
     locale,
     namespace: "NewsletterSubscribersManagement",
   })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   const [pageDataResult, summaryResult] = await Promise.all([
     getSubscribersPageData(),
@@ -46,13 +47,13 @@ export default async function Page({ params }: PageProps) {
   ])
   if (!pageDataResult.success) {
     throw new Error(
-      t(getActionErrorKey(pageDataResult.error) ?? t("UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(pageDataResult.error))
     )
   }
 
   if (!summaryResult.success) {
     throw new Error(
-      t(getActionErrorKey(summaryResult.error) ?? t("UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(summaryResult.error))
     )
   }
 

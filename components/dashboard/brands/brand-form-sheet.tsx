@@ -49,7 +49,7 @@ import { createBrand, updateBrand } from "@/lib/actions/brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import type { BrandFormValues as BrandInput } from "@/lib/actions/brands/schemas"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 interface BrandFormSheetProps {
@@ -109,6 +109,7 @@ export function BrandFormSheet({
 }: BrandFormSheetProps) {
   const isMobile = useIsMobile()
   const t = useTranslations("BrandsManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
 
   // نستخدم useMemo لدعم الترجمة الديناميكية لأخطاء Zod
@@ -218,7 +219,7 @@ export function BrandFormSheet({
             result.error === "BRAND_SLUG_ALREADY_EXISTS"
               ? t("SLUG_ALREADY_EXISTS")
               : result.error
-                ? t(getActionErrorKey(result.error))
+                ? translateActionError(result.error)
                 : t("SAVE_ERROR")
           toast.error(message)
           return

@@ -60,7 +60,7 @@ import {
   type CategoryInput,
 } from "@/lib/actions/categories/schemas"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 interface CategoryFormSheetProps {
@@ -125,6 +125,7 @@ export function CategoryFormSheet({
 }: CategoryFormSheetProps) {
   const isMobile = useIsMobile()
   const t = useTranslations("CategoriesManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
   const formSchema = React.useMemo(
     () =>
@@ -252,7 +253,7 @@ export function CategoryFormSheet({
                   result.error === "PARENT_CATEGORY_NOT_FOUND"
                 ? t("INVALID_PARENT")
                 : result.error
-                  ? t(getActionErrorKey(result.error))
+                  ? translateActionError(result.error)
                   : t("SAVE_ERROR")
           toast.error(message)
           return

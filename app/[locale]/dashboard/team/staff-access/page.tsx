@@ -22,7 +22,6 @@ export async function generateMetadata({ params }: PageProps) {
     locale,
     namespace: "StaffAccessManagement",
   })
-
   return createMetadata({
     siteName: APP_CONFIG.NAME,
     title: t("PAGE_META_TITLE"),
@@ -36,11 +35,12 @@ export default async function Page({ params }: PageProps) {
     locale,
     namespace: "StaffAccessManagement",
   })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   const pageDataResult = await getStaffAccessPageData()
   if (!pageDataResult.success) {
     throw new Error(
-      t(getActionErrorKey(pageDataResult.error) ?? t("UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(pageDataResult.error))
     )
   }
 

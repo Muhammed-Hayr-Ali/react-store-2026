@@ -16,10 +16,8 @@ export async function generateMetadata() {
 
   return createMetadata({
     siteName: APP_CONFIG.NAME,
-    title: t("META_TITLE", { default: "My Wishlist" }),
-    description: t("META_DESCRIPTION", {
-      default: "View and manage your saved favorite products.",
-    }),
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
   })
 }
 

@@ -21,7 +21,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -44,6 +44,7 @@ interface RoleFormProps {
 export function RoleForm({ initialData, roleId }: RoleFormProps) {
   // Resolve form translations and navigation after saving a role.
   const t = useTranslations("RolesManagement")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
 
   const isEditing = Boolean(roleId || initialData)
@@ -149,13 +150,13 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
             res.error === "VALIDATION_ERROR" && res.fieldErrors
               ? Object.values(res.fieldErrors)
                   .flat()
-                  .map((error) => t(getActionErrorKey(error)))
+                  .map((error) => translateActionError(error))
                   .join(" ")
               : ""
           setErrorMessage(
             validationMessage ||
               (res.error
-                ? t(getActionErrorKey(res.error))
+                ? translateActionError(res.error)
                 : isEditing
                   ? t("FAILED_TO_UPDATE_ROLE")
                   : t("FAILED_TO_CREATE_ROLE"))

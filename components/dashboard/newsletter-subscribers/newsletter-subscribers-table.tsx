@@ -59,7 +59,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { deleteNewsletterSubscriber } from "@/lib/actions/newsletter_subscribers/mutations/delete-newsletter-subscriber"
 import { sendNewsletterEmail } from "@/lib/actions/newsletter_subscribers/mutations/send-newsletter-email"
 import { updateNewsletterSubscriberStatus } from "@/lib/actions/newsletter_subscribers/mutations/update-newsletter-subscriber"
@@ -86,6 +86,7 @@ export function NewsletterSubscribersTable({
 }: NewsletterSubscribersTableProps) {
   const locale = useLocale()
   const t = useTranslations("NewsletterSubscribersManagement")
+  const translateActionError = useActionErrorTranslator()
   const displayLocale = useLocale()
   const [subscribers, setSubscribers] = React.useState(initialSubscribers)
   const [query, setQuery] = React.useState("")
@@ -272,11 +273,11 @@ export function NewsletterSubscribersTable({
               )
           )
           setRecipientIds([])
-          toast.error(t(getActionErrorKey(result.error)))
+          toast.error(translateActionError(result.error))
           return
         }
 
-        toast.error(t(getActionErrorKey(result.error)))
+        toast.error(translateActionError(result.error))
       } catch {
         toast.error(t("UNEXPECTED_ERROR"))
       }
@@ -293,7 +294,7 @@ export function NewsletterSubscribersTable({
           status: nextStatus,
         })
         if (!result.success) {
-          toast.error(t(getActionErrorKey(result.error)))
+          toast.error(translateActionError(result.error))
           return
         }
 
@@ -659,7 +660,7 @@ export function NewsletterSubscribersTable({
                                         })
                                       if (!result.success) {
                                         toast.error(
-                                          t(getActionErrorKey(result.error))
+                                          translateActionError(result.error)
                                         )
                                         return
                                       }

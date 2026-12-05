@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 
@@ -26,6 +27,7 @@ const MobileMenu = ({
   children,
   className,
 }: MobileMenuProps) => {
+  const t = useTranslations("Common")
   const panelRef = React.useRef<HTMLDivElement>(null)
 
   // يمنع إعادة تشغيل التأثير عند تغير مرجع الدالة
@@ -114,7 +116,7 @@ const MobileMenu = ({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Menu"
+        aria-label={t("MENU")}
         tabIndex={-1}
         className={cn(
           "absolute inset-0 flex flex-col border-t bg-background/90 backdrop-blur-xl outline-none",
@@ -148,28 +150,38 @@ interface MobileMenuHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 const MobileMenuHeader = React.forwardRef<
   HTMLDivElement,
   MobileMenuHeaderProps
->(({ className, children, showCloseButton = true, onClose, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "relative flex shrink-0 items-center gap-2 border-b p-4 pe-14",
-      className
-    )}
-    {...props}
-  >
-    {children}
-    {showCloseButton && (
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close menu"
-        className="absolute inset-e-2 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-95"
-      >
-        <XIcon aria-hidden="true" className="size-4" />
-      </button>
-    )}
-  </div>
-))
+>(({
+  className,
+  children,
+  showCloseButton = true,
+  onClose,
+  ...props
+}, ref) => {
+  const t = useTranslations("Common")
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "relative flex shrink-0 items-center gap-2 border-b p-4 pe-14",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      {showCloseButton && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("CLOSE_MENU")}
+          className="absolute inset-e-2 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,scale] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-95"
+        >
+          <XIcon aria-hidden="true" className="size-4" />
+        </button>
+      )}
+    </div>
+  )
+})
 MobileMenuHeader.displayName = "MobileMenuHeader"
 
 const MobileMenuBody = React.forwardRef<

@@ -41,6 +41,7 @@ export default async function Page({
 
   const { locale } = await params
   const t = await getTranslations({ locale, namespace: "ProductsManagement" })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   const headersList = await headers()
   const userAgent = headersList.get("user-agent") || ""
@@ -58,7 +59,7 @@ export default async function Page({
       error: result.error,
       fieldErrors: result.fieldErrors,
     })
-    throw new Error(t(getActionErrorKey(result.error)))
+    throw new Error(errorT(getActionErrorKey(result.error)))
   }
 
   if (!summaryResult.success) {
@@ -66,7 +67,7 @@ export default async function Page({
       error: summaryResult.error,
       fieldErrors: summaryResult.fieldErrors,
     })
-    throw new Error(t(getActionErrorKey(summaryResult.error)))
+    throw new Error(errorT(getActionErrorKey(summaryResult.error)))
   }
 
   const products: AdminProductSummary[] = result.data

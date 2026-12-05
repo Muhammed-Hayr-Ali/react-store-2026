@@ -2,6 +2,7 @@ import { Link, Text } from "@react-email/components"
 
 import { routing, type AppLocale } from "@/i18n/routing"
 import EmailLayout from "./layout"
+import { createEmailTranslator } from "@/lib/services/email/translator"
 
 interface NewsletterConfirmationEmailProps {
   email: string
@@ -14,37 +15,27 @@ export default function NewsletterConfirmationEmail({
   locale = routing.defaultLocale,
   unsubscribeUrl,
 }: NewsletterConfirmationEmailProps) {
-  const isArabic = locale === "ar"
+  const t = createEmailTranslator(locale)
 
   return (
     <EmailLayout
       locale={locale}
-      title={
-        isArabic
-          ? "تم تأكيد اشتراكك في نشرتنا البريدية"
-          : "Your newsletter subscription is confirmed"
-      }
+      title={t("NEWSLETTER_CONFIRMATION_TITLE")}
       footerContent={
         <Text className="mt-4 text-xs text-gray-500">
-          {isArabic
-            ? "لم تعد ترغب في تلقي رسائلنا؟ "
-            : "No longer want to receive our emails? "}
+          {t("NEWSLETTER_UNSUBSCRIBE_PROMPT")}{" "}
           <Link href={unsubscribeUrl} className="text-green-700 underline">
-            {isArabic ? "إلغاء الاشتراك" : "Unsubscribe"}
+            {t("UNSUBSCRIBE")}
           </Link>
         </Text>
       }
     >
-      <Text className="mb-4">{isArabic ? "مرحبًا،" : "Hello,"}</Text>
+      <Text className="mb-4">{t("NEWSLETTER_GREETING")}</Text>
       <Text className="mb-4">
-        {isArabic
-          ? `تمت إضافة ${email} إلى قائمتنا البريدية. سنرسل إليك آخر الأخبار والعروض والتحديثات.`
-          : `${email} has been added to our newsletter. We’ll send you the latest news, offers, and updates.`}
+        {t("NEWSLETTER_CONFIRMATION_ADDED", { email })}
       </Text>
       <Text className="mb-4">
-        {isArabic
-          ? "يمكنك إلغاء الاشتراك باستخدام الرابط الموجود في أسفل هذه الرسالة. الرابط صالح لمدة 24 ساعة."
-          : "You can unsubscribe using the link at the bottom of this email. The link is valid for 24 hours."}
+        {t("NEWSLETTER_UNSUBSCRIBE_INFO")}
       </Text>
     </EmailLayout>
   )

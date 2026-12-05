@@ -8,7 +8,7 @@
 "use client"
 
 import * as React from "react"
-import { useLocale } from "next-intl"
+import { useTranslations } from "next-intl"
 import { Loader2Icon, PlusIcon } from "lucide-react"
 import { useCart } from "@/lib/context/cart-context"
 
@@ -21,7 +21,7 @@ export function AddToCartButton({
   productId,
   variantId,
 }: AddToCartButtonProps) {
-  const isArabic = useLocale() === "ar"
+  const t = useTranslations("ProductDetails")
   const { addItem } = useCart()
   // حالة محلية: isPending في الـ provider عامة وستشغّل كل الأزرار معاً
   const [isAdding, setIsAdding] = React.useState(false)
@@ -43,7 +43,7 @@ export function AddToCartButton({
       onClick={handleClick}
       disabled={isAdding}
       aria-busy={isAdding}
-      aria-label={isArabic ? "أضف إلى السلة" : "Add to cart"}
+      aria-label={t("ADD_TO_CART")}
       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background shadow-xs transition-transform active:scale-95 disabled:opacity-70"
     >
       {isAdding ? (

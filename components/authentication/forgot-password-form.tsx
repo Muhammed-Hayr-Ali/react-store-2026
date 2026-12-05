@@ -31,12 +31,13 @@ import {
   requestPasswordResetSchema,
   type RequestPasswordResetInput,
 } from "@/lib/actions/authentication"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import Link from "next/link"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 
 export function ForgotPasswordForm() {
   const t = useTranslations("ForgotPassword")
+  const translateActionError = useActionErrorTranslator()
   const locale = useLocale()
 
   // Track the request outcome and any server-side error.
@@ -77,7 +78,7 @@ export function ForgotPasswordForm() {
     }
 
     setErrorMessage(
-      result.error ? t(getActionErrorKey(result.error)) : t("GENERIC_ERROR")
+      result.error ? translateActionError(result.error) : t("GENERIC_ERROR")
     )
   }
 

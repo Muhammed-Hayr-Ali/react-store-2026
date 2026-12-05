@@ -45,7 +45,7 @@ export function ReviewsSummary({
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-muted-foreground/60" />
           <span>
-            {t("TOTAL_REVIEWS_LEGEND", { default: "All submitted reviews" })}
+            {t("TOTAL_REVIEWS_LEGEND")}
           </span>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function ReviewsSummary({
         {/* دليل الألوان للتقييمات قيد الانتظار */}
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-amber-500" />
-          <span>{t("STATUS_LEGEND_PENDING", { default: "Pending" })}</span>
+          <span>{t("STATUS_LEGEND_PENDING")}</span>
         </div>
       </div>
     </div>

@@ -15,7 +15,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import { QuickShopPicker } from "./quick-shop-picker"
+import { QuickShopPicker } from "@/components/store/shared/quick-shop-picker"
 import {
   focusRing,
   revealClass,
@@ -75,7 +75,7 @@ export function FeaturedSlideItem({
       inert={!isActive}
       className="min-w-0 flex-[0_0_100%] ps-3"
     >
-      <article className="group/card relative isolate flex h-full flex-col overflow-hidden rounded-2xl   bg-linear-to-br from-muted/70 via-background to-primary/30 md:min-h-96 md:flex-row lg:min-h-104">
+      <article className="group/card relative isolate flex h-full flex-col overflow-hidden rounded-2xl bg-linear-to-br from-muted/70 via-background to-primary/30 md:min-h-96 md:flex-row lg:min-h-104">
         <Link
           href={productHref}
           draggable={false}
@@ -167,11 +167,7 @@ export function FeaturedSlideItem({
 
             {inStock ? (
               <QuickShopPicker
-                productId={slide.id}
-                productName={slide.name}
                 product={slide}
-                isRtl={isRtl}
-                formatPrice={formatPrice}
                 onOpenChange={onPickerOpenChange}
               >
                 <button
@@ -200,3 +196,5 @@ export function FeaturedSlideItem({
     </div>
   )
 }
+
+

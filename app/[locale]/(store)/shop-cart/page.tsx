@@ -16,10 +16,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { ShoppingCartIcon } from "lucide-react"
-
-interface CartPageProps {
-  params: Promise<{ locale: string }>
-}
+import { CartView } from "@/components/store/cart/cart-view"
 
 // دالة لتوليد الميتا داتا الخاصة بصفحة العربة
 export async function generateMetadata() {
@@ -34,26 +31,5 @@ export async function generateMetadata() {
 }
 
 export default async function CartPage() {
-  const t = await getTranslations("Cart")
-
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center px-4 md:px-6 lg:px-8">
-      <Empty className="w-full max-w-md rounded-2xl border border-dashed p-8 text-center">
-        <EmptyHeader className="flex flex-col items-center">
-          <EmptyMedia
-            variant="icon"
-            className="mb-4 flex size-16 items-center justify-center rounded-full bg-muted/60 text-muted-foreground"
-          >
-            <ShoppingCartIcon className="size-8 stroke-[1.5]" />
-          </EmptyMedia>
-          <EmptyTitle className="text-lg font-semibold tracking-tight text-foreground">
-            {t("emptyTitle")}
-          </EmptyTitle>
-          <EmptyDescription className="mt-1.5 max-w-xs text-sm text-muted-foreground">
-            {t("emptyDescription")}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    </div>
-  )
+  return <CartView />
 }

@@ -25,7 +25,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { deleteCategory } from "@/lib/actions/categories"
 import type { Category } from "@/lib/actions/categories"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { LoaderCircleIcon } from "lucide-react"
 
 interface DeleteCategoryDialogProps {
@@ -48,6 +48,7 @@ export function DeleteCategoryDialog({
   children,
 }: DeleteCategoryDialogProps) {
   const t = useTranslations("CategoriesManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
   const form = useForm<DeleteCategoryFormValues>({
     defaultValues: { confirmName: "" },
@@ -69,7 +70,7 @@ export function DeleteCategoryDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("DELETE_ERROR")
           )
           return

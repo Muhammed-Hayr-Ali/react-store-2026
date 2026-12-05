@@ -108,8 +108,8 @@ export function ProductActions({
         : t("ADD_TO_CART")
 
   const wishlistLabel = wishlisted
-    ? t("REMOVE_FROM_WISHLIST", { default: "إزالة من المفضلة" })
-    : t("ADD_TO_WISHLIST", { default: "إضافة إلى المفضلة" })
+    ? t("REMOVE_FROM_WISHLIST")
+    : t("ADD_TO_WISHLIST")
 
   // أنماط الحالة الطافية تطبق على الموبايل فقط (max-md)
   return (

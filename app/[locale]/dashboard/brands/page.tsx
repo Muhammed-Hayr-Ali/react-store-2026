@@ -30,6 +30,7 @@ export default async function Page() {
   }
 
   const t = await getTranslations("BrandsManagement")
+  const errorT = await getTranslations("ActionErrors")
 
   const [pageDataResult, summaryResult] = await Promise.all([
     getBrandsPageData(),
@@ -38,12 +39,12 @@ export default async function Page() {
 
   if (!pageDataResult.success)
     throw new Error(
-      t(getActionErrorKey(pageDataResult.error ?? "UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(pageDataResult.error ?? "UNEXPECTED_ERROR"))
     )
 
   if (!summaryResult.success)
     throw new Error(
-      t(getActionErrorKey(summaryResult.error ?? "UNEXPECTED_ERROR"))
+      errorT(getActionErrorKey(summaryResult.error ?? "UNEXPECTED_ERROR"))
     )
 
   const { brands, brandImages, isMobile } = pageDataResult.data

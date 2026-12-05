@@ -19,7 +19,7 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useUser } from "@/lib/context/user-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { signInWithGoogle } from "@/lib/actions/authentication"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   Popover,
@@ -244,6 +244,7 @@ export function AccountSelector() {
   const locale = useLocale()
   const isMobile = useIsMobile()
   const t = useTranslations("StoreHeader")
+  const translateActionError = useActionErrorTranslator()
   const [open, setOpen] = React.useState(false)
   const [openAlertDialog, setOpenAlertDialog] = React.useState(false)
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false)
@@ -267,11 +268,11 @@ export function AccountSelector() {
       const result = await signInWithGoogle()
 
       if (!result.success) {
-        // نختار المفتاح أولاً ثم نترجمه مرة واحدة فقط
-        const errorKey = result.error
-          ? getActionErrorKey(result.error)
-          : "SIGN_IN_FAILED_FALLBACK"
-        toast.error(t(errorKey))
+        toast.error(
+          result.error
+            ? translateActionError(result.error)
+            : t("SIGN_IN_FAILED_FALLBACK")
+        )
         setIsGoogleLoading(false)
         return
       }

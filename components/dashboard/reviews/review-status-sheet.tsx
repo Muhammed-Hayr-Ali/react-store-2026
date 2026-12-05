@@ -37,7 +37,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 
 interface ReviewStatusSheetProps {
@@ -58,6 +58,7 @@ export function ReviewStatusSheet({
   onSaved,
 }: ReviewStatusSheetProps) {
   const t = useTranslations("ReviewsManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
 
   const reviewerName = review?.user?.first_name
@@ -100,7 +101,7 @@ export function ReviewStatusSheet({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("SAVE_ERROR")
           )
           return

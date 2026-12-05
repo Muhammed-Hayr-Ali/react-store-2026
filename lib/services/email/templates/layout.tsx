@@ -11,6 +11,7 @@ import {
 } from "@react-email/components"
 import React from "react"
 import type { AppLocale } from "@/i18n/routing"
+import { createEmailTranslator } from "@/lib/services/email/translator"
 
 interface EmailLayoutProps {
   children: React.ReactNode
@@ -26,6 +27,7 @@ export default function EmailLayout({
   footerContent,
 }: EmailLayoutProps) {
   const isArabic = locale === "ar"
+  const t = createEmailTranslator(locale)
 
   return (
     <Html lang={locale} dir={isArabic ? "rtl" : "ltr"}>
@@ -57,14 +59,10 @@ export default function EmailLayout({
             <Hr className="my-0 border-gray-200" />
             <Section className="bg-gray-50 p-6 text-center">
               <Text className="m-0 text-sm text-gray-500">
-                {isArabic
-                  ? `© ${new Date().getFullYear()} متجر Marketna. جميع الحقوق محفوظة.`
-                  : `© ${new Date().getFullYear()} Marketna. All rights reserved.`}
+                {t("COPYRIGHT", { year: new Date().getFullYear() })}
               </Text>
               <Text className="mt-2 text-xs text-gray-400">
-                {isArabic
-                  ? "هذه رسالة تلقائية، يرجى عدم الرد عليها."
-                  : "This is an automated message. Please do not reply."}
+                {t("AUTOMATED_NOTICE")}
               </Text>
               {footerContent}
             </Section>

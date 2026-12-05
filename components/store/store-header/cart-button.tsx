@@ -257,7 +257,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                   className="size-9 text-muted-foreground/50"
                 />
                 <p className="text-sm text-muted-foreground">
-                  {tCart("EMPTY_CART", { default: "سلة التسوق فارغة" })}
+                  {tCart("EMPTY_CART")}
                 </p>
               </div>
             ) : (
@@ -325,9 +325,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                         <button
                           type="button"
                           disabled={qty <= 1 && isPending}
-                          aria-label={tCart("DECREASE_QUANTITY", {
-                            default: "إنقاص الكمية",
-                          })}
+                          aria-label={tCart("DECREASE_QUANTITY")}
                           onClick={() =>
                             qty <= 1
                               ? remove(item.id)
@@ -349,9 +347,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                         <button
                           type="button"
                           disabled={!canIncrease}
-                          aria-label={tCart("INCREASE_QUANTITY", {
-                            default: "زيادة الكمية",
-                          })}
+                          aria-label={tCart("INCREASE_QUANTITY")}
                           onClick={() =>
                             setQuantity(item.id, qty + 1, serverQty)
                           }
@@ -370,7 +366,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
           <BottomSheetFooter className="flex flex-col gap-3">
             {items.length > 0 && subtotalInCents > 0 && (
               <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{tCart("SUBTOTAL", { default: "الإجمالي الفرعي" })}</span>
+                <span>{tCart("SUBTOTAL")}</span>
                 <bdi className="font-mono text-base font-medium text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
                 </bdi>
@@ -386,7 +382,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                 href={APP_ROUTES.CART}
                 onClick={() => handleOpenChange(false)}
               >
-                {tCart("VIEW_FULL_CART", { default: "عرض سلة التسوق" })}
+                {tCart("VIEW_FULL_CART")}
               </Link>
             </Button>
           </BottomSheetFooter>
@@ -407,7 +403,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       >
         <div className="mb-2.5 flex items-center justify-between">
           <h3 className="text-sm font-medium text-foreground">
-            {tCart("CART_TITLE", { default: "سلة التسوق" })}
+            {tCart("CART_TITLE")}
           </h3>
         </div>
 
@@ -418,7 +414,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               className="size-7 text-muted-foreground/45"
             />
             <p className="text-xs text-muted-foreground">
-              {tCart("EMPTY_CART", { default: "سلة التسوق فارغة" })}
+              {tCart("EMPTY_CART")}
             </p>
           </div>
         ) : (
@@ -472,9 +468,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                     <button
                       type="button"
                       disabled={isPending}
-                      aria-label={tCart("REMOVE_ITEM", {
-                        default: "إزالة المنتج",
-                      })}
+                      aria-label={tCart("REMOVE_ITEM")}
                       onClick={() => remove(item.id)}
                       className="flex size-6 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-muted hover:text-destructive disabled:opacity-50"
                     >
@@ -487,7 +481,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
             {subtotalInCents > 0 && (
               <div className="mt-3 flex items-center justify-start gap-1 text-xs text-muted-foreground">
-                <span>{tCart("SUBTOTAL", { default: "المجموع الفرعي" })}</span>
+                <span>{tCart("SUBTOTAL")}</span>
                 <bdi className="text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
                 </bdi>
@@ -500,7 +494,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                 onClick={() => handleOpenChange(false)}
                 className="text-primary transition-opacity hover:opacity-80"
               >
-                {tCart("VIEW_FULL_CART", { default: "عرض سلة التسوق" })}
+                {tCart("VIEW_FULL_CART")}
               </Link>
 
               <Link
@@ -508,9 +502,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                 onClick={() => handleOpenChange(false)}
                 className="text-primary transition-opacity hover:opacity-80"
               >
-                {tCart("PROCEED_TO_CHECKOUT", {
-                  default: "المتابعة لإتمام الشراء",
-                })}
+                {tCart("PROCEED_TO_CHECKOUT")}
               </Link>
             </div>
           </>

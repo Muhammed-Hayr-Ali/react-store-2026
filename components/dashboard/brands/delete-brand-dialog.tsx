@@ -25,7 +25,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { deleteBrand } from "@/lib/actions/brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { LoaderCircleIcon } from "lucide-react"
 
 interface DeleteBrandDialogProps {
@@ -48,6 +48,7 @@ export function DeleteBrandDialog({
   children,
 }: DeleteBrandDialogProps) {
   const t = useTranslations("BrandsManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
 
   const form = useForm<DeleteBrandFormValues>({
@@ -71,7 +72,7 @@ export function DeleteBrandDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("DELETE_ERROR")
           )
           return

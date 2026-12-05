@@ -13,11 +13,12 @@ import {
   newsletterSubscriberSchema,
   type NewsletterSubscriberInput,
 } from "@/lib/actions/newsletter_subscribers/schemas"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Input } from "@/components/ui/input"
 
 export function NewsletterSection() {
   const t = useTranslations("NewsletterSection")
+  const translateActionError = useActionErrorTranslator()
   const locale = useLocale()
 
   const form = useForm<NewsletterSubscriberInput>({
@@ -40,7 +41,7 @@ export function NewsletterSection() {
         result.error === "VALIDATION_ERROR" && result.fieldErrors
           ? Object.values(result.fieldErrors).flat()[0]
           : undefined
-      toast.error(t(getActionErrorKey(validationMessage ?? result.error)))
+      toast.error(translateActionError(validationMessage ?? result.error))
     } catch {
       toast.error(t("UNEXPECTED_ERROR"))
     }
@@ -48,7 +49,7 @@ export function NewsletterSection() {
 
   function onInvalid() {
     const message = form.formState.errors.email?.message
-    toast.error(t(getActionErrorKey(message)))
+    toast.error(translateActionError(message))
   }
 
   return (

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 
 import {
   SidebarMenu,
@@ -15,6 +16,7 @@ import { AppLogo } from "../shared/app-logo"
 import { XIcon } from "lucide-react"
 
 export function StoreSwitcher() {
+  const t = useTranslations("DashboardSidebar")
   // Read sidebar state to adapt the store header for mobile and collapsed views.
   const { isMobile, state, setOpenMobile } = useSidebar()
   const isCollapsed = state === "collapsed" && !isMobile
@@ -38,7 +40,7 @@ export function StoreSwitcher() {
                   {APP_NAME}
                 </span>
                 <span className="truncate text-[11px] font-medium text-muted-foreground">
-                  Store Console
+                  {t("STORE_CONSOLE")}
                 </span>
               </div>
             )}
@@ -51,7 +53,7 @@ export function StoreSwitcher() {
               size="icon"
               onClick={() => setOpenMobile(false)}
               className="cursor-pointer hover:bg-muted"
-              aria-label="Close sidebar"
+              aria-label={t("CLOSE_SIDEBAR")}
             >
               <XIcon className="size-4.5" />
             </Button>

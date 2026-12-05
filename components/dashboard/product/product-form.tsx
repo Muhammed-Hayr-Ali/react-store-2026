@@ -1492,7 +1492,7 @@ export default function ProductForm({
                           className="flex items-center gap-1.5 text-xs"
                         >
                           <BarcodeIcon className="size-3.5 text-muted-foreground" />
-                          <span>Barcode</span>
+                          <span>{t("BARCODE")}</span>
                         </FieldLabel>
                         <Input
                           {...field}
@@ -2276,7 +2276,7 @@ function VariantCard({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
-                Barcode ({t("OPTIONAL")})
+                {t("BARCODE")} ({t("OPTIONAL")})
               </FieldLabel>
               <Input
                 {...field}

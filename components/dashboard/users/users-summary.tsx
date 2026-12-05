@@ -50,7 +50,7 @@ export function UsersSummary({
         </div>
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-muted-foreground/60" />
-          <span>{t("TOTAL_USERS_LEGEND", { default: "All registered accounts" })}</span>
+          <span>{t("TOTAL_USERS_LEGEND")}</span>
         </div>
       </div>
 
@@ -73,11 +73,11 @@ export function UsersSummary({
         <div className="mt-3 flex items-center gap-3 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-emerald-500" />
-            <span>{t("STATUS_LEGEND_ACTIVE", { default: "Active" })}</span>
+            <span>{t("STATUS_LEGEND_ACTIVE")}</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-amber-500" />
-            <span>{t("STATUS_LEGEND_SUSPENDED", { default: "Suspended" })}</span>
+            <span>{t("STATUS_LEGEND_SUSPENDED")}</span>
           </div>
         </div>
       </div>
@@ -100,7 +100,7 @@ export function UsersSummary({
         {/* دليل الألوان لحالة الحظر */}
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-destructive" />
-          <span>{t("STATUS_LEGEND_BANNED", { default: "Banned" })}</span>
+          <span>{t("STATUS_LEGEND_BANNED")}</span>
         </div>
       </div>
     </div>

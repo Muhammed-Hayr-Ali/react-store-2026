@@ -4,6 +4,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { XIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 
@@ -78,13 +79,16 @@ function LargeDialogContent({
   className,
   children,
   showCloseButton = true,
-  closeLabel = "Close",
+  closeLabel,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   /** نص قارئ الشاشة لزر الإغلاق (مرّر النص المترجم) */
   closeLabel?: string
 }) {
+  const t = useTranslations("Common")
+  const resolvedCloseLabel = closeLabel ?? t("CLOSE")
+
   return (
     <LargeDialogPortal>
       <LargeDialogOverlay />
@@ -109,7 +113,7 @@ function LargeDialogContent({
               size="icon-sm"
             >
               <XIcon aria-hidden="true" />
-              <span className="sr-only">{closeLabel}</span>
+              <span className="sr-only">{resolvedCloseLabel}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -134,13 +138,16 @@ function LargeDialogHeader({
 function LargeDialogFooter({
   className,
   showCloseButton = false,
-  closeLabel = "Close",
+  closeLabel,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
   closeLabel?: string
 }) {
+  const t = useTranslations("Common")
+  const resolvedCloseLabel = closeLabel ?? t("CLOSE")
+
   return (
     <div
       data-slot="large-dialog-footer"
@@ -153,7 +160,7 @@ function LargeDialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">{closeLabel}</Button>
+          <Button variant="outline">{resolvedCloseLabel}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

@@ -35,7 +35,7 @@ import {
 import type { AdminUserSummary } from "@/lib/actions/users/types"
 import { createUser } from "@/lib/actions/users/mutations/create-user"
 import { createUserSchema } from "@/lib/actions/users/schemas"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 type CreateUserFormValues = z.infer<typeof createUserSchema>
@@ -49,6 +49,7 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
   // Resolve translations and navigation for the account creation flow.
   const isMobile = useIsMobile()
   const t = useTranslations("UsersManagement")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
   const [isOpen, setIsOpen] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
@@ -128,7 +129,7 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
       result.error === "PERMISSION_DENIED"
         ? t("PERMISSION_DENIED_ERROR")
         : result.error
-          ? t(getActionErrorKey(result.error))
+          ? translateActionError(result.error)
           : t("FAILED_TO_CREATE_USER")
     )
   }
@@ -226,7 +227,7 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
                         {...field}
                         id="create-user-email"
                         type="email"
-                        placeholder="user@example.com"
+                        placeholder={t("EMAIL_PLACEHOLDER")}
                         className="h-9 text-xs"
                       />
                       {fieldState.invalid && (
@@ -299,7 +300,7 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
                         <Input
                           {...field}
                           id="create-user-firstname"
-                          placeholder="John"
+                          placeholder={t("FIRST_NAME_PLACEHOLDER")}
                           className="h-9 text-xs"
                         />
                         {fieldState.invalid && (
@@ -323,7 +324,7 @@ export function CreateUserSheet({ children, onSuccess }: CreateUserSheetProps) {
                         <Input
                           {...field}
                           id="create-user-lastname"
-                          placeholder="Doe"
+                          placeholder={t("LAST_NAME_PLACEHOLDER")}
                           className="h-9 text-xs"
                         />
                         {fieldState.invalid && (

@@ -36,7 +36,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
 import { createReview } from "@/lib/actions/store/product-details/reviews/mutations/create-review"
 import { updateReview } from "@/lib/actions/store/product-details/reviews/mutations/update-review"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import type { ProductReviewItem } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 
 interface ReviewDialogProps {
@@ -67,6 +67,7 @@ export function ReviewDialog({
   children,
 }: ReviewDialogProps) {
   const t = useTranslations("ProductReviews")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
   const isMobile = useIsMobile()
   const [isPending, startTransition] = React.useTransition()
@@ -138,7 +139,7 @@ export function ReviewDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : isUpdate
                 ? t("UPDATE_REVIEW_ERROR")
                 : t("CREATE_REVIEW_ERROR")

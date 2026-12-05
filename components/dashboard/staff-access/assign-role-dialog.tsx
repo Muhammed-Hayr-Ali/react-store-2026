@@ -7,7 +7,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { toast } from "sonner"
 import { MoreHorizontalIcon, ShieldPlusIcon } from "lucide-react"
 
@@ -54,6 +54,7 @@ export function AssignRoleDialog({
 }: AssignRoleDialogProps) {
   // Track the selected role, dialog visibility, and pending request.
   const t = useTranslations("StaffAccessManagement")
+  const translateActionError = useActionErrorTranslator()
   const [selectedRoleId, setSelectedRoleId] = React.useState<string>("")
   const [isPending, startTransition] = React.useTransition()
   const [isOpen, setIsOpen] = React.useState(false)
@@ -90,7 +91,7 @@ export function AssignRoleDialog({
         } else {
           toast.error(
             res.error
-              ? t(getActionErrorKey(res.error))
+              ? translateActionError(res.error)
               : t("FAILED_TO_ASSIGN_ROLE")
           )
         }

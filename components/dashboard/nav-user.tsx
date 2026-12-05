@@ -8,6 +8,7 @@ import {
   LogOut,
   Sparkles,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Avatar, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -29,6 +30,7 @@ import { useUser } from "@/lib/context/user-context"
 import React from "react"
 
 export function NavUser() {
+  const t = useTranslations("DashboardSidebar")
   // Use responsive menu placement and read the current dashboard user.
   const { user } = useUser()
   const { isMobile } = useSidebar()
@@ -36,7 +38,7 @@ export function NavUser() {
 
   if (!user) return null
 
-  const userHandle = user.email ? user.email.split("@")[0] : "user"
+  const userHandle = user.email ? user.email.split("@")[0] : t("NAV_USER")
   const userTag = user.role
     ? `@${userHandle}/${user.role.toUpperCase()}`
     : `@${userHandle}`
@@ -83,22 +85,22 @@ export function NavUser() {
               <DropdownMenuGroup>
                 <DropdownMenuItem>
                   <Sparkles />
-                  Upgrade to Pro
+                  {t("NAV_UPGRADE")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem>
                   <BadgeCheck />
-                  Account
+                  {t("NAV_ACCOUNT")}
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <CreditCard />
-                  Billing
+                  {t("NAV_BILLING")}
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Bell />
-                  Notifications
+                  {t("NAV_NOTIFICATIONS")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -107,7 +109,7 @@ export function NavUser() {
                 onClick={() => setIsOpen(true)}
               >
                 <LogOut />
-                Log out
+                {t("NAV_LOG_OUT")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

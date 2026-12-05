@@ -27,7 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { deleteUser } from "@/lib/actions/users/mutations/delete-user"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 export interface DeleteUserDialogProps {
   userId: string
@@ -44,6 +44,7 @@ export function DeleteUserDialog({
 }: DeleteUserDialogProps) {
   // Resolve translations and track dialog, confirmation, and pending states.
   const t = useTranslations("UsersManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
   const [isOpen, setIsOpen] = React.useState(false)
   const [confirmName, setConfirmName] = React.useState("")
@@ -63,7 +64,7 @@ export function DeleteUserDialog({
         } else {
           toast.error(
             res.error
-              ? t(getActionErrorKey(res.error))
+              ? translateActionError(res.error)
               : t("DELETE_ERROR_TOAST")
           )
         }

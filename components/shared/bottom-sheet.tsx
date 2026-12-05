@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
+import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 
@@ -169,6 +171,11 @@ const BottomSheetContent = ({
 }: BottomSheetContentProps) => {
   const { open, setOpen } = useBottomSheet()
   const panelRef = React.useRef<HTMLDivElement>(null)
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
 
   const setOpenRef = React.useRef(setOpen)
   React.useEffect(() => {
@@ -237,7 +244,9 @@ const BottomSheetContent = ({
     }
   }, [open])
 
-  return (
+  if (!mounted) return null
+
+  return createPortal(
     <div
       inert={!open}
       className={cn(
@@ -289,7 +298,8 @@ const BottomSheetContent = ({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -314,6 +324,7 @@ const BottomSheetHeader = React.forwardRef<
     },
     ref
   ) => {
+    const t = useTranslations("Common")
     const { setOpen } = useBottomSheet()
 
     const handleClose = () => {
@@ -349,7 +360,7 @@ const BottomSheetHeader = React.forwardRef<
             <button
               type="button"
               onClick={handleClose}
-              aria-label="Close sheet"
+              aria-label={t("CLOSE_SHEET")}
               className="absolute inset-e-0 -top-0.5 flex size-8 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,scale] hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-95"
             >
               <XIcon aria-hidden="true" className="size-4" />

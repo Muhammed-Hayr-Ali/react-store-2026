@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { deleteProduct } from "@/lib/actions/products/mutations/delete"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 interface DeleteProductDialogProps {
   productId: string
@@ -49,6 +49,7 @@ export function DeleteProductDialog({
   children,
 }: DeleteProductDialogProps) {
   const t = useTranslations("ProductsManagement")
+  const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
 
   // حالة داخلية احتياطية لضمان عمل الحوار بشكل مستقل (Uncontrolled) إذا لم يُمرر له الأب حالة
@@ -78,7 +79,7 @@ export function DeleteProductDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("DELETE_ERROR_TOAST")
           )
           return

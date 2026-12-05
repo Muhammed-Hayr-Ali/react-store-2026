@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { deleteReview } from "@/lib/actions/store/product-details/reviews/mutations/delete-review"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import type { ProductReviewItem } from "@/lib/actions/store/product-details/reviews/queries/get-product-reviews"
 
 interface DeleteReviewDialogProps {
@@ -40,6 +40,7 @@ export function DeleteReviewDialog({
   children,
 }: DeleteReviewDialogProps) {
   const t = useTranslations("ProductReviews")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
 
@@ -57,7 +58,7 @@ export function DeleteReviewDialog({
         if (!result.success) {
           toast.error(
             result.error
-              ? t(getActionErrorKey(result.error))
+              ? translateActionError(result.error)
               : t("DELETE_REVIEW_ERROR")
           )
           return

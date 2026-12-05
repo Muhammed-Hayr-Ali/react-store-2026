@@ -29,7 +29,7 @@ import { toast } from "sonner"
 import type { AdminUserSummary } from "@/lib/actions/users/types"
 import { updateUser } from "@/lib/actions/users/mutations/update-user"
 import { updateUserSchema } from "@/lib/actions/users/schemas"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 type EditUserFormValues = z.infer<typeof updateUserSchema>
 
@@ -46,6 +46,7 @@ export function EditUserDialog({
 }: EditUserDialogProps) {
   // Resolve translations and navigation for the edit flow.
   const t = useTranslations("UsersManagement")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
   const [isOpen, setIsOpen] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
@@ -99,7 +100,7 @@ export function EditUserDialog({
       result.error === "PERMISSION_DENIED"
         ? t("PERMISSION_DENIED_ERROR")
         : result.error
-          ? t(getActionErrorKey(result.error))
+          ? translateActionError(result.error)
           : t("FAILED_TO_UPDATE_USER")
     )
   }
@@ -203,7 +204,7 @@ export function EditUserDialog({
                         <Input
                           {...field}
                           id="edit-user-firstname"
-                          placeholder="John"
+                          placeholder={t("FIRST_NAME_PLACEHOLDER")}
                           className="h-9 text-xs"
                           value={field.value || ""}
                         />
@@ -228,7 +229,7 @@ export function EditUserDialog({
                         <Input
                           {...field}
                           id="edit-user-lastname"
-                          placeholder="Doe"
+                          placeholder={t("LAST_NAME_PLACEHOLDER")}
                           className="h-9 text-xs"
                           value={field.value || ""}
                         />

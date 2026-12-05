@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card using shadcn/ui Button for cart action, smaller border radius, compact text sizes, edge-to-edge image top, tight spacing between title and price, direct 1-qty add on PC, and BottomSheet on mobile.
+ * @description Product card using shadcn/ui Button and Badge, smaller border radius, compact text sizes, edge-to-edge image top, tight spacing between title and price, direct 1-qty add on PC, and BottomSheet on mobile.
  */
 
 import * as React from "react"
@@ -24,9 +24,10 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
-import { QuickShopPicker } from "./quick-shop-picker"
+import { QuickShopPicker } from "@/components/store/shared/quick-shop-picker"
 
 interface ProductCardProps {
   product: LatestProductsItem
@@ -67,7 +68,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const locale = useLocale()
   const format = useFormatter()
   const router = useRouter()
-  const { formatPrice, formatRawPrice, currencySymbol } = useCurrency()
+  const { formatRawPrice, currencySymbol } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
   const { addItem } = useCart()
   const isMobile = useIsMobile()
@@ -219,7 +220,10 @@ export function ProductCard({ product }: ProductCardProps) {
         )}
 
         {inStock && discountPercent > 0 && (
-          <span className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] leading-none text-white">
+          <Badge
+            variant="destructive"
+            className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 h-auto gap-0.5 border-transparent px-1.5 py-0.5 text-[10px] leading-none font-normal text-white"
+          >
             <ZapIcon aria-hidden="true" className="size-2.5 shrink-0" />
             <span>
               {t("DISCOUNT_BADGE", {
@@ -228,18 +232,20 @@ export function ProductCard({ product }: ProductCardProps) {
                 }),
               })}
             </span>
-          </span>
+          </Badge>
         )}
 
-        <button
+        <Button
           type="button"
+          size="icon"
+          variant="ghost"
           aria-pressed={wishlisted}
           aria-busy={wishlistBusy}
           aria-label={wishlistButtonAriaLabel}
           disabled={wishlistBusy}
           onClick={handleWishlistClick}
           className={cn(
-            "absolute inset-e-2.5 top-2.5 z-20 flex size-9 items-center justify-center rounded-full bg-background/70 text-foreground/70 backdrop-blur-md transition outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+            "absolute inset-e-2.5 top-2.5 z-20 size-9 rounded-full bg-background/70 text-foreground/70 backdrop-blur-md hover:bg-background hover:text-foreground active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
             wishlisted && "text-destructive hover:text-destructive"
           )}
         >
@@ -247,7 +253,7 @@ export function ProductCard({ product }: ProductCardProps) {
             aria-hidden="true"
             className={cn("size-4", wishlisted && "fill-current")}
           />
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-1 flex-col rounded-b-lg px-2.5 pt-1.5 pb-2.5">
@@ -302,16 +308,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
           {inStock && isMobile ? (
             <div className="relative z-20 shrink-0">
-              <QuickShopPicker
-                productId={product.id}
-                productName={trimmedName}
-                product={product}
-                formatPrice={formatPrice}
-                isAdding={isAdding}
-                onAddingChange={setIsAdding}
-              >
-                {cartButtonNode}
-              </QuickShopPicker>
+              <QuickShopPicker product={product}>{cartButtonNode}</QuickShopPicker>
             </div>
           ) : (
             cartButtonNode

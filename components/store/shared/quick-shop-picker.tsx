@@ -6,7 +6,7 @@
  */
 
 import * as React from "react"
-import { createPortal } from "react-dom"
+import { useLocale, useTranslations } from "next-intl"
 import {
   CheckIcon,
   Loader2Icon,
@@ -17,6 +17,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -40,11 +41,7 @@ import type {
 } from "@/lib/actions/store/get-featured-products/types"
 
 interface QuickShopPickerProps {
-  productId: string
-  productName: string
   product: FeaturedProductItem
-  isRtl: boolean
-  formatPrice: (value: number) => string
   onOpenChange?: (open: boolean) => void
   children: React.ReactElement
 }
@@ -81,6 +78,16 @@ const ARABIC_COLOR_MAP: Record<string, string> = {
 
 function isHexColor(value: string): boolean {
   return /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value.trim())
+}
+
+function isListedColor(value: string): boolean {
+  const trimmed = value.trim()
+  const lower = trimmed.toLowerCase()
+  return (
+    isHexColor(trimmed) ||
+    NAMED_COLORS.has(lower) ||
+    Boolean(ARABIC_COLOR_MAP[lower])
+  )
 }
 
 function resolveCssColor(value: string): string | null {
@@ -144,71 +151,71 @@ function useIsMobile(breakpoint = 768) {
 }
 
 interface VariantPresentation {
-  swatchColor: string | null
-  textLabel: string | null
+  title: string
+  primarySwatch: string | null
   accessibleLabel: string
 }
 
 function getVariantPresentation(
   variant: FeaturedProductVariant,
-  index: number,
-  isRtl: boolean
+  fallbackLabel: string,
+  formattedPrice: string,
+  stockLabel: string
 ): VariantPresentation {
-  const fallbackLabel = isRtl ? `الخيار ${index + 1}` : `Option ${index + 1}`
-  const attributes =
+  const rawAttributes =
     variant.attributes &&
     typeof variant.attributes === "object" &&
     !Array.isArray(variant.attributes)
       ? variant.attributes
       : null
 
-  let swatchColor: string | null = null
-  const nonColorParts: string[] = []
+  const textParts: string[] = []
+  const ariaParts: string[] = []
+  let primarySwatch: string | null = null
 
-  if (attributes) {
-    for (const [key, rawValue] of Object.entries(attributes)) {
+  if (rawAttributes) {
+    for (const [key, rawValue] of Object.entries(rawAttributes)) {
       if (rawValue === null || rawValue === undefined) continue
       const val = String(rawValue).trim()
       if (!val) continue
 
       if (isColorAttributeKey(key)) {
-        const resolved = resolveCssColor(val)
-        if (resolved && !swatchColor) {
-          swatchColor = resolved
-        } else if (!isHexColor(val)) {
-          nonColorParts.push(val)
+        const swatchColor = resolveCssColor(val)
+        if (swatchColor && !primarySwatch) {
+          primarySwatch = swatchColor
         }
-      } else {
-        nonColorParts.push(val)
+      }
+
+      ariaParts.push(val)
+      if (!isListedColor(val)) {
+        textParts.push(val)
       }
     }
   }
 
   const trimmedName = variant.name?.trim() ?? ""
-  if (!swatchColor && trimmedName) {
-    const directColor = resolveCssColor(trimmedName)
-    if (directColor) {
-      swatchColor = directColor
+  if (trimmedName) {
+    if (!primarySwatch) {
+      primarySwatch = resolveCssColor(trimmedName)
+    }
+    ariaParts.push(trimmedName)
+    if (!isListedColor(trimmedName)) {
+      textParts.unshift(trimmedName)
     }
   }
 
-  const cleanName =
-    trimmedName && !resolveCssColor(trimmedName) && !isHexColor(trimmedName)
-      ? trimmedName
-      : ""
-
-  const textLabel =
-    nonColorParts.length > 0
-      ? nonColorParts.join(" / ")
-      : cleanName || (swatchColor ? null : variant.sku?.trim() || fallbackLabel)
-
-  const accessibleLabel =
-    [swatchColor, textLabel].filter(Boolean).join(" — ") || fallbackLabel
+  const title = textParts.join(" · ") || fallbackLabel
+  const detailParts = [
+    ...ariaParts,
+    variant.sku?.trim() ? `SKU: ${variant.sku.trim()}` : null,
+    stockLabel,
+    formattedPrice,
+  ].filter(Boolean)
 
   return {
-    swatchColor,
-    textLabel,
-    accessibleLabel,
+    title,
+    primarySwatch,
+    accessibleLabel: detailParts.join(" — "),
   }
 }
 
@@ -217,20 +224,21 @@ function getInitialVariantId(variants: FeaturedProductVariant[]): string {
 }
 
 export function QuickShopPicker({
-  productId,
-  productName,
   product,
-  isRtl,
-  formatPrice,
   onOpenChange,
   children,
 }: QuickShopPickerProps) {
+  const locale = useLocale()
+  const isRtl = locale.startsWith("ar")
+  const t = useTranslations("QuickShop")
   const isMobile = useIsMobile()
   const { addItem, isPending } = useCart()
+  const { formatPrice } = useCurrency()
   const [open, setOpen] = React.useState(false)
 
   React.useEffect(() => () => onOpenChange?.(false), [onOpenChange])
 
+  const productName = product.name.trim()
   const variants = product.product_variants
   const isSimple = variants.length === 0
 
@@ -239,12 +247,12 @@ export function QuickShopPicker({
     [variants]
   )
 
-  const [trackedProductId, setTrackedProductId] = React.useState(productId)
+  const [trackedProductId, setTrackedProductId] = React.useState(product.id)
   const [selectedId, setSelectedId] = React.useState<string>(defaultId)
   const [quantity, setQuantity] = React.useState<number>(1)
 
-  if (trackedProductId !== productId) {
-    setTrackedProductId(productId)
+  if (trackedProductId !== product.id) {
+    setTrackedProductId(product.id)
     setSelectedId(defaultId)
     setQuantity(1)
   }
@@ -273,17 +281,27 @@ export function QuickShopPicker({
   const handleAdd = async () => {
     if (isOutOfStock || isPending) return
     const result = await addItem({
-      product_id: productId,
+      product_id: product.id,
       ...(selectedVariant ? { variant_id: selectedVariant.id } : {}),
       quantity: safeQuantity,
     })
     if (result.success) handleOpenChange(false)
   }
 
+  const simpleStockLabel = isOutOfStock
+    ? t("OUT_OF_STOCK")
+    : product.track_inventory
+      ? t("STOCK_LEFT", { count: product.stock_quantity })
+      : t("IN_STOCK")
+  const simpleHasDiscount =
+    product.price != null &&
+    product.compare_at_price != null &&
+    product.compare_at_price > product.price
+
   const pickerBody = (
     <div dir={isRtl ? "rtl" : "ltr"} className="space-y-4">
       {isSimple ? (
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center gap-3 rounded-2xl border border-primary bg-primary/5 p-3 text-start ring-1 ring-primary">
           {product.default_image_url && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -291,21 +309,61 @@ export function QuickShopPicker({
               alt={productName}
               loading="lazy"
               decoding="async"
-              className="size-14 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-0.5"
+              className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
             />
           )}
-          <p className="text-base font-bold text-primary tabular-nums">
-            <bdi>{formatPrice(product.price)}</bdi>
-          </p>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="truncate text-sm font-medium text-foreground">
+              <bdi>{productName}</bdi>
+            </p>
+            <p className="text-xs text-muted-foreground">{simpleStockLabel}</p>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+            {product.price != null && (
+              <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                {formatPrice(product.price)}
+              </bdi>
+            )}
+            {simpleHasDiscount && product.compare_at_price != null && (
+              <del className="text-xs text-muted-foreground tabular-nums">
+                <bdi>{formatPrice(product.compare_at_price)}</bdi>
+              </del>
+            )}
+          </div>
+
+          {!isOutOfStock && (
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <CheckIcon className="size-3" />
+            </span>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="space-y-2">
           {variants.map((variant, idx) => {
             const out = isOut(variant)
             const selected = variant.id === selectedVariant?.id
             const thumb = variant.image_url || product.default_image_url
-            const { swatchColor, textLabel, accessibleLabel } =
-              getVariantPresentation(variant, idx, isRtl)
+            const stockLabel = out
+              ? t("OUT_OF_STOCK")
+              : variant.track_inventory
+                ? t("STOCK_LEFT", { count: variant.stock_quantity })
+                : t("IN_STOCK")
+            const formattedPrice =
+              variant.price != null ? formatPrice(variant.price) : ""
+            const hasDiscount =
+              variant.price != null &&
+              variant.compare_at_price != null &&
+              variant.compare_at_price > variant.price
+
+            const { title, primarySwatch, accessibleLabel } =
+              getVariantPresentation(
+                variant,
+                t("OPTION_FALLBACK", { index: idx + 1 }),
+                formattedPrice,
+                stockLabel
+              )
 
             return (
               <button
@@ -317,56 +375,60 @@ export function QuickShopPicker({
                 aria-label={accessibleLabel}
                 title={accessibleLabel}
                 className={cn(
-                  "group flex items-center gap-2.5 rounded-xl border p-2 text-start transition-all",
-                  selected
-                    ? "border-primary bg-primary/8 ring-1 ring-primary/30"
-                    : "border-border/70 bg-background/60 hover:border-primary/40 hover:bg-muted/50",
-                  out && "cursor-not-allowed opacity-45"
+                  "flex w-full items-center gap-3 rounded-2xl border p-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
+                  selected && !out
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border hover:border-foreground/30",
+                  out && "opacity-40"
                 )}
               >
                 {thumb && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={thumb}
-                    alt={`${productName} — ${accessibleLabel}`}
+                    alt={`${productName} — ${title}`}
                     loading="lazy"
                     decoding="async"
-                    className="size-11 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-0.5"
+                    className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
                   />
                 )}
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    {swatchColor && (
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex items-center gap-1.5">
+                    {primarySwatch && (
                       <span
                         aria-hidden="true"
-                        className="inline-block size-4 shrink-0 rounded-full border border-foreground/20 shadow-xs"
-                        style={{ backgroundColor: swatchColor }}
+                        className="size-3.5 shrink-0 rounded-full border border-foreground/20 shadow-xs"
+                        style={{ backgroundColor: primarySwatch }}
                       />
                     )}
-                    {textLabel && (
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {textLabel}
-                      </p>
+                    <span className="truncate text-sm font-medium text-foreground">
+                      <bdi>{title}</bdi>
+                    </span>
+                  </span>
+
+                  <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                    <span>{stockLabel}</span>
+                    {variant.sku?.trim() && (
+                      <span className="tabular-nums">
+                        · <bdi>{variant.sku.trim()}</bdi>
+                      </span>
                     )}
-                  </div>
-                  <p className="mt-0.5 text-xs font-bold text-primary tabular-nums">
-                    {formatPrice(variant.price)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {out
-                      ? isRtl
-                        ? "نفدت الكمية"
-                        : "Out of stock"
-                      : variant.track_inventory
-                        ? isRtl
-                          ? `متوفر: ${variant.stock_quantity}`
-                          : `${variant.stock_quantity} left`
-                        : isRtl
-                          ? "متوفر"
-                          : "In stock"}
-                  </p>
-                </div>
+                  </span>
+                </span>
+
+                <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+                  {variant.price != null && (
+                    <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                      {formatPrice(variant.price)}
+                    </bdi>
+                  )}
+                  {hasDiscount && variant.compare_at_price != null && (
+                    <del className="text-xs text-muted-foreground tabular-nums">
+                      <bdi>{formatPrice(variant.compare_at_price)}</bdi>
+                    </del>
+                  )}
+                </span>
 
                 {selected && !out && (
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -385,7 +447,7 @@ export function QuickShopPicker({
             type="button"
             disabled={isOutOfStock || safeQuantity <= 1 || isPending}
             onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
-            aria-label={isRtl ? "تقليل الكمية" : "Decrease quantity"}
+            aria-label={t("DECREASE_QUANTITY")}
             className="flex size-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-background disabled:opacity-40"
           >
             <MinusIcon className="size-3.5" />
@@ -399,7 +461,7 @@ export function QuickShopPicker({
             type="button"
             disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
             onClick={() => setQuantity(Math.min(maxStock, safeQuantity + 1))}
-            aria-label={isRtl ? "زيادة الكمية" : "Increase quantity"}
+            aria-label={t("INCREASE_QUANTITY")}
             className="flex size-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-background disabled:opacity-40"
           >
             <PlusIcon className="size-3.5" />
@@ -418,13 +480,7 @@ export function QuickShopPicker({
             <ShoppingBagIcon className="size-4" />
           )}
           <span>
-            {isOutOfStock
-              ? isRtl
-                ? "غير متوفر"
-                : "Unavailable"
-              : isRtl
-                ? "إضافة إلى السلة"
-                : "Add to cart"}
+            {isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}
           </span>
         </Button>
       </div>
@@ -432,33 +488,26 @@ export function QuickShopPicker({
   )
 
   const heading = isSimple
-    ? isRtl
-      ? "حدد الكمية"
-      : "Choose quantity"
-    : isRtl
-      ? "اختر الخيار المناسب"
-      : "Select an option"
+    ? t("CHOOSE_QUANTITY")
+    : t("SELECT_OPTION")
 
   if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
         <BottomSheetTrigger asChild>{children}</BottomSheetTrigger>
-        {createPortal(
-          <BottomSheetContent ariaLabel={productName}>
-            <BottomSheetHeader>
-              <p className="text-xs font-medium text-primary">{heading}</p>
-              <h3
-                dir="auto"
-                className="line-clamp-1 text-base font-bold text-foreground"
-              >
-                {productName}
-              </h3>
-            </BottomSheetHeader>
-            <BottomSheetBody>{pickerBody}</BottomSheetBody>
-            <BottomSheetFooter className="pt-0" />
-          </BottomSheetContent>,
-          document.body
-        )}
+        <BottomSheetContent ariaLabel={productName}>
+          <BottomSheetHeader>
+            <p className="text-xs font-medium text-primary">{heading}</p>
+            <h3
+              dir="auto"
+              className="line-clamp-1 text-base font-bold text-foreground"
+            >
+              {productName}
+            </h3>
+          </BottomSheetHeader>
+          <BottomSheetBody>{pickerBody}</BottomSheetBody>
+          <BottomSheetFooter className="pt-0" />
+        </BottomSheetContent>
       </BottomSheet>
     )
   }

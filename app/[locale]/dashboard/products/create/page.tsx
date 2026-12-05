@@ -37,6 +37,7 @@ export default async function Page({
 
   const { locale } = await params
   const t = await getTranslations({ locale, namespace: "ProductsManagement" })
+  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
   const [resultCategories, resultBrands] = await Promise.all([
     getCategories({ includeInactive: true }),
@@ -48,7 +49,7 @@ export default async function Page({
       error: resultCategories.error,
       fieldErrors: resultCategories.fieldErrors,
     })
-    throw new Error(t(getActionErrorKey(resultCategories.error)))
+    throw new Error(errorT(getActionErrorKey(resultCategories.error)))
   }
 
   const categories: Category[] = resultCategories.data

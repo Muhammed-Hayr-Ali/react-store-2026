@@ -45,7 +45,7 @@ export function RolesSummary({
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-muted-foreground/60" />
           <span>
-            {t("TOTAL_ROLES_LEGEND", { default: "All defined system roles" })}
+            {t("TOTAL_ROLES_LEGEND")}
           </span>
         </div>
       </div>
@@ -69,9 +69,7 @@ export function RolesSummary({
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-emerald-500" />
           <span>
-            {t("STATUS_LEGEND_ACTIVE_ROLE", {
-              default: "Assigned Permissions",
-            })}
+            {t("STATUS_LEGEND_ACTIVE_ROLE")}
           </span>
         </div>
       </div>
@@ -95,7 +93,7 @@ export function RolesSummary({
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-amber-500" />
           <span>
-            {t("STATUS_LEGEND_EMPTY_ROLE", { default: "No Permissions" })}
+            {t("STATUS_LEGEND_EMPTY_ROLE")}
           </span>
         </div>
       </div>

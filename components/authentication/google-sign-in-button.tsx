@@ -14,9 +14,9 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { Spinner } from "@/components/ui/spinner"
 import { signInWithGoogle } from "@/lib/actions/authentication"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
 import LastUsedBadge from "./last-used-badge"
 
@@ -32,6 +32,7 @@ export function GoogleSignInButton({
   onLoading,
 }: GoogleSignInButtonProps) {
   const t = useTranslations("GoogleSignInButton")
+  const translateActionError = useActionErrorTranslator()
 
   // Track the OAuth request while it is being dispatched.
 
@@ -60,9 +61,9 @@ export function GoogleSignInButton({
         result.fieldErrors
       )
       const errorMessage = result.error
-        ? getActionErrorKey(result.error)
+        ? translateActionError(result.error)
         : t("SIGN_IN_FAILED_FALLBACK")
-      toast.error(t(errorMessage))
+      toast.error(errorMessage)
       if (onLoading) onLoading(false)
       setIsLoading(false)
       return

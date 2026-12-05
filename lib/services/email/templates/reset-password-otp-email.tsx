@@ -3,6 +3,7 @@ import React from "react"
 import EmailLayout from "./layout"
 import { Section, Text } from "@react-email/components"
 import { routing, type AppLocale } from "@/i18n/routing"
+import { createEmailTranslator } from "@/lib/services/email/translator"
 
 interface ResetPasswordOtpEmailProps {
   locale?: AppLocale
@@ -17,25 +18,21 @@ export default function ResetPasswordOtpEmail({
   otpCode,
   expiresInMinutes = 15,
 }: ResetPasswordOtpEmailProps) {
-  const isArabic = locale === "ar"
+  const t = createEmailTranslator(locale)
 
   return (
     <EmailLayout
       locale={locale}
-      title={isArabic ? "استعادة كلمة المرور 🔒" : "Reset your password 🔒"}
+      title={t("RESET_PASSWORD_TITLE")}
     >
       <Text className="mb-4">
-        {isArabic ? `مرحباً ${firstName}،` : `Hello ${firstName},`}
+        {t("GREETING", { name: firstName })}
       </Text>
       <Text className="mb-4">
-        {isArabic
-          ? "لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في متجر Marketna."
-          : "We received a request to reset the password for your Marketna account."}
+        {t("RESET_PASSWORD_REQUEST")}
       </Text>
       <Text className="mb-6">
-        {isArabic
-          ? "استخدم رمز التحقق التالي في التطبيق لإتمام العملية:"
-          : "Use the following verification code in the app to complete the process:"}
+        {t("RESET_PASSWORD_OTP_INSTRUCTION")}
       </Text>
 
       <Section className="my-6 rounded-xl border border-green-200 bg-green-50 px-6 py-4 text-center">
@@ -48,14 +45,10 @@ export default function ResetPasswordOtpEmail({
       </Section>
 
       <Text className="mt-6 text-sm text-gray-500">
-        {isArabic
-          ? "إذا لم تقم بهذا الطلب، يرجى تجاهل هذه الرسالة. كلمة مرورك الحالية ستبقى آمنة."
-          : "If you did not make this request, you can ignore this email. Your current password will remain unchanged."}
+        {t("RESET_PASSWORD_IGNORE")}
       </Text>
       <Text className="mt-4 text-xs text-gray-400">
-        {isArabic
-          ? `هذا الرمز صالح لمدة ${expiresInMinutes} دقيقة فقط وللاستخدام لمرة واحدة.`
-          : `This code expires in ${expiresInMinutes} minutes and can only be used once.`}
+        {t("RESET_PASSWORD_OTP_EXPIRATION", { minutes: expiresInMinutes })}
       </Text>
     </EmailLayout>
   )

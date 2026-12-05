@@ -12,8 +12,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "email": "email dev --dir lib/services/email/templates",
-    "db:types": "supabase gen types typescript --linked --schema public,graphql_public > lib/database/supabase/database.types.ts",
-    "i18n:clean": "node scripts/clean-i18n.js"
+    "i18n:clean": "node scripts/clean-i18n.js",
+    "db:types": "node -e \"const fs=require('fs'),path=require('path'),{execSync}=require('child_process');const envFile=path.resolve('.env.local');if(fs.existsSync(envFile)){for(const line of fs.readFileSync(envFile,'utf8').split(/\\r?\\n/)){const m=line.match(/^\\s*([A-Z0-9_]+)\\s*=\\s*(.*)\\s*$/);if(m&&!process.env[m[1]])process.env[m[1]]=m[2].replace(/^['\\\"]|['\\\"]$/g,'');}}let projectId=process.env.SUPABASE_PROJECT_ID;if(!projectId&&process.env.NEXT_PUBLIC_SUPABASE_URL){const u=process.env.NEXT_PUBLIC_SUPABASE_URL.match(/https?:\\/\\/([a-z0-9-]+)\\.supabase\\.co/i);if(u)projectId=u[1];}if(!projectId){console.error('Missing SUPABASE_PROJECT_ID or valid NEXT_PUBLIC_SUPABASE_URL');process.exit(1);}const home=path.resolve('.supabase-home');fs.mkdirSync(home,{recursive:true});const env={...process.env,USERPROFILE:home};const out=execSync(\\`npx supabase gen types typescript --project-id \\${projectId} --schema public,graphql_public\\`,{env,encoding:'utf8'});const outPath=path.resolve('lib/database/supabase/database.types.ts');fs.mkdirSync(path.dirname(outPath),{recursive:true});fs.writeFileSync(outPath,out,'utf8');\""
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
@@ -62,7 +62,7 @@
     "prettier": "^3.8.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "react-email": "^6.9.1",
-    "supabase": "^2.120.0",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.12"

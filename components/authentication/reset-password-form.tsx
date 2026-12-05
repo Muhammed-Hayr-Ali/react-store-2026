@@ -37,7 +37,7 @@ import { AuthHeader } from "./auth-header"
 import { confirmPasswordReset } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { IconInput } from "@/components/ui/icon-input"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import Link from "next/link"
 
 // Define the client-side schema separately because the shared schema uses a refinement.
@@ -60,6 +60,7 @@ interface ResetPasswordFormProps {
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   // Load translations and navigation for the reset flow.
   const t = useTranslations("ResetPassword")
+  const translateActionError = useActionErrorTranslator()
   const router = useRouter()
 
   // Track password visibility and server-side errors.
@@ -110,7 +111,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       setErrorMessage(t("INVALID_OR_EXPIRED_TOKEN_ERROR"))
     } else {
       setErrorMessage(
-        result.error ? t(getActionErrorKey(result.error)) : t("GENERIC_ERROR")
+        result.error ? translateActionError(result.error) : t("GENERIC_ERROR")
       )
     }
   }
