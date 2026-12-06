@@ -2317,5 +2317,14 @@
     "WELCOME_BUTTON": "Go to my account",
     "WELCOME_IGNORE_NOTICE": "If you did not create this account, please ignore this message or",
     "CONTACT_SUPPORT": "contact support"
+  },
+  "LogoutDialog": {
+    "TITLE": "Sign out?",
+    "DESCRIPTION": "Your current session on this device will end. You can sign back in at any time.",
+    "CANCEL": "Cancel",
+    "CONFIRM": "Sign out",
+    "CONFIRMING": "Signing out...",
+    "ERROR": "Unable to sign out. Please try again.",
+    "DISMISS_ALERT_SR": "Dismiss alert"
   }
 }

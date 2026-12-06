@@ -1,0 +1,1172 @@
+﻿export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      addresses: {
+        Row: {
+          area: string | null
+          building_details: string | null
+          city: string
+          created_at: string
+          id: string
+          is_default: boolean
+          label: string | null
+          latitude: number | null
+          longitude: number | null
+          phone: string
+          recipient_name: string
+          street_address: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          building_details?: string | null
+          city: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          phone: string
+          recipient_name: string
+          street_address: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          area?: string | null
+          building_details?: string | null
+          city?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          phone?: string
+          recipient_name?: string
+          street_address?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "addresses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brands: {
+        Row: {
+          created_at: string
+          description: string | null
+          description_ar: string | null
+          id: string
+          image_alt: string | null
+          image_url: string | null
+          is_active: boolean
+          meta_description: string | null
+          meta_title: string | null
+          name: string
+          name_ar: string | null
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          description_ar?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          meta_description?: string | null
+          meta_title?: string | null
+          name: string
+          name_ar?: string | null
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          description_ar?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          meta_description?: string | null
+          meta_title?: string | null
+          name?: string
+          name_ar?: string | null
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      cart_items: {
+        Row: {
+          cart_id: string
+          created_at: string
+          id: string
+          product_id: string
+          quantity: number
+          updated_at: string
+          variant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cart_id: string
+          created_at?: string
+          id?: string
+          product_id: string
+          quantity: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Update: {
+          cart_id?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          quantity?: number
+          updated_at?: string
+          variant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cart_items_cart_id_fkey"
+            columns: ["cart_id"]
+            isOneToOne: false
+            referencedRelation: "carts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cart_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carts: {
+        Row: {
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      categories: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          description_ar: string | null
+          id: string
+          image_alt: string | null
+          image_url: string | null
+          is_active: boolean | null
+          name: string
+          name_ar: string | null
+          parent_id: string | null
+          slug: string
+          sort_order: number | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          description_ar?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean | null
+          name: string
+          name_ar?: string | null
+          parent_id?: string | null
+          slug: string
+          sort_order?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          description_ar?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean | null
+          name?: string
+          name_ar?: string | null
+          parent_id?: string | null
+          slug?: string
+          sort_order?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exchange_rates: {
+        Row: {
+          city: string
+          currency_code: string
+          fetched_at: string
+          id: string
+          raw_buy: number
+          raw_sell: number
+          source_updated_at: string | null
+          store_rate: number | null
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string
+          currency_code: string
+          fetched_at?: string
+          id?: string
+          raw_buy: number
+          raw_sell: number
+          source_updated_at?: string | null
+          store_rate?: never
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          city?: string
+          currency_code?: string
+          fetched_at?: string
+          id?: string
+          raw_buy?: number
+          raw_sell?: number
+          source_updated_at?: string | null
+          store_rate?: never
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      newsletter_subscribers: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          status: string | null
+          unsubscribe_reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          status?: string | null
+          unsubscribe_reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          status?: string | null
+          unsubscribe_reason?: string | null
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_total: number
+          order_id: string
+          product_id: string | null
+          product_name: string
+          quantity: number
+          sku: string | null
+          unit_price: number
+          variant_id: string | null
+          variant_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          line_total: number
+          order_id: string
+          product_id?: string | null
+          product_name: string
+          quantity: number
+          sku?: string | null
+          unit_price: number
+          variant_id?: string | null
+          variant_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_total?: number
+          order_id?: string
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          sku?: string | null
+          unit_price?: number
+          variant_id?: string | null
+          variant_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          address_id: string | null
+          area: string | null
+          building_details: string | null
+          city: string | null
+          created_at: string
+          currency_code: string
+          customer_name: string | null
+          customer_phone: string | null
+          delivery_fee: number
+          delivery_notes: string | null
+          discount_amount: number
+          id: string
+          latitude: number | null
+          longitude: number | null
+          order_number: string
+          payment_method: string
+          payment_status: string
+          status: string
+          street_address: string | null
+          subtotal_amount: number
+          total_amount: number
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_id?: string | null
+          area?: string | null
+          building_details?: string | null
+          city?: string | null
+          created_at?: string
+          currency_code: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          delivery_fee?: number
+          delivery_notes?: string | null
+          discount_amount?: number
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          order_number: string
+          payment_method?: string
+          payment_status?: string
+          status?: string
+          street_address?: string | null
+          subtotal_amount?: number
+          total_amount: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          address_id?: string | null
+          area?: string | null
+          building_details?: string | null
+          city?: string | null
+          created_at?: string
+          currency_code?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          delivery_fee?: number
+          delivery_notes?: string | null
+          discount_amount?: number
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          order_number?: string
+          payment_method?: string
+          payment_status?: string
+          status?: string
+          street_address?: string | null
+          subtotal_amount?: number
+          total_amount?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_address_id_fkey"
+            columns: ["address_id"]
+            isOneToOne: false
+            referencedRelation: "addresses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      password_reset_tokens: {
+        Row: {
+          attempts: number
+          created_at: string
+          email: string | null
+          expires_at: string
+          id: string
+          last_attempt_at: string | null
+          locked_until: string | null
+          otp_code: string | null
+          otp_hash: string | null
+          token: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          email?: string | null
+          expires_at: string
+          id?: string
+          last_attempt_at?: string | null
+          locked_until?: string | null
+          otp_code?: string | null
+          otp_hash?: string | null
+          token: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          last_attempt_at?: string | null
+          locked_until?: string | null
+          otp_code?: string | null
+          otp_hash?: string | null
+          token?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      product_reviews: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          is_approved: boolean
+          product_id: string
+          rating: number
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          is_approved?: boolean
+          product_id: string
+          rating: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          is_approved?: boolean
+          product_id?: string
+          rating?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_product_reviews_user"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_variants: {
+        Row: {
+          attributes: Json | null
+          barcode: string | null
+          compare_at_price: number | null
+          expiration_date: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          low_stock_threshold: number
+          name: string | null
+          price: number
+          product_id: string
+          sku: string | null
+          sort_order: number
+          stock_quantity: number
+          track_inventory: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          attributes?: Json | null
+          barcode?: string | null
+          compare_at_price?: number | null
+          expiration_date?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          low_stock_threshold?: number
+          name?: string | null
+          price: number
+          product_id: string
+          sku?: string | null
+          sort_order?: number
+          stock_quantity?: number
+          track_inventory?: boolean
+        }
+        Update: {
+          attributes?: Json | null
+          barcode?: string | null
+          compare_at_price?: number | null
+          expiration_date?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          low_stock_threshold?: number
+          name?: string | null
+          price?: number
+          product_id?: string
+          sku?: string | null
+          sort_order?: number
+          stock_quantity?: number
+          track_inventory?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          barcode: string | null
+          brand_id: string
+          category_id: string
+          compare_at_price: number | null
+          created_at: string
+          default_image_url: string
+          default_price: number | null
+          description: string | null
+          expiration_date: string | null
+          id: string
+          is_active: boolean
+          is_featured: boolean
+          low_stock_threshold: number
+          meta_description: string | null
+          meta_title: string | null
+          name: string
+          price: number
+          sku: string | null
+          slug: string
+          stock_quantity: number
+          track_inventory: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          brand_id: string
+          category_id: string
+          compare_at_price?: number | null
+          created_at?: string
+          default_image_url: string
+          default_price?: number | null
+          description?: string | null
+          expiration_date?: string | null
+          id?: string
+          is_active?: boolean
+          is_featured?: boolean
+          low_stock_threshold?: number
+          meta_description?: string | null
+          meta_title?: string | null
+          name: string
+          price?: number
+          sku?: string | null
+          slug: string
+          stock_quantity?: number
+          track_inventory?: boolean
+          updated_at?: string
+        }
+        Update: {
+          barcode?: string | null
+          brand_id?: string
+          category_id?: string
+          compare_at_price?: number | null
+          created_at?: string
+          default_image_url?: string
+          default_price?: number | null
+          description?: string | null
+          expiration_date?: string | null
+          id?: string
+          is_active?: boolean
+          is_featured?: boolean
+          low_stock_threshold?: number
+          meta_description?: string | null
+          meta_title?: string | null
+          name?: string
+          price?: number
+          sku?: string | null
+          slug?: string
+          stock_quantity?: number
+          track_inventory?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar: string | null
+          ban_reason: string | null
+          banned_at: string | null
+          created_at: string
+          email: string | null
+          email_verified: boolean | null
+          first_name: string | null
+          gender: string | null
+          id: string
+          last_name: string | null
+          phone: string | null
+          phone_verified: boolean | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar?: string | null
+          ban_reason?: string | null
+          banned_at?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified?: boolean | null
+          first_name?: string | null
+          gender?: string | null
+          id: string
+          last_name?: string | null
+          phone?: string | null
+          phone_verified?: boolean | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar?: string | null
+          ban_reason?: string | null
+          banned_at?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified?: boolean | null
+          first_name?: string | null
+          gender?: string | null
+          id?: string
+          last_name?: string | null
+          phone?: string | null
+          phone_verified?: boolean | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      promo_banners: {
+        Row: {
+          badge_text: string | null
+          badge_text_ar: string | null
+          created_at: string
+          cta_href: string | null
+          cta_label: string | null
+          cta_label_ar: string | null
+          ends_at: string | null
+          id: string
+          image_alt: string | null
+          image_url: string | null
+          is_active: boolean
+          priority: number
+          starts_at: string | null
+          subtitle: string | null
+          subtitle_ar: string | null
+          title: string
+          title_ar: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge_text?: string | null
+          badge_text_ar?: string | null
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          cta_label_ar?: string | null
+          ends_at?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          priority?: number
+          starts_at?: string | null
+          subtitle?: string | null
+          subtitle_ar?: string | null
+          title: string
+          title_ar?: string | null
+          updated_at?: string
+        }
+        Update: {
+          badge_text?: string | null
+          badge_text_ar?: string | null
+          created_at?: string
+          cta_href?: string | null
+          cta_label?: string | null
+          cta_label_ar?: string | null
+          ends_at?: string | null
+          id?: string
+          image_alt?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          priority?: number
+          starts_at?: string | null
+          subtitle?: string | null
+          subtitle_ar?: string | null
+          title?: string
+          title_ar?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          permissions: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          permissions?: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          permissions?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string | null
+          role_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string | null
+          role_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string | null
+          role_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wishlists: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wishlists_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      apply_table_rls: {
+        Args: {
+          p_has_user_id?: boolean
+          p_is_public: boolean
+          p_owner_column?: string
+          p_perm_base: string
+          p_table: string
+        }
+        Returns: undefined
+      }
+      check_user_permission: {
+        Args: { p_permission: string }
+        Returns: boolean
+      }
+      check_user_role: { Args: { p_role_name: string }; Returns: boolean }
+      get_admin_users_list: {
+        Args: { p_search?: string; p_status?: string }
+        Returns: {
+          avatar: string
+          ban_reason: string
+          banned_at: string
+          created_at: string
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          phone: string
+          roles: string[]
+          status: string
+        }[]
+      }
+      get_current_user: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_marketna_ai_low_stock: {
+        Args: { p_limit?: number }
+        Returns: {
+          is_variant: boolean
+          low_stock_threshold: number
+          product_id: string
+          product_name: string
+          sku: string
+          stock_quantity: number
+        }[]
+      }
+      get_marketna_ai_sales_summary: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          currency_code: string
+          order_count: number
+          total_sales: number
+        }[]
+      }
+      has_permission: {
+        Args: { required_permission: string }
+        Returns: boolean
+      }
+      inspect_brands_json: { Args: Record<PropertyKey, never>; Returns: Json }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      read_roles_and_permissions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      read_roles_and_permissions_by_id: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      seed_50_non_featured_products_ar: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      seed_admin_role: { Args: Record<PropertyKey, never>; Returns: undefined }
+      seed_supermarket_categories: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      upsert_exchange_rate: {
+        Args: {
+          p_buy_rate: number
+          p_city: string
+          p_currency: string
+          p_sell_rate: number
+          p_source_updated_at?: string
+          p_store_rate?: number
+        }
+        Returns: undefined
+      }
+      verify_and_use_reset_token: { Args: { p_token: string }; Returns: string }
+    }
+    Enums: {
+      flash_sale_discount_type:
+        | "percentage"
+        | "fixed_amount"
+        | "fixed_price"
+        | "none"
+      report_status: "pending" | "under_review" | "resolved" | "dismissed"
+      report_target_type: "product" | "review" | "technical_issue" | "general"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      flash_sale_discount_type: [
+        "percentage",
+        "fixed_amount",
+        "fixed_price",
+        "none",
+      ],
+      report_status: ["pending", "under_review", "resolved", "dismissed"],
+      report_target_type: ["product", "review", "technical_issue", "general"],
+    },
+  },
+} as const

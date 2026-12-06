@@ -1,8 +1,9 @@
+
 "use client"
 
 /**
  * @file components/store/home/latest-products/product-card.tsx
- * @description Product card using shadcn/ui Button and Badge, smaller border radius, compact text sizes, edge-to-edge image top, tight spacing between title and price, direct 1-qty add on PC, and BottomSheet on mobile.
+ * @description Product card using shadcn/ui Button and Badge, edge-to-edge image top, and QuickShopPicker for option & quantity selection across devices.
  */
 
 import * as React from "react"
@@ -10,24 +11,17 @@ import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "@/i18n/navigation"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import {
-  HeartIcon,
-  ImageIcon,
-  Loader2Icon,
-  ShoppingBagIcon,
-  ZapIcon,
-} from "lucide-react"
+import { HeartIcon, ImageIcon, ShoppingBagIcon, ZapIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
-import { QuickShopPicker } from "@/components/store/shared/quick-shop-picker"
+import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 
 interface ProductCardProps {
   product: LatestProductsItem
@@ -44,25 +38,6 @@ const isAuthError = (error?: string): boolean => {
   )
 }
 
-function useIsMobile(breakpoint = 768) {
-  const query = `(max-width: ${breakpoint - 1}px)`
-
-  const subscribe = React.useCallback(
-    (onChange: () => void) => {
-      const mq = window.matchMedia(query)
-      mq.addEventListener("change", onChange)
-      return () => mq.removeEventListener("change", onChange)
-    },
-    [query]
-  )
-
-  return React.useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false
-  )
-}
-
 export function ProductCard({ product }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
@@ -70,13 +45,10 @@ export function ProductCard({ product }: ProductCardProps) {
   const router = useRouter()
   const { formatRawPrice, currencySymbol } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
-  const { addItem } = useCart()
-  const isMobile = useIsMobile()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
     null
   )
-  const [isAdding, setIsAdding] = React.useState(false)
 
   const isRtl = locale.startsWith("ar")
   const productHref = `/product/${product.slug}`
@@ -91,12 +63,6 @@ export function ProductCard({ product }: ProductCardProps) {
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
 
-  const defaultVariant = hasVariants
-    ? (product.product_variants.find(
-        (v) => !v.track_inventory || v.stock_quantity > 0
-      ) ?? product.product_variants[0])
-    : undefined
-
   const { price, compare_at_price: compareAtPrice } = product
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
@@ -106,20 +72,14 @@ export function ProductCard({ product }: ProductCardProps) {
 
   const wishlisted = isInWishlist(product.id)
   const wishlistBusy = isWishlistPending(product.id)
-  const isCartButtonDisabled = !inStock || isAdding
 
-  const showLoginRequiredToast = (action: "wishlist" | "cart") => {
-    toast.error(
-      action === "wishlist"
-        ? t("LOGIN_REQUIRED_WISHLIST")
-        : t("LOGIN_REQUIRED_CART"),
-      {
-        action: {
-          label: t("SIGN_IN_ACTION"),
-          onClick: () => router.push(APP_ROUTES.AUTH.LOGIN),
-        },
-      }
-    )
+  const showLoginRequiredToast = () => {
+    toast.error(t("LOGIN_REQUIRED_WISHLIST"), {
+      action: {
+        label: t("SIGN_IN_ACTION"),
+        onClick: () => router.push(APP_ROUTES.AUTH.LOGIN),
+      },
+    })
   }
 
   const handleWishlistClick = async (
@@ -132,39 +92,11 @@ export function ProductCard({ product }: ProductCardProps) {
     const result = await toggleWishlist(product.id)
     if (!result.success) {
       if (isAuthError(result.error)) {
-        showLoginRequiredToast("wishlist")
+        showLoginRequiredToast()
         return
       }
 
       toast.error(t("WISHLIST_UPDATE_ERROR"))
-    }
-  }
-
-  const handleDesktopDirectAdd = async (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (isCartButtonDisabled) return
-
-    setIsAdding(true)
-    try {
-      const result = await addItem({
-        product_id: product.id,
-        ...(defaultVariant ? { variant_id: defaultVariant.id } : {}),
-        quantity: 1,
-      })
-      if (!result.success) {
-        if (isAuthError(result.error)) {
-          showLoginRequiredToast("cart")
-          return
-        }
-        toast.error(t("ADD_TO_CART_ERROR"))
-      }
-    } catch {
-      toast.error(t("ADD_TO_CART_UNEXPECTED_ERROR"))
-    } finally {
-      setIsAdding(false)
     }
   }
 
@@ -181,20 +113,14 @@ export function ProductCard({ product }: ProductCardProps) {
       type="button"
       size="icon"
       variant={inStock ? "default" : "secondary"}
-      disabled={isCartButtonDisabled}
+      disabled={!inStock}
       aria-label={cartButtonAriaLabel}
-      aria-busy={isAdding}
-      onClick={!isMobile ? handleDesktopDirectAdd : undefined}
       className={cn(
         "relative z-20 size-8 shrink-0 rounded-full shadow-2xs active:scale-95",
         !inStock && "bg-muted text-muted-foreground"
       )}
     >
-      {isAdding ? (
-        <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
-      ) : (
-        <ShoppingBagIcon aria-hidden="true" className="size-4" />
-      )}
+      <ShoppingBagIcon aria-hidden="true" className="size-4" />
     </Button>
   )
 
@@ -306,9 +232,11 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          {inStock && isMobile ? (
+          {inStock ? (
             <div className="relative z-20 shrink-0">
-              <QuickShopPicker product={product}>{cartButtonNode}</QuickShopPicker>
+              <QuickShopPicker product={product}>
+                {cartButtonNode}
+              </QuickShopPicker>
             </div>
           ) : (
             cartButtonNode

@@ -1,6 +1,6 @@
 /**
  * @file components/account/addresses/address-form-modal.tsx
- * @role Responsive Dialog / mobile BottomSheet form component for creating or updating
+ * @role Unified BottomSheet form component for creating or updating
  *       a user delivery address with client validation, inline field bindings, and
  *       destructive alert management.
  * @inputs trigger, address, onSuccess
@@ -30,18 +30,11 @@ import {
   BottomSheetContent,
   BottomSheetFooter,
   BottomSheetHeader,
+  BottomSheetTitle,
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { IconInput } from "@/components/ui/icon-input"
 import { Input } from "@/components/ui/input"
@@ -63,25 +56,6 @@ interface AddressFormModalProps {
   trigger: React.ReactNode
   address?: EditableAddress | null
   onSuccess?: () => void
-}
-
-function useIsMobile(breakpointPx = 640) {
-  const query = `(max-width: ${breakpointPx - 1}px)`
-
-  const subscribe = React.useCallback(
-    (onChange: () => void) => {
-      const mq = window.matchMedia(query)
-      mq.addEventListener("change", onChange)
-      return () => mq.removeEventListener("change", onChange)
-    },
-    [query]
-  )
-
-  return React.useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false
-  )
 }
 
 interface AddressFormFieldsProps {
@@ -145,7 +119,7 @@ function AddressFormFields({
                   id="address-label"
                   type="text"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <TagIcon className="size-4 text-muted-foreground" />
@@ -173,7 +147,7 @@ function AddressFormFields({
                   type="text"
                   autoComplete="name"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <UserIcon className="size-4 text-muted-foreground" />
@@ -204,7 +178,7 @@ function AddressFormFields({
                   dir="ltr"
                   autoComplete="tel"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <PhoneIcon className="size-4 text-muted-foreground" />
@@ -232,7 +206,7 @@ function AddressFormFields({
                   type="text"
                   autoComplete="address-level2"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                 />
                 {fieldState.invalid && (
@@ -259,7 +233,7 @@ function AddressFormFields({
                   id="address-area"
                   type="text"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <MapPinIcon className="size-4 text-muted-foreground" />
@@ -287,7 +261,7 @@ function AddressFormFields({
                   id="address-building"
                   type="text"
                   aria-invalid={fieldState.invalid}
-                  className="h-9 text-xs"
+                  className="h-9 bg-background text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <Building2Icon className="size-4 text-muted-foreground" />
@@ -316,7 +290,7 @@ function AddressFormFields({
                 type="text"
                 autoComplete="street-address"
                 aria-invalid={fieldState.invalid}
-                className="h-9 text-xs"
+                className="h-9 bg-background text-xs"
                 disabled={isSubmitting}
               />
               {fieldState.invalid && (
@@ -333,6 +307,7 @@ function AddressFormFields({
             checked={isDefault}
             disabled={isSubmitting}
             onCheckedChange={(checked) => onDefaultChange(checked === true)}
+            className="bg-background [&_svg]:text-primary-foreground"
           />
           <FieldLabel
             htmlFor="address-is-default"
@@ -364,7 +339,6 @@ export function AddressFormModal({
   const [isDefault, setIsDefault] = React.useState<boolean>(
     Boolean(address?.is_default)
   )
-  const isMobile = useIsMobile()
 
   const isEditing = Boolean(address?.id)
   const title = isEditing ? t("EDIT_TITLE") : t("ADD_NEW")
@@ -392,6 +366,7 @@ export function AddressFormModal({
   const { isSubmitting } = form.formState
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (isSubmitting) return
     setOpen(nextOpen)
     setErrorMessage(null)
     if (nextOpen) {
@@ -461,96 +436,54 @@ export function AddressFormModal({
     )
   }
 
-  const fields = (
-    <AddressFormFields
-      formId={formId}
-      form={form}
-      isDefault={isDefault}
-      onDefaultChange={handleDefaultChange}
-      onSubmit={onSubmit}
-      errorMessage={errorMessage}
-      onDismissError={() => setErrorMessage(null)}
-      t={t}
-    />
-  )
-
-  const sheetFooter = (
-    <div className="flex w-full items-center gap-2.5">
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isSubmitting}
-        onClick={() => setOpen(false)}
-        className="h-10  px-4"
-      >
-        {t("CANCEL")}
-      </Button>
-      <Button
-        type="submit"
-        form={formId}
-        disabled={isSubmitting}
-        className="h-10 flex-1 px-4 font-semibold shadow-sm"
-      >
-        {isSubmitting ? (
-          <>
-            <Spinner className="me-2 size-4" />
-            <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
-          </>
-        ) : (
-          <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
-        )}
-      </Button>
-    </div>
-  )
-
-  const dialogFooter = (
-    <div className="flex w-full items-center justify-end gap-2">
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={isSubmitting}
-        onClick={() => setOpen(false)}
-      >
-        {t("CANCEL")}
-      </Button>
-      <Button type="submit" form={formId} disabled={isSubmitting}>
-        {isSubmitting ? (
-          <>
-            <Spinner className="me-2 size-3.5" />
-            <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
-          </>
-        ) : (
-          <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
-        )}
-      </Button>
-    </div>
-  )
-
-  if (isMobile) {
-    return (
-      <BottomSheet open={open} onOpenChange={handleOpenChange}>
-        <BottomSheetTrigger asChild>{trigger}</BottomSheetTrigger>
-        <BottomSheetContent ariaLabel={title}>
-          <BottomSheetHeader>
-            <h2>{title}</h2>
-          </BottomSheetHeader>
-          <BottomSheetBody>{fields}</BottomSheetBody>
-          <BottomSheetFooter>{sheetFooter}</BottomSheetFooter>
-        </BottomSheetContent>
-      </BottomSheet>
-    )
-  }
-
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        {fields}
-        <DialogFooter>{dialogFooter}</DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <BottomSheet open={open} onOpenChange={handleOpenChange}>
+      <BottomSheetTrigger asChild>{trigger}</BottomSheetTrigger>
+      <BottomSheetContent ariaLabel={title} className="sm:max-w-lg">
+        <BottomSheetHeader>
+          <BottomSheetTitle>{title}</BottomSheetTitle>
+        </BottomSheetHeader>
+        <BottomSheetBody>
+          <AddressFormFields
+            formId={formId}
+            form={form}
+            isDefault={isDefault}
+            onDefaultChange={handleDefaultChange}
+            onSubmit={onSubmit}
+            errorMessage={errorMessage}
+            onDismissError={() => setErrorMessage(null)}
+            t={t}
+          />
+        </BottomSheetBody>
+        <BottomSheetFooter>
+          <div className="flex w-full items-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={() => handleOpenChange(false)}
+              className="h-9 flex-1 bg-background"
+            >
+              {t("CANCEL")}
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={isSubmitting}
+              className="h-9 flex-1"
+            >
+              {isSubmitting ? (
+                <>
+                  <Spinner className="me-2" />
+                  <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
+                </>
+              ) : (
+                <span>{isEditing ? t("SAVE_CHANGES") : t("SAVE")}</span>
+              )}
+            </Button>
+          </div>
+        </BottomSheetFooter>
+      </BottomSheetContent>
+    </BottomSheet>
   )
 }

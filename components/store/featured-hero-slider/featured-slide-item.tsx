@@ -15,7 +15,7 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import { QuickShopPicker } from "@/components/store/shared/quick-shop-picker"
+import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import {
   focusRing,
   revealClass,
@@ -84,7 +84,7 @@ export function FeaturedSlideItem({
           className={cn(
             "absolute inset-0 z-10 rounded-2xl",
             focusRing,
-            "focus-visible:ring-inset focus-visible:ring-offset-0"
+            "focus-visible:ring-offset-0 focus-visible:ring-inset"
           )}
         />
 
@@ -196,5 +196,3 @@ export function FeaturedSlideItem({
     </div>
   )
 }
-
-

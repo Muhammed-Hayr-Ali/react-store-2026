@@ -30,7 +30,7 @@ export default async function AccountLayout({
 
   return (
     <div className="w-full">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_1fr] lg:items-start lg:gap-8">
         <AccountSidebar locale={locale} />
         <main className="min-w-0">{children}</main>
       </div>

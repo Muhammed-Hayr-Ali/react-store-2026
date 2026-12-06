@@ -39,8 +39,8 @@ export async function AddressesSection() {
 
         <AddressFormModal
           trigger={
-            <Button className="w-fit rounded-xl">
-              <PlusIcon className="size-4" />
+            <Button className="h-9">
+              <PlusIcon />
               <span>{t("ADD_NEW")}</span>
             </Button>
           }
@@ -66,8 +66,8 @@ export async function AddressesSection() {
           <EmptyContent>
             <AddressFormModal
               trigger={
-                <Button variant="outline" className="rounded-xl">
-                  <PlusIcon className="size-4" />
+                <Button variant="outline">
+                  <PlusIcon />
                   <span>{t("ADD_NEW")}</span>
                 </Button>
               }

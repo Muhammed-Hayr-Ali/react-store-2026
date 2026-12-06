@@ -17,23 +17,18 @@ import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useUser } from "@/lib/context/user-context"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { signInWithGoogle } from "@/lib/actions/authentication"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   BottomSheet,
   BottomSheetBody,
   BottomSheetContent,
   BottomSheetHeader,
+  BottomSheetTitle,
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
-import { LogoutAlertDialog } from "@/components/shared/logout-alert"
+import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import {
   headerActionClass,
   isRtlLocale,
@@ -43,71 +38,43 @@ import {
 interface AccountMenuContentProps {
   user: ReturnType<typeof useUser>["user"]
   dir: "rtl" | "ltr"
-  isMobile: boolean
   isGoogleLoading: boolean
   onClose: () => void
   onGoogleSignIn: () => Promise<void>
-  onOpenLogout: () => void
   t: ReturnType<typeof useTranslations>
 }
 
 function AccountMenuContent({
   user,
   dir,
-  isMobile,
   isGoogleLoading,
   onClose,
   onGoogleSignIn,
-  onOpenLogout,
   t,
 }: AccountMenuContentProps) {
   const itemClass = cn(
     menuItemClass(),
-    isMobile && "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
+    "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
   )
 
-  const iconClass = cn(
-    "shrink-0 text-muted-foreground group-hover:text-primary",
-    isMobile ? "size-4" : "size-3.5"
-  )
-
-  const labelClass = cn(
-    "flex items-center group-hover:text-primary",
-    isMobile ? "gap-3" : "gap-2.5"
-  )
+  const iconClass =
+    "size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+  const labelClass = "flex items-center gap-3 group-hover:text-primary"
 
   if (user) {
     return (
-      <div className={cn(isMobile ? "space-y-1.5" : "space-y-1")}>
-        <div
-          className={cn(
-            "flex items-center gap-3",
-            isMobile ? "px-3 py-2" : "px-2 py-1.5"
-          )}
-        >
-          <Avatar
-            className={cn(
-              "shrink-0 border-0 shadow-none ring-0",
-              isMobile ? "size-11" : "size-9"
-            )}
-          >
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-3 px-3 py-2">
+          <Avatar className="size-11 shrink-0 border-0 shadow-none ring-0">
             <AvatarImage src={user.avatar} alt="" />
-            <AvatarFallback
-              className={cn(
-                "font-normal",
-                isMobile ? "text-xs" : "text-[10px]"
-              )}
-            >
+            <AvatarFallback className="text-xs font-normal">
               {user.initials}
             </AvatarFallback>
           </Avatar>
 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
             <p
-              className={cn(
-                "truncate leading-tight font-normal text-foreground",
-                isMobile ? "text-sm" : "text-[13px]"
-              )}
+              className="truncate text-sm leading-tight font-normal text-foreground"
               title={user.name}
             >
               {user.name}
@@ -115,10 +82,7 @@ function AccountMenuContent({
 
             <p
               dir={dir}
-              className={cn(
-                "mt-0.5 truncate text-start font-mono leading-tight text-muted-foreground",
-                isMobile ? "text-xs" : "text-[11px]"
-              )}
+              className="mt-0.5 truncate text-start font-mono text-xs leading-tight text-muted-foreground"
               title={`${user.role}/${user.username}`}
             >
               <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
@@ -150,36 +114,23 @@ function AccountMenuContent({
 
         <div className="my-1.5 border-t border-border/60" />
 
-        <button
-          type="button"
-          onClick={() => {
-            onClose()
-            onOpenLogout()
-          }}
-          className={itemClass}
-        >
-          <span
-            className={cn(
-              "flex items-center text-destructive",
-              isMobile ? "gap-3" : "gap-2.5"
-            )}
-          >
-            <LogOutIcon
-              aria-hidden="true"
-              className={cn(
-                "shrink-0 text-destructive",
-                isMobile ? "size-4" : "size-3.5"
-              )}
-            />
-            <span>{t("log_out")}</span>
-          </span>
-        </button>
+        <LogoutAlertDialog onSuccess={onClose}>
+          <button type="button" className={itemClass}>
+            <span className="flex items-center gap-3 text-destructive">
+              <LogOutIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-destructive"
+              />
+              <span>{t("log_out")}</span>
+            </span>
+          </button>
+        </LogoutAlertDialog>
       </div>
     )
   }
 
   return (
-    <div className={cn(isMobile ? "space-y-1.5" : "space-y-1")}>
+    <div className="space-y-1.5">
       <Link
         href={APP_ROUTES.AUTH.SIGNUP}
         onClick={onClose}
@@ -214,10 +165,7 @@ function AccountMenuContent({
           {isGoogleLoading ? (
             <Loader2Icon
               aria-hidden="true"
-              className={cn(
-                "shrink-0 animate-spin text-primary",
-                isMobile ? "size-4" : "size-3.5"
-              )}
+              className="size-4 shrink-0 animate-spin text-primary"
             />
           ) : (
             <svg
@@ -242,11 +190,9 @@ function AccountMenuContent({
 export function AccountSelector() {
   const { user } = useUser()
   const locale = useLocale()
-  const isMobile = useIsMobile()
   const t = useTranslations("StoreHeader")
   const translateActionError = useActionErrorTranslator()
   const [open, setOpen] = React.useState(false)
-  const [openAlertDialog, setOpenAlertDialog] = React.useState(false)
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false)
 
   const dir = isRtlLocale(locale) ? "rtl" : "ltr"
@@ -285,64 +231,43 @@ export function AccountSelector() {
     }
   }
 
-  const triggerButton = (
-    <button
-      type="button"
-      aria-label={t("accountMenu")}
-      className={headerActionClass}
-    >
-      <UserIcon aria-hidden="true" className="size-5 lg:size-4" />
-      <span className="hidden lg:inline">{t("account")}</span>
-      <ChevronDown
-        aria-hidden="true"
-        className={cn(
-          "hidden size-3 text-muted-foreground transition-transform duration-200 lg:block",
-          open && "rotate-180"
-        )}
-      />
-    </button>
-  )
-
-  const sharedContentProps: AccountMenuContentProps = {
-    user,
-    dir,
-    isMobile,
-    isGoogleLoading,
-    onClose: () => setOpen(false),
-    onGoogleSignIn: handleGoogleSignIn,
-    onOpenLogout: () => setOpenAlertDialog(true),
-    t,
-  }
-
   return (
-    <>
-      {isMobile ? (
-        <BottomSheet open={open} onOpenChange={setOpen}>
-          <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
-          <BottomSheetContent ariaLabel={t("accountMenu")}>
-            <BottomSheetHeader>
-              <span className="text-base font-normal text-foreground">
-                {t("accountMenu")}
-              </span>
-            </BottomSheetHeader>
-            <BottomSheetBody className="px-3 py-3">
-              <AccountMenuContent {...sharedContentProps} />
-            </BottomSheetBody>
-          </BottomSheetContent>
-        </BottomSheet>
-      ) : (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-          <PopoverContent align="end" className="w-52 p-1.5 font-normal">
-            <AccountMenuContent {...sharedContentProps} />
-          </PopoverContent>
-        </Popover>
-      )}
+    <BottomSheet open={open} onOpenChange={setOpen}>
+      <BottomSheetTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("accountMenu")}
+          className={headerActionClass}
+        >
+          <UserIcon aria-hidden="true" className="size-5 lg:size-4" />
+          <span className="hidden lg:inline">{t("account")}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "hidden size-3 text-muted-foreground transition-transform duration-200 lg:block",
+              open && "rotate-180"
+            )}
+          />
+        </button>
+      </BottomSheetTrigger>
 
-      <LogoutAlertDialog
-        open={openAlertDialog}
-        onOpenChange={setOpenAlertDialog}
-      />
-    </>
+      <BottomSheetContent dir={dir} ariaLabel={t("accountMenu")}>
+        <BottomSheetHeader>
+          <BottomSheetTitle className="font-normal">
+            {t("accountMenu")}
+          </BottomSheetTitle>
+        </BottomSheetHeader>
+        <BottomSheetBody className="px-3 py-3">
+          <AccountMenuContent
+            user={user}
+            dir={dir}
+            isGoogleLoading={isGoogleLoading}
+            onClose={() => setOpen(false)}
+            onGoogleSignIn={handleGoogleSignIn}
+            t={t}
+          />
+        </BottomSheetBody>
+      </BottomSheetContent>
+    </BottomSheet>
   )
 }
