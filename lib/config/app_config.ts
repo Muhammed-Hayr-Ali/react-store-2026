@@ -50,9 +50,11 @@ export const CACHE_TAG = {
   PRODUCTS: "products",
   WISHLIST: "wishlist",
   CART: "cart",
-  PROMO_BANNERS: "promo_banners"
+  PROMO_BANNERS: "promo_banners",
 } as const
 
-
-
 export const STORE_CONTAINER = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8"
+export const SCROLL_AREA =
+  " **:data-[slot=scroll-area-scrollbar]:w-1.5 **:data-[slot=scroll-area-scrollbar]:p-0 **:data-[slot=scroll-area-thumb]:bg-primary"
+export const SCROLL_AREAc =
+  " **:data-[slot=scroll-area-scrollbar]:w-1.5 **:data-[slot=scroll-area-scrollbar]:p-0 **:data-[slot=scroll-area-thumb]:border **:data-[slot=scroll-area-thumb]:border-border/60 **:data-[slot=scroll-area-thumb]:bg-primary"

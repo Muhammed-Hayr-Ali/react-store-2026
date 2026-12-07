@@ -24,6 +24,7 @@ import {
   BottomSheetContent,
   BottomSheetFooter,
   BottomSheetHeader,
+  BottomSheetTitle,
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import { focusRing, headerActionClass } from "./store-header-shared"
@@ -125,7 +126,6 @@ function normalizeHeaderCartItem(
   }
 }
 
-/** شارة عدد السلة: تختفي عند الصفر وتُختصر فوق 99 */
 function CartBadge({ count, className }: { count: number; className: string }) {
   if (count <= 0) return null
   return (
@@ -140,6 +140,8 @@ function CartBadge({ count, className }: { count: number; className: string }) {
     </span>
   )
 }
+
+const MAX_PREVIEW_ITEMS = 5
 
 export function CartButton({ variant = "header", className }: CartButtonProps) {
   const t = useTranslations("StoreHeader")
@@ -156,20 +158,17 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     removeItem,
   })
 
-  // عند إغلاق اللوحة (أو الانتقال منها) نرسل التعديلات المؤجلة فوراً
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) flush()
     setOpen(nextOpen)
   }
 
-  // إذا كان المستخدم في صفحة السلة أو إتمام الطلب، نبقيه رابطاً مباشراً دون فتح لوحة
   const isCartOrCheckoutPage =
     pathname === APP_ROUTES.CART ||
     pathname.startsWith(`${APP_ROUTES.CART}/`) ||
     pathname.startsWith("/checkout")
 
   const cartLabel = t("cartAriaLabel")
-
   const cartItems = cart?.items
 
   const items = React.useMemo<NormalizedHeaderCartItem[]>(() => {
@@ -179,7 +178,11 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       .filter((item): item is NormalizedHeaderCartItem => item !== null)
   }, [cartItems])
 
-  // الأسعار مخزنة بالسنتات، فتمرر إلى formatPrice كما هي
+  const recentItems = React.useMemo(
+    () => items.slice(-MAX_PREVIEW_ITEMS),
+    [items]
+  )
+
   const subtotalInCents: number = items.reduce((acc, item) => {
     const quantity = drafts[item.id] ?? item.quantity
     return acc + item.unitPriceInCents * quantity
@@ -216,7 +219,6 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     </button>
   )
 
-  // داخل صفحة السلة أو إتمام الطلب: رابط مباشر دون تكرار
   if (isCartOrCheckoutPage) {
     return (
       <Link
@@ -229,7 +231,6 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     )
   }
 
-  // على الجوال: BottomSheet مريح للمس
   if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
@@ -238,9 +239,9 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
         <BottomSheetContent ariaLabel={cartLabel}>
           <BottomSheetHeader>
             <div className="flex items-center gap-2">
-              <span className="text-base font-normal text-foreground">
+              <BottomSheetTitle className="font-normal">
                 {t("cart")}
-              </span>
+              </BottomSheetTitle>
               {totalItemsCount > 0 && (
                 <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">
                   {totalItemsCount}
@@ -249,8 +250,8 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             </div>
           </BottomSheetHeader>
 
-          <BottomSheetBody className="px-4 py-3.5">
-            {items.length === 0 ? (
+          <BottomSheetBody>
+            {recentItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
                 <ShoppingBag
                   aria-hidden="true"
@@ -262,7 +263,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               </div>
             ) : (
               <ul className="divide-y divide-border/50">
-                {items.map((item) => {
+                {recentItems.map((item) => {
                   const serverQty = item.quantity
                   const qty = drafts[item.id] ?? serverQty
                   const maxStock =
@@ -321,9 +322,11 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
+                      <div className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background p-1">
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-sm"
                           disabled={qty <= 1 && isPending}
                           aria-label={tCart("DECREASE_QUANTITY")}
                           onClick={() =>
@@ -331,30 +334,30 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                               ? remove(item.id)
                               : setQuantity(item.id, qty - 1, serverQty)
                           }
-                          className="flex size-9 items-center justify-center rounded-xl border border-border/60 text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-50"
                         >
                           {qty <= 1 ? (
-                            <Trash2 className="size-4 text-destructive" />
+                            <Trash2 className="text-destructive" />
                           ) : (
-                            <Minus className="size-4" />
+                            <Minus />
                           )}
-                        </button>
+                        </Button>
 
-                        <span className="w-7 text-center text-sm tabular-nums">
+                        <span className="min-w-7 text-center text-sm font-medium tabular-nums">
                           {qty}
                         </span>
 
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-sm"
                           disabled={!canIncrease}
                           aria-label={tCart("INCREASE_QUANTITY")}
                           onClick={() =>
                             setQuantity(item.id, qty + 1, serverQty)
                           }
-                          className="flex size-9 items-center justify-center rounded-xl border border-border/60 text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-50"
                         >
-                          <Plus className="size-4" />
-                        </button>
+                          <Plus />
+                        </Button>
                       </div>
                     </li>
                   )
@@ -373,11 +376,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               </div>
             )}
 
-            <Button
-              asChild
-              size="lg"
-              className="h-11 w-full rounded-xl text-sm"
-            >
+            <Button asChild className="h-9 w-full">
               <Link
                 href={APP_ROUTES.CART}
                 onClick={() => handleOpenChange(false)}
@@ -391,23 +390,23 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     )
   }
 
-  // على سطح المكتب: Popover متوازن ومضغوط
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
 
       <PopoverContent
+        dir="rtl"
         align="end"
         sideOffset={8}
-        className="w-80 rounded-2xl border-border/60 p-3.5 font-normal shadow-xl"
+        className="w-84 rounded-lg border-border/60 bg-background p-4 text-right font-normal shadow-xl"
       >
-        <div className="mb-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-medium text-foreground">
+        <div className="mb-1.5 flex items-center justify-between">
+          <h3 className="text-sm font-normal text-foreground">
             {tCart("CART_TITLE")}
           </h3>
         </div>
 
-        {items.length === 0 ? (
+        {recentItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
             <ShoppingBag
               aria-hidden="true"
@@ -419,30 +418,30 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
           </div>
         ) : (
           <>
-            <ul className="max-h-64 space-y-2.5 overflow-y-auto">
-              {items.map((item) => {
+            <ul className="space-y-3">
+              {recentItems.map((item) => {
                 const qty = drafts[item.id] ?? item.quantity
 
                 return (
-                  <li key={item.id} className="flex items-center gap-2.5">
+                  <li key={item.id} className="flex items-center gap-3">
                     <Link
                       href={`/product/${item.productSlug}`}
                       onClick={() => handleOpenChange(false)}
-                      className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/40 bg-muted/35 p-1"
+                      className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted/20 p-1"
                     >
                       {item.imageUrl ? (
                         <Image
                           src={item.imageUrl}
                           alt={item.productName}
-                          width={48}
-                          height={48}
+                          width={56}
+                          height={56}
                           unoptimized
                           className="size-full object-contain"
                         />
                       ) : (
                         <ShoppingBag
                           aria-hidden="true"
-                          className="size-4 text-muted-foreground/45"
+                          className="size-5 text-muted-foreground/45"
                         />
                       )}
                     </Link>
@@ -451,13 +450,13 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                       <Link
                         href={`/product/${item.productSlug}`}
                         onClick={() => handleOpenChange(false)}
-                        className="line-clamp-2 text-xs leading-snug text-foreground transition-colors hover:text-primary"
+                        className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
                       >
                         {item.productName}
                       </Link>
 
                       {item.unitPriceInCents > 0 && (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                           <bdi>
                             {qty} &times; {formatPrice(item.unitPriceInCents)}
                           </bdi>
@@ -470,9 +469,12 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
                       disabled={isPending}
                       aria-label={tCart("REMOVE_ITEM")}
                       onClick={() => remove(item.id)}
-                      className="flex size-6 shrink-0 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-muted hover:text-destructive disabled:opacity-50"
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-destructive disabled:opacity-50"
                     >
-                      <XIcon aria-hidden="true" className="size-3.5" />
+                      <XIcon
+                        aria-hidden="true"
+                        className="size-4 stroke-[1.75]"
+                      />
                     </button>
                   </li>
                 )
@@ -480,7 +482,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             </ul>
 
             {subtotalInCents > 0 && (
-              <div className="mt-3 flex items-center justify-start gap-1 text-xs text-muted-foreground">
+              <div className="mt-3 flex items-center justify-start gap-1.5 text-xs text-muted-foreground">
                 <span>{tCart("SUBTOTAL")}</span>
                 <bdi className="text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
@@ -488,7 +490,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               </div>
             )}
 
-            <div className="mt-3 flex flex-col items-start gap-2 text-xs">
+            <div className="mt-1 flex flex-col items-start gap-2.5 text-xs">
               <Link
                 href={APP_ROUTES.CART}
                 onClick={() => handleOpenChange(false)}

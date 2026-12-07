@@ -66,7 +66,6 @@ interface AddressFormFieldsProps {
   onSubmit: (values: AddressFormInput) => Promise<void>
   errorMessage: string | null
   onDismissError: () => void
-  t: ReturnType<typeof useTranslations<"Addresses">>
 }
 
 function AddressFormFields({
@@ -77,8 +76,10 @@ function AddressFormFields({
   onSubmit,
   errorMessage,
   onDismissError,
-  t,
 }: AddressFormFieldsProps) {
+
+    const t = useTranslations("Addresses")
+
   const {
     formState: { isSubmitting, errors },
   } = form
@@ -452,7 +453,6 @@ export function AddressFormModal({
             onSubmit={onSubmit}
             errorMessage={errorMessage}
             onDismissError={() => setErrorMessage(null)}
-            t={t}
           />
         </BottomSheetBody>
         <BottomSheetFooter>

@@ -3,8 +3,6 @@
 /**
  * @file components/store/store-header/preference-selectors.tsx
  * @description محددات العملة واللغة والمظهر.
- * - أقل من lg: BottomSheet على الجوال و Popover على الأجهزة اللوحية.
- * - من lg: أزرار مجزأة.
  */
 
 import * as React from "react"
@@ -24,31 +22,13 @@ import {
   menuItemClass,
   selectorTriggerClass,
 } from "./store-header-shared"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetHeader,
-  BottomSheetTrigger,
-} from "@/components/shared/bottom-sheet"
-
-/* -------------------------------------------------------------------------- */
-/* المكوّن العام                                                              */
-/* -------------------------------------------------------------------------- */
+import { ResponsiveOverlay } from "./responsive-overlay"
 
 interface SelectorOption {
   value: string
-  /** نص الزر المجزأ */
   label: string
   lang?: string
-  /** أيقونة الزر المجزأ */
   icon?: React.ReactNode
-  /** محتوى السطر داخل القائمة */
   content: React.ReactNode
 }
 
@@ -63,7 +43,6 @@ interface PreferenceSelectorProps {
   triggerIcon: React.ReactNode
   triggerText: React.ReactNode
   popoverClassName: string
-  /** إخفاء نص الأزرار المجزأة تحت xl مع إبقائه لقارئات الشاشة */
   collapseLabels?: boolean
   compact?: boolean
 }
@@ -86,7 +65,6 @@ function PreferenceSelector({
   const [open, setOpen] = React.useState(false)
   const [clickedValue, setClickedValue] = React.useState<string | null>(null)
 
-  // قيمة مشتقة: مؤشر التحميل يظهر فقط أثناء الانتقال
   const loadingValue = isPending ? clickedValue : null
   const iconSize = isMobile ? "size-4" : "size-3.5"
 
@@ -165,32 +143,17 @@ function PreferenceSelector({
   return (
     <>
       <div className="lg:hidden">
-        {isMobile ? (
-          <BottomSheet open={open} onOpenChange={handleOpenChange}>
-            <BottomSheetTrigger asChild>{trigger}</BottomSheetTrigger>
-            <BottomSheetContent ariaLabel={title}>
-              <BottomSheetHeader>
-                <span className="text-base font-normal text-foreground">
-                  {title}
-                </span>
-              </BottomSheetHeader>
-              <BottomSheetBody className="px-3 py-3">{list}</BottomSheetBody>
-            </BottomSheetContent>
-          </BottomSheet>
-        ) : (
-          <Popover open={open} onOpenChange={handleOpenChange}>
-            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className={cn("p-1.5 font-normal", popoverClassName)}
-            >
-              {list}
-            </PopoverContent>
-          </Popover>
-        )}
+        <ResponsiveOverlay
+          open={open}
+          onOpenChange={handleOpenChange}
+          trigger={trigger}
+          title={title}
+          popoverClassName={cn("p-1.5", popoverClassName)}
+        >
+          {list}
+        </ResponsiveOverlay>
       </div>
 
-      {/* أزرار بدل Tabs: لا يتغير الاختيار إلا بالضغط */}
       <div className="hidden lg:inline-flex">
         <div
           role="group"
@@ -208,7 +171,6 @@ function PreferenceSelector({
                 lang={option.lang}
                 title={collapseLabels ? option.label : undefined}
                 aria-pressed={isSelected}
-                // aria-disabled بدل disabled حتى لا يضيع التركيز أثناء التحميل
                 aria-disabled={isPending || undefined}
                 onClick={() => select(option.value)}
                 className={cn(
@@ -241,10 +203,6 @@ function PreferenceSelector({
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* العملة                                                                     */
-/* -------------------------------------------------------------------------- */
-
 interface CurrencyItem {
   code: string
   name: string
@@ -275,7 +233,6 @@ export function CurrencySelector({ compact }: { compact?: boolean }) {
       onChange={handleCurrencyChange}
       popoverClassName="w-44"
       triggerLabel={shown.code}
-      // على الجوال يكفي كود العملة، والرمز يظهر من sm
       triggerIcon={
         <bdi className="hidden text-primary sm:inline">{shown.symbol}</bdi>
       }
@@ -315,10 +272,6 @@ export function CurrencySelector({ compact }: { compact?: boolean }) {
   )
 }
 
-/* -------------------------------------------------------------------------- */
-/* اللغة                                                                      */
-/* -------------------------------------------------------------------------- */
-
 export function LocaleSelector({ compact }: { compact?: boolean }) {
   const t = useTranslations("Navigation.preferences")
   const { optimisticLocale, isMounted, isPending, handleLanguageChange } =
@@ -342,7 +295,6 @@ export function LocaleSelector({ compact }: { compact?: boolean }) {
       triggerIcon={
         <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
       }
-      // على الجوال تكفي الأيقونة، مثل زر المظهر
       triggerText={<span className="hidden sm:inline">{shown.label}</span>}
       options={options.map((option) => ({
         value: option.value,
@@ -356,10 +308,6 @@ export function LocaleSelector({ compact }: { compact?: boolean }) {
     />
   )
 }
-
-/* -------------------------------------------------------------------------- */
-/* المظهر                                                                     */
-/* -------------------------------------------------------------------------- */
 
 export function ThemeSelector({ compact }: { compact?: boolean }) {
   const t = useTranslations("Navigation.preferences")
@@ -392,7 +340,6 @@ export function ThemeSelector({ compact }: { compact?: boolean }) {
           />
         )
       }
-      // على الشاشات الضيقة تكفي الأيقونة حتى لا يفيض الصف
       triggerText={<span className="hidden sm:inline">{t(shown.key)}</span>}
       options={options.map(({ value, key, icon: Icon }) => ({
         value,

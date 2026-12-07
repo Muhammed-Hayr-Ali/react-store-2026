@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -33,6 +34,7 @@ import type {
   FeaturedProductItem,
   FeaturedProductVariant,
 } from "@/lib/actions/store/get-featured-products/types"
+import { SCROLL_AREA } from "@/lib/config/app_config"
 
 interface QuickShopPickerProps {
   product: FeaturedProductItem
@@ -106,9 +108,7 @@ function resolveCssColor(value: string): string | null {
 function isColorAttributeKey(key: string): boolean {
   const lower = key.toLowerCase()
   return (
-    lower.includes("color") ||
-    lower.includes("colour") ||
-    lower.includes("لون")
+    lower.includes("color") || lower.includes("colour") || lower.includes("لون")
   )
 }
 
@@ -281,7 +281,7 @@ export function QuickShopPicker({
     <BottomSheet open={open} onOpenChange={handleOpenChange}>
       <BottomSheetTrigger asChild>{children}</BottomSheetTrigger>
       <BottomSheetContent dir={isRtl ? "rtl" : "ltr"} ariaLabel={productName}>
-        <BottomSheetHeader>
+        <BottomSheetHeader className="pb-1">
           <BottomSheetDescription className="text-xs font-medium text-primary">
             {heading}
           </BottomSheetDescription>
@@ -290,9 +290,9 @@ export function QuickShopPicker({
           </BottomSheetTitle>
         </BottomSheetHeader>
 
-        <BottomSheetBody>
-          <div className="space-y-4">
-            {isSimple ? (
+        <BottomSheetBody className="px-0 py-1.5">
+          {isSimple ? (
+            <div className="px-4">
               <div className="flex w-full items-center gap-3 rounded-2xl border border-primary bg-primary/5 p-3 text-start ring-1 ring-primary">
                 {product.default_image_url && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -333,157 +333,164 @@ export function QuickShopPicker({
                   </span>
                 )}
               </div>
-            ) : (
-              <div className="space-y-2">
-                {variants.map((variant, idx) => {
-                  const out = isOut(variant)
-                  const selected = variant.id === selectedVariant?.id
-                  const thumb = variant.image_url || product.default_image_url
-                  const stockLabel = out
-                    ? t("OUT_OF_STOCK")
-                    : variant.track_inventory
-                      ? t("STOCK_LEFT", { count: variant.stock_quantity })
-                      : t("IN_STOCK")
-                  const formattedPrice =
-                    variant.price != null ? formatPrice(variant.price) : ""
-                  const hasDiscount =
-                    variant.price != null &&
-                    variant.compare_at_price != null &&
-                    variant.compare_at_price > variant.price
+            </div>
+          ) : (
+            <div className="w-full min-w-0 overflow-hidden">
+              <ScrollArea
+                type="hover"
+                className={cn("h-64 w-full max-w-full sm:h-72", SCROLL_AREA)}
+              >
+                <div className="space-y-2 ps-4 pe-3.5 sm:ps-5 sm:pe-4">
+                  {variants.map((variant, idx) => {
+                    const out = isOut(variant)
+                    const selected = variant.id === selectedVariant?.id
+                    const thumb = variant.image_url || product.default_image_url
+                    const stockLabel = out
+                      ? t("OUT_OF_STOCK")
+                      : variant.track_inventory
+                        ? t("STOCK_LEFT", { count: variant.stock_quantity })
+                        : t("IN_STOCK")
+                    const formattedPrice =
+                      variant.price != null ? formatPrice(variant.price) : ""
+                    const hasDiscount =
+                      variant.price != null &&
+                      variant.compare_at_price != null &&
+                      variant.compare_at_price > variant.price
 
-                  const { title, primarySwatch, accessibleLabel } =
-                    getVariantPresentation(
-                      variant,
-                      t("OPTION_FALLBACK", { index: idx + 1 }),
-                      formattedPrice,
-                      stockLabel
-                    )
+                    const { title, primarySwatch, accessibleLabel } =
+                      getVariantPresentation(
+                        variant,
+                        t("OPTION_FALLBACK", { index: idx + 1 }),
+                        formattedPrice,
+                        stockLabel
+                      )
 
-                  return (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => handleSelectVariant(variant)}
-                      aria-pressed={selected}
-                      aria-label={accessibleLabel}
-                      title={accessibleLabel}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-2xl border p-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
-                        selected && !out
-                          ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "border-border hover:border-foreground/30",
-                        out && "opacity-40"
-                      )}
-                    >
-                      {thumb && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={thumb}
-                          alt={`${productName} — ${title}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
-                        />
-                      )}
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        disabled={out}
+                        onClick={() => handleSelectVariant(variant)}
+                        aria-pressed={selected}
+                        aria-label={accessibleLabel}
+                        title={accessibleLabel}
+                        className={cn(
+                          "flex w-full min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
+                          selected && !out
+                            ? "border-primary bg-primary/5 ring-1 ring-primary"
+                            : "border-border hover:border-foreground/30",
+                          out && "opacity-40"
+                        )}
+                      >
+                        {thumb && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumb}
+                            alt={`${productName} — ${title}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
+                          />
+                        )}
 
-                      <span className="min-w-0 flex-1 space-y-1">
-                        <span className="flex items-center gap-1.5">
-                          {primarySwatch && (
-                            <span
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0 rounded-full border border-foreground/20"
-                              style={{ backgroundColor: primarySwatch }}
-                            />
-                          )}
-                          <span className="truncate text-sm font-medium text-foreground">
-                            <bdi>{title}</bdi>
+                        <span className="min-w-0 flex-1 space-y-1">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            {primarySwatch && (
+                              <span
+                                aria-hidden="true"
+                                className="size-3.5 shrink-0 rounded-full border border-foreground/20"
+                                style={{ backgroundColor: primarySwatch }}
+                              />
+                            )}
+                            <span className="truncate text-sm font-medium text-foreground">
+                              <bdi>{title}</bdi>
+                            </span>
+                          </span>
+
+                          <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span>{stockLabel}</span>
+                            {variant.sku?.trim() && (
+                              <span className="tabular-nums">
+                                · <bdi>{variant.sku.trim()}</bdi>
+                              </span>
+                            )}
                           </span>
                         </span>
 
-                        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                          <span>{stockLabel}</span>
-                          {variant.sku?.trim() && (
-                            <span className="tabular-nums">
-                              · <bdi>{variant.sku.trim()}</bdi>
-                            </span>
+                        <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
+                          {variant.price != null && (
+                            <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                              {formatPrice(variant.price)}
+                            </bdi>
+                          )}
+                          {hasDiscount && variant.compare_at_price != null && (
+                            <del className="text-xs text-muted-foreground tabular-nums">
+                              <bdi>{formatPrice(variant.compare_at_price)}</bdi>
+                            </del>
                           )}
                         </span>
-                      </span>
 
-                      <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
-                        {variant.price != null && (
-                          <bdi className="text-sm font-semibold text-foreground tabular-nums">
-                            {formatPrice(variant.price)}
-                          </bdi>
+                        {selected && !out && (
+                          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                            <CheckIcon className="size-3" />
+                          </span>
                         )}
-                        {hasDiscount && variant.compare_at_price != null && (
-                          <del className="text-xs text-muted-foreground tabular-nums">
-                            <bdi>{formatPrice(variant.compare_at_price)}</bdi>
-                          </del>
-                        )}
-                      </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </ScrollArea>
+            </div>
+          )}
+        </BottomSheetBody>
 
-                      {selected && !out && (
-                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                          <CheckIcon className="size-3" />
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
+        <BottomSheetFooter className="border-t border-border/60 pt-2.5">
+          <div className="flex w-full items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={isOutOfStock || safeQuantity <= 1 || isPending}
+                onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
+                aria-label={t("DECREASE_QUANTITY")}
+              >
+                <MinusIcon />
+              </Button>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-              <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={isOutOfStock || safeQuantity <= 1 || isPending}
-                  onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
-                  aria-label={t("DECREASE_QUANTITY")}
-                >
-                  <MinusIcon />
-                </Button>
-
-                <span className="min-w-8 text-center text-sm font-semibold tabular-nums">
-                  {safeQuantity}
-                </span>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
-                  onClick={() => setQuantity(Math.min(maxStock, safeQuantity + 1))}
-                  aria-label={t("INCREASE_QUANTITY")}
-                >
-                  <PlusIcon />
-                </Button>
-              </div>
+              <span className="min-w-8 text-center text-sm font-semibold tabular-nums">
+                {safeQuantity}
+              </span>
 
               <Button
                 type="button"
-                disabled={isOutOfStock || isPending}
-                onClick={handleAdd}
-                className="flex-1"
+                variant="ghost"
+                size="icon-sm"
+                disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
+                onClick={() =>
+                  setQuantity(Math.min(maxStock, safeQuantity + 1))
+                }
+                aria-label={t("INCREASE_QUANTITY")}
               >
-                {isPending ? (
-                  <Loader2Icon className="animate-spin" />
-                ) : (
-                  <ShoppingBagIcon />
-                )}
-                <span>
-                  {isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}
-                </span>
+                <PlusIcon />
               </Button>
             </div>
-          </div>
-        </BottomSheetBody>
 
-        <BottomSheetFooter className="pt-0" />
+            <Button
+              type="button"
+              disabled={isOutOfStock || isPending}
+              onClick={handleAdd}
+              className="h-9 flex-1"
+            >
+              {isPending ? (
+                <Loader2Icon className="animate-spin" />
+              ) : (
+                <ShoppingBagIcon />
+              )}
+              <span>{isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}</span>
+            </Button>
+          </div>
+        </BottomSheetFooter>
       </BottomSheetContent>
     </BottomSheet>
   )

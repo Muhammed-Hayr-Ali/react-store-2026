@@ -2199,7 +2199,8 @@
     "AREA": "المنطقة / الحي",
     "STREET_ADDRESS": "العنوان التفصيلي / الشارع",
     "BUILDING_DETAILS": "تفاصيل البناء / الطابق",
-    "IS_DEFAULT": "تعيين كعنوان افتراضي"
+    "IS_DEFAULT": "تعيين كعنوان افتراضي",
+    "DISMISS_ALERT_SR": "إلغاء التنبيهات"
   },
   "OrdersManagement": {
     "META_TITLE": "الطلبات",

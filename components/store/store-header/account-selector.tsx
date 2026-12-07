@@ -20,15 +20,8 @@ import { useUser } from "@/lib/context/user-context"
 import { signInWithGoogle } from "@/lib/actions/authentication"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetHeader,
-  BottomSheetTitle,
-  BottomSheetTrigger,
-} from "@/components/shared/bottom-sheet"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
+import { ResponsiveOverlay } from "./responsive-overlay"
 import {
   headerActionClass,
   isRtlLocale,
@@ -54,27 +47,27 @@ function AccountMenuContent({
 }: AccountMenuContentProps) {
   const itemClass = cn(
     menuItemClass(),
-    "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
+    "min-h-9 rounded-lg px-2.5 py-1.5 text-xs"
   )
 
   const iconClass =
-    "size-4 shrink-0 text-muted-foreground group-hover:text-primary"
-  const labelClass = "flex items-center gap-3 group-hover:text-primary"
+    "size-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
+  const labelClass = "flex items-center gap-2.5 group-hover:text-primary"
 
   if (user) {
     return (
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-3 px-3 py-2">
-          <Avatar className="size-11 shrink-0 border-0 shadow-none ring-0">
+      <div className="space-y-1">
+        <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+          <Avatar className="size-9 shrink-0 border-0 shadow-none ring-0">
             <AvatarImage src={user.avatar} alt="" />
-            <AvatarFallback className="text-xs font-normal">
+            <AvatarFallback className="text-[11px] font-normal">
               {user.initials}
             </AvatarFallback>
           </Avatar>
 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
             <p
-              className="truncate text-sm leading-tight font-normal text-foreground"
+              className="truncate text-xs leading-snug font-normal text-foreground"
               title={user.name}
             >
               {user.name}
@@ -82,7 +75,7 @@ function AccountMenuContent({
 
             <p
               dir={dir}
-              className="mt-0.5 truncate text-start font-mono text-xs leading-tight text-muted-foreground"
+              className="mt-0.5 truncate text-start font-mono text-[11px] leading-tight text-muted-foreground"
               title={`${user.role}/${user.username}`}
             >
               <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
@@ -90,7 +83,7 @@ function AccountMenuContent({
           </div>
         </div>
 
-        <div className="my-1.5 border-t border-border/60" />
+        <div className="my-1 border-t border-border/60" />
 
         <Link href={APP_ROUTES.ACCOUNT} onClick={onClose} className={itemClass}>
           <span className={labelClass}>
@@ -112,14 +105,14 @@ function AccountMenuContent({
           </Link>
         )}
 
-        <div className="my-1.5 border-t border-border/60" />
+        <div className="my-1 border-t border-border/60" />
 
         <LogoutAlertDialog onSuccess={onClose}>
           <button type="button" className={itemClass}>
-            <span className="flex items-center gap-3 text-destructive">
+            <span className="flex items-center gap-2.5 text-destructive">
               <LogOutIcon
                 aria-hidden="true"
-                className="size-4 shrink-0 text-destructive"
+                className="size-3.5 shrink-0 text-destructive"
               />
               <span>{t("log_out")}</span>
             </span>
@@ -130,7 +123,7 @@ function AccountMenuContent({
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <Link
         href={APP_ROUTES.AUTH.SIGNUP}
         onClick={onClose}
@@ -153,7 +146,7 @@ function AccountMenuContent({
         </span>
       </Link>
 
-      <div className="my-1.5 border-t border-border/60" />
+      <div className="my-1 border-t border-border/60" />
 
       <button
         type="button"
@@ -165,7 +158,7 @@ function AccountMenuContent({
           {isGoogleLoading ? (
             <Loader2Icon
               aria-hidden="true"
-              className="size-4 shrink-0 animate-spin text-primary"
+              className="size-3.5 shrink-0 animate-spin text-primary"
             />
           ) : (
             <svg
@@ -197,7 +190,6 @@ export function AccountSelector() {
 
   const dir = isRtlLocale(locale) ? "rtl" : "ltr"
 
-  // الرجوع من صفحة Google قد يستعيد الصفحة من bfcache وزر التحميل عالق
   React.useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) setIsGoogleLoading(false)
@@ -231,43 +223,41 @@ export function AccountSelector() {
     }
   }
 
-  return (
-    <BottomSheet open={open} onOpenChange={setOpen}>
-      <BottomSheetTrigger asChild>
-        <button
-          type="button"
-          aria-label={t("accountMenu")}
-          className={headerActionClass}
-        >
-          <UserIcon aria-hidden="true" className="size-5 lg:size-4" />
-          <span className="hidden lg:inline">{t("account")}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "hidden size-3 text-muted-foreground transition-transform duration-200 lg:block",
-              open && "rotate-180"
-            )}
-          />
-        </button>
-      </BottomSheetTrigger>
+  const triggerButton = (
+    <button
+      type="button"
+      aria-label={t("accountMenu")}
+      className={headerActionClass}
+    >
+      <UserIcon aria-hidden="true" className="size-5 lg:size-4" />
+      <span className="hidden lg:inline">{t("account")}</span>
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          "hidden size-3 text-muted-foreground transition-transform duration-200 lg:block",
+          open && "rotate-180"
+        )}
+      />
+    </button>
+  )
 
-      <BottomSheetContent dir={dir} ariaLabel={t("accountMenu")}>
-        <BottomSheetHeader>
-          <BottomSheetTitle className="font-normal">
-            {t("accountMenu")}
-          </BottomSheetTitle>
-        </BottomSheetHeader>
-        <BottomSheetBody className="px-3 py-3">
-          <AccountMenuContent
-            user={user}
-            dir={dir}
-            isGoogleLoading={isGoogleLoading}
-            onClose={() => setOpen(false)}
-            onGoogleSignIn={handleGoogleSignIn}
-            t={t}
-          />
-        </BottomSheetBody>
-      </BottomSheetContent>
-    </BottomSheet>
+  return (
+    <ResponsiveOverlay
+      open={open}
+      onOpenChange={setOpen}
+      trigger={triggerButton}
+      title={t("accountMenu")}
+      dir={dir}
+      popoverClassName="w-64 p-2"
+    >
+      <AccountMenuContent
+        user={user}
+        dir={dir}
+        isGoogleLoading={isGoogleLoading}
+        onClose={() => setOpen(false)}
+        onGoogleSignIn={handleGoogleSignIn}
+        t={t}
+      />
+    </ResponsiveOverlay>
   )
 }
