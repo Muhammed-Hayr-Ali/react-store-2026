@@ -177,7 +177,7 @@ export function StoreHeaderClient({
           </div>
         </div>
 
-        <div className="border-t border-border/60" />
+        <div className={cn("border-t border-border", STORE_CONTAINER)} />
 
         <div className={STORE_CONTAINER}>
           <div
@@ -253,7 +253,7 @@ export function StoreHeaderClient({
       <div
         inert={!showStickyNav}
         className={cn(
-          "fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background/95 font-normal backdrop-blur-md transition-all duration-300 ease-out motion-reduce:transition-none",
+          "fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 font-normal backdrop-blur-md transition-all duration-300 ease-out motion-reduce:transition-none",
           showStickyNav
             ? "translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-full opacity-0"

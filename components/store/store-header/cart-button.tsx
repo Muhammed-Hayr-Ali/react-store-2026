@@ -3,7 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import { useTranslations } from "next-intl"
-import { Minus, Plus, ShoppingBag, Trash2, XIcon } from "lucide-react"
+import { ShoppingBag, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname } from "@/i18n/navigation"
@@ -141,6 +141,80 @@ function CartBadge({ count, className }: { count: number; className: string }) {
   )
 }
 
+interface CartPreviewItemProps {
+  item: NormalizedHeaderCartItem
+  quantity: number
+  isPending: boolean
+  removeLabel: string
+  onRemove: (id: string) => void
+  onClose: () => void
+  formatPrice: (priceInCents: number) => string
+}
+
+function CartPreviewItem({
+  item,
+  quantity,
+  isPending,
+  removeLabel,
+  onRemove,
+  onClose,
+  formatPrice,
+}: CartPreviewItemProps) {
+  return (
+    <li className="flex items-center gap-3">
+      <Link
+        href={`/product/${item.productSlug}`}
+        onClick={onClose}
+        className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted/20 p-1"
+      >
+        {item.imageUrl ? (
+          <Image
+            src={item.imageUrl}
+            alt={item.productName}
+            width={56}
+            height={56}
+            unoptimized
+            className="size-full object-contain"
+          />
+        ) : (
+          <ShoppingBag
+            aria-hidden="true"
+            className="size-5 text-muted-foreground/45"
+          />
+        )}
+      </Link>
+
+      <div className="min-w-0 flex-1 text-start">
+        <Link
+          href={`/product/${item.productSlug}`}
+          onClick={onClose}
+          className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
+        >
+          {item.productName}
+        </Link>
+
+        {item.unitPriceInCents > 0 && (
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            <bdi>
+              {quantity} &times; {formatPrice(item.unitPriceInCents)}
+            </bdi>
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        disabled={isPending}
+        aria-label={removeLabel}
+        onClick={() => onRemove(item.id)}
+        className="flex size-7 shrink-0 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-destructive disabled:opacity-50"
+      >
+        <XIcon aria-hidden="true" className="size-4 stroke-[1.75]" />
+      </button>
+    </li>
+  )
+}
+
 const MAX_PREVIEW_ITEMS = 5
 
 export function CartButton({ variant = "header", className }: CartButtonProps) {
@@ -153,7 +227,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
   const { cart, totalItemsCount, updateItemQuantity, removeItem, isPending } =
     useCart()
   const { formatPrice } = useCurrency()
-  const { drafts, setQuantity, remove, flush } = useDebouncedCartQuantity({
+  const { drafts, remove, flush } = useDebouncedCartQuantity({
     updateItemQuantity,
     removeItem,
   })
@@ -162,6 +236,8 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     if (!nextOpen) flush()
     setOpen(nextOpen)
   }
+
+  const closeMenu = () => handleOpenChange(false)
 
   const isCartOrCheckoutPage =
     pathname === APP_ROUTES.CART ||
@@ -231,6 +307,37 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     )
   }
 
+  const renderPreviewList = () => {
+    if (recentItems.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
+          <ShoppingBag
+            aria-hidden="true"
+            className="size-7 text-muted-foreground/45"
+          />
+          <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
+        </div>
+      )
+    }
+
+    return (
+      <ul className="space-y-3">
+        {recentItems.map((item) => (
+          <CartPreviewItem
+            key={item.id}
+            item={item}
+            quantity={drafts[item.id] ?? item.quantity}
+            isPending={isPending}
+            removeLabel={tCart("REMOVE_ITEM")}
+            onRemove={remove}
+            onClose={closeMenu}
+            formatPrice={formatPrice}
+          />
+        ))}
+      </ul>
+    )
+  }
+
   if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
@@ -238,149 +345,25 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
         <BottomSheetContent ariaLabel={cartLabel}>
           <BottomSheetHeader>
-            <div className="flex items-center gap-2">
-              <BottomSheetTitle className="font-normal">
-                {t("cart")}
-              </BottomSheetTitle>
-              {totalItemsCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary">
-                  {totalItemsCount}
-                </span>
-              )}
-            </div>
+            <BottomSheetTitle className="font-normal">
+              {tCart("CART_TITLE")}
+            </BottomSheetTitle>
           </BottomSheetHeader>
 
-          <BottomSheetBody>
-            {recentItems.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
-                <ShoppingBag
-                  aria-hidden="true"
-                  className="size-9 text-muted-foreground/50"
-                />
-                <p className="text-sm text-muted-foreground">
-                  {tCart("EMPTY_CART")}
-                </p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-border/50">
-                {recentItems.map((item) => {
-                  const serverQty = item.quantity
-                  const qty = drafts[item.id] ?? serverQty
-                  const maxStock =
-                    item.trackInventory && item.stockQuantity !== null
-                      ? item.stockQuantity
-                      : Infinity
-                  const canIncrease = qty < maxStock
-
-                  return (
-                    <li
-                      key={item.id}
-                      className="flex items-center gap-3 py-3.5 first:pt-0 last:pb-0"
-                    >
-                      <Link
-                        href={`/product/${item.productSlug}`}
-                        onClick={() => handleOpenChange(false)}
-                        className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted/40"
-                      >
-                        {item.imageUrl ? (
-                          <Image
-                            src={item.imageUrl}
-                            alt={item.productName}
-                            width={56}
-                            height={56}
-                            unoptimized
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <ShoppingBag
-                            aria-hidden="true"
-                            className="size-5 text-muted-foreground/50"
-                          />
-                        )}
-                      </Link>
-
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/product/${item.productSlug}`}
-                          onClick={() => handleOpenChange(false)}
-                          className="block truncate text-sm font-normal text-foreground transition-colors hover:text-primary"
-                        >
-                          {item.productName}
-                        </Link>
-
-                        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          {item.unitPriceInCents > 0 && (
-                            <bdi className="font-mono text-foreground/85 tabular-nums">
-                              {formatPrice(item.unitPriceInCents)}
-                            </bdi>
-                          )}
-                          {item.sku && (
-                            <span className="truncate font-mono text-[11px] text-muted-foreground/80">
-                              {item.sku}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background p-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={qty <= 1 && isPending}
-                          aria-label={tCart("DECREASE_QUANTITY")}
-                          onClick={() =>
-                            qty <= 1
-                              ? remove(item.id)
-                              : setQuantity(item.id, qty - 1, serverQty)
-                          }
-                        >
-                          {qty <= 1 ? (
-                            <Trash2 className="text-destructive" />
-                          ) : (
-                            <Minus />
-                          )}
-                        </Button>
-
-                        <span className="min-w-7 text-center text-sm font-medium tabular-nums">
-                          {qty}
-                        </span>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={!canIncrease}
-                          aria-label={tCart("INCREASE_QUANTITY")}
-                          onClick={() =>
-                            setQuantity(item.id, qty + 1, serverQty)
-                          }
-                        >
-                          <Plus />
-                        </Button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </BottomSheetBody>
+          <BottomSheetBody>{renderPreviewList()}</BottomSheetBody>
 
           <BottomSheetFooter className="flex flex-col gap-3">
             {items.length > 0 && subtotalInCents > 0 && (
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="font-mono text-base font-medium text-foreground tabular-nums">
+                <bdi className="text-foreground tabular-nums">
                   {formatPrice(subtotalInCents)}
                 </bdi>
               </div>
             )}
 
             <Button asChild className="h-9 w-full">
-              <Link
-                href={APP_ROUTES.CART}
-                onClick={() => handleOpenChange(false)}
-              >
+              <Link href={APP_ROUTES.CART} onClick={closeMenu}>
                 {tCart("VIEW_FULL_CART")}
               </Link>
             </Button>
@@ -407,79 +390,10 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
         </div>
 
         {recentItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
-            <ShoppingBag
-              aria-hidden="true"
-              className="size-7 text-muted-foreground/45"
-            />
-            <p className="text-xs text-muted-foreground">
-              {tCart("EMPTY_CART")}
-            </p>
-          </div>
+          renderPreviewList()
         ) : (
           <>
-            <ul className="space-y-3">
-              {recentItems.map((item) => {
-                const qty = drafts[item.id] ?? item.quantity
-
-                return (
-                  <li key={item.id} className="flex items-center gap-3">
-                    <Link
-                      href={`/product/${item.productSlug}`}
-                      onClick={() => handleOpenChange(false)}
-                      className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted/20 p-1"
-                    >
-                      {item.imageUrl ? (
-                        <Image
-                          src={item.imageUrl}
-                          alt={item.productName}
-                          width={56}
-                          height={56}
-                          unoptimized
-                          className="size-full object-contain"
-                        />
-                      ) : (
-                        <ShoppingBag
-                          aria-hidden="true"
-                          className="size-5 text-muted-foreground/45"
-                        />
-                      )}
-                    </Link>
-
-                    <div className="min-w-0 flex-1 text-start">
-                      <Link
-                        href={`/product/${item.productSlug}`}
-                        onClick={() => handleOpenChange(false)}
-                        className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
-                      >
-                        {item.productName}
-                      </Link>
-
-                      {item.unitPriceInCents > 0 && (
-                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          <bdi>
-                            {qty} &times; {formatPrice(item.unitPriceInCents)}
-                          </bdi>
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      aria-label={tCart("REMOVE_ITEM")}
-                      onClick={() => remove(item.id)}
-                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-destructive disabled:opacity-50"
-                    >
-                      <XIcon
-                        aria-hidden="true"
-                        className="size-4 stroke-[1.75]"
-                      />
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            {renderPreviewList()}
 
             {subtotalInCents > 0 && (
               <div className="mt-3 flex items-center justify-start gap-1.5 text-xs text-muted-foreground">
@@ -490,21 +404,13 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
               </div>
             )}
 
-            <div className="mt-1 flex flex-col items-start gap-2.5 text-xs">
+            <div className="mt-1 flex flex-col items-start text-xs">
               <Link
                 href={APP_ROUTES.CART}
-                onClick={() => handleOpenChange(false)}
+                onClick={closeMenu}
                 className="text-primary transition-opacity hover:opacity-80"
               >
                 {tCart("VIEW_FULL_CART")}
-              </Link>
-
-              <Link
-                href="/checkout"
-                onClick={() => handleOpenChange(false)}
-                className="text-primary transition-opacity hover:opacity-80"
-              >
-                {tCart("PROCEED_TO_CHECKOUT")}
               </Link>
             </div>
           </>

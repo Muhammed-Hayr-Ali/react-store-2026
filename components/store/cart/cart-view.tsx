@@ -133,7 +133,11 @@ interface CartItemRowProps {
   qty: number
   isPending: boolean
   formatPrice: (value: number) => string
-  onQuantityChange: (itemId: string, quantity: number, serverQty: number) => void
+  onQuantityChange: (
+    itemId: string,
+    quantity: number,
+    serverQty: number
+  ) => void
   onRemove: (itemId: string) => void
   onFlush: () => void
 }
@@ -330,7 +334,7 @@ export function CartView() {
 
   if (items.length === 0) {
     return (
-      <div className="flex min-h-[50vh] w-full flex-col items-center justify-center py-12 text-center">
+      <div className="flex min-h-[50vh] w-full flex-col items-center justify-center text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           {t("emptyTitle")}
         </h1>
@@ -345,17 +349,12 @@ export function CartView() {
   }
 
   return (
-    <div className="w-full py-6 sm:py-10">
+    <div className="w-full">
       <header className="mb-4 flex items-end justify-between gap-3 sm:mb-6">
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {t("CART_TITLE")}
         </h1>
-        <Button
-          asChild
-          variant="link"
-          size="xs"
-          className="h-auto px-0 text-xs font-normal text-primary"
-        >
+        <Button size="lg" asChild variant="outline">
           <Link href={APP_ROUTES.HOME}>{t("CONTINUE_SHOPPING")}</Link>
         </Button>
       </header>

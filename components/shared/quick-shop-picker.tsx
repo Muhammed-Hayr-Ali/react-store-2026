@@ -340,7 +340,7 @@ export function QuickShopPicker({
                 type="hover"
                 className={cn("h-64 w-full max-w-full sm:h-72", SCROLL_AREA)}
               >
-                <div className="space-y-2 ps-4 pe-3.5 sm:ps-5 sm:pe-4">
+                <div className="space-y-2 ps-4 pe-3.5 sm:ps-5 sm:pe-4 pt-2">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
                     const selected = variant.id === selectedVariant?.id
@@ -446,7 +446,7 @@ export function QuickShopPicker({
 
         <BottomSheetFooter className="border-t border-border/60 pt-2.5">
           <div className="flex w-full items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1">
+            <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1 h-9">
               <Button
                 type="button"
                 variant="ghost"
