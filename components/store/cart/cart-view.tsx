@@ -219,8 +219,8 @@ export function CartView() {
         </Button>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10">
-        <ul className="min-w-0 divide-y divide-border/50 border-t border-border/50 lg:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10 border-t border-border/60 pt-6 lg:pt-8">
+        <ul className="min-w-0 divide-y divide-border/50  lg:col-span-8">
           {items.map((item) => (
             <CartItemRow
               key={item.id}
