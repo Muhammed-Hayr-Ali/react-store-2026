@@ -12,6 +12,7 @@ import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
+import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -29,101 +30,11 @@ import {
 } from "@/components/shared/bottom-sheet"
 import { focusRing, headerActionClass } from "./store-header-shared"
 
+const MAX_PREVIEW_ITEMS = 5
+
 interface CartButtonProps {
   variant?: "header" | "sticky"
   className?: string
-}
-
-interface HeaderCartImage {
-  url?: string | null
-  is_primary?: boolean | null
-}
-
-interface HeaderCartProduct {
-  name?: string | null
-  slug?: string | null
-  product_images?: HeaderCartImage[] | null
-}
-
-interface HeaderCartVariant {
-  price?: number | string | null
-  sku?: string | null
-  track_inventory?: boolean | null
-  stock_quantity?: number | null
-}
-
-interface RawHeaderCartItem {
-  id?: string | null
-  quantity?: number | string | null
-  product_name?: string | null
-  product_slug?: string | null
-  image_url?: string | null
-  resolved_image_url?: string | null
-  price?: number | string | null
-  sku?: string | null
-  track_inventory?: boolean | null
-  stock_quantity?: number | null
-  products?: HeaderCartProduct | null
-  product_variants?: HeaderCartVariant | null
-}
-
-interface NormalizedHeaderCartItem {
-  id: string
-  quantity: number
-  productName: string
-  productSlug: string
-  imageUrl: string | null
-  unitPriceInCents: number
-  sku: string | null
-  trackInventory: boolean
-  stockQuantity: number | null
-}
-
-function normalizeHeaderCartItem(
-  raw: unknown
-): NormalizedHeaderCartItem | null {
-  if (!raw || typeof raw !== "object") return null
-  const item = raw as RawHeaderCartItem
-
-  const products = item.products ?? null
-  const variantInfo = item.product_variants ?? null
-
-  const productImages: HeaderCartImage[] = Array.isArray(
-    products?.product_images
-  )
-    ? (products?.product_images ?? [])
-    : []
-
-  const primaryOrFirstImage =
-    productImages.find((img) => Boolean(img?.is_primary) && Boolean(img?.url))
-      ?.url ??
-    productImages.find((img) => Boolean(img?.url))?.url ??
-    null
-
-  const imageUrl: string | null =
-    item.image_url ?? item.resolved_image_url ?? primaryOrFirstImage
-
-  const productName = String(item.product_name ?? products?.name ?? "")
-  const productSlug = String(item.product_slug ?? products?.slug ?? "")
-  const unitPriceInCents = Number(item.price ?? variantInfo?.price ?? 0) || 0
-  const sku = item.sku ?? variantInfo?.sku ?? null
-  const trackInventory = Boolean(
-    item.track_inventory ?? variantInfo?.track_inventory ?? false
-  )
-  const rawStock = item.stock_quantity ?? variantInfo?.stock_quantity
-  const stockQuantity = typeof rawStock === "number" ? rawStock : null
-
-  return {
-    id: String(item.id ?? ""),
-    quantity: Number(item.quantity ?? 1) || 1,
-    productName,
-    productSlug,
-    imageUrl,
-    unitPriceInCents,
-    sku,
-    trackInventory,
-    stockQuantity,
-  }
 }
 
 function CartBadge({ count, className }: { count: number; className: string }) {
@@ -142,7 +53,7 @@ function CartBadge({ count, className }: { count: number; className: string }) {
 }
 
 interface CartPreviewItemProps {
-  item: NormalizedHeaderCartItem
+  item: CartDisplayItem
   quantity: number
   isPending: boolean
   removeLabel: string
@@ -160,17 +71,21 @@ function CartPreviewItem({
   onClose,
   formatPrice,
 }: CartPreviewItemProps) {
+  const productHref = item.product_slug
+    ? `/product/${item.product_slug}`
+    : APP_ROUTES.HOME
+
   return (
     <li className="flex items-center gap-3">
       <Link
-        href={`/product/${item.productSlug}`}
+        href={productHref}
         onClick={onClose}
         className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted/20 p-1"
       >
-        {item.imageUrl ? (
+        {item.image_url ? (
           <Image
-            src={item.imageUrl}
-            alt={item.productName}
+            src={item.image_url}
+            alt={item.product_name}
             width={56}
             height={56}
             unoptimized
@@ -186,17 +101,17 @@ function CartPreviewItem({
 
       <div className="min-w-0 flex-1 text-start">
         <Link
-          href={`/product/${item.productSlug}`}
+          href={productHref}
           onClick={onClose}
           className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
         >
-          {item.productName}
+          {item.product_name}
         </Link>
 
-        {item.unitPriceInCents > 0 && (
+        {item.price > 0 && (
           <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
             <bdi>
-              {quantity} &times; {formatPrice(item.unitPriceInCents)}
+              {quantity} &times; {formatPrice(item.price)}
             </bdi>
           </p>
         )}
@@ -214,8 +129,6 @@ function CartPreviewItem({
     </li>
   )
 }
-
-const MAX_PREVIEW_ITEMS = 5
 
 export function CartButton({ variant = "header", className }: CartButtonProps) {
   const t = useTranslations("StoreHeader")
@@ -245,23 +158,12 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     pathname.startsWith("/checkout")
 
   const cartLabel = t("cartAriaLabel")
-  const cartItems = cart?.items
+  const items: CartDisplayItem[] = cart?.items ?? []
+  const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
 
-  const items = React.useMemo<NormalizedHeaderCartItem[]>(() => {
-    if (!Array.isArray(cartItems)) return []
-    return cartItems
-      .map(normalizeHeaderCartItem)
-      .filter((item): item is NormalizedHeaderCartItem => item !== null)
-  }, [cartItems])
-
-  const recentItems = React.useMemo(
-    () => items.slice(-MAX_PREVIEW_ITEMS),
-    [items]
-  )
-
-  const subtotalInCents: number = items.reduce((acc, item) => {
+  const subtotalInCents = items.reduce((acc, item) => {
     const quantity = drafts[item.id] ?? item.quantity
-    return acc + item.unitPriceInCents * quantity
+    return acc + item.price * quantity
   }, 0)
 
   const buttonContent =
@@ -307,20 +209,16 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     )
   }
 
-  const renderPreviewList = () => {
-    if (recentItems.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
-          <ShoppingBag
-            aria-hidden="true"
-            className="size-7 text-muted-foreground/45"
-          />
-          <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
-        </div>
-      )
-    }
-
-    return (
+  const previewBody =
+    recentItems.length === 0 ? (
+      <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
+        <ShoppingBag
+          aria-hidden="true"
+          className="size-7 text-muted-foreground/45"
+        />
+        <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
+      </div>
+    ) : (
       <ul className="space-y-3">
         {recentItems.map((item) => (
           <CartPreviewItem
@@ -336,7 +234,16 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
         ))}
       </ul>
     )
-  }
+
+  const subtotalRow =
+    items.length > 0 && subtotalInCents > 0 ? (
+      <div className="mt-3 flex items-center justify-start gap-1.5 text-xs text-muted-foreground">
+        <span>{tCart("SUBTOTAL")}</span>
+        <bdi className="text-foreground tabular-nums">
+          {formatPrice(subtotalInCents)}
+        </bdi>
+      </div>
+    ) : null
 
   if (isMobile) {
     return (
@@ -350,18 +257,10 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             </BottomSheetTitle>
           </BottomSheetHeader>
 
-          <BottomSheetBody>{renderPreviewList()}</BottomSheetBody>
+          <BottomSheetBody>{previewBody}</BottomSheetBody>
 
           <BottomSheetFooter className="flex flex-col gap-3">
-            {items.length > 0 && subtotalInCents > 0 && (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="text-foreground tabular-nums">
-                  {formatPrice(subtotalInCents)}
-                </bdi>
-              </div>
-            )}
-
+            {subtotalRow}
             <Button asChild className="h-9 w-full">
               <Link href={APP_ROUTES.CART} onClick={closeMenu}>
                 {tCart("VIEW_FULL_CART")}
@@ -389,31 +288,19 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
           </h3>
         </div>
 
-        {recentItems.length === 0 ? (
-          renderPreviewList()
-        ) : (
-          <>
-            {renderPreviewList()}
+        {previewBody}
+        {subtotalRow}
 
-            {subtotalInCents > 0 && (
-              <div className="mt-3 flex items-center justify-start gap-1.5 text-xs text-muted-foreground">
-                <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="text-foreground tabular-nums">
-                  {formatPrice(subtotalInCents)}
-                </bdi>
-              </div>
-            )}
-
-            <div className="mt-1 flex flex-col items-start text-xs">
-              <Link
-                href={APP_ROUTES.CART}
-                onClick={closeMenu}
-                className="text-primary transition-opacity hover:opacity-80"
-              >
-                {tCart("VIEW_FULL_CART")}
-              </Link>
-            </div>
-          </>
+        {recentItems.length > 0 && (
+          <div className="mt-1 flex flex-col items-start text-xs">
+            <Link
+              href={APP_ROUTES.CART}
+              onClick={closeMenu}
+              className="text-primary transition-opacity hover:opacity-80"
+            >
+              {tCart("VIEW_FULL_CART")}
+            </Link>
+          </div>
         )}
       </PopoverContent>
     </Popover>

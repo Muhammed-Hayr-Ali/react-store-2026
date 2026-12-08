@@ -16,128 +16,15 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
+import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
 
-interface RawCartImage {
-  url?: string | null
-  is_primary?: boolean | null
-}
-
-interface RawCartProduct {
-  name?: string | null
-  slug?: string | null
-  product_images?: RawCartImage[] | null
-}
-
-interface RawCartVariant {
-  name?: string | null
-  title?: string | null
-  price?: number | string | null
-  sku?: string | null
-  track_inventory?: boolean | null
-  stock_quantity?: number | null
-  attributes?: Record<string, unknown> | null
-}
-
-interface RawCartItem {
-  id?: string | null
-  product_id?: string | null
-  variant_id?: string | null
-  quantity?: number | string | null
-  product_name?: string | null
-  product_slug?: string | null
-  variant_name?: string | null
-  variant_title?: string | null
-  image_url?: string | null
-  resolved_image_url?: string | null
-  price?: number | string | null
-  line_total?: number | string | null
-  sku?: string | null
-  track_inventory?: boolean | null
-  stock_quantity?: number | null
-  products?: RawCartProduct | null
-  product_variants?: RawCartVariant | null
-}
-
-interface NormalizedCartItem {
-  id: string
-  quantity: number
-  productName: string
-  productSlug: string
-  variantName: string | null
-  imageUrl: string | null
-  unitPriceInCents: number
-  sku: string | null
-  trackInventory: boolean
-  stockQuantity: number | null
-}
-
-function extractAttributeValues(attrs: unknown): string | null {
-  if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) {
-    return null
-  }
-  const values = Object.values(attrs)
-    .filter((v) => v !== null && v !== undefined)
-    .map((v) => String(v).trim())
-    .filter(Boolean)
-  return values.length > 0 ? values.join(" · ") : null
-}
-
-function normalizeCartItem(raw: unknown): NormalizedCartItem | null {
-  if (!raw || typeof raw !== "object") return null
-  const item = raw as RawCartItem
-
-  const products = item.products ?? null
-  const variant = item.product_variants ?? null
-
-  const images: RawCartImage[] = Array.isArray(products?.product_images)
-    ? (products?.product_images ?? [])
-    : []
-
-  const primaryOrFirstImage =
-    images.find((img) => Boolean(img?.is_primary) && Boolean(img?.url))?.url ??
-    images.find((img) => Boolean(img?.url))?.url ??
-    null
-
-  const id = String(item.id ?? "").trim()
-  if (!id) return null
-
-  const rawStock = item.stock_quantity ?? variant?.stock_quantity
-
-  const resolvedVariantName =
-    item.variant_name?.trim() ||
-    item.variant_title?.trim() ||
-    variant?.name?.trim() ||
-    variant?.title?.trim() ||
-    extractAttributeValues(variant?.attributes) ||
-    null
-
-  return {
-    id,
-    quantity: Math.max(1, Number(item.quantity ?? 1) || 1),
-    productName: String(item.product_name ?? products?.name ?? ""),
-    productSlug: String(item.product_slug ?? products?.slug ?? ""),
-    variantName: resolvedVariantName,
-    imageUrl: item.image_url ?? item.resolved_image_url ?? primaryOrFirstImage,
-    unitPriceInCents: Number(item.price ?? variant?.price ?? 0) || 0,
-    sku: item.sku ?? variant?.sku ?? null,
-    trackInventory: Boolean(
-      item.track_inventory ?? variant?.track_inventory ?? false
-    ),
-    stockQuantity: typeof rawStock === "number" ? rawStock : null,
-  }
-}
-
 interface CartItemRowProps {
-  item: NormalizedCartItem
+  item: CartDisplayItem
   qty: number
   isPending: boolean
   formatPrice: (value: number) => string
-  onQuantityChange: (
-    itemId: string,
-    quantity: number,
-    serverQty: number
-  ) => void
+  onQuantityChange: (itemId: string, quantity: number, serverQty: number) => void
   onRemove: (itemId: string) => void
   onFlush: () => void
 }
@@ -152,19 +39,13 @@ function CartItemRow({
   onFlush,
 }: CartItemRowProps) {
   const t = useTranslations("Cart")
-  const serverQty = item.quantity
-  const maxStock =
-    item.trackInventory && item.stockQuantity !== null
-      ? item.stockQuantity
-      : Infinity
-  const canIncrease = qty < maxStock
-  const lineTotalInCents = item.unitPriceInCents * qty
-  const productHref = item.productSlug
-    ? `/product/${item.productSlug}`
+  const maxStock = item.track_inventory ? item.stock_quantity : Infinity
+  const lineTotalInCents = item.price * qty
+  const productHref = item.product_slug
+    ? `/product/${item.product_slug}`
     : APP_ROUTES.HOME
-
   const subtitleText =
-    item.variantName || (item.sku ? `SKU: ${item.sku}` : null)
+    item.variant_name || (item.sku ? `SKU: ${item.sku}` : null)
 
   return (
     <li className="flex gap-3 py-4 sm:gap-5 sm:py-5">
@@ -173,10 +54,10 @@ function CartItemRow({
         onClick={onFlush}
         className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/40 sm:size-24"
       >
-        {item.imageUrl ? (
+        {item.image_url ? (
           <Image
-            src={item.imageUrl}
-            alt={item.productName}
+            src={item.image_url}
+            alt={item.product_name}
             width={96}
             height={96}
             unoptimized
@@ -198,7 +79,7 @@ function CartItemRow({
               onClick={onFlush}
               className="line-clamp-2 text-sm leading-snug font-medium text-foreground"
             >
-              <bdi>{item.productName}</bdi>
+              <bdi>{item.product_name}</bdi>
             </Link>
             {subtitleText && (
               <p className="line-clamp-1 text-xs text-muted-foreground">
@@ -229,7 +110,7 @@ function CartItemRow({
               onClick={() =>
                 qty <= 1
                   ? onRemove(item.id)
-                  : onQuantityChange(item.id, qty - 1, serverQty)
+                  : onQuantityChange(item.id, qty - 1, item.quantity)
               }
               className="size-7"
             >
@@ -242,9 +123,9 @@ function CartItemRow({
               type="button"
               variant="ghost"
               size="icon-xs"
-              disabled={!canIncrease}
+              disabled={qty >= maxStock}
               aria-label={t("INCREASE_QUANTITY")}
-              onClick={() => onQuantityChange(item.id, qty + 1, serverQty)}
+              onClick={() => onQuantityChange(item.id, qty + 1, item.quantity)}
               className="size-7"
             >
               <PlusIcon aria-hidden="true" className="size-3" />
@@ -277,47 +158,26 @@ export function CartView() {
     removeItem,
   })
 
-  React.useEffect(() => {
-    return () => {
-      flush()
-    }
-  }, [flush])
+  React.useEffect(() => () => flush(), [flush])
 
-  const cartItems = cart?.items
+  const items: CartDisplayItem[] = cart?.items ?? []
 
-  const items = React.useMemo<NormalizedCartItem[]>(() => {
-    if (!Array.isArray(cartItems)) return []
-    return cartItems
-      .map(normalizeCartItem)
-      .filter((item): item is NormalizedCartItem => item !== null)
-  }, [cartItems])
-
-  const hasPendingChanges = React.useMemo(
-    () =>
-      items.some(
-        (item) =>
-          drafts[item.id] !== undefined && drafts[item.id] !== item.quantity
-      ),
-    [items, drafts]
+  const hasPendingChanges = items.some(
+    (item) => drafts[item.id] !== undefined && drafts[item.id] !== item.quantity
   )
-
   const isCheckoutDisabled = isPending || hasPendingChanges
 
-  const subtotalInCents = React.useMemo(
-    () =>
-      items.reduce((acc, item) => {
-        const qty = drafts[item.id] ?? item.quantity
-        return acc + item.unitPriceInCents * qty
-      }, 0),
-    [items, drafts]
-  )
+  const subtotalInCents = items.reduce((acc, item) => {
+    const qty = drafts[item.id] ?? item.quantity
+    return acc + item.price * qty
+  }, 0)
 
   const handleWhatsAppOrder = () => {
     flush()
     const lines = items.map((item) => {
       const qty = drafts[item.id] ?? item.quantity
-      const variantText = item.variantName ? ` (${item.variantName})` : ""
-      return `- ${item.productName}${variantText} × ${qty}`
+      const variantText = item.variant_name ? ` (${item.variant_name})` : ""
+      return `- ${item.product_name}${variantText} × ${qty}`
     })
     const message = [
       t("WHATSAPP_GREETING"),

@@ -34,6 +34,7 @@ import {
   navLinkClass,
 } from "./store-header-shared"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
+import { Separator } from "@/components/ui/separator"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -136,7 +137,7 @@ export function StoreHeaderClient({
       {/* 1. الناف بار الأساسي الكبير */}
       <header
         ref={mainHeaderRef}
-        className="w-full border-b border-border/60 bg-background font-normal"
+        className="w-full border-b border-border bg-background font-normal"
       >
         <div className={STORE_CONTAINER}>
           <div className="flex h-20 items-center justify-between gap-4 sm:gap-6">
@@ -177,7 +178,8 @@ export function StoreHeaderClient({
           </div>
         </div>
 
-        <div className={cn("border-t border-border", STORE_CONTAINER)} />
+        <Separator className={STORE_CONTAINER}/>
+
 
         <div className={STORE_CONTAINER}>
           <div
@@ -253,7 +255,7 @@ export function StoreHeaderClient({
       <div
         inert={!showStickyNav}
         className={cn(
-          "fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 font-normal backdrop-blur-md transition-all duration-300 ease-out motion-reduce:transition-none",
+          "fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 font-normal backdrop-blur-md transition-all duration-300 ease-out motion-reduce:transition-none shadow-lg shadow-foreground/5 will-change-transform",
           showStickyNav
             ? "translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-full opacity-0"
@@ -278,7 +280,8 @@ export function StoreHeaderClient({
           </div>
         </div>
 
-        <div className="border-t border-border/50" />
+               <Separator className={STORE_CONTAINER}/>
+
 
         {/* شريط التصنيفات الرئيسية مع أزرار التمرير */}
         <div className={STORE_CONTAINER}>
