@@ -11,16 +11,15 @@ import { getTranslations } from "next-intl/server"
 import { cn } from "@/lib/utils"
 import { StoreFooter } from "@/components/store/store-footer/store-footer"
 import { StoreHeaderSkeleton } from "@/components/store/store-header/store-header-skeleton"
-import { STORE_CONTAINER } from "@/lib/config/app_config"
+import { COOKIES_KEYS, STORE_CONTAINER } from "@/lib/config/app_config"
 import { StoreHeader } from "@/components/store/store-header/store-header"
+import { cookies } from "next/headers"
 
 interface StoreLayoutProps {
   children: React.ReactNode
 }
 
-export default async function StoreLayout({ children }: StoreLayoutProps) {
-  const t = await getTranslations("StoreLayout")
-
+export default function StoreLayout({ children }: StoreLayoutProps) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
       {/* 1. رابط تخطي إلى المحتوى الرئيسي للوصولية */}
@@ -28,7 +27,7 @@ export default async function StoreLayout({ children }: StoreLayoutProps) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:inset-s-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none"
       >
-        {t("skipToContent")}
+        Skip To Content
       </a>
 
       {/* 2. الهيدر: يجلب بياناته بنفسه */}
@@ -53,7 +52,7 @@ export default async function StoreLayout({ children }: StoreLayoutProps) {
       </main>
 
       {/* 4. الفوتر */}
-      <StoreFooter />
+      <StoreFooter/>
     </div>
   )
 }

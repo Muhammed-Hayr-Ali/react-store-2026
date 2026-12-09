@@ -17,7 +17,6 @@ import {
   LocaleSelector,
   ThemeSelector,
 } from "./preference-selectors"
-import { AccountSelector } from "./account-selector"
 import { CartButton } from "./cart-button"
 import { StoreSearchInput } from "./store-search-input"
 import { AppLogo } from "@/components/shared/app-logo"
@@ -35,6 +34,8 @@ import {
 } from "./store-header-shared"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { Separator } from "@/components/ui/separator"
+import { AccountButton } from "./account-button"
+import { Button } from "@/components/ui/button"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -158,7 +159,9 @@ export function StoreHeaderClient({
             />
 
             <div className="-me-3 flex shrink-0 items-center">
-              <AccountSelector />
+              <AccountButton />
+
+    
 
               <Link
                 href={APP_ROUTES.WISHLIST}
@@ -178,8 +181,7 @@ export function StoreHeaderClient({
           </div>
         </div>
 
-        <Separator className={STORE_CONTAINER}/>
-
+        <Separator className={STORE_CONTAINER} />
 
         <div className={STORE_CONTAINER}>
           <div
@@ -255,7 +257,7 @@ export function StoreHeaderClient({
       <div
         inert={!showStickyNav}
         className={cn(
-          "fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 font-normal backdrop-blur-md transition-all duration-300 ease-out motion-reduce:transition-none shadow-lg shadow-foreground/5 will-change-transform",
+          "fixed inset-x-0 top-0 z-50 border-b border-border bg-background/80 font-normal shadow-lg shadow-foreground/5 backdrop-blur-md transition-all duration-300 ease-out will-change-transform motion-reduce:transition-none",
           showStickyNav
             ? "translate-y-0 opacity-100"
             : "pointer-events-none -translate-y-full opacity-0"
@@ -280,8 +282,7 @@ export function StoreHeaderClient({
           </div>
         </div>
 
-               <Separator className={STORE_CONTAINER}/>
-
+        <Separator className={STORE_CONTAINER} />
 
         {/* شريط التصنيفات الرئيسية مع أزرار التمرير */}
         <div className={STORE_CONTAINER}>

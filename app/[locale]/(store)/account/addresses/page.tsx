@@ -7,10 +7,10 @@
 import { Suspense } from "react"
 import { getTranslations } from "next-intl/server"
 
-import { AddressesSection } from "@/components/account/addresses/addresses-section"
-import { AddressesSkeleton } from "@/components/account/addresses/addresses-skeleton"
+import { AddressesSkeleton } from "@/components/store/account/addresses/addresses-skeleton"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
+import { AddressesSection } from "@/components/store/account/addresses/addresses-section"
 
 export async function generateMetadata() {
   const t = await getTranslations("Addresses")

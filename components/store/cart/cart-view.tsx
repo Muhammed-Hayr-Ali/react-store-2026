@@ -23,22 +23,94 @@ interface CartItemRowProps {
   item: CartDisplayItem
   qty: number
   isPending: boolean
-  formatPrice: (value: number) => string
-  onQuantityChange: (itemId: string, quantity: number, serverQty: number) => void
+  onQuantityChange: (
+    itemId: string,
+    quantity: number,
+    serverQty: number
+  ) => void
   onRemove: (itemId: string) => void
   onFlush: () => void
+}
+
+function QuantityInput({
+  qty,
+  maxStock,
+  serverQty,
+  ariaLabel,
+  onCommit,
+}: {
+  qty: number
+  maxStock: number
+  serverQty: number
+  ariaLabel: string
+  onCommit: (nextQty: number, serverQty: number) => void
+}) {
+  const [draftText, setDraftText] = React.useState(String(qty))
+
+  const clampQuantity = (raw: number) => {
+    const safe = Number.isFinite(raw) ? Math.floor(raw) : serverQty
+    const bounded = Math.max(1, safe)
+    return maxStock < Infinity
+      ? Math.min(bounded, Math.max(1, maxStock))
+      : bounded
+  }
+
+  const commit = () => {
+    const trimmed = draftText.trim()
+    if (!trimmed) {
+      setDraftText(String(qty))
+      return
+    }
+    const nextQty = clampQuantity(Number(trimmed))
+    setDraftText(String(nextQty))
+    if (nextQty !== qty) {
+      onCommit(nextQty, serverQty)
+    }
+  }
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={maxStock < Infinity ? Math.max(1, maxStock) : undefined}
+      value={draftText}
+      aria-label={ariaLabel}
+      onChange={(e) => {
+        const nextText = e.target.value
+        setDraftText(nextText)
+        const parsed = Number(nextText)
+        if (nextText.trim() !== "" && Number.isFinite(parsed) && parsed >= 1) {
+          const bounded = clampQuantity(parsed)
+          if (bounded !== qty) {
+            onCommit(bounded, serverQty)
+          }
+        }
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault()
+          commit()
+          e.currentTarget.blur()
+        }
+      }}
+      className="h-9 w-11 shrink-0 [appearance:textfield] border-x border-border/80 bg-background px-1 text-center text-sm font-normal text-foreground tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+    />
+  )
 }
 
 function CartItemRow({
   item,
   qty,
   isPending,
-  formatPrice,
   onQuantityChange,
   onRemove,
   onFlush,
 }: CartItemRowProps) {
   const t = useTranslations("Cart")
+  const { formatRawPrice, currencySymbol } = useCurrency()
+
   const maxStock = item.track_inventory ? item.stock_quantity : Infinity
   const lineTotalInCents = item.price * qty
   const productHref = item.product_slug
@@ -71,36 +143,62 @@ function CartItemRow({
         )}
       </Link>
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 text-start">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <Link
-              href={productHref}
-              onClick={onFlush}
-              className="line-clamp-2 text-sm leading-snug font-medium text-foreground"
-            >
-              <bdi>{item.product_name}</bdi>
-            </Link>
-            {subtitleText && (
-              <p className="line-clamp-1 text-xs text-muted-foreground">
-                <bdi>{subtitleText}</bdi>
-              </p>
-            )}
-          </div>
-
-          {lineTotalInCents > 0 && (
-            <bdi className="shrink-0 text-sm font-medium text-foreground tabular-nums">
-              {formatPrice(lineTotalInCents)}
-            </bdi>
+      <div className="flex min-w-0 flex-1 items-start justify-between gap-4 py-1 text-start">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <Link
+            href={productHref}
+            onClick={onFlush}
+            className="line-clamp-2 text-sm leading-snug font-medium text-foreground"
+          >
+            <bdi>{item.product_name}</bdi>
+          </Link>
+          {subtitleText && (
+            <p className="line-clamp-1 text-xs text-muted-foreground">
+              <bdi>{subtitleText}</bdi>
+            </p>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex w-29 shrink-0 flex-col items-stretch gap-2">
+          {lineTotalInCents > 0 && (
+            <div className="flex h-9 w-full items-center justify-center rounded-md border border-border/80 bg-background px-3.5 text-sm font-normal text-foreground tabular-nums">
+              <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
+                <bdi>{formatRawPrice(lineTotalInCents)}</bdi>
+                <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
+                  {currencySymbol}
+                </bdi>
+              </span>
+            </div>
+          )}
+
           <div
             role="group"
             aria-label={t("QUANTITY")}
-            className="inline-flex items-center rounded-md border border-border/60 bg-muted/40"
+            className="inline-flex h-9 w-full items-center justify-between overflow-hidden rounded-md border border-border/80 bg-background"
           >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={qty >= maxStock}
+              aria-label={t("INCREASE_QUANTITY")}
+              onClick={() => onQuantityChange(item.id, qty + 1, item.quantity)}
+              className="h-9 flex-1 rounded-none p-0 text-sm font-normal text-foreground hover:bg-muted/50"
+            >
+              <PlusIcon aria-hidden="true" className="size-3.5 stroke-[1.75]" />
+            </Button>
+
+            <QuantityInput
+              key={`${item.id}-${qty}`}
+              qty={qty}
+              maxStock={maxStock}
+              serverQty={item.quantity}
+              ariaLabel={t("QUANTITY")}
+              onCommit={(nextQty) =>
+                onQuantityChange(item.id, nextQty, item.quantity)
+              }
+            />
+
             <Button
               type="button"
               variant="ghost"
@@ -112,33 +210,22 @@ function CartItemRow({
                   ? onRemove(item.id)
                   : onQuantityChange(item.id, qty - 1, item.quantity)
               }
-              className="size-7"
+              className="h-9 flex-1 rounded-none p-0 text-sm font-normal text-foreground hover:bg-muted/50"
             >
-              <MinusIcon aria-hidden="true" className="size-3" />
-            </Button>
-            <span className="min-w-6 text-center text-xs font-medium tabular-nums">
-              {qty}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={qty >= maxStock}
-              aria-label={t("INCREASE_QUANTITY")}
-              onClick={() => onQuantityChange(item.id, qty + 1, item.quantity)}
-              className="size-7"
-            >
-              <PlusIcon aria-hidden="true" className="size-3" />
+              <MinusIcon
+                aria-hidden="true"
+                className="size-3.5 stroke-[1.75]"
+              />
             </Button>
           </div>
 
           <Button
             type="button"
-            variant="link"
-            size="xs"
+            variant="outline"
+            size="sm"
             disabled={isPending}
             onClick={() => onRemove(item.id)}
-            className="h-auto px-0 text-xs font-normal text-primary"
+            className="h-9 w-full border-border/80 bg-background text-sm font-normal text-destructive hover:bg-destructive/5 hover:text-destructive"
           >
             {t("REMOVE_ITEM")}
           </Button>
@@ -219,15 +306,14 @@ export function CartView() {
         </Button>
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-10 border-t border-border/60 pt-6 lg:pt-8">
-        <ul className="min-w-0 divide-y divide-border/50  lg:col-span-8">
+      <div className="grid grid-cols-1 items-start gap-6 border-t border-border/60 pt-6 lg:grid-cols-12 lg:gap-10 lg:pt-8">
+        <ul className="min-w-0 divide-y divide-border/50 lg:col-span-8">
           {items.map((item) => (
             <CartItemRow
               key={item.id}
               item={item}
               qty={drafts[item.id] ?? item.quantity}
               isPending={isPending}
-              formatPrice={formatPrice}
               onQuantityChange={setQuantity}
               onRemove={remove}
               onFlush={flush}
@@ -235,7 +321,7 @@ export function CartView() {
           ))}
         </ul>
 
-        <aside className="rounded-2xl bg-muted/40 p-4 sm:p-5 lg:sticky lg:top-28 lg:col-span-4">
+        <aside className="rounded-md bg-muted p-4 sm:p-5 lg:sticky lg:top-32 lg:col-span-4">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
             {t("ORDER_SUMMARY")}
           </h2>

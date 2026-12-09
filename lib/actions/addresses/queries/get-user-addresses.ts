@@ -1,7 +1,7 @@
 /**
  * @file lib/actions/addresses/queries/get-user-addresses.ts
- * @role Fetches all delivery addresses for the authenticated user, ordered by default and recency.
- * @inputs None
+ * @role Fetches all saved delivery addresses for the authenticated user.
+ * @inputs None.
  * @outputs Promise<ApiResult<AddressRow[]>>
  */
 "use server"

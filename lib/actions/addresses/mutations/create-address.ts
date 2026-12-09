@@ -15,6 +15,8 @@ import { createClient } from "@/lib/database/supabase/server"
 import { addressSchema, type AddressInput } from "../schema"
 import type { AddressRow } from "../types"
 
+const DEFAULT_COUNTRY = "Syrian Arab Republic"
+
 export async function createAddress(
   input: AddressInput
 ): Promise<ApiResult<AddressRow>> {
@@ -59,13 +61,14 @@ export async function createAddress(
     .from("addresses")
     .insert({
       user_id: user.id,
-      label: values.label ?? null,
-      recipient_name: values.recipient_name,
-      phone: values.phone,
-      city: values.city,
-      area: values.area ?? null,
-      street_address: values.street_address,
-      building_details: values.building_details ?? null,
+      label: values.label?.trim() || null,
+      recipient_name: values.recipient_name.trim(),
+      phone: values.phone.trim(),
+      country: values.country?.trim() || DEFAULT_COUNTRY,
+      city: values.city.trim(),
+      area: values.area?.trim() || null,
+      street_address: values.street_address.trim(),
+      building_details: values.building_details?.trim() || null,
       latitude: values.latitude ?? null,
       longitude: values.longitude ?? null,
       is_default: Boolean(values.is_default),

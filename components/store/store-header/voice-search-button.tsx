@@ -26,7 +26,7 @@ export function VoiceSearchButton({
       aria-pressed={isListening}
       aria-label={t(isListening ? "voiceStop" : "voiceStart")}
       className={cn(
-        "relative size-8 rounded-full",
+        "relative size-8 ",
         isListening
           ? "bg-primary/10 text-primary"
           : "text-muted-foreground hover:text-primary"

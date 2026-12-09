@@ -19,6 +19,7 @@ export type Database = {
           area: string | null
           building_details: string | null
           city: string
+          country: string
           created_at: string
           id: string
           is_default: boolean
@@ -36,6 +37,7 @@ export type Database = {
           area?: string | null
           building_details?: string | null
           city: string
+          country?: string
           created_at?: string
           id?: string
           is_default?: boolean
@@ -52,6 +54,7 @@ export type Database = {
           area?: string | null
           building_details?: string | null
           city?: string
+          country?: string
           created_at?: string
           id?: string
           is_default?: boolean

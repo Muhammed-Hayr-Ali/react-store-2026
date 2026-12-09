@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { ShoppingBag, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -28,7 +28,11 @@ import {
   BottomSheetTitle,
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
-import { focusRing, headerActionClass } from "./store-header-shared"
+import {
+  focusRing,
+  headerActionClass,
+  isRtlLocale,
+} from "./store-header-shared"
 
 const MAX_PREVIEW_ITEMS = 5
 
@@ -105,7 +109,7 @@ function CartPreviewItem({
           onClick={onClose}
           className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
         >
-          {item.product_name}
+          <bdi>{item.product_name}</bdi>
         </Link>
 
         {item.price > 0 && (
@@ -133,6 +137,7 @@ function CartPreviewItem({
 export function CartButton({ variant = "header", className }: CartButtonProps) {
   const t = useTranslations("StoreHeader")
   const tCart = useTranslations("Cart")
+  const locale = useLocale()
   const pathname = usePathname()
   const isMobile = useIsMobile()
 
@@ -144,6 +149,10 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     updateItemQuantity,
     removeItem,
   })
+
+  React.useEffect(() => () => flush(), [flush])
+
+  const dir = isRtlLocale(locale) ? "rtl" : "ltr"
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) flush()
@@ -235,13 +244,23 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       </ul>
     )
 
-  const subtotalRow =
-    items.length > 0 && subtotalInCents > 0 ? (
-      <div className="mt-3 flex items-center justify-start gap-1.5 text-xs text-muted-foreground">
-        <span>{tCart("SUBTOTAL")}</span>
-        <bdi className="text-foreground tabular-nums">
-          {formatPrice(subtotalInCents)}
-        </bdi>
+  const previewFooter =
+    recentItems.length > 0 ? (
+      <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
+        {subtotalInCents > 0 && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{tCart("SUBTOTAL")}</span>
+            <bdi className="font-medium text-foreground tabular-nums">
+              {formatPrice(subtotalInCents)}
+            </bdi>
+          </div>
+        )}
+
+        <Button asChild size="sm" className="h-9 w-full text-xs font-normal">
+          <Link href={APP_ROUTES.CART} onClick={closeMenu}>
+            {tCart("VIEW_FULL_CART")}
+          </Link>
+        </Button>
       </div>
     ) : null
 
@@ -250,7 +269,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
         <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
 
-        <BottomSheetContent ariaLabel={cartLabel}>
+        <BottomSheetContent dir={dir} ariaLabel={cartLabel}>
           <BottomSheetHeader>
             <BottomSheetTitle className="font-normal">
               {tCart("CART_TITLE")}
@@ -259,14 +278,9 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
 
           <BottomSheetBody>{previewBody}</BottomSheetBody>
 
-          <BottomSheetFooter className="flex flex-col gap-3">
-            {subtotalRow}
-            <Button asChild className="h-9 w-full">
-              <Link href={APP_ROUTES.CART} onClick={closeMenu}>
-                {tCart("VIEW_FULL_CART")}
-              </Link>
-            </Button>
-          </BottomSheetFooter>
+          {previewFooter && (
+            <BottomSheetFooter>{previewFooter}</BottomSheetFooter>
+          )}
         </BottomSheetContent>
       </BottomSheet>
     )
@@ -277,31 +291,19 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
 
       <PopoverContent
-        dir="rtl"
+        dir={dir}
         align="end"
         sideOffset={8}
-        className="w-84 rounded-lg border-border/60 bg-background p-4 text-right font-normal shadow-xl"
+        className="w-84 rounded-lg border-border/60 bg-background p-4 text-start font-normal shadow-xl"
       >
-        <div className="mb-1.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-normal text-foreground">
             {tCart("CART_TITLE")}
           </h3>
         </div>
 
         {previewBody}
-        {subtotalRow}
-
-        {recentItems.length > 0 && (
-          <div className="mt-1 flex flex-col items-start text-xs">
-            <Link
-              href={APP_ROUTES.CART}
-              onClick={closeMenu}
-              className="text-primary transition-opacity hover:opacity-80"
-            >
-              {tCart("VIEW_FULL_CART")}
-            </Link>
-          </div>
-        )}
+        {previewFooter}
       </PopoverContent>
     </Popover>
   )

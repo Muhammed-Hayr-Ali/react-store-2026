@@ -1,7 +1,7 @@
 /**
  * @file lib/actions/addresses/mutations/update-address.ts
- * @role Updates an existing delivery address owned by the authenticated user.
- * @inputs input: AddressInput
+ * @role Updates an existing delivery address belonging to the authenticated user.
+ * @inputs addressId: string, input: AddressInput
  * @outputs Promise<ApiResult<AddressRow>>
  */
 "use server"
@@ -15,9 +15,16 @@ import { createClient } from "@/lib/database/supabase/server"
 import { addressSchema, type AddressInput } from "../schema"
 import type { AddressRow } from "../types"
 
+const DEFAULT_COUNTRY = "Syrian Arab Republic"
+
 export async function updateAddress(
+  addressId: string,
   input: AddressInput
 ): Promise<ApiResult<AddressRow>> {
+  if (!addressId?.trim()) {
+    return { success: false, error: "VALIDATION_ERROR" }
+  }
+
   const validation = addressSchema.safeParse(input)
   if (!validation.success) {
     return {
@@ -25,11 +32,6 @@ export async function updateAddress(
       error: "VALIDATION_ERROR",
       fieldErrors: getValidationDetails(validation.error),
     }
-  }
-
-  const values = validation.data
-  if (!values.id) {
-    return { success: false, error: "VALIDATION_ERROR" }
   }
 
   const supabase = await createClient()
@@ -42,6 +44,7 @@ export async function updateAddress(
     return { success: false, error: "AUTH_REQUIRED" }
   }
 
+  const values = validation.data
   const nowIso = new Date().toISOString()
 
   if (values.is_default) {
@@ -62,32 +65,29 @@ export async function updateAddress(
   const { data, error } = await supabase
     .from("addresses")
     .update({
-      label: values.label ?? null,
-      recipient_name: values.recipient_name,
-      phone: values.phone,
-      city: values.city,
-      area: values.area ?? null,
-      street_address: values.street_address,
-      building_details: values.building_details ?? null,
+      label: values.label?.trim() || null,
+      recipient_name: values.recipient_name.trim(),
+      phone: values.phone.trim(),
+      country: values.country?.trim() || DEFAULT_COUNTRY,
+      city: values.city.trim(),
+      area: values.area?.trim() || null,
+      street_address: values.street_address.trim(),
+      building_details: values.building_details?.trim() || null,
       latitude: values.latitude ?? null,
       longitude: values.longitude ?? null,
       is_default: Boolean(values.is_default),
       updated_at: nowIso,
     })
-    .eq("id", values.id)
+    .eq("id", addressId)
     .eq("user_id", user.id)
     .select("*")
-    .maybeSingle()
+    .single()
 
-  if (error) {
+  if (error || !data) {
     console.error("[updateAddress] Database update failed", {
-      code: error.code,
-      message: error.message,
+      code: error?.code,
+      message: error?.message,
     })
-    return { success: false, error: "DATABASE_ERROR" }
-  }
-
-  if (!data) {
     return { success: false, error: "DATABASE_ERROR" }
   }
 

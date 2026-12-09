@@ -1,29 +1,23 @@
 /**
  * @file lib/actions/addresses/mutations/delete-address.ts
- * @role Deletes a delivery address owned by the authenticated user.
- * @inputs input: DeleteAddressInput
- * @outputs Promise<ApiResult<null>>
+ * @role Deletes a delivery address belonging to the authenticated user.
+ * @inputs addressId: string
+ * @outputs Promise<ApiResult<DeletedAddressResult>>
  */
 "use server"
 
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
-import { getValidationDetails } from "@/lib/actions/validation"
 import { createClient } from "@/lib/database/supabase/server"
 
-import { deleteAddressSchema, type DeleteAddressInput } from "../schema"
+import type { DeletedAddressResult } from "../types"
 
 export async function deleteAddress(
-  input: DeleteAddressInput
-): Promise<ApiResult<null>> {
-  const validation = deleteAddressSchema.safeParse(input)
-  if (!validation.success) {
-    return {
-      success: false,
-      error: "VALIDATION_ERROR",
-      fieldErrors: getValidationDetails(validation.error),
-    }
+  addressId: string
+): Promise<ApiResult<DeletedAddressResult>> {
+  if (!addressId?.trim()) {
+    return { success: false, error: "VALIDATION_ERROR" }
   }
 
   const supabase = await createClient()
@@ -36,12 +30,12 @@ export async function deleteAddress(
     return { success: false, error: "AUTH_REQUIRED" }
   }
 
-  const { data, error } = await supabase
+  const { data: deletedRow, error } = await supabase
     .from("addresses")
     .delete()
-    .eq("id", validation.data.address_id)
+    .eq("id", addressId)
     .eq("user_id", user.id)
-    .select("id")
+    .select("id, is_default")
     .maybeSingle()
 
   if (error) {
@@ -52,11 +46,29 @@ export async function deleteAddress(
     return { success: false, error: "DATABASE_ERROR" }
   }
 
-  if (!data) {
+  if (!deletedRow) {
     return { success: false, error: "DATABASE_ERROR" }
+  }
+
+  if (deletedRow.is_default) {
+    const { data: nextAddress } = await supabase
+      .from("addresses")
+      .select("id")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (nextAddress?.id) {
+      await supabase
+        .from("addresses")
+        .update({ is_default: true, updated_at: new Date().toISOString() })
+        .eq("id", nextAddress.id)
+        .eq("user_id", user.id)
+    }
   }
 
   revalidatePath("/", "layout")
 
-  return { success: true, data: null }
+  return { success: true, data: { id: deletedRow.id } }
 }

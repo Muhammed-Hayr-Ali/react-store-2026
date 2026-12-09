@@ -7,7 +7,7 @@
 import type { ReactNode } from "react"
 import { redirect } from "next/navigation"
 
-import { AccountSidebar } from "@/components/account/account-sidebar"
+import { AccountSidebar } from "@/components/store/account/account-sidebar"
 import { getCurrentUser } from "@/lib/actions/users"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 

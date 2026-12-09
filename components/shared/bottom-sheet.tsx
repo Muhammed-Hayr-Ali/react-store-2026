@@ -12,8 +12,8 @@ import { Dialog as BottomSheetPrimitive } from "radix-ui"
 import { useTranslations } from "next-intl"
 import { XIcon } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 function BottomSheet({
   ...props
@@ -22,13 +22,31 @@ function BottomSheet({
 }
 
 function BottomSheetTrigger({
+  render,
+  children,
   ...props
-}: React.ComponentProps<typeof BottomSheetPrimitive.Trigger>) {
+}: React.ComponentProps<typeof BottomSheetPrimitive.Trigger> & {
+  render?: React.ReactElement
+}) {
+  if (render) {
+    return (
+      <BottomSheetPrimitive.Trigger
+        data-slot="bottom-sheet-trigger"
+        {...props}
+        asChild
+      >
+        {render}
+      </BottomSheetPrimitive.Trigger>
+    )
+  }
+
   return (
     <BottomSheetPrimitive.Trigger
       data-slot="bottom-sheet-trigger"
       {...props}
-    />
+    >
+      {children}
+    </BottomSheetPrimitive.Trigger>
   )
 }
 
@@ -93,7 +111,7 @@ function BottomSheetContent({
         data-slot="bottom-sheet-content"
         aria-label={ariaLabel}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] w-full flex-col rounded-t-3xl border border-border/50 bg-background/85 text-popover-foreground shadow-[0_-12px_40px_-8px_rgb(0_0_0/0.18)] backdrop-blur-2xl backdrop-saturate-150 transition duration-200 ease-in-out outline-none dark:bg-background/80",
+          "group/bottom-sheet-content fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] w-full flex-col rounded-t-3xl border border-border/50 bg-background/85 text-popover-foreground shadow-[0_-12px_40px_-8px_rgb(0_0_0/0.18)] backdrop-blur-2xl backdrop-saturate-150 transition duration-200 ease-in-out outline-none dark:bg-background/80",
           "sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:shadow-2xl",
           "data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-8 data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-8",
           className
@@ -167,7 +185,7 @@ function BottomSheetFooter({
     <div
       data-slot="bottom-sheet-footer"
       className={cn(
-        "mt-auto shrink-0 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4",
+        "mt-auto shrink-0 flex flex-col-reverse gap-2 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:pb-4",
         className
       )}
       {...props}
@@ -182,7 +200,10 @@ function BottomSheetTitle({
   return (
     <BottomSheetPrimitive.Title
       data-slot="bottom-sheet-title"
-      className={cn("text-base font-semibold text-foreground", className)}
+      className={cn(
+        "font-heading text-base font-semibold text-foreground",
+        className
+      )}
       {...props}
     />
   )
@@ -195,7 +216,10 @@ function BottomSheetDescription({
   return (
     <BottomSheetPrimitive.Description
       data-slot="bottom-sheet-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn(
+        "text-xs/relaxed text-balance text-muted-foreground md:text-pretty *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        className
+      )}
       {...props}
     />
   )

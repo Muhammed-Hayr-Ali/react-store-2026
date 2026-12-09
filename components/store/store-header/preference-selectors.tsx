@@ -10,19 +10,25 @@ import { useTranslations } from "next-intl"
 import { Check, ChevronDown, Globe, Loader2Icon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { useIsMobile } from "@/hooks/use-mobile"
 import {
   useCurrencyPreference,
   useLanguagePreference,
   useThemePreference,
 } from "@/lib/hooks/use-store-preferences"
+import {
+  BottomSheet,
+  BottomSheetBody,
+  BottomSheetContent,
+  BottomSheetHeader,
+  BottomSheetTitle,
+  BottomSheetTrigger,
+} from "@/components/shared/bottom-sheet"
 import { PREFERENCES_CONFIG, SUPPORTED_CURRENCIES } from "./store-header-config"
 import {
   focusRing,
   menuItemClass,
   selectorTriggerClass,
 } from "./store-header-shared"
-import { ResponsiveOverlay } from "./responsive-overlay"
 
 interface SelectorOption {
   value: string
@@ -42,7 +48,6 @@ interface PreferenceSelectorProps {
   triggerLabel: string
   triggerIcon: React.ReactNode
   triggerText: React.ReactNode
-  popoverClassName: string
   collapseLabels?: boolean
   compact?: boolean
 }
@@ -57,16 +62,13 @@ function PreferenceSelector({
   triggerLabel,
   triggerIcon,
   triggerText,
-  popoverClassName,
   collapseLabels = false,
   compact = false,
 }: PreferenceSelectorProps) {
-  const isMobile = useIsMobile()
   const [open, setOpen] = React.useState(false)
   const [clickedValue, setClickedValue] = React.useState<string | null>(null)
 
   const loadingValue = isPending ? clickedValue : null
-  const iconSize = isMobile ? "size-4" : "size-3.5"
 
   const select = (next: string) => {
     if (isPending || next === value) return
@@ -77,7 +79,7 @@ function PreferenceSelector({
 
   const handleOpenChange = (next: boolean) => setOpen(next && !isPending)
 
-  const trigger = (
+  const triggerButton = (
     <button
       type="button"
       aria-busy={isPending}
@@ -103,55 +105,54 @@ function PreferenceSelector({
     </button>
   )
 
-  const list = (
-    <div className={cn(isMobile ? "space-y-1.5" : "space-y-1")}>
-      {options.map((option) => {
-        const isSelected = isMounted && option.value === value
-
-        return (
-          <button
-            key={option.value}
-            type="button"
-            disabled={isPending}
-            aria-pressed={isSelected}
-            onClick={() => select(option.value)}
-            className={cn(
-              menuItemClass(isSelected),
-              isMobile && "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
-            )}
-          >
-            {option.content}
-            {loadingValue === option.value ? (
-              <Loader2Icon
-                aria-hidden="true"
-                className={cn("shrink-0 animate-spin text-primary", iconSize)}
-              />
-            ) : (
-              isSelected && (
-                <Check
-                  aria-hidden="true"
-                  className={cn("shrink-0 text-primary", iconSize)}
-                />
-              )
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
-
   return (
     <>
       <div className="lg:hidden">
-        <ResponsiveOverlay
-          open={open}
-          onOpenChange={handleOpenChange}
-          trigger={trigger}
-          title={title}
-          popoverClassName={cn("p-1.5", popoverClassName)}
-        >
-          {list}
-        </ResponsiveOverlay>
+        <BottomSheet open={open} onOpenChange={handleOpenChange}>
+          <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
+
+          <BottomSheetContent ariaLabel={title}>
+            <BottomSheetHeader>
+              <BottomSheetTitle className="font-normal">{title}</BottomSheetTitle>
+            </BottomSheetHeader>
+            <BottomSheetBody className="px-3 py-3">
+              <div className="space-y-1.5">
+                {options.map((option) => {
+                  const isSelected = isMounted && option.value === value
+
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      disabled={isPending}
+                      aria-pressed={isSelected}
+                      onClick={() => select(option.value)}
+                      className={cn(
+                        menuItemClass(isSelected),
+                        "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
+                      )}
+                    >
+                      {option.content}
+                      {loadingValue === option.value ? (
+                        <Loader2Icon
+                          aria-hidden="true"
+                          className="size-4 shrink-0 animate-spin text-primary"
+                        />
+                      ) : (
+                        isSelected && (
+                          <Check
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-primary"
+                          />
+                        )
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </BottomSheetBody>
+          </BottomSheetContent>
+        </BottomSheet>
       </div>
 
       <div className="hidden lg:inline-flex">
@@ -214,7 +215,6 @@ const CURRENCIES: CurrencyItem[] = Object.values(SUPPORTED_CURRENCIES)
 
 export function CurrencySelector({ compact }: { compact?: boolean }) {
   const t = useTranslations("Navigation.preferences")
-  const isMobile = useIsMobile()
   const { optimisticLocale } = useLanguagePreference()
   const { currentCurrency, isMounted, isPending, handleCurrencyChange } =
     useCurrencyPreference()
@@ -231,7 +231,6 @@ export function CurrencySelector({ compact }: { compact?: boolean }) {
       isMounted={isMounted}
       isPending={isPending}
       onChange={handleCurrencyChange}
-      popoverClassName="w-44"
       triggerLabel={shown.code}
       triggerIcon={
         <bdi className="hidden text-primary sm:inline">{shown.symbol}</bdi>
@@ -246,18 +245,8 @@ export function CurrencySelector({ compact }: { compact?: boolean }) {
           </bdi>
         ),
         content: (
-          <span
-            className={cn(
-              "flex min-w-0 items-center",
-              isMobile ? "gap-3" : "gap-2.5"
-            )}
-          >
-            <span
-              className={cn(
-                "shrink-0 text-start text-muted-foreground",
-                isMobile ? "w-9 text-xs" : "w-8 text-[11px]"
-              )}
-            >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="w-9 shrink-0 text-start text-xs text-muted-foreground">
               <bdi>{currency.symbol}</bdi>
             </span>
             <span className="truncate">
@@ -290,7 +279,6 @@ export function LocaleSelector({ compact }: { compact?: boolean }) {
       isMounted={isMounted}
       isPending={isPending}
       onChange={handleLanguageChange}
-      popoverClassName="w-44"
       triggerLabel={shown.label}
       triggerIcon={
         <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
@@ -311,7 +299,6 @@ export function LocaleSelector({ compact }: { compact?: boolean }) {
 
 export function ThemeSelector({ compact }: { compact?: boolean }) {
   const t = useTranslations("Navigation.preferences")
-  const isMobile = useIsMobile()
   const { theme, isMounted, isPending, handleThemeChange } =
     useThemePreference()
 
@@ -329,7 +316,6 @@ export function ThemeSelector({ compact }: { compact?: boolean }) {
       isMounted={isMounted}
       isPending={isPending}
       onChange={handleThemeChange}
-      popoverClassName="w-40"
       collapseLabels
       triggerLabel={t(shown.key)}
       triggerIcon={
@@ -348,16 +334,11 @@ export function ThemeSelector({ compact }: { compact?: boolean }) {
           <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />
         ),
         content: (
-          <span
-            className={cn("flex items-center", isMobile ? "gap-3" : "gap-2.5")}
-          >
+          <span className="flex items-center gap-3">
             {Icon && (
               <Icon
                 aria-hidden="true"
-                className={cn(
-                  "shrink-0 text-muted-foreground",
-                  isMobile ? "size-4" : "size-3.5"
-                )}
+                className="size-4 shrink-0 text-muted-foreground"
               />
             )}
             <span>{t(key)}</span>
