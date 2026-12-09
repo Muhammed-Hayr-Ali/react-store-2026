@@ -12,7 +12,6 @@ import {
   Loader2Icon,
   MinusIcon,
   PlusIcon,
-  ShoppingBagIcon,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -35,6 +34,7 @@ import type {
   FeaturedProductVariant,
 } from "@/lib/actions/store/get-featured-products/types"
 import { SCROLL_AREA } from "@/lib/config/app_config"
+import { CartIcon } from "./icons"
 
 interface QuickShopPickerProps {
   product: FeaturedProductItem
@@ -485,7 +485,7 @@ export function QuickShopPicker({
               {isPending ? (
                 <Loader2Icon className="animate-spin" />
               ) : (
-                <ShoppingBagIcon />
+                <CartIcon className="size-4.5 text-white" />
               )}
               <span>{isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}</span>
             </Button>

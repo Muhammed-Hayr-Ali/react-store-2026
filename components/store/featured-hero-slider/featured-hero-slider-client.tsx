@@ -196,7 +196,6 @@ export function FeaturedHeroSliderClient({
               index={index}
               total={count}
               isActive={index === selectedIndex}
-              t={t}
               isRtl={isRtl}
               formatPrice={formatPrice}
               onPickerOpenChange={setIsPickerOpen}

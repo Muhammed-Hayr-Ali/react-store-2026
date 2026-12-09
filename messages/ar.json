@@ -2393,5 +2393,8 @@
     "COUNTRY_LABEL": "الدولة",
     "COUNTRY_PLACEHOLDER": "اختر الدولة"
   },
-  "signUp": "إنشاء حساب"
+  "signUp": "إنشاء حساب",
+  "shopNow": "تسوّق الآن",
+  "viewProduct": "عرض المنتج",
+  "discount": "خصم\\u2066${discount}%\\u2069"
 }

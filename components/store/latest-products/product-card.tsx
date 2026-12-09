@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
-import { CartIcon } from "@/components/shared/icons"
+import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
 
 interface ProductCardProps {
   product: LatestProductsItem
@@ -109,16 +109,16 @@ export function ProductCard({ product }: ProductCardProps) {
     : t("ADD_TO_WISHLIST_ARIA", { name: trimmedName })
 
   const cartButtonNode = (
-  <Button
-  type="button"
-  size="icon"
-  variant={inStock ? "secondary" : "destructive"}
-  disabled={!inStock}
-  aria-label={cartButtonAriaLabel}
-  className={cn("active:scale-95 group-hover:bg-primary/10")}
->
-  <CartIcon className="text-foreground size-5 transition-colors group-hover:text-primary" />
-</Button>
+    <Button
+      type="button"
+      size="icon"
+      variant={inStock ? "secondary" : "destructive"}
+      disabled={!inStock}
+      aria-label={cartButtonAriaLabel}
+      className={cn("group-hover:bg-primary/10 active:scale-95")}
+    >
+      <CartIcon className="size-5 text-foreground transition-colors group-hover:text-primary" />
+    </Button>
   )
 
   return (
@@ -147,7 +147,6 @@ export function ProductCard({ product }: ProductCardProps) {
             variant="destructive"
             className="pointer-events-none absolute inset-e-0 top-2.5 z-20 h-auto gap-0.5 rounded-none border-transparent bg-red-600/90 px-0.5 py-0.5 text-[10px] leading-none font-normal text-white"
           >
-            <ZapIcon aria-hidden="true" className="size-2.5 shrink-0" />
             <span>
               {t("DISCOUNT_BADGE", {
                 percent: format.number(discountPercent / 100, {
@@ -167,14 +166,15 @@ export function ProductCard({ product }: ProductCardProps) {
           aria-label={wishlistButtonAriaLabel}
           disabled={wishlistBusy}
           onClick={handleWishlistClick}
-          className={cn(
-            "absolute inset-s-2.5 top-2.5 z-20",
-            wishlisted && "text-destructive hover:text-destructive"
-          )}
+          className={cn("absolute inset-s-2.5 top-2.5 z-20")}
         >
-          <HeartIcon
+          <FavoriteIcon
             aria-hidden="true"
-            className={cn("size-4", wishlisted && "fill-current")}
+            isActive={wishlisted}
+            className={cn(
+              "size-4.5",
+              wishlisted ? "text-destructive" : "text-foreground"
+            )}
           />
         </Button>
       </div>

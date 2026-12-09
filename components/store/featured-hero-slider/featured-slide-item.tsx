@@ -6,12 +6,7 @@
  */
 
 import * as React from "react"
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ImageIcon,
-  ShoppingBagIcon,
-} from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
@@ -20,15 +15,15 @@ import {
   focusRing,
   revealClass,
   type FeaturedSlide,
-  type SliderTranslations,
 } from "./slider-utils"
+import { CartIcon } from "@/components/shared/icons"
+import { useTranslations } from "next-intl"
 
 interface FeaturedSlideItemProps {
   slide: FeaturedSlide
   index: number
   total: number
   isActive: boolean
-  t: SliderTranslations
   isRtl: boolean
   formatPrice: (value: number) => string
   onPickerOpenChange: (open: boolean) => void
@@ -39,11 +34,11 @@ export function FeaturedSlideItem({
   index,
   total,
   isActive,
-  t,
   isRtl,
   formatPrice,
   onPickerOpenChange,
 }: FeaturedSlideItemProps) {
+  const t = useTranslations("FeaturedHeroSlider")
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const imageUrl = slide.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedUrl !== imageUrl
@@ -175,7 +170,7 @@ export function FeaturedSlideItem({
                   tabIndex={isActive ? 0 : -1}
                   className={actionClass}
                 >
-                  <ShoppingBagIcon aria-hidden="true" className="size-4" />
+                  <CartIcon aria-hidden="true" className="size-4 text-white" />
                   {t("shopNow")}
                 </button>
               </QuickShopPicker>

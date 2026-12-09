@@ -2393,5 +2393,8 @@
     "COUNTRY_PLACEHOLDER": "Select country",
     "COUNTRY_LABEL": "Country"
   },
-  "signUp": "Sign Up"
+  "signUp": "Sign Up",
+  "shopNow": "Shop Now",
+  "viewProduct": "View Product",
+  "discount": "Discount\\u2066${discount}%\\u2069"
 }
