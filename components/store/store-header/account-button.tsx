@@ -31,6 +31,7 @@ import {
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
+import { ProfileIcon } from "@/components/shared/icons"
 
 const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
 
@@ -39,13 +40,20 @@ const triggerClassName = cn(
   "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 )
 
-const menuItemClassName = cn(
-  "group flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-start text-xs font-normal text-foreground transition-colors hover:bg-muted/60",
-  "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-)
+const getMenuItemClassName = (isPopover: boolean) =>
+  cn(
+    "group flex w-full items-center justify-between text-start font-normal text-foreground transition-colors hover:bg-muted/60",
+    "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    isPopover
+      ? "min-h-9 rounded-lg px-2.5 py-1.5 text-xs"
+      : "min-h-10 rounded-xl px-3 py-2 text-sm"
+  )
 
-const menuIconClassName =
-  "size-3.5 shrink-0 text-muted-foreground group-hover:text-primary"
+const getMenuIconClassName = (isPopover: boolean) =>
+  cn(
+    "shrink-0 text-muted-foreground group-hover:text-primary",
+    isPopover ? "size-3.5" : "size-4"
+  )
 
 const menuLabelClassName = "flex items-center gap-2.5 group-hover:text-primary"
 
@@ -53,6 +61,7 @@ interface AccountMenuContentProps {
   user: ReturnType<typeof useUser>["user"]
   dir: "rtl" | "ltr"
   isGoogleLoading: boolean
+  isPopover?: boolean
   onClose: () => void
   onGoogleSignIn: () => Promise<void>
   t: ReturnType<typeof useTranslations>
@@ -62,24 +71,41 @@ function AccountMenuContent({
   user,
   dir,
   isGoogleLoading,
+  isPopover = false,
   onClose,
   onGoogleSignIn,
   t,
 }: AccountMenuContentProps) {
+  const menuItemClassName = getMenuItemClassName(isPopover)
+  const menuIconClassName = getMenuIconClassName(isPopover)
+
   if (user) {
     return (
       <div className="space-y-1">
-        <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+        <div
+          className={cn(
+            "flex items-center",
+            isPopover ? "gap-2.5 px-2.5 py-1.5" : "gap-3 px-3 py-2"
+          )}
+        >
           <Avatar className="size-9 shrink-0 border-0 shadow-none ring-0">
             <AvatarImage src={user.avatar} alt="" />
-            <AvatarFallback className="text-[11px] font-normal">
+            <AvatarFallback
+              className={cn(
+                "font-normal",
+                isPopover ? "text-[11px]" : "text-xs"
+              )}
+            >
               {user.initials}
             </AvatarFallback>
           </Avatar>
 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
             <p
-              className="truncate text-xs leading-snug font-normal text-foreground"
+              className={cn(
+                "truncate leading-snug font-normal text-foreground",
+                isPopover ? "text-xs" : "text-sm"
+              )}
               title={user.name}
             >
               {user.name}
@@ -87,7 +113,10 @@ function AccountMenuContent({
 
             <p
               dir={dir}
-              className="mt-0.5 truncate text-start font-mono text-[11px] leading-tight text-muted-foreground"
+              className={cn(
+                "mt-0.5 truncate text-start font-mono leading-tight text-muted-foreground",
+                isPopover ? "text-[11px]" : "text-xs"
+              )}
               title={`${user.role}/${user.username}`}
             >
               <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
@@ -131,7 +160,10 @@ function AccountMenuContent({
             <span className="flex items-center gap-2.5 text-destructive">
               <LogOutIcon
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-destructive"
+                className={cn(
+                  "shrink-0 text-destructive",
+                  isPopover ? "size-3.5" : "size-4"
+                )}
               />
               <span>{t("log_out")}</span>
             </span>
@@ -177,7 +209,10 @@ function AccountMenuContent({
           {isGoogleLoading ? (
             <Loader2Icon
               aria-hidden="true"
-              className="size-3.5 shrink-0 animate-spin text-primary"
+              className={cn(
+                "shrink-0 animate-spin text-primary",
+                isPopover ? "size-3.5" : "size-4"
+              )}
             />
           ) : (
             <svg
@@ -251,7 +286,7 @@ export function AccountButton() {
       aria-label={t("accountMenu")}
       className={triggerClassName}
     >
-      <UserIcon aria-hidden="true" className="size-5 lg:size-4" />
+      <ProfileIcon  aria-hidden="true" className="size-5 text-foreground" />
       <span className="hidden lg:inline">{t("account")}</span>
       <ChevronDown
         aria-hidden="true"
@@ -263,17 +298,6 @@ export function AccountButton() {
     </button>
   )
 
-  const menuContent = (
-    <AccountMenuContent
-      user={user}
-      dir={dir}
-      isGoogleLoading={isGoogleLoading}
-      onClose={() => setOpen(false)}
-      onGoogleSignIn={handleGoogleSignIn}
-      t={t}
-    />
-  )
-
   if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={setOpen}>
@@ -281,12 +305,19 @@ export function AccountButton() {
 
         <BottomSheetContent dir={dir} ariaLabel={t("accountMenu")}>
           <BottomSheetHeader>
-            <BottomSheetTitle className="font-normal">
+            <BottomSheetTitle className="text-base font-medium">
               {t("accountMenu")}
             </BottomSheetTitle>
           </BottomSheetHeader>
           <BottomSheetBody className="px-3 py-3">
-            {menuContent}
+            <AccountMenuContent
+              user={user}
+              dir={dir}
+              isGoogleLoading={isGoogleLoading}
+              onClose={() => setOpen(false)}
+              onGoogleSignIn={handleGoogleSignIn}
+              t={t}
+            />
           </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
@@ -303,7 +334,15 @@ export function AccountButton() {
         sideOffset={8}
         className="w-64 rounded-lg border-border/60 bg-background p-2 font-normal shadow-xl"
       >
-        {menuContent}
+        <AccountMenuContent
+          user={user}
+          dir={dir}
+          isGoogleLoading={isGoogleLoading}
+          isPopover
+          onClose={() => setOpen(false)}
+          onGoogleSignIn={handleGoogleSignIn}
+          t={t}
+        />
       </PopoverContent>
     </Popover>
   )

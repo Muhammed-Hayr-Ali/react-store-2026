@@ -1,4 +1,3 @@
-
 "use client"
 
 /**
@@ -22,6 +21,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
+import { CartIcon } from "@/components/shared/icons"
 
 interface ProductCardProps {
   product: LatestProductsItem
@@ -109,19 +109,16 @@ export function ProductCard({ product }: ProductCardProps) {
     : t("ADD_TO_WISHLIST_ARIA", { name: trimmedName })
 
   const cartButtonNode = (
-    <Button
-      type="button"
-      size="icon"
-      variant={inStock ? "default" : "secondary"}
-      disabled={!inStock}
-      aria-label={cartButtonAriaLabel}
-      className={cn(
-        "relative z-20 size-8 shrink-0 rounded-full shadow-2xs active:scale-95",
-        !inStock && "bg-muted text-muted-foreground"
-      )}
-    >
-      <ShoppingBagIcon aria-hidden="true" className="size-4" />
-    </Button>
+  <Button
+  type="button"
+  size="icon"
+  variant={inStock ? "secondary" : "destructive"}
+  disabled={!inStock}
+  aria-label={cartButtonAriaLabel}
+  className={cn("active:scale-95 group-hover:bg-primary/10")}
+>
+  <CartIcon className="text-foreground size-5 transition-colors group-hover:text-primary" />
+</Button>
   )
 
   return (
@@ -148,7 +145,7 @@ export function ProductCard({ product }: ProductCardProps) {
         {inStock && discountPercent > 0 && (
           <Badge
             variant="destructive"
-            className="pointer-events-none absolute inset-s-2.5 top-2.5 z-10 h-auto gap-0.5 border-transparent px-1.5 py-0.5 text-[10px] leading-none font-normal text-white"
+            className="pointer-events-none absolute inset-e-0 top-2.5 z-20 h-auto gap-0.5 rounded-none border-transparent bg-red-600/90 px-0.5 py-0.5 text-[10px] leading-none font-normal text-white"
           >
             <ZapIcon aria-hidden="true" className="size-2.5 shrink-0" />
             <span>
@@ -164,14 +161,14 @@ export function ProductCard({ product }: ProductCardProps) {
         <Button
           type="button"
           size="icon"
-          variant="ghost"
+          variant="secondary"
           aria-pressed={wishlisted}
           aria-busy={wishlistBusy}
           aria-label={wishlistButtonAriaLabel}
           disabled={wishlistBusy}
           onClick={handleWishlistClick}
           className={cn(
-            "absolute inset-e-2.5 top-2.5 z-20 size-9 rounded-full bg-background/70 text-foreground/70 backdrop-blur-md hover:bg-background hover:text-foreground active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
+            "absolute inset-s-2.5 top-2.5 z-20",
             wishlisted && "text-destructive hover:text-destructive"
           )}
         >

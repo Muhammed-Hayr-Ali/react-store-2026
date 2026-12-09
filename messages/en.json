@@ -419,7 +419,8 @@
     "UPDATING_CART": "Updating cart...",
     "ORDER_VIA_WHATSAPP": "Order via WhatsApp",
     "WHATSAPP_GREETING": "Hello, I would like to place the following order:",
-    "QUANTITY": "Quantity"
+    "QUANTITY": "Quantity",
+    "cart": "Chopping Cart"
   },
   "Category": {
     "META_TITLE": "{category} Products",
@@ -2391,5 +2392,6 @@
     "STREET_ADDRESS_REQUIRED": "Street address is required.",
     "COUNTRY_PLACEHOLDER": "Select country",
     "COUNTRY_LABEL": "Country"
-  }
+  },
+  "signUp": "Sign Up"
 }

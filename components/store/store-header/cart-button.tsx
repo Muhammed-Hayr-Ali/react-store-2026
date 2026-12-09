@@ -33,6 +33,7 @@ import {
   headerActionClass,
   isRtlLocale,
 } from "./store-header-shared"
+import { CartIcon } from "@/components/shared/icons"
 
 const MAX_PREVIEW_ITEMS = 5
 
@@ -60,6 +61,7 @@ interface CartPreviewItemProps {
   item: CartDisplayItem
   quantity: number
   isPending: boolean
+  isPopover?: boolean
   removeLabel: string
   onRemove: (id: string) => void
   onClose: () => void
@@ -70,6 +72,7 @@ function CartPreviewItem({
   item,
   quantity,
   isPending,
+  isPopover = false,
   removeLabel,
   onRemove,
   onClose,
@@ -107,13 +110,21 @@ function CartPreviewItem({
         <Link
           href={productHref}
           onClick={onClose}
-          className="line-clamp-2 text-xs leading-relaxed text-foreground transition-colors hover:text-primary"
+          className={cn(
+            "line-clamp-2 leading-relaxed text-foreground transition-colors hover:text-primary",
+            isPopover ? "text-xs" : "text-sm"
+          )}
         >
           <bdi>{item.product_name}</bdi>
         </Link>
 
         {item.price > 0 && (
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+          <p
+            className={cn(
+              "mt-0.5 text-muted-foreground tabular-nums",
+              isPopover ? "text-xs" : "text-sm"
+            )}
+          >
             <bdi>
               {quantity} &times; {formatPrice(item.price)}
             </bdi>
@@ -126,7 +137,10 @@ function CartPreviewItem({
         disabled={isPending}
         aria-label={removeLabel}
         onClick={() => onRemove(item.id)}
-        className="flex size-7 shrink-0 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-destructive disabled:opacity-50"
+        className={cn(
+          "flex shrink-0 cursor-pointer items-center justify-center text-foreground/80 transition-colors hover:text-destructive disabled:opacity-50",
+          isPopover ? "size-7" : "size-8"
+        )}
       >
         <XIcon aria-hidden="true" className="size-4 stroke-[1.75]" />
       </button>
@@ -178,13 +192,13 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
   const buttonContent =
     variant === "sticky" ? (
       <>
-        <ShoppingBag aria-hidden="true" className="size-5" />
+        <CartIcon aria-hidden="true" className="size-5 text-foreground" />
         <CartBadge count={totalItemsCount} className="inset-e-1 top-1" />
       </>
     ) : (
       <>
         <span className="relative">
-          <ShoppingBag aria-hidden="true" className="size-5 lg:size-4" />
+          <CartIcon aria-hidden="true" className="size-5  text-foreground" />
           <CartBadge count={totalItemsCount} className="-inset-e-2 -top-1.5" />
         </span>
         <span className="hidden lg:inline">{t("cart")}</span>
@@ -218,14 +232,21 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     )
   }
 
-  const previewBody =
+  const renderPreviewBody = (isPopover: boolean) =>
     recentItems.length === 0 ? (
       <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
-        <ShoppingBag
+        <CartIcon
           aria-hidden="true"
-          className="size-7 text-muted-foreground/45"
+          className="size-8 text-muted-foreground/45"
         />
-        <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
+        <p
+          className={cn(
+            "text-muted-foreground",
+            isPopover ? "text-xs" : "text-sm"
+          )}
+        >
+          {tCart("EMPTY_CART")}
+        </p>
       </div>
     ) : (
       <ul className="space-y-3">
@@ -235,6 +256,7 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
             item={item}
             quantity={drafts[item.id] ?? item.quantity}
             isPending={isPending}
+            isPopover={isPopover}
             removeLabel={tCart("REMOVE_ITEM")}
             onRemove={remove}
             onClose={closeMenu}
@@ -244,11 +266,21 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
       </ul>
     )
 
-  const previewFooter =
+  const renderPreviewFooter = (isPopover: boolean) =>
     recentItems.length > 0 ? (
-      <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
+      <div
+        className={cn(
+          "space-y-2.5 border-t border-border/60 pt-3",
+          isPopover && "mt-3"
+        )}
+      >
         {subtotalInCents > 0 && (
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div
+            className={cn(
+              "flex items-center justify-between text-muted-foreground",
+              isPopover ? "text-xs" : "text-sm"
+            )}
+          >
             <span>{tCart("SUBTOTAL")}</span>
             <bdi className="font-medium text-foreground tabular-nums">
               {formatPrice(subtotalInCents)}
@@ -256,7 +288,14 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
           </div>
         )}
 
-        <Button asChild size="sm" className="h-9 w-full text-xs font-normal">
+        <Button
+          asChild
+          size="sm"
+          className={cn(
+            "w-full font-normal",
+            isPopover ? "h-9 text-xs" : "h-10 text-sm"
+          )}
+        >
           <Link href={APP_ROUTES.CART} onClick={closeMenu}>
             {tCart("VIEW_FULL_CART")}
           </Link>
@@ -265,21 +304,23 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
     ) : null
 
   if (isMobile) {
+    const mobileFooter = renderPreviewFooter(false)
+
     return (
       <BottomSheet open={open} onOpenChange={handleOpenChange}>
         <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
 
         <BottomSheetContent dir={dir} ariaLabel={cartLabel}>
           <BottomSheetHeader>
-            <BottomSheetTitle className="font-normal">
+            <BottomSheetTitle className="text-base font-medium">
               {tCart("CART_TITLE")}
             </BottomSheetTitle>
           </BottomSheetHeader>
 
-          <BottomSheetBody>{previewBody}</BottomSheetBody>
+          <BottomSheetBody>{renderPreviewBody(false)}</BottomSheetBody>
 
-          {previewFooter && (
-            <BottomSheetFooter>{previewFooter}</BottomSheetFooter>
+          {mobileFooter && (
+            <BottomSheetFooter>{mobileFooter}</BottomSheetFooter>
           )}
         </BottomSheetContent>
       </BottomSheet>
@@ -297,13 +338,13 @@ export function CartButton({ variant = "header", className }: CartButtonProps) {
         className="w-84 rounded-lg border-border/60 bg-background p-4 text-start font-normal shadow-xl"
       >
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-normal text-foreground">
+          <h3 className="text-sm font-medium text-foreground">
             {tCart("CART_TITLE")}
           </h3>
         </div>
 
-        {previewBody}
-        {previewFooter}
+        {renderPreviewBody(true)}
+        {renderPreviewFooter(true)}
       </PopoverContent>
     </Popover>
   )

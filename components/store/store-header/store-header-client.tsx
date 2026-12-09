@@ -35,7 +35,7 @@ import {
 import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { Separator } from "@/components/ui/separator"
 import { AccountButton } from "./account-button"
-import { Button } from "@/components/ui/button"
+import { FavoriteIcon } from "@/components/shared/icons"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -168,7 +168,7 @@ export function StoreHeaderClient({
                 aria-label={t("wishlist")}
                 className={cn(headerActionClass, "hidden sm:flex")}
               >
-                <Heart aria-hidden="true" className="size-5 lg:size-4" />
+                <FavoriteIcon aria-hidden="true" className="size-5 text-foreground" />
                 <span className="hidden lg:inline">{t("wishlist")}</span>
               </Link>
 

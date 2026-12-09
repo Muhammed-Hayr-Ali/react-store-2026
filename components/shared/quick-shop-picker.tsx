@@ -337,8 +337,8 @@ export function QuickShopPicker({
           ) : (
             <div className="w-full min-w-0 overflow-hidden">
               <ScrollArea
-                type="hover"
-                className={cn("h-64 w-full max-w-full sm:h-72", SCROLL_AREA)}
+                type="always"
+                className={cn("h-74 w-full max-w-full sm:h-72", SCROLL_AREA)}
               >
                 <div className="space-y-2 ps-4 pe-3.5 sm:ps-5 sm:pe-4 pt-2">
                   {variants.map((variant, idx) => {

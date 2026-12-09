@@ -66,8 +66,8 @@ export function ThemeToggle({
     </Button>
   )
 
-  const optionsList = (
-    <div className={cn("flex flex-col", isMobile ? "gap-1.5" : "gap-0.5")}>
+  const renderOptionsList = (isPopover: boolean) => (
+    <div className={cn("flex flex-col", isPopover ? "gap-0.5" : "gap-1")}>
       {THEME_OPTIONS.map(({ value, labelKey }) => {
         const isActive = activeTheme === value
         return (
@@ -77,10 +77,10 @@ export function ThemeToggle({
             aria-pressed={isActive}
             onClick={() => handleSelect(value)}
             className={cn(
-              "flex w-full touch-manipulation items-center justify-between gap-2 transition-colors hover:bg-accent hover:text-accent-foreground",
-              isMobile
-                ? "min-h-11 rounded-xl px-3.5 py-2.5 text-sm "
-                : "rounded-sm px-2.5 py-1.5 text-xs font-normal ",
+              "flex w-full touch-manipulation items-center justify-between gap-2 font-normal transition-colors hover:bg-accent hover:text-accent-foreground",
+              isPopover
+                ? "rounded-lg px-2.5 py-1.5 text-xs"
+                : "min-h-10 rounded-xl px-3 py-2 text-sm",
               isActive && "bg-accent/60 text-accent-foreground"
             )}
           >
@@ -88,7 +88,7 @@ export function ThemeToggle({
             {isActive && (
               <Check
                 aria-hidden="true"
-                className={cn("shrink-0", isMobile ? "size-4" : "size-3.5")}
+                className={cn("shrink-0", isPopover ? "size-3.5" : "size-4")}
               />
             )}
           </button>
@@ -103,9 +103,13 @@ export function ThemeToggle({
         <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
         <BottomSheetContent ariaLabel={title}>
           <BottomSheetHeader>
-            <BottomSheetTitle className="font-normal">{title}</BottomSheetTitle>
+            <BottomSheetTitle className="text-base font-medium">
+              {title}
+            </BottomSheetTitle>
           </BottomSheetHeader>
-          <BottomSheetBody className="px-3 py-3">{optionsList}</BottomSheetBody>
+          <BottomSheetBody className="px-3 py-3">
+            {renderOptionsList(false)}
+          </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
     )
@@ -114,8 +118,8 @@ export function ThemeToggle({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-36 p-1">
-        {optionsList}
+      <PopoverContent align="end" sideOffset={8} className="w-40 p-1">
+        {renderOptionsList(true)}
       </PopoverContent>
     </Popover>
   )

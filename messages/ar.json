@@ -419,7 +419,8 @@
     "UPDATING_CART": "جارٍ تحديث السلة...",
     "ORDER_VIA_WHATSAPP": "اطلب عبر واتساب",
     "WHATSAPP_GREETING": "مرحباً، أود إتمام الطلب التالي:",
-    "QUANTITY": "الكمية"
+    "QUANTITY": "الكمية",
+    "cart": "سلة التسوق"
   },
   "Category": {
     "META_TITLE": "منتجات {category}",
@@ -2391,5 +2392,6 @@
     "STREET_ADDRESS_REQUIRED": "عنوان الشارع مطلوب.",
     "COUNTRY_LABEL": "الدولة",
     "COUNTRY_PLACEHOLDER": "اختر الدولة"
-  }
+  },
+  "signUp": "إنشاء حساب"
 }

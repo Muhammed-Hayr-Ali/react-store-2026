@@ -14,7 +14,7 @@ import { PlusIcon } from "lucide-react"
 import type { AddressRow } from "@/lib/actions/addresses"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import {
   Dialog,
   DialogContent,
@@ -33,12 +33,16 @@ import {
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import { AddressForm } from "./address-form-modal"
+import { SCROLL_AREA } from "@/lib/config/app_config"
 
 export interface AddressFormDialogProps {
   address?: AddressRow | null
   defaultIsDefault?: boolean
   trigger?: React.ReactNode
 }
+
+const slimPrimaryThumbClassName =
+  "[&_[data-slot=scroll-area-thumb]]:bg-primary [&_[data-radix-scroll-area-thumb]]:bg-primary"
 
 export function AddressFormDialog({
   address,
@@ -78,26 +82,32 @@ export function AddressFormDialog({
     />
   )
 
- if (isMobile) {
+  if (isMobile) {
     return (
       <BottomSheet open={open} onOpenChange={setOpen}>
         <BottomSheetTrigger asChild>{triggerNode}</BottomSheetTrigger>
 
-        <BottomSheetContent
-          dir={dir}
-          ariaLabel={title}
-          className="flex max-h-[92dvh] flex-col"
-        >
-          <BottomSheetHeader className="shrink-0">
-            <BottomSheetTitle className="font-normal">{title}</BottomSheetTitle>
+        <BottomSheetContent dir={dir} ariaLabel={title}>
+          <BottomSheetHeader>
+            <BottomSheetTitle className="text-base font-medium">
+              {title}
+            </BottomSheetTitle>
             <BottomSheetDescription className="text-xs">
               {description}
             </BottomSheetDescription>
           </BottomSheetHeader>
 
-          <BottomSheetBody className="min-h-0 flex-1 overflow-hidden p-0">
-            <ScrollArea dir={dir} className="h-full">
-              <div className="px-4 pt-2 pb-8">{formContent}</div>
+          <BottomSheetBody className="p-0 shadow-none">
+            <ScrollArea
+              dir={dir}
+              type="always"
+              className={`h-[72dvh] max-h-[calc(90dvh-6.5rem)] ${SCROLL_AREA}`}
+            >
+              <div className="px-4 pt-2 pb-4">{formContent}</div>
+              <ScrollBar
+                orientation="vertical"
+                className={`w-1.5 p-0 ${slimPrimaryThumbClassName}`}
+              />
             </ScrollArea>
           </BottomSheetBody>
         </BottomSheetContent>
@@ -109,19 +119,16 @@ export function AddressFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{triggerNode}</DialogTrigger>
 
-      <DialogContent
-        dir={dir}
-        className="gap-0 p-0 text-start sm:max-w-2xl"
-      >
+      <DialogContent dir={dir} className="gap-0 p-0 text-start sm:max-w-2xl">
         <DialogHeader className="border-b border-border/60 px-6 py-4 text-start">
-          <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+          <DialogTitle className="text-base font-medium">{title}</DialogTitle>
           <DialogDescription className="text-xs">
             {description}
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea dir={dir} className="max-h-[80vh]">
-          <div className="px-6 py-5">{formContent}</div>
+        <ScrollArea dir={dir} className={`max-h-[80vh] px-6 py-5 ${SCROLL_AREA}`}>
+          {formContent}
         </ScrollArea>
       </DialogContent>
     </Dialog>

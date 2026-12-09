@@ -113,10 +113,12 @@ function PreferenceSelector({
 
           <BottomSheetContent ariaLabel={title}>
             <BottomSheetHeader>
-              <BottomSheetTitle className="font-normal">{title}</BottomSheetTitle>
+              <BottomSheetTitle className="text-base font-medium">
+                {title}
+              </BottomSheetTitle>
             </BottomSheetHeader>
             <BottomSheetBody className="px-3 py-3">
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 {options.map((option) => {
                   const isSelected = isMounted && option.value === value
 
@@ -129,7 +131,7 @@ function PreferenceSelector({
                       onClick={() => select(option.value)}
                       className={cn(
                         menuItemClass(isSelected),
-                        "min-h-11 rounded-xl px-3.5 py-2.5 text-sm"
+                        "min-h-10 rounded-xl px-3 py-2 text-sm font-normal"
                       )}
                     >
                       {option.content}
@@ -240,13 +242,13 @@ export function CurrencySelector({ compact }: { compact?: boolean }) {
         value: currency.code,
         label: currency.code,
         icon: (
-          <bdi aria-hidden="true" className="text-[11px] text-primary">
+          <bdi aria-hidden="true" className="text-xs text-primary">
             {currency.symbol}
           </bdi>
         ),
         content: (
           <span className="flex min-w-0 items-center gap-3">
-            <span className="w-9 shrink-0 text-start text-xs text-muted-foreground">
+            <span className="w-10 shrink-0 text-start text-sm text-muted-foreground">
               <bdi>{currency.symbol}</bdi>
             </span>
             <span className="truncate">
@@ -289,7 +291,7 @@ export function LocaleSelector({ compact }: { compact?: boolean }) {
         label: option.label,
         lang: option.value,
         icon: (
-          <Globe aria-hidden="true" className="size-3 text-muted-foreground" />
+          <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
         ),
         content: <span lang={option.value}>{option.label}</span>,
       }))}
@@ -331,7 +333,7 @@ export function ThemeSelector({ compact }: { compact?: boolean }) {
         value,
         label: t(key),
         icon: Icon && (
-          <Icon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
         ),
         content: (
           <span className="flex items-center gap-3">

@@ -289,7 +289,7 @@ export function AddressForm({
                   <SelectTrigger
                     id="country"
                     aria-invalid={fieldState.invalid}
-                    className="h-9 w-full text-xs"
+                    className=" w-full text-xs !data-[size=default]:h-9 !data-[size=sm]:h-8"
                   >
                     <SelectValue placeholder={t("COUNTRY_PLACEHOLDER")} />
                   </SelectTrigger>
