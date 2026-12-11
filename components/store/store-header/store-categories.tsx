@@ -93,9 +93,9 @@ function FooterAccountLinks({
           {t("account")}
         </Link>
       )}
-      {APP_ROUTES.WISHLIST && (
+      {APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS && (
         <Link
-          href={APP_ROUTES.WISHLIST}
+          href={APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS}
           onClick={onClick}
           className={className}
         >
