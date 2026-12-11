@@ -15,7 +15,6 @@ export type {
 export { getWishlistProductIds } from "./queries/get-wishlist-product-ids"
 export {
   getWishlistProducts,
-  type WishlistProductItem,
 } from "./queries/get-wishlist-products"
 
 export { addToWishlist } from "./mutations/add-to-wishlist"
