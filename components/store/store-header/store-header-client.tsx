@@ -8,7 +8,7 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { Link, usePathname } from "@/i18n/navigation"
-import { ChevronLeft, ChevronRight, Flame, Heart } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flame } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -17,7 +17,6 @@ import {
   LocaleSelector,
   ThemeSelector,
 } from "./preference-selectors"
-import { CartButton } from "./cart-button"
 import { StoreSearchInput } from "./store-search-input"
 import { AppLogo } from "@/components/shared/app-logo"
 import { StoreCategories } from "./store-categories"
@@ -36,6 +35,7 @@ import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { Separator } from "@/components/ui/separator"
 import { AccountButton } from "./account-button"
 import { FavoriteIcon } from "@/components/shared/icons"
+import CartButton from "./cart-button"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -141,7 +141,7 @@ export function StoreHeaderClient({
         className="w-full border-b border-border bg-background font-normal"
       >
         <div className={STORE_CONTAINER}>
-          <div className="flex h-20 items-center justify-between gap-4 sm:gap-6">
+          <div className="flex h-22.5 items-center justify-between gap-4 sm:gap-6">
             <Link
               href={APP_ROUTES.HOME}
               aria-label={t("home")}
@@ -186,7 +186,7 @@ export function StoreHeaderClient({
         <div className={STORE_CONTAINER}>
           <div
             className={cn(
-              "-mx-3 flex h-13 items-center justify-between gap-2 overflow-x-auto px-3 sm:gap-4",
+              "-mx-3 flex h-13.5 items-center justify-between gap-2 overflow-x-auto px-3 sm:gap-4",
               hideScrollbar
             )}
           >

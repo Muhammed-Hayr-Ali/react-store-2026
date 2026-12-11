@@ -14,7 +14,7 @@ export const APP_ROUTES = {
   ACCOUNT_SECTIONS: {
     PROFILE: "/account",
     ORDERS: "/account/orders",
-    WISHLIST: "/account/wishlist",
+    WISHLISTS: "/account/wishlists",
     ADDRESSES: "/account/addresses",
     SUPPORT: "/account/support",
     COUPONS: "/account/coupons",

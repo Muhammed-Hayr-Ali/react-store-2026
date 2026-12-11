@@ -337,10 +337,10 @@ export function QuickShopPicker({
           ) : (
             <div className="w-full min-w-0 overflow-hidden">
               <ScrollArea
-                type="always"
+                type="hover"
                 className={cn("h-74 w-full max-w-full sm:h-72", SCROLL_AREA)}
               >
-                <div className="space-y-2 ps-4 pe-3.5 sm:ps-5 sm:pe-4 pt-2">
+                <div className="space-y-2 ps-3.5 pe-3.5 sm:ps-4 sm:pe-4 pt-2">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
                     const selected = variant.id === selectedVariant?.id

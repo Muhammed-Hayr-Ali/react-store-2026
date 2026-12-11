@@ -217,8 +217,7 @@
     "STREET_ADDRESS_TOO_SHORT": "Street address must be at least 3 characters long.",
     "STREET_ADDRESS_TOO_LONG": "Street address must not exceed 250 characters.",
     "BUILDING_DETAILS_TOO_LONG": "Building details must not exceed 250 characters.",
-    "INVALID_LATITUDE": "Invalid latitude coordinate.",
-    "INVALID_LONGITUDE": "Invalid longitude coordinate."
+    "GET_WISHLIST_PRODUCTS_ERROR": "Failed to load wishlist products."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -2396,5 +2395,16 @@
   "signUp": "Sign Up",
   "shopNow": "Shop Now",
   "viewProduct": "View Product",
-  "discount": "Discount\\u2066${discount}%\\u2069"
+  "discount": "Discount\\u2066${discount}%\\u2069",
+  "Wishlists": {
+"META_TITLE": "Wishlists",
+    "META_DESCRIPTION": "View and manage the products saved in your wishlist.",
+    "PAGE_TITLE": "My Wishlists",
+    "PAGE_SUBTITLE": "Products you have saved for later",
+    "EMPTY_TITLE": "Your wishlist is empty",
+    "EMPTY_DESCRIPTION": "You haven't added any products to your wishlist yet.",
+    "BROWSE_PRODUCTS": "Browse Products",
+    "ADD_TO_CART": "Add to Cart",
+    "REMOVE_FROM_WISHLIST": "Remove from Wishlist",
+    "OUT_OF_STOCK": "Out of Stock"  }
 }

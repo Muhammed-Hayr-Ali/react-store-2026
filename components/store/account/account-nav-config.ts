@@ -50,7 +50,7 @@ export const ACCOUNT_NAV_ITEMS: readonly AccountNavItem[] = [
   {
     key: "wishlist",
     labelKey: "nav.wishlist",
-    href: APP_ROUTES.ACCOUNT_SECTIONS.WISHLIST,
+    href: APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS,
     icon: HeartIcon,
     exact: false,
   },

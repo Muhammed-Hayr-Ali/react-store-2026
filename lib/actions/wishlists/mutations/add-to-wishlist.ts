@@ -2,7 +2,7 @@
  * @file lib/actions/wishlists/mutations/add-to-wishlist.ts
  * @role Adds a product to the user's wishlist.
  * @inputs input: WishlistInput
- * @outputs Promise<ApiResult<Tables<"wishlists">>>
+ * @outputs Promise<ApiResult<WishlistRow>>
  */
 "use server"
 
@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
-import type { Tables } from "@/lib/database/supabase/database.types"
+import type { WishlistRow } from "@/lib/actions/wishlists/types"
 import { getValidationDetails } from "@/lib/actions/validation"
 
 import { wishlistSchema, type WishlistInput } from "../schemas"
@@ -18,10 +18,10 @@ import { getCurrentUser } from "../../users/queries/get-current-user"
 
 export async function addToWishlist(
   input: WishlistInput
-): Promise<ApiResult<Tables<"wishlists">>> {
+): Promise<ApiResult<WishlistRow>> {
   const validation = wishlistSchema.safeParse(input)
   if (!validation.success) {
-    console.error("Wishlist Validation Error:", validation.error)
+    console.error("[add-to-wishlist] validation failed", validation.error)
     return {
       success: false,
       error: "VALIDATION_ERROR",
@@ -29,51 +29,35 @@ export async function addToWishlist(
     }
   }
 
-  const supabase = await createServerClient()
-
-  const result = await getCurrentUser()
-
-  if (!result.success || !result.data) {
+  const authResult = await getCurrentUser()
+  if (!authResult.success || !authResult.data) {
     return { success: false, error: "AUTH_REQUIRED" }
   }
 
-  const userId = result.data?.id
+  const supabase = await createServerClient()
 
   const { data, error } = await supabase
     .from("wishlists")
     .insert({
-      user_id: userId,
+      user_id: authResult.data.id,
       product_id: validation.data.product_id,
     })
     .select("*")
     .single()
 
   if (error) {
-    console.error(
-      "Supabase Insert Wishlist Error Code:",
-      error.code,
-      "Message:",
-      error.message,
-      "Details:",
-      error.details
-    )
+    console.error("[add-to-wishlist] database query failed", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    })
 
     if (error.code === "23505") {
-      console.error("[add-to-wishlist] database query failed", {
-        code: error.code,
-        message: error.message,
-      })
-
       return {
         success: false,
         error: "WISHLIST_ITEM_ALREADY_EXISTS",
       }
     }
-
-    console.error("[add-to-wishlist] database query failed", {
-      code: error.code,
-      message: error.message,
-    })
 
     return {
       success: false,

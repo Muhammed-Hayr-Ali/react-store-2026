@@ -20,6 +20,7 @@ export async function removeFromWishlist(
 ): Promise<ApiResult<null>> {
   const validation = wishlistSchema.safeParse(input)
   if (!validation.success) {
+    console.error("[remove-from-wishlist] validation failed", validation.error)
     return {
       success: false,
       error: "VALIDATION_ERROR",
@@ -27,20 +28,17 @@ export async function removeFromWishlist(
     }
   }
 
-  const supabase = await createServerClient()
-
-  const result = await getCurrentUser()
-
-  if (!result.success || !result.data) {
+  const authResult = await getCurrentUser()
+  if (!authResult.success || !authResult.data) {
     return { success: false, error: "AUTH_REQUIRED" }
   }
 
-  const userId = result.data?.id
+  const supabase = await createServerClient()
 
   const { data, error } = await supabase
     .from("wishlists")
     .delete()
-    .eq("user_id", userId)
+    .eq("user_id", authResult.data.id)
     .eq("product_id", validation.data.product_id)
     .select("id")
     .maybeSingle()
@@ -49,6 +47,7 @@ export async function removeFromWishlist(
     console.error("[remove-from-wishlist] database query failed", {
       code: error.code,
       message: error.message,
+      details: error.details,
     })
 
     return {

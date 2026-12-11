@@ -32,6 +32,7 @@ import { CartProvider, type ActiveCartData } from "@/lib/context/cart-context"
 import { getWishlistProductIds } from "@/lib/actions/wishlists"
 import { getCart } from "@/lib/actions/cart"
 import type { AppLocale } from "@/i18n/routing"
+import { ScreenSizeIndicator } from "@/components/shared/screen-size-indicator"
 
 const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -148,7 +149,7 @@ export default async function RootLayout({
           </NextIntlClientProvider>
         </ThemeProvider>
         <Toaster />
-        {/* <ScreenSizeIndicator /> */}
+         <ScreenSizeIndicator />
       </body>
     </html>
   )

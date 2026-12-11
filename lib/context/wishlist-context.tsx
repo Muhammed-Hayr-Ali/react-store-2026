@@ -8,8 +8,8 @@
 import * as React from "react"
 import {
   addToWishlist,
-  removeFromWishlist,
   getWishlistProductIds,
+  removeFromWishlist,
 } from "@/lib/actions/wishlists"
 
 /** نتيجة تبديل حالة منتج في المفضلة. */
@@ -25,23 +25,16 @@ interface WishlistContextType {
   wishlistIds: string[]
   /**
    * هل المنتج في المفضلة؟ مناسب لتلوين أيقونة القلب.
-   *
-   * @param productId - معرف المنتج.
    */
   isInWishlist: (productId: string) => boolean
   /**
    * يضيف المنتج أو يزيله. تتغير الواجهة فوراً، ثم تتراجع إذا فشل الطلب.
    * الضغط المتكرر أثناء الإرسال لا يرسل طلباً جديداً، بل يعيد وعد الطلب الجاري.
    * لا يعرض إشعارات؛ اعرضها حسب النتيجة.
-   *
-   * @param productId - معرف المنتج.
-   * @returns `success` و`error` عند الفشل. **لا يرمي خطأ**.
    */
   toggleWishlist: (productId: string) => Promise<ToggleWishlistResult>
   /**
    * هل يوجد طلب جارٍ لهذا المنتج؟ مناسب لتعطيل زر المفضلة مؤقتاً.
-   *
-   * @param productId - معرف المنتج.
    */
   isWishlistPending: (productId: string) => boolean
   /**
@@ -60,6 +53,9 @@ const setMembership = (ids: string[], productId: string, included: boolean) => {
   return included ? [...others, productId] : others
 }
 
+const areStringArraysEqual = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((val, idx) => val === b[idx])
+
 /**
  * يوفر المفضلة لكل المكونات الفرعية.
  * تتم مزامنتها تلقائياً عند وصول `initialWishlistIds` جديدة من الخادم.
@@ -72,7 +68,7 @@ export function WishlistProvider({
   children: React.ReactNode
 }) {
   // ما أكده الخادم
-  const [savedIds, setSavedIds] = React.useState(initialWishlistIds)
+  const [savedIds, setSavedIds] = React.useState<string[]>(initialWishlistIds)
   // التغييرات المتفائلة: معرف المنتج ← الحالة المطلوبة
   const [optimistic, setOptimistic] = React.useState<Record<string, boolean>>(
     {}
@@ -81,11 +77,13 @@ export function WishlistProvider({
     new Map<string, Promise<ToggleWishlistResult>>()
   )
 
-  // دون هذه المزامنة تبقى مفضلة المستخدم السابق بعد تسجيل الخروج
-  const [prevInitialIds, setPrevInitialIds] = React.useState(initialWishlistIds)
-  if (prevInitialIds !== initialWishlistIds) {
+  // مزامنة الحالة عند تغير initialWishlistIds (مثل تسجيل الدخول أو الخروج)
+  const [prevInitialIds, setPrevInitialIds] =
+    React.useState<string[]>(initialWishlistIds)
+  if (!areStringArraysEqual(prevInitialIds, initialWishlistIds)) {
     setPrevInitialIds(initialWishlistIds)
     setSavedIds(initialWishlistIds)
+    setOptimistic({})
   }
 
   const wishlistIds = React.useMemo(
@@ -114,6 +112,7 @@ export function WishlistProvider({
       const result = await getWishlistProductIds()
       if (result.success && result.data) {
         setSavedIds(result.data)
+        setOptimistic({})
       }
     } catch (error) {
       console.error("[wishlist] refresh failed", error)
@@ -137,13 +136,14 @@ export function WishlistProvider({
           if (result.success) {
             setSavedIds((ids) => setMembership(ids, productId, shouldAdd))
           }
+
           return result
         } catch (error) {
-          console.error("[wishlist]", error)
+          console.error("[wishlist] toggle failed", error)
           return { success: false, error: "UNEXPECTED_ERROR" }
         } finally {
-          // إزالة التغيير المتفائل: عند الفشل يعني هذا التراجع
           setOptimistic((current) => {
+            if (!(productId in current)) return current
             const next = { ...current }
             delete next[productId]
             return next
@@ -152,7 +152,12 @@ export function WishlistProvider({
       })()
 
       requestsRef.current.set(productId, request)
-      void request.finally(() => requestsRef.current.delete(productId))
+      void request.finally(() => {
+        if (requestsRef.current.get(productId) === request) {
+          requestsRef.current.delete(productId)
+        }
+      })
+
       return request
     },
     [idSet]
@@ -184,18 +189,6 @@ export function WishlistProvider({
 
 /**
  * قائمة المفضلة وعملياتها.
- *
- * - `wishlistIds`: معرفات المنتجات المفضلة.
- * - `isInWishlist`: هل المنتج مفضل.
- * - `toggleWishlist`: إضافة أو إزالة مع استجابة فورية.
- * - `isWishlistPending`: هل طلب المنتج جارٍ.
- * - `refreshWishlist`: مزامنة مع الخادم.
- *
- * @example
- * const { isInWishlist, toggleWishlist } = useWishlist()
- * const result = await toggleWishlist(product.id)
- *
- * @throws {Error} إذا استخدم خارج `WishlistProvider`.
  */
 export function useWishlist() {
   const context = React.useContext(WishlistContext)

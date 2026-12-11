@@ -1,15 +1,22 @@
 /**
  * @file lib/actions/wishlists/index.ts
- * @role Exposes the public wishlist action API.
- * @inputs None (types/schemas/re-exports only).
- * @outputs addToWishlist, removeFromWishlist, getWishlistProductIds, wishlistSchema, WishlistInput
+ * @role Public barrel exports for wishlist schemas, types, queries, and mutations.
  */
-// Mutations
+
+export { wishlistSchema, type WishlistInput } from "./schemas"
+export type {
+  WishlistRow,
+  WishlistInsert,
+  WishlistUpdate,
+  WishlistProductSummary,
+  WishlistItemWithProduct,
+} from "./types"
+
+export { getWishlistProductIds } from "./queries/get-wishlist-product-ids"
+export {
+  getWishlistProducts,
+  type WishlistProductItem,
+} from "./queries/get-wishlist-products"
+
 export { addToWishlist } from "./mutations/add-to-wishlist"
 export { removeFromWishlist } from "./mutations/remove-from-wishlist"
-
-// Queries
-export { getWishlistProductIds } from "./queries/get-wishlist-product-ids"
-
-// Schemas
-export { wishlistSchema, type WishlistInput } from "./schemas"

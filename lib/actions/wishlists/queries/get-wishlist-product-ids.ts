@@ -8,31 +8,29 @@
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { getCurrentUser } from "../../users/queries/get-current-user"
 
 /**
  * تجلب مصفوفة بمعرفات المنتجات الموجودة في مفضلة المستخدم الحالي.
  */
 export async function getWishlistProductIds(): Promise<ApiResult<string[]>> {
-  const supabase = await createServerClient()
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-
-  if (userError || !user) {
-    return { success: false, error: "PERMISSION_DENIED" }
+  const authResult = await getCurrentUser()
+  if (!authResult.success || !authResult.data) {
+    return { success: false, error: "AUTH_REQUIRED" }
   }
+
+  const supabase = await createServerClient()
 
   const { data, error } = await supabase
     .from("wishlists")
     .select("product_id")
-    .eq("user_id", user.id)
+    .eq("user_id", authResult.data.id)
 
   if (error) {
     console.error("[get-wishlist-product-ids] database query failed", {
       code: error.code,
       message: error.message,
+      details: error.details,
     })
 
     return {
@@ -41,7 +39,7 @@ export async function getWishlistProductIds(): Promise<ApiResult<string[]>> {
     }
   }
 
-  const productIds = (data || []).map((item: { product_id: string }) => item.product_id)
+  const productIds = (data ?? []).map((item) => item.product_id)
 
   return {
     success: true,

@@ -217,8 +217,7 @@
     "STREET_ADDRESS_TOO_SHORT": "يجب أن يتكون عنوان الشارع من 3 أحرف على الأقل.",
     "STREET_ADDRESS_TOO_LONG": "عنوان الشارع يجب ألا يتجاوز 250 حرفاً.",
     "BUILDING_DETAILS_TOO_LONG": "تفاصيل البناء يجب ألا تتجاوز 250 حرفاً.",
-    "INVALID_LATITUDE": "خط العرض الجغرافي غير صالح.",
-    "INVALID_LONGITUDE": "خط الطول الجغرافي غير صالح."
+    "GET_WISHLIST_PRODUCTS_ERROR": "تعذر جلب منتجات قائمة المفضلة."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -2396,5 +2395,17 @@
   "signUp": "إنشاء حساب",
   "shopNow": "تسوّق الآن",
   "viewProduct": "عرض المنتج",
-  "discount": "خصم\\u2066${discount}%\\u2069"
+  "discount": "خصم\\u2066${discount}%\\u2069",
+  "Wishlists": {
+    "META_TITLE": "قائمة المفضلة",
+    "META_DESCRIPTION": "استعرض المنتجات المحفوظة في قائمة المفضلة الخاصة بك وأدرها بسهولة.",
+    "PAGE_TITLE": "قائمة المفضلة",
+    "PAGE_SUBTITLE": "المنتجات التي قمت بحفظها للرجوع إليها لاحقاً",
+    "EMPTY_TITLE": "قائمة المفضلة فارغة",
+    "EMPTY_DESCRIPTION": "لم تقم بإضافة أي منتجات إلى قائمة المفضلة بعد.",
+    "BROWSE_PRODUCTS": "تصفح المنتجات",
+    "ADD_TO_CART": "أضف إلى السلة",
+    "REMOVE_FROM_WISHLIST": "إزالة من المفضلة",
+    "OUT_OF_STOCK": "غير متوفر حالياً"
+  }
 }
