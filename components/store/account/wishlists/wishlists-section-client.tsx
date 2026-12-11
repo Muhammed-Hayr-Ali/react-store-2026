@@ -15,7 +15,7 @@ import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Button } from "@/components/ui/button"
 import { WishlistProductCard } from "./wishlist-product-card"
-import { WishlistProductItem } from "@/lib/actions/wishlists/types"
+import type { WishlistProductItem } from "@/lib/actions/wishlists/types"
 
 interface WishlistsSectionClientProps {
   items: WishlistProductItem[]
@@ -55,16 +55,18 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
         </div>
 
         {hasItems && (
-         <Button
-              variant="outline"
-              type="button"
-              size="sm"
-              className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
-              asChild
-            >
-              
-              <Link href={APP_ROUTES.HOME}><PackageIcon className="me-1.5 size-3.5" />{t("BROWSE_PRODUCTS")}</Link>
-            </Button>
+          <Button
+            variant="outline"
+            type="button"
+            size="sm"
+            className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
+            asChild
+          >
+            <Link href={APP_ROUTES.HOME}>
+              <PackageIcon className="me-1.5 size-3.5" />
+              {t("BROWSE_PRODUCTS")}
+            </Link>
+          </Button>
         )}
       </div>
 
@@ -87,13 +89,15 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
               className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
               asChild
             >
-              
-              <Link href={APP_ROUTES.HOME}><PackageIcon className="me-1.5 size-3.5" />{t("BROWSE_PRODUCTS")}</Link>
+              <Link href={APP_ROUTES.HOME}>
+                <PackageIcon className="me-1.5 size-3.5" />
+                {t("BROWSE_PRODUCTS")}
+              </Link>
             </Button>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {wishlistItems.map((item) => (
             <WishlistProductCard
               key={item.id}

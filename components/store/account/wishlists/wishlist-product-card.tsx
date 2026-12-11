@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/account/wishlists/wishlist-product-card.tsx
- * @role Product card for a saved wishlist item with direct add-to-cart and remove actions.
+ * @role Compact product card for a saved wishlist item with direct add-to-cart and remove actions.
  * @inputs item: WishlistProductItem, onRemoved: (productId: string) => void
  * @outputs Rendered JSX.
  */
@@ -76,46 +76,46 @@ export function WishlistProductCard({
   }
 
   return (
-    <article className="group flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-border">
-      <div className="space-y-3">
+    <article className="group flex flex-col justify-between gap-2.5 rounded-xl border border-border/70 bg-card p-2.5 transition-colors hover:border-border">
+      <div className="space-y-2">
         <Link
           href={productHref}
-          className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-muted/20 p-4"
+          className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted/20 p-2.5"
         >
           {product.default_image_url ? (
             <Image
               src={product.default_image_url}
               alt={trimmedName}
-              width={240}
-              height={240}
+              width={180}
+              height={180}
               unoptimized
               className="size-full object-contain transition-transform duration-200 ease-in-out group-hover:scale-105"
             />
           ) : (
             <ShoppingBag
               aria-hidden="true"
-              className="size-8 text-muted-foreground/45"
+              className="size-6 text-muted-foreground/45"
             />
           )}
         </Link>
 
-        <div className="space-y-1 text-start">
+        <div className="space-y-0.5 text-start">
           <Link
             href={productHref}
-            className="line-clamp-2 text-sm font-medium leading-relaxed text-foreground transition-colors hover:text-primary"
+            className="line-clamp-2 text-xs font-medium leading-snug text-foreground transition-colors hover:text-primary"
           >
             <bdi>{trimmedName}</bdi>
           </Link>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
             {product.price > 0 && (
-              <p className="text-sm font-semibold text-foreground tabular-nums">
+              <p className="text-xs font-semibold text-foreground tabular-nums">
                 <bdi>{formatPrice(product.price)}</bdi>
               </p>
             )}
 
             {!inStock && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 {t("OUT_OF_STOCK")}
               </span>
             )}
@@ -123,7 +123,7 @@ export function WishlistProductCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
         <Button
           type="button"
           size="icon"
@@ -132,7 +132,7 @@ export function WishlistProductCard({
           aria-busy={isAddingToCart}
           aria-label={tProduct("ADD_TO_CART_ARIA", { name: trimmedName })}
           onClick={handleAddToCart}
-          className={cn("group-hover:bg-primary/10 active:scale-95")}
+          className={cn("hover:bg-primary/10 active:scale-95")}
         >
           {isAddingToCart ? (
             <Loader2Icon
@@ -140,19 +140,21 @@ export function WishlistProductCard({
               className="size-4 animate-spin text-primary"
             />
           ) : (
-            <CartIcon className="size-5 text-foreground transition-colors group-hover:text-primary" />
+            <CartIcon className="size-5 text-foreground transition-colors hover:text-primary" />
           )}
         </Button>
 
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
+          size="icon"
+          variant="secondary"
           disabled={isRemoving}
           aria-busy={isRemoving}
-          aria-label="REMOVE FROM WISHLIST"
+          aria-label="REMOVE_FROM_WISHLIST"
           onClick={handleRemove}
-          className="shrink-0 text-muted-foreground hover:text-destructive"
+          className={cn(
+            "text-foreground hover:bg-destructive/10 hover:text-destructive active:scale-95"
+          )}
         >
           {isRemoving ? (
             <Loader2Icon
@@ -160,7 +162,10 @@ export function WishlistProductCard({
               className="size-4 animate-spin text-destructive"
             />
           ) : (
-            <Trash2Icon aria-hidden="true" className="size-4" />
+            <Trash2Icon
+              aria-hidden="true"
+              className="size-4 transition-colors"
+            />
           )}
         </Button>
       </div>

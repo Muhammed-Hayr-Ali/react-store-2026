@@ -36,7 +36,7 @@ import { Separator } from "@/components/ui/separator"
 import { AccountButton } from "./account-button"
 import { FavoriteIcon } from "@/components/shared/icons"
 import CartButton from "./cart-button"
-import WishlistsButton from "./wishlist-button"
+import WishlistsButton, { WishlistsLink } from "./wishlist-button"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -162,7 +162,7 @@ export function StoreHeaderClient({
             <div className="-me-3 flex shrink-0 items-center">
               <AccountButton />
 
-              <WishlistsButton variant="header" />
+              <WishlistsLink variant="header" />
 
               <CartButton variant="header" />
             </div>
