@@ -36,6 +36,7 @@ import { Separator } from "@/components/ui/separator"
 import { AccountButton } from "./account-button"
 import { FavoriteIcon } from "@/components/shared/icons"
 import CartButton from "./cart-button"
+import WishlistsButton from "./wishlist-button"
 
 interface StoreHeaderClientProps {
   rootCategories: StoreCategoryBase[]
@@ -161,16 +162,7 @@ export function StoreHeaderClient({
             <div className="-me-3 flex shrink-0 items-center">
               <AccountButton />
 
-    
-
-              <Link
-                href={APP_ROUTES.WISHLIST}
-                aria-label={t("wishlist")}
-                className={cn(headerActionClass, "hidden sm:flex")}
-              >
-                <FavoriteIcon aria-hidden="true" className="size-5 text-foreground" />
-                <span className="hidden lg:inline">{t("wishlist")}</span>
-              </Link>
+              <WishlistsButton variant="header" />
 
               <CartButton variant="header" />
             </div>

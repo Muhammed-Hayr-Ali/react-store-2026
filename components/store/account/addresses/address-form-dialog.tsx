@@ -64,6 +64,7 @@ export function AddressFormDialog({
 
   const triggerNode = trigger ?? (
     <Button
+      variant="outline"
       type="button"
       size="sm"
       className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
@@ -127,7 +128,10 @@ export function AddressFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea dir={dir} className={`max-h-[80vh] px-6 py-5 ${SCROLL_AREA}`}>
+        <ScrollArea
+          dir={dir}
+          className={`max-h-[80vh] px-6 py-5 ${SCROLL_AREA}`}
+        >
           {formContent}
         </ScrollArea>
       </DialogContent>

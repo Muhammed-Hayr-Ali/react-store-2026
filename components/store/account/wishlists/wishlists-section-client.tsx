@@ -9,7 +9,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { HeartIcon } from "lucide-react"
+import { HeartIcon, PackageIcon } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -55,14 +55,16 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
         </div>
 
         {hasItems && (
-          <Button
-            variant="outline"
-            type="button"
-            size="sm"
-            className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
-          >
-            <Link href={APP_ROUTES.HOME}>{t("BROWSE_PRODUCTS")}</Link>
-          </Button>
+         <Button
+              variant="outline"
+              type="button"
+              size="sm"
+              className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
+              asChild
+            >
+              
+              <Link href={APP_ROUTES.HOME}><PackageIcon className="me-1.5 size-3.5" />{t("BROWSE_PRODUCTS")}</Link>
+            </Button>
         )}
       </div>
 
@@ -78,8 +80,15 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
             {t("EMPTY_DESCRIPTION")}
           </p>
           <div className="mt-5">
-            <Button asChild size="sm" className="font-normal">
-              <Link href={APP_ROUTES.HOME}>{t("BROWSE_PRODUCTS")}</Link>
+            <Button
+              variant="outline"
+              type="button"
+              size="sm"
+              className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
+              asChild
+            >
+              
+              <Link href={APP_ROUTES.HOME}><PackageIcon className="me-1.5 size-3.5" />{t("BROWSE_PRODUCTS")}</Link>
             </Button>
           </div>
         </div>

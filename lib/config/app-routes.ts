@@ -8,7 +8,6 @@ export const APP_ROUTES = {
   EXPLORE: "/explore",
   PRODUCTS: "/products",
   SEARCH: "/search",
-  WISHLIST: "/wishlist",
   CART: "/shop-cart",
   ACCOUNT: "/account",
   ACCOUNT_SECTIONS: {
