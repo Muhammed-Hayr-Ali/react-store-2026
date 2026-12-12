@@ -12,7 +12,7 @@ import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
-import { ProductCard } from "@/components/store/latest-products/product-card"
+import { ProductCard } from "@/components/shared/product-card"
 import { LATEST_PRODUCTS_GRID_CLASS } from "@/components/store/latest-products/latest-products-grid"
 
 export interface ProductListingProps {

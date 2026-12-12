@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server"
 import { ChevronRightIcon } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
-import { ProductCard } from "./product-card"
+import { ProductCard } from "@/components/shared/product-card"
 import {
   LATEST_PRODUCTS_GRID_CLASS,
   LATEST_PRODUCTS_LIMIT,

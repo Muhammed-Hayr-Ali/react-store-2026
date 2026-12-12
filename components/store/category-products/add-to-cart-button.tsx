@@ -14,7 +14,7 @@ import { useCart } from "@/lib/context/cart-context"
 
 interface AddToCartButtonProps {
   productId: string
-  variantId: string
+  variantId: string | null
 }
 
 export function AddToCartButton({
