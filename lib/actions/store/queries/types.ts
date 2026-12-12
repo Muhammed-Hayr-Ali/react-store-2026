@@ -14,7 +14,8 @@ export interface CategoryProduct {
   id: string
   name: string
   slug: string
-  variantId: string
+  /** null للمنتج البسيط الذي لا متغيرات له */
+  variantId: string | null
   priceInCents: number
   compareAtPriceInCents: number | null
   imageUrl: string | null

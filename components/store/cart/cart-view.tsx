@@ -120,6 +120,7 @@ function CartItemRow({
   const subtitleText =
     item.variant_name || (item.sku ? `SKU: ${item.sku}` : null)
 
+
   return (
     <li className="@container py-6 sm:py-8">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-3 gap-y-1.5 @sm:gap-x-4 @xl:gap-x-8">
@@ -158,6 +159,8 @@ function CartItemRow({
               <bdi>{subtitleText}</bdi>
             </p>
           )}
+
+         
         </div>
 
         {lineTotalInCents > 0 && (

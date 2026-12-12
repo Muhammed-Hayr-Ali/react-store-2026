@@ -13,8 +13,10 @@ import { z } from "zod"
 
 const variantBaseSchema = z
   .object({
+    // معرّف المتغير الموجود؛ يغيب عن المتغيرات الجديدة
+    id: z.string().uuid("INVALID_VARIANT_ID").optional(),
     sku: z.string().trim().toUpperCase().nullable().optional(),
-    name: z.string().optional().or(z.literal("")),
+    name: z.string().trim().optional(),
     attributes: z.record(z.string(), z.string()).optional(),
     image_url: z.string().trim().nullable().optional(),
     barcode: z.string().trim().nullable().optional(),
@@ -58,7 +60,7 @@ export const createProductSchema = z
   .object({
     category_id: z.string().uuid("INVALID_CATEGORY_ID"),
     brand_id: z.string().uuid("INVALID_BRAND_ID"),
-    name: z.string().min(1, "NAME_REQUIRED"),
+    name: z.string().trim().min(1, "NAME_REQUIRED"),
     slug: z
       .string()
       .min(1, "SLUG_REQUIRED")

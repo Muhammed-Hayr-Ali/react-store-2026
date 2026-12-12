@@ -99,11 +99,17 @@ export async function createProduct(
       console.error("[createProduct] Failed to insert product", {
         error: productInsertError,
       })
-      return { success: false, error: "CREATE_PRODUCT_FAILED" }
+      return {
+        success: false,
+        error:
+          productInsertError?.code === "23505"
+            ? "PRODUCT_ALREADY_EXISTS"
+            : "CREATE_PRODUCT_FAILED",
+      }
     }
 
     if (variants.length > 0) {
-      const variantsToInsert = variants.map((variant) => ({
+      const variantsToInsert = variants.map(({ id: _id, ...variant }) => ({
         ...variant,
         sku: normalizeSku(variant.sku),
         product_id: newProduct.id,
@@ -128,7 +134,16 @@ export async function createProduct(
           skus: variantsToInsert.map(({ sku }) => sku),
           error: variantsError ?? "Variant rows were not returned after insert.",
         })
-        await supabase.from("products").delete().eq("id", newProduct.id)
+        const { error: rollbackError } = await supabase
+          .from("products")
+          .delete()
+          .eq("id", newProduct.id)
+        if (rollbackError) {
+          console.error("[createProduct] Rollback failed", {
+            productId: newProduct.id,
+            error: rollbackError,
+          })
+        }
         return {
           success: false,
           error:

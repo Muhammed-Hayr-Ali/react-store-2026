@@ -82,6 +82,7 @@ export type AdminProductSummary = Pick<
   brand_name: string | null
   nearest_expiration_date: string | null
   total_stock: number
+  is_low_stock: boolean
   min_price: number
   max_price: number
 }

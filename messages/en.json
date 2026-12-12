@@ -2346,7 +2346,10 @@
     "DELETE_CONFIRM_BUTTON": "Delete Account",
     "ACCOUNT_DELETED": "Account deleted successfully.",
     "DELETE_CONFIRM_EMAIL_LABEL": "Confirm Email Address",
-    "LOGOUT": "Log Out"
+    "LOGOUT": "Log Out",
+    "CANCEL_BUTTON": "Cancel",
+    "SAVE_AVATAR_BUTTON": "Save the avatar",
+    "CROP_AVATAR_TITLE": "Crop the avatar"
   },
   "Addresses": {
     "META_TITLE": "My Addresses — Manage Delivery Addresses",

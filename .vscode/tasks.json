@@ -1,0 +1,123 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Next.js: Dev Server (Turbo)",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Next.js: Production Build",
+      "type": "shell",
+      "command": "npm run build",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Next.js: Start Production Server",
+      "type": "shell",
+      "command": "npm run start",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "TypeScript: Type Check (tsc)",
+      "type": "shell",
+      "command": "npx tsc --noEmit",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": [
+        "$tsc"
+      ]
+    },
+    {
+      "label": "ESLint: Lint Project",
+      "type": "shell",
+      "command": "npm run lint",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": [
+        "$eslint-stylish"
+      ]
+    },
+    {
+      "label": "Next.js: Clean Cache (.next)",
+      "type": "shell",
+      "command": "Remove-Item -Recurse -Force .next -ErrorAction SilentlyContinue; Write-Host '.next cache cleared' -ForegroundColor Green",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "NPM: Check Outdated Packages",
+      "type": "shell",
+      "command": "npm outdated",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "System: Clean PowerShell History",
+      "type": "shell",
+      "command": "Remove-Item (Get-PSReadLineOption).HistorySavePath -Force -ErrorAction SilentlyContinue; Clear-History; Write-Host 'PowerShell history cleaned' -ForegroundColor Green",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Supabase: Generate Types",
+      "type": "shell",
+      "command": "$line = Get-Content .env.local | Where-Object { $_ -match '^SUPABASE_ACCESS_TOKEN=' } | Select-Object -First 1; $env:SUPABASE_ACCESS_TOKEN = ($line -replace '^SUPABASE_ACCESS_TOKEN=', '').Trim().Trim([char]34, [char]39); $types = npx supabase gen types typescript --remote kgvgqznqxxflpgewwgpo --schema public; if ($LASTEXITCODE -eq 0 -and $types) { $types | Out-File -FilePath lib/database/supabase/database.types.ts -Encoding utf8; Write-Host 'Supabase types updated' -ForegroundColor Green } else { Write-Error 'Failed to update types (Check VPN connection). Existing types file kept intact.' }",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Git: Push to GitHub",
+      "type": "shell",
+      "command": "$msg = '${input:commitMessage}'; git status -s; git add .; git commit -m \"$msg\"; if ($LASTEXITCODE -eq 0) { git push origin HEAD; if ($LASTEXITCODE -eq 0) { Write-Host 'Pushed to GitHub successfully!' -ForegroundColor Green } else { Write-Error 'Git push failed. Check connection or VPN.' } } else { Write-Error 'Git commit failed or nothing to commit.' }",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "commitMessage",
+      "type": "promptString",
+      "description": "أدخل رسالة التحديث (Commit Message):",
+      "default": "chore: update project files"
+    }
+  ]
+}

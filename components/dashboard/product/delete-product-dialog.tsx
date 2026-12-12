@@ -127,7 +127,7 @@ export function DeleteProductDialog({
           rules={{
             required: t("PRODUCT_NAME_CONFIRMATION_REQUIRED"),
             validate: (value) =>
-              value === productName || t("PRODUCT_NAME_CONFIRMATION_MISMATCH"),
+              value.trim() === productName.trim() || t("PRODUCT_NAME_CONFIRMATION_MISMATCH"),
           }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>

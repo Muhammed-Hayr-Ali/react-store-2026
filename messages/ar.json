@@ -2346,7 +2346,10 @@
     "DELETE_CONFIRM_BUTTON": "تأكيد الحذف",
     "ACCOUNT_DELETED": "تم حذف الحساب بنجاح.",
     "DELETE_CONFIRM_EMAIL_LABEL": "تأكيد البريد الإلكتروني",
-    "LOGOUT": "تسجيل الخروج"
+    "LOGOUT": "تسجيل الخروج",
+    "CANCEL_BUTTON": "إلغاء",
+    "SAVE_AVATAR_BUTTON": "احفظ الصورة الرمزية",
+    "CROP_AVATAR_TITLE": "قص الصورة الرمزية"
   },
   "Addresses": {
     "META_TITLE": "عناويني — إدارة عناوين التوصيل",

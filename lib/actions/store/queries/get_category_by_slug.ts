@@ -10,6 +10,7 @@ import { cache } from "react"
 import { unstable_cache } from "next/cache"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createPublicServerClient } from "@/lib/database/supabase/public"
+import { CACHE_TAG } from "@/lib/config/app_config"
 
 const REVALIDATE_SECONDS = 300
 
@@ -36,7 +37,7 @@ const fetchCategory = unstable_cache(
     return data
   },
   ["categories-root-by-slug"],
-  { revalidate: REVALIDATE_SECONDS, tags: ["categories"] }
+  { revalidate: REVALIDATE_SECONDS, tags: [CACHE_TAG.CATEGORIES] }
 )
 
 // cache: تمنع تكرار الطلب بين الميتا داتا والمكوّن في نفس الزيارة

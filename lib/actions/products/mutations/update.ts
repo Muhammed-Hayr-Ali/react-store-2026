@@ -12,6 +12,7 @@ import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { updateProductSchema, type UpdateProductInput } from "../schemas"
 import { CACHE_TAG } from "@/lib/config/app_config"
+import type { TablesInsert } from "@/lib/database/supabase/database.types"
 
 export type UpdateProductResult =
   | { success: true }
@@ -38,11 +39,6 @@ function logDatabaseError(
   })
 }
 
-function formatPostgrestInList(values: string[]): string {
-  const escaped = values.map((val) => `"${val.replaceAll('"', '\\"')}"`)
-  return `(${escaped.join(",")})`
-}
-
 function normalizeSku(sku: string | null | undefined): string | null {
   const trimmed = sku?.trim().toUpperCase()
   return trimmed ? trimmed : null
@@ -52,6 +48,9 @@ export async function updateProduct(
   input: UpdateProductInput
 ): Promise<UpdateProductResult> {
   try {
+    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+    if (denied) return denied
+
     const validation = updateProductSchema.safeParse(input)
     if (!validation.success) {
       return {
@@ -66,9 +65,6 @@ export async function updateProduct(
     }
 
     const { id, variants, ...productData } = validation.data
-
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) return denied
 
     const supabase = await createServerClient()
 
@@ -94,34 +90,56 @@ export async function updateProduct(
       .map((variant) => normalizeSku(variant.sku))
       .filter((sku): sku is string => Boolean(sku))
 
-    const existingVariantIdsBySku = new Map<string, string>()
-
     if (incomingSkus.length > 0) {
       const { data: matchingVariants, error: skuCheckError } = await supabase
         .from("product_variants")
-        .select("id, sku, product_id")
+        .select("product_id")
         .in("sku", incomingSkus)
 
       if (skuCheckError) {
         logDatabaseError("Check variant SKUs", skuCheckError)
-        return {
-          success: false,
-          error: "DATABASE_ERROR",
-        }
+        return { success: false, error: "DATABASE_ERROR" }
       }
 
       if (matchingVariants?.some((variant) => variant.product_id !== id)) {
         return { success: false, error: "VARIANT_SKU_ALREADY_EXISTS" }
       }
-
-      for (const variant of matchingVariants ?? []) {
-        if (variant.product_id === id && variant.sku) {
-          existingVariantIdsBySku.set(variant.sku, variant.id)
-        }
-      }
     }
 
-    const { error: updateError } = await supabase
+    const { data: existingVariants, error: existingError } = await supabase
+      .from("product_variants")
+      .select("id, sku")
+      .eq("product_id", id)
+
+    if (existingError) {
+      logDatabaseError("Load existing variants", existingError)
+      return { success: false, error: "DATABASE_ERROR" }
+    }
+
+    // المطابقة بالمعرّف أولاً، ثم بالـ SKU للمتغيرات المرسلة بلا معرّف
+    const existing = existingVariants ?? []
+    const existingIds = new Set(existing.map((row) => row.id))
+    const claimedIds = new Set<string>()
+    const targetIds: (string | null)[] = variants.map((variant) => {
+      if (!variant.id || !existingIds.has(variant.id)) return null
+      if (claimedIds.has(variant.id)) return null
+      claimedIds.add(variant.id)
+      return variant.id
+    })
+
+    variants.forEach((variant, index) => {
+      const sku = normalizeSku(variant.sku)
+      if (targetIds[index] || !sku) return
+      const match = existing.find(
+        (row) => row.sku === sku && !claimedIds.has(row.id)
+      )
+      if (match) {
+        claimedIds.add(match.id)
+        targetIds[index] = match.id
+      }
+    })
+
+    const { data: updatedProduct, error: updateError } = await supabase
       .from("products")
       .update({
         ...productData,
@@ -132,58 +150,82 @@ export async function updateProduct(
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
+      .select("id")
+      .maybeSingle()
 
     if (updateError) {
       logDatabaseError("Update product", updateError)
       return {
         success: false,
-        error: "UPDATE_PRODUCT_FAILED",
+        error:
+          updateError.code === "23505"
+            ? "PRODUCT_ALREADY_EXISTS"
+            : "UPDATE_PRODUCT_FAILED",
       }
     }
 
-    const variantsToUpdate = variants
-      .filter((variant) => {
-        const sku = normalizeSku(variant.sku)
-        return sku !== null && existingVariantIdsBySku.has(sku)
+    if (!updatedProduct) {
+      return { success: false, error: "PRODUCT_NOT_FOUND" }
+    }
+
+    // تفريغ الـ SKU الذي سينتقل إلى متغير آخر، حتى لا يصطدم بقيد التفرّد
+    const releasedIds = existing
+      .filter((row) => {
+        if (!row.sku) return false
+        const newOwner = variants.findIndex(
+          (variant) => normalizeSku(variant.sku) === row.sku
+        )
+        return newOwner !== -1 && targetIds[newOwner] !== row.id
       })
-      .map((variant) => {
-        const sku = normalizeSku(variant.sku)!
-        return {
-          ...variant,
-          sku,
-          id: existingVariantIdsBySku.get(sku)!,
+      .map((row) => row.id)
+
+    if (releasedIds.length > 0) {
+      const { error: releaseError } = await supabase
+        .from("product_variants")
+        .update({ sku: null })
+        .in("id", releasedIds)
+        .eq("product_id", id)
+
+      if (releaseError) {
+        logDatabaseError("Release variant SKUs", releaseError)
+        return { success: false, error: "UPDATE_VARIANTS_FAILED" }
+      }
+    }
+
+    const variantsToInsert: TablesInsert<"product_variants">[] = []
+
+    for (const [index, variant] of variants.entries()) {
+      const { id: _clientId, ...fields } = variant
+      const variantId = targetIds[index]
+
+      if (!variantId) {
+        variantsToInsert.push({
+          ...fields,
+          sku: normalizeSku(fields.sku),
           product_id: id,
-          image_url:
-            variant.image_url === undefined
-              ? undefined
-              : variant.image_url?.trim() || null,
-          barcode:
-            variant.barcode === undefined
-              ? undefined
-              : variant.barcode?.trim() || null,
-          expiration_date: variant.expiration_date || null,
-        }
-      })
+          image_url: fields.image_url?.trim() || null,
+          barcode: fields.barcode?.trim() || null,
+          expiration_date: fields.expiration_date || null,
+        })
+        continue
+      }
 
-    const variantsToInsert = variants
-      .filter((variant) => {
-        const sku = normalizeSku(variant.sku)
-        return sku === null || !existingVariantIdsBySku.has(sku)
-      })
-      .map((variant) => ({
-        ...variant,
-        sku: normalizeSku(variant.sku),
-        product_id: id,
-        image_url: variant.image_url?.trim() || null,
-        barcode: variant.barcode?.trim() || null,
-        expiration_date: variant.expiration_date || null,
-      }))
-
-    for (const variantRow of variantsToUpdate) {
-      const { id: variantId, ...variantPayload } = variantRow
+      // undefined يعني أن الحقل لم يُرسل فلا يُمسح
       const { error: updateVariantError } = await supabase
         .from("product_variants")
-        .update(variantPayload)
+        .update({
+          ...fields,
+          sku: normalizeSku(fields.sku),
+          image_url:
+            fields.image_url === undefined
+              ? undefined
+              : fields.image_url?.trim() || null,
+          barcode:
+            fields.barcode === undefined
+              ? undefined
+              : fields.barcode?.trim() || null,
+          expiration_date: fields.expiration_date || null,
+        })
         .eq("id", variantId)
         .eq("product_id", id)
 
@@ -216,26 +258,21 @@ export async function updateProduct(
       }
     }
 
-    // عند إرسال مصفوفة فارغة تُحذف كل متغيرات المنتج (يصبح منتجاً بسيطاً)
-    let deleteVariantsQuery = supabase
-      .from("product_variants")
-      .delete()
-      .eq("product_id", id)
+    // يُحذف فقط ما كان موجوداً قبل الحفظ ولم يعد مرسلاً
+    const removedIds = existing
+      .map((row) => row.id)
+      .filter((variantId) => !claimedIds.has(variantId))
 
-    if (incomingSkus.length > 0) {
-      // NOT IN لا يطابق القيم الفارغة، لذلك تُحذف متغيرات sku = null صراحةً
-      deleteVariantsQuery = deleteVariantsQuery.or(
-        `sku.is.null,sku.not.in.${formatPostgrestInList(incomingSkus)}`
-      )
-    }
+    if (removedIds.length > 0) {
+      const { error: deleteVariantsError } = await supabase
+        .from("product_variants")
+        .delete()
+        .in("id", removedIds)
+        .eq("product_id", id)
 
-    const { error: deleteVariantsError } = await deleteVariantsQuery
-
-    if (deleteVariantsError) {
-      logDatabaseError("Delete removed variants", deleteVariantsError)
-      return {
-        success: false,
-        error: "SYNC_VARIANTS_FAILED",
+      if (deleteVariantsError) {
+        logDatabaseError("Delete removed variants", deleteVariantsError)
+        return { success: false, error: "SYNC_VARIANTS_FAILED" }
       }
     }
 

@@ -1,7 +1,7 @@
 /**
  * @file lib/actions/store/queries/get-exchange-rate.ts
  * @role Implements `getStoreExchangeRate` for the store domain.
- * @inputs currencyCode: string = "USD", unit: string = "new"
+ * @inputs currencyCode: string = "USD", unit: string = "new", city: string = "damascus"
  * @outputs Promise<ApiResult<ExchangeRateRow | null>>
  */
 import { cache } from "react"
@@ -15,10 +15,13 @@ export type ExchangeRateRow = Tables<"exchange_rates">
 export const getStoreExchangeRate = cache(
   async (
     currencyCode: string = "USD",
-    unit: string = "new"
+    unit: string = "new",
+    city: string = "damascus"
   ): Promise<ApiResult<ExchangeRateRow | null>> => {
     const normalizedCode = currencyCode.trim().toUpperCase() || "USD"
     const normalizedUnit = unit.trim().toLowerCase() || "new"
+
+    const normalizedCity = city.trim().toLowerCase() || "damascus"
 
     try {
       const supabase = await createServerClient()
@@ -30,6 +33,10 @@ export const getStoreExchangeRate = cache(
         )
         .eq("currency_code", normalizedCode)
         .eq("unit", normalizedUnit)
+        .eq("city", normalizedCity)
+        // لا يوجد قيد تفرّد، فنأخذ أحدث صف
+        .order("updated_at", { ascending: false })
+        .limit(1)
         .maybeSingle()
 
       if (error) {

@@ -354,6 +354,7 @@ export default function ProductForm({
               (a.sort_order ?? 0) - (b.sort_order ?? 0)
           )
           return sortedVariants.map((v: ProductVariantRecord, idx: number) => ({
+            id: v.id,
             sku: v.sku ? String(v.sku).toUpperCase() : "",
             barcode: v.barcode ?? "",
             name: v.name || "",
@@ -926,11 +927,29 @@ export default function ProductForm({
       (draft.variants?.length &&
         inheritedFields.some((field) => changed.has(field)))
     ) {
+      // المسودة لا تحمل معرّفات، فنستعيدها من المتغيرات الحالية بالـ SKU ثم بالاسم
+      const current = getValues("variants") ?? []
+      const usedIds = new Set<string>()
+      const takeId = (sku: string, name: string) => {
+        const free = current.filter((item) => item.id && !usedIds.has(item.id))
+        const match =
+          free.find(
+            (item) =>
+              sku && item.sku?.trim().toUpperCase() === sku.trim().toUpperCase()
+          ) ?? free.find((item) => name && item.name?.trim() === name.trim())
+        if (match?.id) usedIds.add(match.id)
+        return match?.id
+      }
+
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
           const price = variant.price ?? productPrice ?? 0
           return {
             ...DEFAULT_VARIANT,
+            id: takeId(
+              variant.sku ?? "",
+              variant.name ?? Object.values(variant.attributes).join(" / ")
+            ),
             sku: variant.sku ?? "",
             barcode: variant.barcode ?? "",
             name: variant.name ?? Object.values(variant.attributes).join(" / "),

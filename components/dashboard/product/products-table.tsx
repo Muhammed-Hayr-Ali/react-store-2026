@@ -119,7 +119,7 @@ export function ProductsTable({
   const filteredData = React.useMemo(() => {
     return data.filter((item) => {
       if (currentTab === "active" && !item.is_active) return false
-      if (currentTab === "low-stock" && item.total_stock > 10) return false
+      if (currentTab === "low-stock" && !item.is_low_stock) return false
 
       if (!searchQuery.trim()) return true
       const q = searchQuery.toLowerCase().trim()
@@ -142,7 +142,7 @@ export function ProductsTable({
     [data]
   )
   const lowStockCount = React.useMemo(
-    () => data.filter((item) => item.total_stock <= 10).length,
+    () => data.filter((item) => item.is_low_stock).length,
     [data]
   )
 
@@ -306,7 +306,7 @@ export function ProductsTable({
         header: () => <div className="text-center">{t("COLUMN_STOCK")}</div>,
         cell: ({ row }) => {
           const stock = row.original.total_stock
-          const isLow = stock <= 10
+          const isLow = row.original.is_low_stock
           return (
             <div className="text-center tabular-nums">
               <span
@@ -472,7 +472,7 @@ export function ProductsTable({
         ),
       },
     ],
-    [t, router]
+    [t, router, locale]
   )
 
   const table = useReactTable({

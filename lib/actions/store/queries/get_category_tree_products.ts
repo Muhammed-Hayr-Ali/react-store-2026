@@ -10,29 +10,27 @@ import { unstable_cache } from "next/cache"
 import type { CategoryProduct, CategoryTreeProducts } from "./types"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createPublicServerClient } from "@/lib/database/supabase/public"
+import { CACHE_TAG } from "@/lib/config/app_config"
+import type { Tables } from "@/lib/database/supabase/database.types"
 
 const PAGE_SIZE = 12
 const MAX_PAGE = 1000
 const REVALIDATE_SECONDS = 300
 
-interface ProductRow {
-  id: string
-  name: string
-  slug: string
-  variants: {
-    id: string
-    price: number
-    compare_at_price: number | null
-    sort_order: number
-  }[]
-  images: {
-    url: string
-    alt_text: string | null
-    is_primary: boolean
-    sort_order: number
-    variant_id: string | null
-  }[]
-  reviews: { rating: number }[]
+type ProductRow = Pick<
+  Tables<"products">,
+  "id" | "name" | "slug" | "price" | "compare_at_price" | "default_image_url"
+> & {
+  variants: Pick<
+    Tables<"product_variants">,
+    | "id"
+    | "price"
+    | "compare_at_price"
+    | "sort_order"
+    | "is_active"
+    | "image_url"
+  >[]
+  reviews: Pick<Tables<"product_reviews">, "rating">[]
 }
 
 /** معرف التصنيف ومعرفات كل التصنيفات المتفرعة منه بكل المستويات. */
@@ -61,34 +59,32 @@ function getCategoryTreeIds(
 }
 
 function toProduct(row: ProductRow): CategoryProduct | null {
-  // المتغير المعروض: الأقل في sort_order
-  const variant = [...row.variants].sort(
-    (a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id)
-  )[0]
-  if (!variant) return null
-
-  // الصورة: صور المنتج العامة أو صور المتغير المعروض، والأساسية أولاً
-  const image = row.images
-    .filter((i) => i.variant_id === null || i.variant_id === variant.id)
+  // المتغير المعروض: أقل sort_order بين المتغيرات النشطة
+  const variant = row.variants
+    .filter((v) => v.is_active)
     .sort(
-      (a, b) =>
-        Number(b.is_primary) - Number(a.is_primary) ||
-        a.sort_order - b.sort_order
+      (a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id)
     )[0]
 
+  // منتج له متغيرات كلها غير نشطة لا يُعرض
+  if (!variant && row.variants.length > 0) return null
+
+  // المنتج البسيط يعتمد على سعره الخاص
+  const priced = variant ?? row
+
   const reviewCount = row.reviews.length
-  const price = Number(variant.price)
-  const compare = Number(variant.compare_at_price ?? 0)
+  const price = Number(priced.price)
+  const compare = Number(priced.compare_at_price ?? 0)
 
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    variantId: variant.id,
+    variantId: variant?.id ?? null,
     priceInCents: price,
     compareAtPriceInCents: compare > price ? compare : null,
-    imageUrl: image?.url ?? null,
-    imageAlt: image?.alt_text || row.name,
+    imageUrl: variant?.image_url || row.default_image_url || null,
+    imageAlt: row.name,
     rating: reviewCount
       ? row.reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
       : 0,
@@ -109,7 +105,12 @@ const fetchProducts = unstable_cache(
 
     if (categoriesError) throw new Error(categoriesError.message)
 
-    const categoryIds = getCategoryTreeIds(rootCategoryId, categories ?? [])
+    // تصنيف جذر غير مفعّل أو غير موجود لا يعرض منتجات
+    if (!categories.some((category) => category.id === rootCategoryId)) {
+      return { products: [], hasNext: false }
+    }
+
+    const categoryIds = getCategoryTreeIds(rootCategoryId, categories)
     const from = (page - 1) * PAGE_SIZE
 
     // نحدد اسم العلاقة (FK) لتجنب التباس العلاقات في Supabase
@@ -117,19 +118,15 @@ const fetchProducts = unstable_cache(
       .from("products")
       .select(
         `
-        id, name, slug,
-        variants:product_variants!product_variants_product_id_fkey!inner (
-          id, price, compare_at_price, sort_order
-        ),
-        images:product_images!product_images_product_id_fkey (
-          url, alt_text, is_primary, sort_order, variant_id
+        id, name, slug, price, compare_at_price, default_image_url,
+        variants:product_variants!product_variants_product_id_fkey (
+          id, price, compare_at_price, sort_order, is_active, image_url
         ),
         reviews:product_reviews!product_reviews_product_id_fkey ( rating )
       `
       )
       .in("category_id", categoryIds)
       .eq("is_active", true)
-      .eq("variants.is_active", true)
       .eq("reviews.is_approved", true)
       .order("created_at", { ascending: false })
       .order("id")
@@ -138,7 +135,7 @@ const fetchProducts = unstable_cache(
 
     if (error) throw new Error(error.message)
 
-    const rows = (data ?? []) as unknown as ProductRow[]
+    const rows: ProductRow[] = data
 
     return {
       products: rows
@@ -148,8 +145,8 @@ const fetchProducts = unstable_cache(
       hasNext: rows.length > PAGE_SIZE,
     }
   },
-  ["categories-tree-products"],
-  { revalidate: REVALIDATE_SECONDS, tags: ["products", "categories"] }
+  ["categories-tree-products-v2"],
+  { revalidate: REVALIDATE_SECONDS, tags: [CACHE_TAG.PRODUCTS, CACHE_TAG.CATEGORIES] }
 )
 
 export async function getCategoryTreeProducts(

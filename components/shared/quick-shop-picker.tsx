@@ -338,9 +338,14 @@ export function QuickShopPicker({
             <div className="w-full min-w-0 overflow-hidden">
               <ScrollArea
                 type="hover"
-                className={cn("h-74 w-full max-w-full sm:h-72", SCROLL_AREA)}
+                dir={isRtl ? "rtl" : "ltr"}
+                className={cn(
+                  "h-74 w-full max-w-full sm:h-72",
+                  "[&_[data-slot=scroll-area-viewport]>div]:block! [&_[data-radix-scroll-area-viewport]>div]:block!",
+                  SCROLL_AREA
+                )}
               >
-                <div className="space-y-2 ps-3.5 pe-3.5 sm:ps-4 sm:pe-4 pt-2">
+                <div className="w-full min-w-0 space-y-2 px-3.5 pt-2 pb-1 sm:px-4">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
                     const selected = variant.id === selectedVariant?.id
@@ -375,7 +380,7 @@ export function QuickShopPicker({
                         aria-label={accessibleLabel}
                         title={accessibleLabel}
                         className={cn(
-                          "flex w-full min-w-0 items-center gap-3 rounded-2xl border p-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
+                          "flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
                           selected && !out
                             ? "border-primary bg-primary/5 ring-1 ring-primary"
                             : "border-border hover:border-foreground/30",

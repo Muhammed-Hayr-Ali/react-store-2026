@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/account/account/account-section.tsx
- * @role Customer account profile form with avatar upload, account deletion,
+ * @role Customer account profile form with avatar crop/upload, account deletion,
  * @inputs None (no props).
  * @outputs Rendered JSX.
  *
@@ -60,12 +60,11 @@ import {
   FieldSeparator,
 } from "@/components/ui/field"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
-import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { formatPhoneDisplay, normalizePhoneInput } from "@/lib/utils/phone"
+import { AvatarCropDialog } from "./avatar-crop-dialog"
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024
 const DEFAULT_AVATAR = "/images/user.png"
-
-
 
 export function AccountSection() {
   const tErrors = useTranslations("ActionErrors")
@@ -80,6 +79,8 @@ export function AccountSection() {
   const [uploadedAvatarUrl, setUploadedAvatarUrl] = React.useState<
     string | null
   >(null)
+  const [cropImageSrc, setCropImageSrc] = React.useState<string | null>(null)
+  const [cropDialogOpen, setCropDialogOpen] = React.useState(false)
   const [isUploading, setIsUploading] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
@@ -122,9 +123,16 @@ export function AccountSection() {
     }
   }
 
-  async function handleAvatarChange(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
+  function handleCropDialogChange(nextOpen: boolean) {
+    if (isUploading) return
+    setCropDialogOpen(nextOpen)
+    if (!nextOpen && cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc)
+      setCropImageSrc(null)
+    }
+  }
+
+  function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
@@ -134,8 +142,21 @@ export function AccountSection() {
       return
     }
 
-    if (file.size > MAX_AVATAR_BYTES) {
+    setErrorMessage(null)
+
+    if (cropImageSrc) {
+      URL.revokeObjectURL(cropImageSrc)
+    }
+
+    const objectUrl = URL.createObjectURL(file)
+    setCropImageSrc(objectUrl)
+    setCropDialogOpen(true)
+  }
+
+  async function handleCroppedAvatarConfirm(croppedFile: File) {
+    if (croppedFile.size > MAX_AVATAR_BYTES) {
       setErrorMessage(t("IMAGE_TOO_LARGE"))
+      handleCropDialogChange(false)
       return
     }
 
@@ -144,7 +165,7 @@ export function AccountSection() {
 
     try {
       const formData = new FormData()
-      formData.set("avatar", file)
+      formData.set("avatar", croppedFile)
       formData.set("currentAvatarUrl", avatarUrl)
 
       const result = await uploadAvatar(formData)
@@ -171,6 +192,11 @@ export function AccountSection() {
       setErrorMessage(tErrors("GENERIC_ERROR"))
     } finally {
       setIsUploading(false)
+      setCropDialogOpen(false)
+      if (cropImageSrc) {
+        URL.revokeObjectURL(cropImageSrc)
+        setCropImageSrc(null)
+      }
     }
   }
 
@@ -399,8 +425,7 @@ export function AccountSection() {
                     dir="ltr"
                     value={formatPhoneDisplay(field.value ?? "")}
                     onChange={(e) => {
-                      const rawValue = e.target.value.replace(/[^\d+]/g, "")
-                      field.onChange(rawValue)
+                      field.onChange(normalizePhoneInput(e.target.value))
                     }}
                     placeholder={t("PHONE_PLACEHOLDER")}
                     aria-invalid={fieldState.invalid}
@@ -540,6 +565,14 @@ export function AccountSection() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+
+      <AvatarCropDialog
+        imageSrc={cropImageSrc}
+        open={cropDialogOpen}
+        isSaving={isUploading}
+        onOpenChange={handleCropDialogChange}
+        onConfirm={handleCroppedAvatarConfirm}
+      />
     </div>
   )
 }

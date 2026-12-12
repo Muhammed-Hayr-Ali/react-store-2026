@@ -30,16 +30,19 @@ const getCachedCategoryByFilter = unstable_cache(
   ): Promise<SimpliCategory | null> => {
     const supabase = await createPublicServerClient()
 
-    let query = supabase.from("categories").select(
+    let query = supabase
+      .from("categories")
+      .select(
+        `
+        id,
+        slug,
+        name,
+        name_ar,
+        description,
+        description_ar
       `
-      id,
-      slug,
-      name,
-      name_ar,
-      description,
-      description_ar
-    `
-    )
+      )
+      .eq("is_active", true)
 
     if (categoryId) {
       query = query.eq("id", categoryId)
@@ -58,7 +61,7 @@ const getCachedCategoryByFilter = unstable_cache(
     return data
   },
 
-  ["categories"],
+  ["category-by-filter-v2"],
   {
     revalidate: 3600,
     tags: [CACHE_TAG.CATEGORIES],

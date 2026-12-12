@@ -7,6 +7,8 @@
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { ApiResult } from "../../types/utils"
 import {
   isStringAttributes,
@@ -22,7 +24,10 @@ export async function getProductForEditBySlug(
   slug: string,
   options: GetProductOptions = {}
 ): Promise<ApiResult<ProductWithRelations>> {
-  const { activeOnly = true } = options
+  const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+  if (denied) return denied
+
+  const { activeOnly = false } = options
 
   if (!slug || typeof slug !== "string") {
     return {

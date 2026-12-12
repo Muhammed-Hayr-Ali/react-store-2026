@@ -8,6 +8,7 @@
 
 
 
+import { z } from "zod"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
@@ -18,12 +19,21 @@ export type DuplicateProductResult =
   | { success: true }
   | { success: false; error: string }
 
+// يمنع تراكم اللواحق عند نسخ النسخة
+function baseSku(sku: string): string {
+  return sku.replace(/(-COPY-[0-9A-F]+)+$/i, "")
+}
+
 export async function duplicateProduct(
   productId: string
 ): Promise<DuplicateProductResult> {
   try {
     const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
     if (denied) return denied
+
+    if (!z.string().uuid().safeParse(productId).success) {
+      return { success: false, error: "VALIDATION_ERROR" }
+    }
 
     const supabase = await createServerClient()
 
@@ -42,7 +52,7 @@ export async function duplicateProduct(
       return { success: false, error: "FETCH_ORIGINAL_PRODUCT_FAILED" }
     }
 
-    const uniqueSuffix = Math.floor(1000 + Math.random() * 9000).toString()
+    const uniqueSuffix = crypto.randomUUID().slice(0, 8)
 
     const newProductData = {
       brand_id: originalProduct.brand_id,
@@ -52,7 +62,7 @@ export async function duplicateProduct(
       description: originalProduct.description,
       default_image_url: originalProduct.default_image_url,
       sku: originalProduct.sku
-        ? `${originalProduct.sku}-COPY-${uniqueSuffix}`
+        ? `${baseSku(originalProduct.sku)}-COPY-${uniqueSuffix.toUpperCase()}`
         : null,
       barcode: null,
       price: originalProduct.price,
@@ -82,7 +92,9 @@ export async function duplicateProduct(
       const variantsToInsert = originalProduct.product_variants.map(
         (variant) => ({
           product_id: newProduct.id,
-          sku: variant.sku ? `${variant.sku}-COPY-${uniqueSuffix}` : null,
+          sku: variant.sku
+            ? `${baseSku(variant.sku)}-COPY-${uniqueSuffix.toUpperCase()}`
+            : null,
           barcode: null,
           name: variant.name,
           attributes: variant.attributes,
@@ -113,7 +125,16 @@ export async function duplicateProduct(
           error:
             variantsError ?? "Variant rows were not returned after insert.",
         })
-        await supabase.from("products").delete().eq("id", newProduct.id)
+        const { error: rollbackError } = await supabase
+          .from("products")
+          .delete()
+          .eq("id", newProduct.id)
+        if (rollbackError) {
+          console.error("[duplicateProduct] Rollback failed", {
+            productId: newProduct.id,
+            error: rollbackError,
+          })
+        }
         return { success: false, error: "DUPLICATE_VARIANTS_FAILED" }
       }
     }

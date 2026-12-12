@@ -10,7 +10,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "@/i18n/navigation"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { HeartIcon, ImageIcon, ShoppingBagIcon, ZapIcon } from "lucide-react"
+import { ImageIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
@@ -132,7 +132,7 @@ export function ProductCard({ product }: ProductCardProps) {
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
             onError={() => setFailedImageUrl(imageUrl)}
             className={cn(
-              "object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
+              "object-contain transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
               !inStock && "opacity-40 grayscale"
             )}
           />
