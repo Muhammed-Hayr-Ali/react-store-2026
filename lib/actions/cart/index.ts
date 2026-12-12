@@ -1,19 +1,27 @@
 /**
  * @file lib/actions/cart/index.ts
- * @role Central export file for cart actions, queries, types, and schemas.
- * @inputs None (types/schemas/re-exports only).
- * @outputs getCart, addToCart, updateCartItem, removeCartItem
+ * @role Public barrel exports for cart schemas, types, queries, and mutations.
  */
-// 1. Types
-export * from "./types"
 
-// 2. Schemas
-export * from "./schemas"
-
-// 3. Queries & Mutations (Guest cookie + Authenticated Supabase cart)
 export {
-  getCart,
-  addToCart,
-  updateCartItem,
-  removeCartItem,
-} from "./cart-actions"
+  addToCartSchema,
+  updateCartItemSchema,
+  removeCartItemSchema,
+  type AddToCartInput,
+  type UpdateCartItemInput,
+  type RemoveCartItemInput,
+} from "./schemas"
+export type {
+  CartRow,
+  CartInsert,
+  CartUpdate,
+  CartDisplayItem,
+  CartQueryResult,
+} from "./types"
+
+export { getCart } from "./queries/get-cart"
+
+export { addToCart } from "./mutations/add-to-cart"
+export { updateCartItem } from "./mutations/update-cart-item"
+export { removeCartItem } from "./mutations/remove-cart-item"
+export { mergeGuestCartToUser } from "./mutations/merge-guest-cart"

@@ -11,7 +11,7 @@ import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
-import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
+import { mergeGuestCartToUser } from "@/lib/actions/cart"
 
 import { getValidationDetails } from "../../validation"
 import type { AuthCallbackInput } from "../types"

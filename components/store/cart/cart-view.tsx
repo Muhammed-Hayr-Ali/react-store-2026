@@ -9,6 +9,7 @@ import {
   MinusIcon,
   PlusIcon,
   ShoppingBagIcon,
+  Trash2Icon,
 } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
@@ -95,7 +96,7 @@ function QuantityInput({
           e.currentTarget.blur()
         }
       }}
-      className="h-9 w-11 shrink-0 [appearance:textfield] border-x border-border/80 bg-background px-1 text-center text-sm font-normal text-foreground tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      className="h-full w-7 shrink-0 [appearance:textfield] rounded-md bg-background px-1 text-center text-xs font-normal text-foreground tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
     />
   )
 }
@@ -120,35 +121,35 @@ function CartItemRow({
     item.variant_name || (item.sku ? `SKU: ${item.sku}` : null)
 
   return (
-    <li className="flex gap-3 py-4 sm:gap-5 sm:py-5">
-      <Link
-        href={productHref}
-        onClick={onFlush}
-        className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/40 sm:size-24"
-      >
-        {item.image_url ? (
-          <Image
-            src={item.image_url}
-            alt={item.product_name}
-            width={96}
-            height={96}
-            unoptimized
-            className="size-full object-cover"
-          />
-        ) : (
-          <ShoppingBagIcon
-            aria-hidden="true"
-            className="size-5 text-muted-foreground/40"
-          />
-        )}
-      </Link>
+    <li className="@container py-6 sm:py-8">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-3 gap-y-1.5 @sm:gap-x-4 @xl:gap-x-8">
+        <Link
+          href={productHref}
+          onClick={onFlush}
+          className="col-start-1 row-span-2 row-start-1 flex size-20 items-center justify-center overflow-hidden rounded-2xl bg-muted/50 @sm:size-24 @xl:size-28"
+        >
+          {item.image_url ? (
+            <Image
+              src={item.image_url}
+              alt={item.product_name}
+              width={112}
+              height={112}
+              unoptimized
+              className="size-full object-cover"
+            />
+          ) : (
+            <ShoppingBagIcon
+              aria-hidden="true"
+              className="size-7 stroke-[1.25] text-muted-foreground/40"
+            />
+          )}
+        </Link>
 
-      <div className="flex min-w-0 flex-1 items-start justify-between gap-4 py-1 text-start">
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="col-start-2 row-start-1 min-w-0 space-y-1 text-start">
           <Link
             href={productHref}
             onClick={onFlush}
-            className="line-clamp-2 text-sm leading-snug font-medium text-foreground"
+            className="line-clamp-2 text-sm leading-snug font-semibold tracking-tight text-foreground hover:underline hover:underline-offset-4 @xl:text-base"
           >
             <bdi>{item.product_name}</bdi>
           </Link>
@@ -159,77 +160,75 @@ function CartItemRow({
           )}
         </div>
 
-        <div className="flex w-29 shrink-0 flex-col items-stretch gap-2">
-          {lineTotalInCents > 0 && (
-            <div className="flex h-9 w-full items-center justify-center rounded-md border border-border/80 bg-background px-3.5 text-sm font-normal text-foreground tabular-nums">
-              <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
-                <bdi>{formatRawPrice(lineTotalInCents)}</bdi>
-                <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
-                  {currencySymbol}
-                </bdi>
-              </span>
-            </div>
-          )}
+        {lineTotalInCents > 0 && (
+          <p className="col-start-3 row-start-1 inline-flex h-7 items-center gap-1 self-start justify-self-end rounded-md bg-secondary px-2 text-sm font-semibold tracking-tight whitespace-nowrap text-secondary-foreground tabular-nums @xl:text-base">
+            <bdi>{formatRawPrice(lineTotalInCents)}</bdi>{" "}
+            <bdi className="text-[10px] font-normal text-muted-foreground">
+              {currencySymbol}
+            </bdi>
+          </p>
+        )}
 
-          <div
-            role="group"
-            aria-label={t("QUANTITY")}
-            className="inline-flex h-9 w-full items-center justify-between overflow-hidden rounded-md border border-border/80 bg-background"
+        <div
+          role="group"
+          aria-label={t("QUANTITY")}
+          className="col-start-2 row-start-2 inline-flex h-7 shrink-0 items-center self-end justify-self-start rounded-md bg-secondary p-0.5"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={qty >= maxStock}
+            aria-label={t("INCREASE_QUANTITY")}
+            onClick={() => onQuantityChange(item.id, qty + 1, item.quantity)}
+            className="size-6 rounded-md p-0 text-foreground hover:bg-background"
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={qty >= maxStock}
-              aria-label={t("INCREASE_QUANTITY")}
-              onClick={() => onQuantityChange(item.id, qty + 1, item.quantity)}
-              className="h-9 flex-1 rounded-none p-0 text-sm font-normal text-foreground hover:bg-muted/50"
-            >
-              <PlusIcon aria-hidden="true" className="size-3.5 stroke-[1.75]" />
-            </Button>
+            <PlusIcon aria-hidden="true" className="size-3 stroke-[1.75]" />
+          </Button>
 
-            <QuantityInput
-              key={`${item.id}-${qty}`}
-              qty={qty}
-              maxStock={maxStock}
-              serverQty={item.quantity}
-              ariaLabel={t("QUANTITY")}
-              onCommit={(nextQty) =>
-                onQuantityChange(item.id, nextQty, item.quantity)
-              }
-            />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={qty <= 1 && isPending}
-              aria-label={t("DECREASE_QUANTITY")}
-              onClick={() =>
-                qty <= 1
-                  ? onRemove(item.id)
-                  : onQuantityChange(item.id, qty - 1, item.quantity)
-              }
-              className="h-9 flex-1 rounded-none p-0 text-sm font-normal text-foreground hover:bg-muted/50"
-            >
-              <MinusIcon
-                aria-hidden="true"
-                className="size-3.5 stroke-[1.75]"
-              />
-            </Button>
-          </div>
+          <QuantityInput
+            key={`${item.id}-${qty}`}
+            qty={qty}
+            maxStock={maxStock}
+            serverQty={item.quantity}
+            ariaLabel={t("QUANTITY")}
+            onCommit={(nextQty) =>
+              onQuantityChange(item.id, nextQty, item.quantity)
+            }
+          />
 
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            disabled={isPending}
-            onClick={() => onRemove(item.id)}
-            className="h-9 w-full border-border/80 bg-background text-sm font-normal text-destructive hover:bg-destructive/5 hover:text-destructive"
+            variant="ghost"
+            size="icon-xs"
+            disabled={qty <= 1 && isPending}
+            aria-label={t("DECREASE_QUANTITY")}
+            onClick={() =>
+              qty <= 1
+                ? onRemove(item.id)
+                : onQuantityChange(item.id, qty - 1, item.quantity)
+            }
+            className="size-6 rounded-md p-0 text-foreground hover:bg-background"
           >
-            {t("REMOVE_ITEM")}
+            <MinusIcon aria-hidden="true" className="size-3 stroke-[1.75]" />
           </Button>
         </div>
+
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          disabled={isPending}
+          aria-label={t("REMOVE_ITEM")}
+          onClick={() => onRemove(item.id)}
+          className="col-start-3 row-start-2 self-end justify-self-end text-foreground hover:bg-destructive/10 hover:text-destructive active:scale-95 @xl:w-auto @xl:px-3 @xl:text-xs"
+        >
+          <Trash2Icon
+            aria-hidden="true"
+            className="size-4 transition-colors @xl:hidden"
+          />
+          <span className="hidden @xl:inline">{t("REMOVE_ITEM")}</span>
+        </Button>
       </div>
     </li>
   )

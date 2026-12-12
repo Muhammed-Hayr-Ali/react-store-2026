@@ -3,6 +3,7 @@
 import * as React from "react"
 import Image from "next/image"
 import { useTranslations } from "next-intl"
+import { ChevronDown } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
@@ -30,7 +31,19 @@ function isCartOrCheckoutPage(pathname: string) {
 interface CartButtonProps extends React.ComponentProps<"button"> {
   variant: "header" | "sticky"
 }
-const ButtonTrigger = ({ variant, className, ...props }: CartButtonProps) => {
+
+interface ButtonTriggerProps extends CartButtonProps {
+  open?: boolean
+  showChevron?: boolean
+}
+
+const ButtonTrigger = ({
+  variant,
+  open = false,
+  showChevron = false,
+  className,
+  ...props
+}: ButtonTriggerProps) => {
   const t = useTranslations("StoreHeader")
   const isSticky = variant === "sticky"
   const { totalItemsCount: count } = useCart()
@@ -40,7 +53,7 @@ const ButtonTrigger = ({ variant, className, ...props }: CartButtonProps) => {
       type="button"
       aria-label="Shopping cart"
       className={cn(
-        "group relative flex h-9 items-center justify-center p-2 lg:space-x-1",
+        "group relative flex h-9 items-center justify-center gap-1.5 p-2",
         className
       )}
       {...props}
@@ -50,9 +63,20 @@ const ButtonTrigger = ({ variant, className, ...props }: CartButtonProps) => {
         className="size-5 text-foreground transition-colors duration-300 group-hover:text-primary"
       />
       {!isSticky && (
-        <span className="hidden text-sm transition-colors duration-300 group-hover:text-primary lg:block">
-          {t("cart")}
-        </span>
+        <>
+          <span className="hidden text-sm transition-colors duration-300 group-hover:text-primary lg:block">
+            {t("cart")}
+          </span>
+          {showChevron && (
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "hidden size-3 text-muted-foreground transition-all duration-300 group-hover:text-primary lg:block",
+                open && "rotate-180"
+              )}
+            />
+          )}
+        </>
       )}
 
       {count > 0 && (
@@ -137,6 +161,7 @@ export default function CartButton({ variant }: CartButtonProps) {
 
   const [open, setOpen] = React.useState<boolean>(false)
 
+  const isOnCartPage = isCartOrCheckoutPage(pathname)
   const items: CartDisplayItem[] = cart?.items ?? []
   const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
   const subtotal = items.reduce(
@@ -146,19 +171,20 @@ export default function CartButton({ variant }: CartButtonProps) {
 
   const closeMenu = () => setOpen(false)
 
-  if (isCartOrCheckoutPage(pathname) || isMobile) {
+  if (isOnCartPage || isMobile) {
     return (
       <ButtonTrigger
-      variant={variant}
-      onClick={() => !isCartOrCheckoutPage(pathname) && router.push(APP_ROUTES.CART)}
-    />
+        variant={variant}
+        showChevron={false}
+        onClick={() => !isOnCartPage && router.push(APP_ROUTES.CART)}
+      />
     )
   }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <ButtonTrigger variant={variant} />
+        <ButtonTrigger variant={variant} open={open} showChevron />
       </PopoverTrigger>
 
       <PopoverContent

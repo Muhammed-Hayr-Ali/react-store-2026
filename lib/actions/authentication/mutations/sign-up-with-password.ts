@@ -13,7 +13,7 @@ import React from "react"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
-import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
+// import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
 import { sendEmail } from "@/lib/services/email/send-email"
 import { resolveEmailLocale } from "@/lib/services/email/locale"
 import WelcomeEmail from "@/lib/services/email/templates/welcome-email"
@@ -22,6 +22,7 @@ import { getValidationDetails } from "../../validation"
 import { signUpWithPasswordSchema } from "../schemas"
 // import { createOpenWAClient } from "@/lib/openwa/openWAClient"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
+import { mergeGuestCartToUser } from "@/lib/actions/cart"
 
 /**
  * تنشئ حسابًا جديدًا بالبريد الإلكتروني وكلمة المرور.

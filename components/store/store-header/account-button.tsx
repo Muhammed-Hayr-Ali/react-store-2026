@@ -21,7 +21,11 @@ import { signInWithGoogle } from "@/lib/actions/authentication"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -36,7 +40,7 @@ import { ProfileIcon } from "@/components/shared/icons"
 const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
 
 const triggerClassName = cn(
-  "flex h-10 items-center gap-2 rounded-xl px-3 text-[13px] font-normal text-foreground/85 transition-colors hover:bg-muted/60 hover:text-primary",
+  "group flex h-9 items-center justify-center gap-1.5 p-2 text-foreground transition-colors",
   "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 )
 
@@ -280,18 +284,23 @@ export function AccountButton() {
     }
   }
 
-  const triggerButton = (
+const triggerButton = (
     <button
       type="button"
       aria-label={t("accountMenu")}
       className={triggerClassName}
     >
-      <ProfileIcon  aria-hidden="true" className="size-5 text-foreground" />
-      <span className="hidden lg:inline">{t("account")}</span>
+      <ProfileIcon
+        aria-hidden="true"
+        className="size-5 text-foreground transition-colors duration-300 group-hover:text-primary"
+      />
+      <span className="hidden text-sm transition-colors duration-300 group-hover:text-primary lg:block">
+        {t("account")}
+      </span>
       <ChevronDown
         aria-hidden="true"
         className={cn(
-          "hidden size-3 text-muted-foreground transition-transform duration-200 lg:block",
+          "hidden size-3 text-muted-foreground transition-all duration-300 group-hover:text-primary lg:block",
           open && "rotate-180"
         )}
       />

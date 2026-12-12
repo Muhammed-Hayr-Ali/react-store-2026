@@ -60,9 +60,12 @@ import {
   FieldSeparator,
 } from "@/components/ui/field"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
+import { formatPhoneDisplay } from "@/lib/utils/phone"
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024
 const DEFAULT_AVATAR = "/images/user.png"
+
+
 
 export function AccountSection() {
   const tErrors = useTranslations("ActionErrors")
@@ -234,23 +237,22 @@ export function AccountSection() {
 
   return (
     <div className="flex w-full flex-col gap-9">
-           <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
-             <div className="space-y-2">
-               <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-                 {t("TITLE")}
-               </h1>{" "}
-               <p className="text-xs font-medium text-muted-foreground">
-                 {t("SUBTITLE")}
-               </p>
-             </div>
-     
-             <LogoutAlertDialog>
-               <Button variant="outline" size="sm" className="h-9 px-4 text-xs">
-                 {t("LOGOUT")}
-               </Button>
-             </LogoutAlertDialog>
-           </div>
-     
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+        <div className="space-y-2">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+            {t("TITLE")}
+          </h1>{" "}
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("SUBTITLE")}
+          </p>
+        </div>
+
+        <LogoutAlertDialog>
+          <Button variant="outline" size="sm" className="h-9 px-4 text-xs">
+            {t("LOGOUT")}
+          </Button>
+        </LogoutAlertDialog>
+      </div>
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
         <FieldGroup className="gap-8">
@@ -394,6 +396,12 @@ export function AccountSection() {
                     {...field}
                     id="phone"
                     type="tel"
+                    dir="ltr"
+                    value={formatPhoneDisplay(field.value ?? "")}
+                    onChange={(e) => {
+                      const rawValue = e.target.value.replace(/[^\d+]/g, "")
+                      field.onChange(rawValue)
+                    }}
                     placeholder={t("PHONE_PLACEHOLDER")}
                     aria-invalid={fieldState.invalid}
                     autoComplete="tel"

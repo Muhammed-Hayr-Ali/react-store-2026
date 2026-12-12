@@ -52,6 +52,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { formatPhoneDisplay, normalizePhoneInput } from "@/lib/utils/phone"
 
 export interface AddressFormProps {
   address?: AddressRow | null
@@ -237,7 +238,6 @@ export function AddressForm({
               </Field>
             )}
           />
-
           <Controller
             name="phone"
             control={form.control}
@@ -252,12 +252,17 @@ export function AddressForm({
                 <IconInput
                   {...field}
                   id="phone"
-                  type="text"
+                  type="tel"
                   inputMode="tel"
+                  dir="ltr"
+                  value={formatPhoneDisplay(field.value ?? "")}
+                  onChange={(e) => {
+                    field.onChange(normalizePhoneInput(e.target.value))
+                  }}
                   placeholder={t("PHONE_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="tel"
-                  className="h-9 w-full text-start text-xs"
+                  className="h-9 w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <PhoneIcon className="size-4 text-muted-foreground" />
@@ -289,7 +294,7 @@ export function AddressForm({
                   <SelectTrigger
                     id="country"
                     aria-invalid={fieldState.invalid}
-                    className=" w-full text-xs !data-[size=default]:h-9 !data-[size=sm]:h-8"
+                    className="!data-[size=default]:h-9 !data-[size=sm]:h-8 w-full text-xs"
                   >
                     <SelectValue placeholder={t("COUNTRY_PLACEHOLDER")} />
                   </SelectTrigger>
@@ -298,7 +303,7 @@ export function AddressForm({
                       <SelectItem
                         key={country.id}
                         value={country.name}
-                        className="text-xs cursor-pointer "
+                        className="cursor-pointer text-xs"
                       >
                         <span className="flex items-center gap-2">
                           <Image

@@ -1,11 +1,17 @@
 /**
  * @file lib/actions/cart/types.ts
- * @role View/result types for the cart domain: the flattened cart item, the cart
- *       summary returned to the UI, and the inputs of the quantity mutations.
- *       Input shapes validated by Zod live in `schemas.ts`.
- * @inputs None (types only).
- * @outputs CartDisplayItem, CartQueryResult, UpdateCartItemInput, RemoveCartItemInput
+ * @role Domain and database types for the cart feature.
  */
+import type {
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from "@/lib/database/supabase/database.types"
+
+export type CartRow = Tables<"carts">
+export type CartInsert = TablesInsert<"carts">
+export type CartUpdate = TablesUpdate<"carts">
+
 export interface CartDisplayItem {
   id: string
   product_id: string
@@ -29,13 +35,4 @@ export interface CartQueryResult {
   items: CartDisplayItem[]
   total_quantity: number
   subtotal: number
-}
-
-export interface UpdateCartItemInput {
-  item_id: string
-  quantity: number
-}
-
-export interface RemoveCartItemInput {
-  item_id: string
 }

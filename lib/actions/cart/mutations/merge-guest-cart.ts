@@ -1,17 +1,15 @@
 /**
- * @file lib/actions/cart/merge-guest-cart.ts
- * @role Implements `mergeGuestCartToUser` for the cart domain.
+ * @file lib/actions/cart/mutations/merge-guest-cart.ts
+ * @role Merges the guest cookie cart into the signed-in user cart.
  * @inputs None (no parameters).
- * @outputs Promise< ApiResult<
+ * @outputs Promise<ApiResult<{ mergedCount: number }>>
  */
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
-import {
-  clearGuestCartCookie,
-  getGuestCartFromCookie,
-} from "@/lib/actions/cart/cookie-cart"
+
+import { clearGuestCartCookie, getGuestCartFromCookie } from "../cookie-cart"
 
 export async function mergeGuestCartToUser(): Promise<
   ApiResult<{ mergedCount: number }>

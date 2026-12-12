@@ -11,7 +11,7 @@ import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
-import { mergeGuestCartToUser } from "@/lib/actions/cart/merge-guest-cart"
+import { mergeGuestCartToUser } from "@/lib/actions/cart"
 
 import { getValidationDetails } from "../../validation"
 import { signInWithPasswordSchema } from "../schemas"
@@ -60,7 +60,9 @@ export async function signInWithPassword(
     return {
       success: false,
       error: "SIGN_IN_USER_ERROR",
-      fieldErrors: { auth: ["Authentication succeeded without an active session."] },
+      fieldErrors: {
+        auth: ["Authentication succeeded without an active session."],
+      },
     }
   }
 
