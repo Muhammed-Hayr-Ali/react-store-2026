@@ -10,13 +10,14 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { FieldDescription } from "@/components/ui/field"
 import { AppLogo } from "@/components/shared/app-logo"
 import { getCurrentUser } from "@/lib/actions/users"
-import { redirect } from "next/navigation"
+import { createServerClient } from "@/lib/database/supabase/server"
 
 interface AuthLayoutProps {
   children: React.ReactNode
@@ -31,11 +32,22 @@ export default async function AuthLayout({
 }: AuthLayoutProps) {
   const { locale } = await params
   const t = await getTranslations("AuthLayout")
-  // Zero-Trust Session Check: Redirect active authenticated users
+
+  // Zero-Trust Session Check: Redirect fully authenticated users (skip pending AAL2 challenge)
   const userResult = await getCurrentUser()
   if (userResult.success && userResult.data) {
-    redirect(APP_ROUTES.HOME)
+    const supabase = await createServerClient()
+    const { data: aalData } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+
+    const isPendingMfa =
+      aalData?.currentLevel === "aal1" && aalData?.nextLevel === "aal2"
+
+    if (!isPendingMfa) {
+      redirect(APP_ROUTES.HOME)
+    }
   }
+
   return (
     <div className="flex min-h-svh flex-col items-center justify-between gap-6 bg-muted p-6 pb-0 md:p-10 md:pb-0">
       <div />

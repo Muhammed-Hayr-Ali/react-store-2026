@@ -217,7 +217,14 @@
     "STREET_ADDRESS_TOO_SHORT": "Street address must be at least 3 characters long.",
     "STREET_ADDRESS_TOO_LONG": "Street address must not exceed 250 characters.",
     "BUILDING_DETAILS_TOO_LONG": "Building details must not exceed 250 characters.",
-    "GET_WISHLIST_PRODUCTS_ERROR": "Failed to load wishlist products."
+    "GET_WISHLIST_PRODUCTS_ERROR": "Failed to load wishlist products.",
+    "MFA_STATUS_ERROR": "Unable to retrieve two-factor authentication status.",
+    "MFA_ENROLL_ERROR": "Failed to set up two-factor authentication. Please try again.",
+    "MFA_CHALLENGE_ERROR": "Unable to start verification challenge.",
+    "MFA_VERIFY_ERROR": "The verification code is invalid or has expired.",
+    "MFA_UNENROLL_ERROR": "Failed to disable two-factor authentication.",
+    "AAL2_REQUIRED": "Two-factor verification is required before performing this action.",
+    "INVALID_OTP_CODE": "Please enter a valid 6-digit verification code."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -2176,7 +2183,8 @@
       "support": "Support Tickets",
       "coupons": "My Coupons",
       "notifications": "Back in Stock Alerts",
-      "logout": "Log Out"
+      "logout": "Log Out",
+      "account_protection": "Account Protection"
     }
   },
   "OrdersManagement": {
@@ -2397,7 +2405,7 @@
   "viewProduct": "View Product",
   "discount": "Discount\\u2066${discount}%\\u2069",
   "Wishlists": {
-"META_TITLE": "Wishlists",
+    "META_TITLE": "Wishlists",
     "META_DESCRIPTION": "View and manage the products saved in your wishlist.",
     "PAGE_TITLE": "My Wishlists",
     "PAGE_SUBTITLE": "Products you have saved for later",
@@ -2406,5 +2414,51 @@
     "BROWSE_PRODUCTS": "Browse Products",
     "ADD_TO_CART": "Add to Cart",
     "REMOVE_FROM_WISHLIST": "Remove from Wishlist",
-    "OUT_OF_STOCK": "Out of Stock"  }
+    "OUT_OF_STOCK": "Out of Stock"
+  },
+  "AccountProtection": {
+    "META_TITLE": "Account Protection",
+    "META_DESCRIPTION": "Manage two-factor authentication and account security settings.",
+    "PAGE_TITLE": "Account Protection",
+    "PAGE_SUBTITLE": "Strengthen your account security with two-factor authentication and enrolled methods",
+    "STATUS_ENABLED": "Enabled",
+    "STATUS_DISABLED": "Disabled",
+    "TOTP_TITLE": "Authenticator App (TOTP)",
+    "TOTP_DESCRIPTION": "Use an authenticator app such as Google Authenticator or Authy to generate one-time verification codes when signing in.",
+    "DEVICE_NAME_LABEL": "Device or app name (optional)",
+    "DEVICE_NAME_PLACEHOLDER": "e.g. Personal Phone",
+    "SETUP_TOTP_BUTTON": "Set up authenticator app",
+    "QR_CODE_ALT": "Two-factor authentication QR code",
+    "SCAN_QR_TITLE": "1. Scan the QR code with your authenticator app",
+    "SCAN_QR_DESCRIPTION": "Open your authenticator app and scan this code, or enter the secret key manually, then enter the 6-digit code to activate.",
+    "MANUAL_KEY_LABEL": "Secret key for manual entry",
+    "COPY_SECRET_ARIA": "Copy secret key",
+    "SECRET_COPIED": "Secret key copied",
+    "VERIFICATION_CODE_LABEL": "Verification code (6 digits)",
+    "VERIFY_AND_ENABLE": "Verify & Enable",
+    "CANCEL": "Cancel",
+    "ENROLL_SUCCESS": "Two-factor authentication has been enabled.",
+    "ENROLLED_FACTORS_TITLE": "Enrolled authentication methods",
+    "DEFAULT_FACTOR_NAME": "Authenticator App",
+    "FACTOR_VERIFIED": "Verified",
+    "FACTOR_UNVERIFIED": "Pending verification",
+    "ADDED_ON": "Added on {date}",
+    "REMOVE_FACTOR_ARIA": "Remove authentication method",
+    "REMOVE_SUCCESS": "Authentication method removed.",
+    "CONFIRM_REMOVE_TITLE": "Confirm authentication method removal",
+    "CONFIRM_REMOVE_DESCRIPTION": "For your security, enter the current 6-digit code from “{name}” to confirm removal.",
+    "CONFIRM_REMOVE_BUTTON": "Confirm removal"
+  },
+  "MfaChallenge": {
+    "META_TITLE": "Two-Factor Verification",
+    "META_DESCRIPTION": "Enter the verification code from your authenticator app to finish signing in.",
+    "PAGE_TITLE": "Two-Factor Verification",
+    "PAGE_SUBTITLE": "Open your authenticator app and enter the 6-digit code to continue.",
+    "SELECT_FACTOR_LABEL": "Choose an authentication method",
+    "DEFAULT_FACTOR_NAME": "Authenticator App",
+    "CODE_INPUT_LABEL": "6-digit verification code",
+    "VERIFY_BUTTON": "Verify & Continue",
+    "VERIFY_SUCCESS": "Identity verified successfully.",
+    "SIGN_OUT_BUTTON": "Sign out"
+  }
 }

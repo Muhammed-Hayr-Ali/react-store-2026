@@ -6,14 +6,13 @@
  */
 
 import { Suspense } from "react"
-import { getTranslations } from "next-intl/server"
 
 import { cn } from "@/lib/utils"
 import { StoreFooter } from "@/components/store/store-footer/store-footer"
 import { StoreHeaderSkeleton } from "@/components/store/store-header/store-header-skeleton"
-import { COOKIES_KEYS, STORE_CONTAINER } from "@/lib/config/app_config"
+import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { StoreHeader } from "@/components/store/store-header/store-header"
-import { cookies } from "next/headers"
+import { StoreMfaAal2Guard } from "@/components/store/maf/mfa-aal2-guard"
 
 interface StoreLayoutProps {
   children: React.ReactNode
@@ -22,6 +21,10 @@ interface StoreLayoutProps {
 export default function StoreLayout({ children }: StoreLayoutProps) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+      <Suspense fallback={null}>
+        <StoreMfaAal2Guard />
+      </Suspense>
+
       {/* 1. رابط تخطي إلى المحتوى الرئيسي للوصولية */}
       <a
         href="#main-content"
@@ -52,7 +55,7 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
       </main>
 
       {/* 4. الفوتر */}
-      <StoreFooter/>
+      <StoreFooter />
     </div>
   )
 }

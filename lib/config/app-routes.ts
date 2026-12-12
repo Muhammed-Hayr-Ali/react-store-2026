@@ -3,6 +3,7 @@
  * @description Centralized application route definitions with uppercase keys.
  */
 
+
 export const APP_ROUTES = {
   HOME: "/",
   EXPLORE: "/explore",
@@ -18,6 +19,7 @@ export const APP_ROUTES = {
     SUPPORT: "/account/support",
     COUPONS: "/account/coupons",
     NOTIFICATIONS: "/account/notifications",
+    ACCOUNT_PROTECTION: "/account/account_protection",
   },
   TERMS: "/terms",
   PRIVACY: "/privacy",

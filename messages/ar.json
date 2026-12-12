@@ -217,7 +217,14 @@
     "STREET_ADDRESS_TOO_SHORT": "يجب أن يتكون عنوان الشارع من 3 أحرف على الأقل.",
     "STREET_ADDRESS_TOO_LONG": "عنوان الشارع يجب ألا يتجاوز 250 حرفاً.",
     "BUILDING_DETAILS_TOO_LONG": "تفاصيل البناء يجب ألا تتجاوز 250 حرفاً.",
-    "GET_WISHLIST_PRODUCTS_ERROR": "تعذر جلب منتجات قائمة المفضلة."
+    "GET_WISHLIST_PRODUCTS_ERROR": "تعذر جلب منتجات قائمة المفضلة.",
+    "MFA_STATUS_ERROR": "تعذر التحقق من حالة المصادقة الثنائية.",
+    "MFA_ENROLL_ERROR": "فشل إعداد المصادقة الثنائية. يرجى المحاولة مرة أخرى.",
+    "MFA_CHALLENGE_ERROR": "تعذر بدء عملية التحقق من الرمز.",
+    "MFA_VERIFY_ERROR": "رمز التحقق غير صحيح أو منتهي الصلاحية.",
+    "MFA_UNENROLL_ERROR": "تعذر إلغاء تفعيل المصادقة الثنائية.",
+    "AAL2_REQUIRED": "يجب تأكيد رمز المصادقة الثنائية أولاً لإتمام هذا الإجراء.",
+    "INVALID_OTP_CODE": "يرجى إدخال رمز تحقق مكوّن من 6 أرقام."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -1797,7 +1804,8 @@
       "support": "طلبات الدعم",
       "coupons": "قسائمي",
       "notifications": "طلب إشعار عند التوفر",
-      "logout": "تسجيل الخروج"
+      "logout": "تسجيل الخروج",
+      "account_protection": "حماية الحساب"
     }
   },
   "Search": {
@@ -2407,5 +2415,50 @@
     "ADD_TO_CART": "أضف إلى السلة",
     "REMOVE_FROM_WISHLIST": "إزالة من المفضلة",
     "OUT_OF_STOCK": "غير متوفر حالياً"
+  },
+  "AccountProtection": {
+    "META_TITLE": "حماية الحساب",
+    "META_DESCRIPTION": "إدارة المصادقة الثنائية وإعدادات أمان حسابك.",
+    "PAGE_TITLE": "حماية الحساب",
+    "PAGE_SUBTITLE": "عزّز أمان حسابك عبر تفعيل التحقق بخطوتين وإدارة وسائل المصادقة",
+    "STATUS_ENABLED": "مفعّلة",
+    "STATUS_DISABLED": "غير مفعّلة",
+    "TOTP_TITLE": "تطبيق المصادقة (TOTP)",
+    "TOTP_DESCRIPTION": "استخدم تطبيق مصادقة مثل Google Authenticator أو Authy للحصول على رموز تحقق مؤقتة عند تسجيل الدخول.",
+    "DEVICE_NAME_LABEL": "اسم الجهاز أو التطبيق (اختياري)",
+    "DEVICE_NAME_PLACEHOLDER": "مثال: هاتفي الشخصي",
+    "SETUP_TOTP_BUTTON": "إعداد تطبيق المصادقة",
+    "QR_CODE_ALT": "رمز الاستجابة السريعة للمصادقة الثنائية",
+    "SCAN_QR_TITLE": "1. امسح رمز QR عبر تطبيق المصادقة",
+    "SCAN_QR_DESCRIPTION": "افتح تطبيق المصادقة وامسح الرمز الظاهر، أو أدخل المفتاح السري يدوياً ثم اكتب الرمز المكوّن من 6 أرقام للتفعيل.",
+    "MANUAL_KEY_LABEL": "المفتاح السري للإدخال اليدوي",
+    "COPY_SECRET_ARIA": "نسخ المفتاح السري",
+    "SECRET_COPIED": "تم نسخ المفتاح السري",
+    "VERIFICATION_CODE_LABEL": "رمز التحقق (6 أرقام)",
+    "VERIFY_AND_ENABLE": "تأكيد وتفعيل",
+    "CANCEL": "إلغاء",
+    "ENROLL_SUCCESS": "تم تفعيل المصادقة الثنائية بنجاح.",
+    "ENROLLED_FACTORS_TITLE": "وسائل المصادقة المرتبطة",
+    "DEFAULT_FACTOR_NAME": "تطبيق المصادقة",
+    "FACTOR_VERIFIED": "مفعّل",
+    "FACTOR_UNVERIFIED": "بانتظار التأكيد",
+    "ADDED_ON": "أُضيف في {date}",
+    "REMOVE_FACTOR_ARIA": "إزالة وسيلة المصادقة",
+    "REMOVE_SUCCESS": "تمت إزالة وسيلة المصادقة بنجاح.",
+    "CONFIRM_REMOVE_TITLE": "تأكيد إزالة وسيلة المصادقة",
+    "CONFIRM_REMOVE_DESCRIPTION": "لأمان حسابك، أدخل رمز التحقق الحالي من «{name}» لتأكيد الإزالة.",
+    "CONFIRM_REMOVE_BUTTON": "تأكيد الإزالة"
+  },
+  "MfaChallenge": {
+    "META_TITLE": "التحقق بخطوتين",
+    "META_DESCRIPTION": "أدخل رمز التحقق من تطبيق المصادقة لإكمال تسجيل الدخول.",
+    "PAGE_TITLE": "التحقق بخطوتين",
+    "PAGE_SUBTITLE": "افتح تطبيق المصادقة وأدخل الرمز المكوّن من 6 أرقام للمتابعة.",
+    "SELECT_FACTOR_LABEL": "اختر وسيلة المصادقة",
+    "DEFAULT_FACTOR_NAME": "تطبيق المصادقة",
+    "CODE_INPUT_LABEL": "رمز التحقق المكون من 6 أرقام",
+    "VERIFY_BUTTON": "تأكيد الدخول",
+    "VERIFY_SUCCESS": "تم التحقق من هويتك بنجاح.",
+    "SIGN_OUT_BUTTON": "تسجيل الخروج"
   }
 }
