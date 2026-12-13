@@ -15,6 +15,22 @@ import { Button } from "@/components/ui/button"
 const DISMISS_STORAGE_KEY = "marketna_push_prompt_dismissed_at"
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000 // 7 أيام
 
+function getDismissedTimestamp(): number {
+  try {
+    return Number(window.localStorage.getItem(DISMISS_STORAGE_KEY) || "0")
+  } catch {
+    return 0
+  }
+}
+
+function setDismissedTimestamp(): void {
+  try {
+    window.localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()))
+  } catch {
+    // تجاهل الخطأ في حال حظر التخزين من إعدادات المتصفح
+  }
+}
+
 export function PushNotificationPrompt() {
   const { user } = useUser()
   const [visible, setVisible] = React.useState(false)
@@ -31,7 +47,7 @@ export function PushNotificationPrompt() {
       return
     }
 
-    const dismissedAt = Number(localStorage.getItem(DISMISS_STORAGE_KEY) || "0")
+    const dismissedAt = getDismissedTimestamp()
     if (dismissedAt && Date.now() - dismissedAt < DISMISS_COOLDOWN_MS) {
       return
     }
@@ -49,30 +65,26 @@ export function PushNotificationPrompt() {
   }, [userId])
 
   const handleDismiss = () => {
-    localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()))
+    setDismissedTimestamp()
     setVisible(false)
   }
 
   const handleEnable = async () => {
     if (subscribing) return
     setSubscribing(true)
+    setDismissedTimestamp()
 
     try {
-      // طلب إذن المتصفح مباشرة حتى لا يعلق الزر إذا تأخر SDK
-      const permission = await Notification.requestPermission()
+      await Promise.race([
+        OneSignal.Notifications.requestPermission(),
+        new Promise((resolve) => window.setTimeout(resolve, 5000)),
+      ])
 
-      if (permission === "granted") {
-        // ربط وتفعيل الاشتراك داخل OneSignal
-        await Promise.race([
-          OneSignal.User?.PushSubscription?.optIn?.(),
-          new Promise((resolve) => window.setTimeout(resolve, 4000)),
-        ])
-      } else if (permission === "default") {
-        // إذا تجاهل المستخدم نافذة المتصفح، نؤجل الإظهار
-        localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()))
+      if (Notification.permission === "granted") {
+        await OneSignal.User.PushSubscription.optIn()
       }
     } catch (error) {
-      console.error("Failed to enable push notifications:", error)
+      console.warn("Failed to enable push notifications:", error)
     } finally {
       setSubscribing(false)
       setVisible(false)
@@ -121,7 +133,6 @@ export function PushNotificationPrompt() {
               type="button"
               variant="ghost"
               size="sm"
-              disabled={subscribing}
               onClick={handleDismiss}
               className="h-8 px-3 text-xs text-muted-foreground"
             >
