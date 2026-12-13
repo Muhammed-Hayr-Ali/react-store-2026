@@ -8,8 +8,6 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { createBrowserClient } from "@/lib/database/supabase/client"
-import { OneSignalProvider } from "@/components/providers/onesignal-provider"
-import { PushNotificationPrompt } from "@/components/shared/push-notification-prompt"
 import type { CurrentUser } from "../actions/users/queries/get-current-user"
 
 /** بيانات المستخدم الجاهزة للعرض. */
@@ -153,13 +151,7 @@ export function UserProvider({
     [rawUser, user, permissions, hasPermission]
   )
 
-  return (
-    <UserContext.Provider value={value}>
-      <OneSignalProvider userId={rawUser?.id} />
-      <PushNotificationPrompt />
-      {children}
-    </UserContext.Provider>
-  )
+  return <UserContext.Provider value={value}>{children}</UserContext.Provider>
 }
 
 /**
