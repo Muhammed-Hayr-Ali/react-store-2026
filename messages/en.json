@@ -224,7 +224,12 @@
     "MFA_VERIFY_ERROR": "The verification code is invalid or has expired.",
     "MFA_UNENROLL_ERROR": "Failed to disable two-factor authentication.",
     "AAL2_REQUIRED": "Two-factor verification is required before performing this action.",
-    "INVALID_OTP_CODE": "Please enter a valid 6-digit verification code."
+    "INVALID_OTP_CODE": "Please enter a valid 6-digit verification code.",
+    "RECIPIENT_NAME_REQUIRED": "Recipient name is required",
+    "PHONE_REQUIRED": "Phone number is required (at least 6 digits)",
+    "COUNTRY_REQUIRED": "Country is required",
+    "CITY_REQUIRED": "City is required",
+    "STREET_ADDRESS_REQUIRED": "Street address is required"
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",

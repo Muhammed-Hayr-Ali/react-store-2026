@@ -44,7 +44,7 @@ export function CategoryCard({ category, isRtl }: CategoryCardProps) {
             decoding="async"
             draggable={false}
             onError={() => setFailedUrl(category.image_url ?? null)}
-            className="size-full scale-[1.12] object-cover transition-transform duration-500 ease-out group-hover/cat:scale-[1.18] motion-reduce:transition-none"
+            className="size-full scale-[1.12] object-center transition-transform duration-500 ease-out group-hover/cat:scale-[1.18] motion-reduce:transition-none"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground/40">

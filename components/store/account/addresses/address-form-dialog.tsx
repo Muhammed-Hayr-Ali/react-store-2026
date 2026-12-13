@@ -104,10 +104,10 @@ export function AddressFormDialog({
               type="always"
               className={`h-[72dvh] max-h-[calc(90dvh-6.5rem)] ${SCROLL_AREA}`}
             >
-              <div className="px-4 pt-2 pb-4">{formContent}</div>
+              <div className="px-4 pt-3 pb-5">{formContent}</div>
               <ScrollBar
                 orientation="vertical"
-                className={`w-1.5 p-0 ${slimPrimaryThumbClassName}`}
+                className={`my-3 w-1.5 p-0 ${slimPrimaryThumbClassName}`}
               />
             </ScrollArea>
           </BottomSheetBody>
@@ -120,7 +120,10 @@ export function AddressFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{triggerNode}</DialogTrigger>
 
-      <DialogContent dir={dir} className="gap-0 p-0 text-start sm:max-w-2xl">
+      <DialogContent
+        dir={dir}
+        className="gap-0 overflow-hidden p-0 text-start sm:max-w-2xl"
+      >
         <DialogHeader className="border-b border-border/60 px-6 py-4 text-start">
           <DialogTitle className="text-base font-medium">{title}</DialogTitle>
           <DialogDescription className="text-xs">
@@ -128,11 +131,12 @@ export function AddressFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea
-          dir={dir}
-          className={`max-h-[80vh] px-6 py-5 ${SCROLL_AREA}`}
-        >
-          {formContent}
+        <ScrollArea dir={dir} className={`max-h-[80vh] ${SCROLL_AREA}`}>
+          <div className="px-6 py-5">{formContent}</div>
+          <ScrollBar
+            orientation="vertical"
+            className={`my-3 w-1.5 p-0 ${slimPrimaryThumbClassName}`}
+          />
         </ScrollArea>
       </DialogContent>
     </Dialog>

@@ -7,7 +7,7 @@
 
 import type { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
-import { IBM_Plex_Sans_Arabic } from "next/font/google"
+import localFont from "next/font/local"
 import { NextIntlClientProvider, hasLocale } from "next-intl"
 
 import "../globals.css"
@@ -34,9 +34,44 @@ import { getCart } from "@/lib/actions/cart"
 import type { AppLocale } from "@/i18n/routing"
 import { ScreenSizeIndicator } from "@/components/shared/screen-size-indicator"
 
-const plexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700"],
+const plexArabic = localFont({
+  src: [
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Thin.ttf",
+      weight: "100",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-ExtraLight.ttf",
+      weight: "200",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Light.ttf",
+      weight: "300",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Medium.ttf",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-SemiBold.ttf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Bold.ttf",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   display: "swap",
   variable: "--font-plex-arabic",
 })
@@ -149,7 +184,7 @@ export default async function RootLayout({
           </NextIntlClientProvider>
         </ThemeProvider>
         <Toaster />
-         <ScreenSizeIndicator />
+        <ScreenSizeIndicator />
       </body>
     </html>
   )

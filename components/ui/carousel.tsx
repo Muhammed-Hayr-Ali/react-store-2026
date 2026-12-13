@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { useTranslations } from "next-intl"
 import useEmblaCarousel, {
   type UseEmblaCarouselType,
 } from "embla-carousel-react"
@@ -96,12 +95,11 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return
+    onSelect(api)
     api.on("reInit", onSelect)
     api.on("select", onSelect)
-    queueMicrotask(() => onSelect(api))
 
     return () => {
-      api.off("reInit", onSelect)
       api?.off("select", onSelect)
     }
   }, [api, onSelect])
@@ -180,7 +178,6 @@ function CarouselPrevious({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel()
-  const t = useTranslations("Common")
 
   return (
     <Button
@@ -191,7 +188,7 @@ function CarouselPrevious({
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
           ? "inset-y-0 -start-12 my-auto"
-          : "start-1/2 -top-12 -translate-x-1/2 rotate-90 rtl:translate-x-1/2",
+          : "-top-12 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 rotate-90",
         className
       )}
       disabled={!canScrollPrev}
@@ -199,7 +196,7 @@ function CarouselPrevious({
       {...props}
     >
       <ChevronLeftIcon className="rtl:rotate-180" />
-      <span className="sr-only">{t("PREVIOUS_SLIDE")}</span>
+      <span className="sr-only">Previous slide</span>
     </Button>
   )
 }
@@ -211,7 +208,6 @@ function CarouselNext({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { orientation, scrollNext, canScrollNext } = useCarousel()
-  const t = useTranslations("Common")
 
   return (
     <Button
@@ -222,7 +218,7 @@ function CarouselNext({
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
           ? "inset-y-0 -end-12 my-auto"
-          : "start-1/2 -bottom-12 -translate-x-1/2 rotate-90 rtl:translate-x-1/2",
+          : "-bottom-12 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 rotate-90",
         className
       )}
       disabled={!canScrollNext}
@@ -230,7 +226,7 @@ function CarouselNext({
       {...props}
     >
       <ChevronRightIcon className="rtl:rotate-180" />
-      <span className="sr-only">{t("NEXT_SLIDE")}</span>
+      <span className="sr-only">Next slide</span>
     </Button>
   )
 }

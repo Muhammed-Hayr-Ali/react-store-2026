@@ -224,7 +224,12 @@
     "MFA_VERIFY_ERROR": "رمز التحقق غير صحيح أو منتهي الصلاحية.",
     "MFA_UNENROLL_ERROR": "تعذر إلغاء تفعيل المصادقة الثنائية.",
     "AAL2_REQUIRED": "يجب تأكيد رمز المصادقة الثنائية أولاً لإتمام هذا الإجراء.",
-    "INVALID_OTP_CODE": "يرجى إدخال رمز تحقق مكوّن من 6 أرقام."
+    "INVALID_OTP_CODE": "يرجى إدخال رمز تحقق مكوّن من 6 أرقام.",
+    "RECIPIENT_NAME_REQUIRED": "اسم المستلم مطلوب",
+    "PHONE_REQUIRED": "رقم الهاتف مطلوب ويجب أن لا يقل عن 6 أرقام",
+    "COUNTRY_REQUIRED": "الدولة مطلوبة",
+    "CITY_REQUIRED": "المدينة مطلوبة",
+    "STREET_ADDRESS_REQUIRED": "عنوان الشارع مطلوب"
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",

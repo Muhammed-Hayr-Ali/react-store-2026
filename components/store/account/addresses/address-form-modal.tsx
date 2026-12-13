@@ -35,6 +35,7 @@ import {
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { SUPPORTED_COUNTRIES } from "@/lib/config/app_config"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { IconInput } from "@/components/ui/icon-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
@@ -76,6 +77,7 @@ export function AddressForm({
 
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
+  const dir = locale === "ar" ? "rtl" : "ltr"
   const isEditing = Boolean(address?.id)
 
   const formValues = React.useMemo<AddressFormInput>(
@@ -195,7 +197,7 @@ export function AddressForm({
                   onBlur={field.onBlur}
                   placeholder={t("LABEL_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <TagIcon className="size-4 text-muted-foreground" />
@@ -226,7 +228,7 @@ export function AddressForm({
                   placeholder={t("RECIPIENT_NAME_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="name"
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <UserIcon className="size-4 text-muted-foreground" />
@@ -238,6 +240,7 @@ export function AddressForm({
               </Field>
             )}
           />
+
           <Controller
             name="phone"
             control={form.control}
@@ -262,7 +265,7 @@ export function AddressForm({
                   placeholder={t("PHONE_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="tel"
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <PhoneIcon className="size-4 text-muted-foreground" />
@@ -287,6 +290,7 @@ export function AddressForm({
                   {t("COUNTRY_LABEL")}
                 </FieldLabel>
                 <Select
+                  dir={dir}
                   value={field.value}
                   onValueChange={field.onChange}
                   disabled={isSubmitting}
@@ -294,11 +298,11 @@ export function AddressForm({
                   <SelectTrigger
                     id="country"
                     aria-invalid={fieldState.invalid}
-                    className="!data-[size=default]:h-9 !data-[size=sm]:h-8 w-full text-xs"
+                    className="w-full text-xs"
                   >
                     <SelectValue placeholder={t("COUNTRY_PLACEHOLDER")} />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent dir={dir}>
                     {SUPPORTED_COUNTRIES.map((country) => (
                       <SelectItem
                         key={country.id}
@@ -346,7 +350,7 @@ export function AddressForm({
                   placeholder={t("CITY_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="address-level2"
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <MapPinIcon className="size-4 text-muted-foreground" />
@@ -381,7 +385,7 @@ export function AddressForm({
                   placeholder={t("AREA_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="address-level3"
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                 />
                 {fieldState.invalid && (
@@ -409,7 +413,7 @@ export function AddressForm({
                   placeholder={t("STREET_ADDRESS_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
                   autoComplete="street-address"
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                 />
                 {fieldState.invalid && (
@@ -440,7 +444,7 @@ export function AddressForm({
                   onBlur={field.onBlur}
                   placeholder={t("BUILDING_DETAILS_PLACEHOLDER")}
                   aria-invalid={fieldState.invalid}
-                  className="h-9 w-full text-xs"
+                  className="w-full text-xs"
                   disabled={isSubmitting}
                   prefixIcon={
                     <Building2Icon className="size-4 text-muted-foreground" />
@@ -463,14 +467,12 @@ export function AddressForm({
                 htmlFor="is_default"
                 className="flex w-fit cursor-pointer items-center gap-2.5 text-xs font-medium text-foreground"
               >
-                <input
+                <Checkbox
                   id="is_default"
-                  type="checkbox"
                   checked={Boolean(field.value)}
-                  onChange={(e) => field.onChange(e.target.checked)}
+                  onCheckedChange={(checked) => field.onChange(checked === true)}
                   onBlur={field.onBlur}
                   disabled={isSubmitting}
-                  className="size-4 rounded border-input accent-primary"
                 />
                 <span>{t("IS_DEFAULT_LABEL")}</span>
               </label>
