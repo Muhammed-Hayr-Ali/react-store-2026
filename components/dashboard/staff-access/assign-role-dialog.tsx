@@ -130,14 +130,11 @@ export function AssignRoleDialog({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40 text-xs">
-              <AlertDialogTrigger
-                render={
-                  <DropdownMenuItem className="cursor-pointer gap-2">
+              <AlertDialogTrigger> <DropdownMenuItem className="cursor-pointer gap-2">
                     <ShieldPlusIcon className="size-3.5 text-primary" />
                     <span>{t("ASSIGN_ROLE_BUTTON")}</span>
-                  </DropdownMenuItem>
-                }
-              />
+                  </DropdownMenuItem></AlertDialogTrigger>
+             
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

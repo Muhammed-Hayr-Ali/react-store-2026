@@ -1,27 +1,15 @@
 /**
  * @file app/[locale]/auth/signup/page.tsx
- * @role Server Component page for customer phone sign-up with active session protection
- * @inputs params, locale
- * @outputs Rendered JSX.
- *
- * and unified metadata resolution.
  */
 
-import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
 import { APP_CONFIG } from "@/lib/config/app_config"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCurrentUser } from "@/lib/actions/users"
+import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
+import { AuthBody } from "@/components/authentication/auth-body"
+import { AuthHeader } from "@/components/authentication/auth-header"
 import { SignUpForm } from "@/components/authentication/sign-up-form"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 
 interface SignUpPageProps {
   params: Promise<{
@@ -41,19 +29,15 @@ export async function generateMetadata({ params }: SignUpPageProps) {
 }
 
 export default async function SignUpPage() {
+  await redirectIfAuthenticated({ allowPendingMfa: true })
   const t = await getTranslations("SignUp")
 
-
-
   return (
-    <Card>
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">{t("TITLE")}</CardTitle>
-        <CardDescription>{t("SUBTITLE")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <>
+      <AuthHeader title={t("TITLE")} description={t("SUBTITLE")} />
+      <AuthBody>
         <SignUpForm />
-      </CardContent>
-    </Card>
+      </AuthBody>
+    </>
   )
 }

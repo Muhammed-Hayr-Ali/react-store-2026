@@ -11,34 +11,19 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Controller, useForm } from "react-hook-form"
+import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { toast } from "sonner"
-import {
-  EyeIcon,
-  EyeOffIcon,
-  LockIcon,
-  AlertCircleIcon,
-  XIcon,
-} from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { ActionFieldError } from "@/components/shared/action-field-error"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
-import { Spinner } from "@/components/ui/spinner"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AuthHeader } from "./auth-header"
+import { FieldGroup } from "@/components/ui/field"
+import { AuthAlert } from "./auth-alert"
+import { AuthSwitchLink } from "./auth-switch-link"
+import { PasswordField } from "./password-field"
+import { SubmitButton } from "./submit-button"
 
 import { confirmPasswordReset } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { IconInput } from "@/components/ui/icon-input"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import Link from "next/link"
 
 // Define the client-side schema separately because the shared schema uses a refinement.
 const clientResetSchema = z
@@ -63,9 +48,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const translateActionError = useActionErrorTranslator()
   const router = useRouter()
 
-  // Track password visibility and server-side errors.
-  const [showPassword, setShowPassword] = React.useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false)
+  // Track server-side errors.
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
   // Configure password validation and initial form values.
@@ -116,148 +99,46 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     }
   }
 
-  // Render password fields, error feedback, and the submit action.
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup className="space-y-4">
-        {/* Section 12 Form-Level Server Error Alert */}
-        {errorMessage && (
-          <Alert variant="destructive" className="relative pe-9">
-            <AlertCircleIcon className="size-4 shrink-0" />
-
-            <AlertDescription className="text-destructive-foreground/90 text-xs">
-              {errorMessage}
-            </AlertDescription>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="absolute inset-e-3 top-1.5 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <XIcon className="size-4" />
-              <span className="sr-only">{t("DISMISS_ALERT_SR")}</span>
-            </button>
-          </Alert>
-        )}
-
-        {/* New Password Field */}
-        <Controller
+      <FieldGroup className="gap-4">
+        <AuthAlert
+          message={errorMessage}
+          dismissLabel={t("DISMISS_ALERT_SR")}
+          onDismiss={() => setErrorMessage(null)}
+        />
+        <PasswordField
+          control={form.control}
           name="password"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password" className="text-xs">
-                {t("PASSWORD_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder={t("PASSWORD_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="new-password"
-                className="h-9 text-xs"
-                prefixIcon={
-                  <LockIcon className="size-4 text-muted-foreground" />
-                }
-                suffixIcon={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="size-7 cursor-pointer text-muted-foreground hover:bg-transparent hover:text-foreground focus:outline-none"
-                  >
-                    {showPassword ? (
-                      <EyeIcon className="size-4" />
-                    ) : (
-                      <EyeOffIcon className="size-4" />
-                    )}
-                    <span className="sr-only">
-                      {showPassword
-                        ? t("HIDE_PASSWORD_SR")
-                        : t("SHOW_PASSWORD_SR")}
-                    </span>
-                  </Button>
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          label={t("PASSWORD_LABEL")}
+          placeholder={t("PASSWORD_PLACEHOLDER")}
+          autoComplete="new-password"
+          showLabel={t("SHOW_PASSWORD_SR")}
+          hideLabel={t("HIDE_PASSWORD_SR")}
+          disabled={isSubmitting}
         />
-
-        {/* Confirm Password Field */}
-        <Controller
+        <PasswordField
+          control={form.control}
           name="confirmPassword"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="confirmPassword" className="text-xs">
-                {t("CONFIRM_PASSWORD_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                placeholder={t("PASSWORD_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="new-password"
-                className="h-9 text-xs"
-                prefixIcon={
-                  <LockIcon className="size-4 text-muted-foreground" />
-                }
-                suffixIcon={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="size-7 cursor-pointer text-muted-foreground hover:bg-transparent hover:text-foreground focus:outline-none"
-                  >
-                    {showConfirmPassword ? (
-                      <EyeIcon className="size-4" />
-                    ) : (
-                      <EyeOffIcon className="size-4" />
-                    )}
-                    <span className="sr-only">
-                      {showConfirmPassword
-                        ? t("HIDE_PASSWORD_SR")
-                        : t("SHOW_PASSWORD_SR")}
-                    </span>
-                  </Button>
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          label={t("CONFIRM_PASSWORD_LABEL")}
+          placeholder={t("PASSWORD_PLACEHOLDER")}
+          autoComplete="new-password"
+          showLabel={t("SHOW_PASSWORD_SR")}
+          hideLabel={t("HIDE_PASSWORD_SR")}
+          disabled={isSubmitting}
         />
-
-        {/* Submit Action */}
-        <Field className="pt-1">
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="h-9 w-full text-xs font-medium uppercase shadow-xs"
-          >
-            {isSubmitting ? (
-              <>
-                <Spinner className="me-2 size-3.5" />
-                <span>{t("SUBMITTING_BUTTON")}</span>
-              </>
-            ) : (
-              t("SUBMIT_BUTTON")
-            )}
-          </Button>
-        </Field>
-        <Field>
-          <FieldDescription className="text-center">
-            {t("ALREADY_HAVE_ACCOUNT")}{" "}
-            <Link href={APP_ROUTES.AUTH.LOGIN}>{t("Sign in")}</Link>
-          </FieldDescription>
-        </Field>
+        <div className="pt-1">
+          <SubmitButton
+            pending={isSubmitting}
+            label={t("SUBMIT_BUTTON")}
+            pendingLabel={t("SUBMITTING_BUTTON")}
+          />
+        </div>
+        <AuthSwitchLink
+          prompt={t("ALREADY_HAVE_ACCOUNT")}
+          linkText={t("Sign in")}
+          href={APP_ROUTES.AUTH.LOGIN}
+        />
       </FieldGroup>
     </form>
   )

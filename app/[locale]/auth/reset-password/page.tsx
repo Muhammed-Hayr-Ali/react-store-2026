@@ -1,26 +1,19 @@
 /**
  * @file app/[locale]/auth/reset-password/page.tsx
- * @role Server Component page ensuring valid query tokens before form delegation.
- * @inputs params, locale, searchParams, token
- * @outputs Rendered JSX.
  */
 
-import Link from "next/link"
-import { getTranslations } from "next-intl/server"
 import { AlertTriangleIcon } from "lucide-react"
+import { getTranslations } from "next-intl/server"
 
-import { Button } from "@/components/ui/button"
-import { ResetPasswordForm } from "@/components/authentication/reset-password-form"
 import { APP_CONFIG } from "@/lib/config/app_config"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { APP_ROUTES } from "@/lib/config/app-routes"
+import { Link } from "@/i18n/navigation"
+import { Button } from "@/components/ui/button"
+import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
+import { AuthBody } from "@/components/authentication/auth-body"
+import { AuthHeader } from "@/components/authentication/auth-header"
+import { ResetPasswordForm } from "@/components/authentication/reset-password-form"
 
 interface ResetPasswordPageProps {
   params: Promise<{
@@ -43,56 +36,38 @@ export async function generateMetadata({ params }: ResetPasswordPageProps) {
 }
 
 export default async function ResetPasswordPage({
-  params,
   searchParams,
 }: ResetPasswordPageProps) {
-  await params
+  await redirectIfAuthenticated({ allowPendingMfa: true })
   const { token } = await searchParams
   const t = await getTranslations("ResetPassword")
 
-  // Fallback view when token query param is missing
   if (!token) {
     return (
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{t("TITLE")}</CardTitle>
-          <CardDescription>{t("SUBTITLE")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex w-full flex-col items-center text-center">
-            <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <AlertTriangleIcon className="size-6" />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
-              {t("MISSING_TOKEN_TITLE")}
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {t("MISSING_TOKEN_DESCRIPTION")}
-            </p>
-            <Button
-              variant="outline"
-              className="mt-6 h-9 w-full text-xs font-medium shadow-xs"
-              asChild
-            >
-              <Link href={APP_ROUTES.AUTH.FORGOT_PASSWORD}>
-                {t("REQUEST_NEW_LINK_BUTTON")}
-              </Link>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <>
+        <AuthHeader
+          icon={<AlertTriangleIcon />}
+          tone="destructive"
+          title={t("MISSING_TOKEN_TITLE")}
+          description={t("MISSING_TOKEN_DESCRIPTION")}
+        />
+        <AuthBody>
+          <Button variant="outline" className="h-10 w-full" asChild>
+            <Link href={APP_ROUTES.AUTH.FORGOT_PASSWORD}>
+              {t("REQUEST_NEW_LINK_BUTTON")}
+            </Link>
+          </Button>
+        </AuthBody>
+      </>
     )
   }
 
   return (
-    <Card>
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">{t("TITLE")}</CardTitle>
-        <CardDescription>{t("SUBTITLE")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <>
+      <AuthHeader title={t("TITLE")} description={t("SUBTITLE")} />
+      <AuthBody>
         <ResetPasswordForm token={token} />
-      </CardContent>
-    </Card>
+      </AuthBody>
+    </>
   )
 }

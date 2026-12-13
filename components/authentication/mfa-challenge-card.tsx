@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/auth/mfa-challenge-card.tsx
+ * @file components/authentication/mfa-challenge-card.tsx
  * @role Client card for verifying a 6-digit TOTP code using shadcn InputOTP.
  * @inputs factors: MfaFactorSummary[], redirectTo: string
  * @outputs Rendered JSX.
@@ -31,6 +31,8 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp"
 import { Label } from "@/components/ui/label"
+import { AuthBody } from "./auth-body"
+import { AuthHeader } from "./auth-header"
 
 interface MfaChallengeCardProps {
   factors: MfaFactorSummary[]
@@ -110,23 +112,17 @@ export function MfaChallengeCard({
   }
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-border/70 bg-card p-6 sm:p-8">
-      <div className="flex flex-col items-center text-center">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-muted text-foreground">
-          <ShieldCheckIcon aria-hidden="true" className="size-6" />
-        </div>
+    <>
+      <AuthHeader
+        icon={<ShieldCheckIcon />}
+        title={t("PAGE_TITLE")}
+        description={t("PAGE_SUBTITLE")}
+      />
 
-        <h1 className="mt-4 text-xl font-bold tracking-tight text-foreground">
-          {t("PAGE_TITLE")}
-        </h1>
-        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
-          {t("PAGE_SUBTITLE")}
-        </p>
-      </div>
-
+      <AuthBody className="space-y-6">
       {/* Factor Selector when multiple authenticators exist */}
       {factors.length > 1 && (
-        <div className="mt-6 space-y-2">
+        <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">
             {t("SELECT_FACTOR_LABEL")}
           </Label>
@@ -158,7 +154,7 @@ export function MfaChallengeCard({
         </div>
       )}
 
-      <form onSubmit={handleFormSubmit} className="mt-6 space-y-6">
+      <form onSubmit={handleFormSubmit} className="space-y-6">
         <div className="flex flex-col items-center space-y-3">
           <Label htmlFor="mfa-challenge-otp" className="sr-only">
             {t("CODE_INPUT_LABEL")}
@@ -201,7 +197,7 @@ export function MfaChallengeCard({
         </Button>
       </form>
 
-      <div className="mt-6 border-t border-border/60 pt-4 text-center">
+      <div className="border-t border-border/60 pt-4 text-center">
         <Button
           type="button"
           variant="ghost"
@@ -218,6 +214,7 @@ export function MfaChallengeCard({
           <span>{t("SIGN_OUT_BUTTON")}</span>
         </Button>
       </div>
-    </section>
+      </AuthBody>
+    </>
   )
 }

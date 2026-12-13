@@ -1,5 +1,5 @@
 /**
- * @file app/[locale]/(auth)/mfa-verify/page.tsx
+ * @file app/[locale]/auth/mfa-verify/page.tsx
  * @role Two-factor authentication challenge page to elevate session from aal1 to aal2.
  * @inputs searchParams: Promise<{ next?: string }>
  * @outputs Rendered JSX.
@@ -12,9 +12,11 @@ import { getTranslations } from "next-intl/server"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
+ 
 import { getMfaStatus } from "@/lib/actions/mfa"
 import { MfaChallengeCard } from "@/components/authentication/mfa-challenge-card"
 import { MfaChallengeSkeleton } from "@/components/authentication/mfa-challenge-skeleton"
+import { resolveSafeRedirect } from "@/lib/actions/authentication/safe-redirect"
 
 interface MfaVerifyPageProps {
   searchParams: Promise<{ next?: string }>
@@ -29,13 +31,6 @@ export async function generateMetadata() {
     description: t("META_DESCRIPTION"),
     noindex: true,
   })
-}
-
-function resolveSafeRedirect(nextParam?: string): string {
-  if (!nextParam || !nextParam.startsWith("/") || nextParam.startsWith("//")) {
-    return APP_ROUTES.HOME
-  }
-  return nextParam
 }
 
 async function MfaVerifyContent({

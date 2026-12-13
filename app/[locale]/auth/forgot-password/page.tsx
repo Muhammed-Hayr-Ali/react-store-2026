@@ -1,25 +1,13 @@
 /**
  * @file app/[locale]/auth/forgot-password/page.tsx
- * @role Server Component page for password reset requests with session guarding.
- * @inputs params, locale
- * @outputs Rendered JSX.
  */
 
-import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 
-import { ForgotPasswordForm } from "@/components/authentication/forgot-password-form"
 import { APP_CONFIG } from "@/lib/config/app_config"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCurrentUser } from "@/lib/actions/users"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
+import { ForgotPasswordForm } from "@/components/authentication/forgot-password-form"
 
 interface ForgotPasswordPageProps {
   params: Promise<{
@@ -39,23 +27,8 @@ export async function generateMetadata({ params }: ForgotPasswordPageProps) {
 }
 
 export default async function ForgotPasswordPage() {
-  const t = await getTranslations("ForgotPassword")
+  await redirectIfAuthenticated()
 
-  // Zero-Trust Session Check: Redirect active authenticated users
-  const userResult = await getCurrentUser()
-  if (userResult.success && userResult.data) {
-    redirect(APP_ROUTES.HOME)
-  }
-
-  return (
-    <Card>
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">{t("TITLE")}</CardTitle>
-        <CardDescription>{t("SUBTITLE")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ForgotPasswordForm />
-      </CardContent>
-    </Card>
-  )
+  // The form owns its header because the success view replaces it.
+  return <ForgotPasswordForm />
 }

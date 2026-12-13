@@ -106,21 +106,19 @@ export function UserStatusDialog({
         }
       }}
     >
-      <AlertDialogTrigger
-        render={
-          children ?? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-xs"
-            >
-              <ShieldAlertIcon className="size-3.5 text-amber-500" />
-              <span>{t("CHANGE_STATUS_ACTION")}</span>
-            </Button>
-          )
-        }
-      />
+      <AlertDialogTrigger>
+        {children ?? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-xs"
+          >
+            <ShieldAlertIcon className="size-3.5 text-amber-500" />
+            <span>{t("CHANGE_STATUS_ACTION")}</span>
+          </Button>
+        )}
+      </AlertDialogTrigger>
 
       <AlertDialogContent
         onEscapeKeyDown={(e) => {
@@ -209,4 +207,3 @@ export function UserStatusDialog({
     </AlertDialog>
   )
 }
-

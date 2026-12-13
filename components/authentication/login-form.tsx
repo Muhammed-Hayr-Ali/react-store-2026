@@ -10,34 +10,21 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Controller, useForm } from "react-hook-form"
-import {
-  EyeIcon,
-  EyeOffIcon,
-  LockIcon,
-  MailIcon,
-  AlertCircleIcon,
-  XIcon,
-} from "lucide-react"
+import { useForm } from "react-hook-form"
 
-import { Button } from "@/components/ui/button"
 import { ActionFieldError } from "@/components/shared/action-field-error"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field"
-import { Spinner } from "@/components/ui/spinner"
-import { Badge } from "@/components/ui/badge"
-import { IconInput } from "@/components/ui/icon-input"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { GoogleSignInButton } from "./google-sign-in-button"
+import { FieldGroup } from "@/components/ui/field"
+import { Link } from "@/i18n/navigation"
+import { AuthAlert } from "./auth-alert"
+import { AuthSwitchLink } from "./auth-switch-link"
+import { EmailField } from "./email-field"
+import LastUsedBadge from "./last-used-badge"
+import { OAuthSection } from "./oauth-section"
+import { PasswordField } from "./password-field"
+import { SubmitButton } from "./submit-button"
 
 import {
   signInWithPassword,
@@ -47,8 +34,7 @@ import {
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
-import LastUsedBadge from "./last-used-badge"
-
+import { resolveSafeRedirect } from "@/lib/actions/authentication/safe-redirect"
 export function LoginForm({
   lastLoginMethod,
 }: {
@@ -59,10 +45,9 @@ export function LoginForm({
   const t = useTranslations("LoginForm")
   const router = useRouter()
   const searchParams = useSearchParams()
-  const redirectTarget = searchParams.get("redirect") || APP_ROUTES.HOME
+  const redirectTarget = resolveSafeRedirect(searchParams.get("redirect"))
 
-  // Track password visibility and authentication errors.
-  const [showPassword, setShowPassword] = React.useState(false)
+  // Track OAuth progress and authentication errors.
   const [googleLoading, setGoogleLoading] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
@@ -122,163 +107,66 @@ export function LoginForm({
   }
 
   const isLastUsed = lastLoginMethod === LOGIN_METHODS.EMAIL
+  const isBusy = isSubmitting || googleLoading
 
-  // Render credential fields, submit action, and OAuth alternative.
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup>
-        {/* Section 12 Form-Level Server Error Alert */}
-        {errorMessage && (
-          <Alert variant="destructive" className="relative pe-9">
-            <AlertCircleIcon className="size-4 shrink-0" />
-
-            <AlertDescription className="text-destructive-foreground/90 text-xs">
-              {errorMessage}
-            </AlertDescription>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="absolute inset-e-3 top-1.5 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <XIcon className="size-4" />
-              <span className="sr-only">{t("DISMISS_ALERT_SR")}</span>
-            </button>
-          </Alert>
-        )}
-
-        {/* Email Field */}
-        <Controller
+      <FieldGroup className="gap-4">
+        <AuthAlert
+          message={errorMessage}
+          dismissLabel={t("DISMISS_ALERT_SR")}
+          onDismiss={() => setErrorMessage(null)}
+        />
+        <EmailField
+          control={form.control}
           name="email"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email" className="text-xs">
-                {t("EMAIL_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="email"
-                type="email"
-                placeholder={t("EMAIL_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="email"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-                prefixIcon={
-                  <MailIcon className="size-4 text-muted-foreground" />
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          label={t("EMAIL_LABEL")}
+          placeholder={t("EMAIL_PLACEHOLDER")}
+          disabled={isBusy}
         />
-
-        {/* Password Field */}
-        <Controller
+        <PasswordField
+          control={form.control}
           name="password"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <div className="flex items-center justify-between">
-                <FieldLabel htmlFor="password" className="text-xs">
-                  {t("PASSWORD_LABEL")}
-                </FieldLabel>
-                <Link
-                  href={APP_ROUTES.AUTH.FORGOT_PASSWORD}
-                  className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-                >
-                  {t("FORGOT_PASSWORD_LINK")}
-                </Link>
-              </div>
-              <IconInput
-                {...field}
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder={t("PASSWORD_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="current-password"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-                prefixIcon={
-                  <LockIcon className="size-4 text-muted-foreground" />
-                }
-                suffixIcon={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="size-7 cursor-pointer text-muted-foreground hover:bg-transparent hover:text-foreground focus:outline-none"
-                  >
-                    {showPassword ? (
-                      <EyeIcon className="size-4" />
-                    ) : (
-                      <EyeOffIcon className="size-4" />
-                    )}
-                    <span className="sr-only">
-                      {showPassword
-                        ? t("HIDE_PASSWORD_SR")
-                        : t("SHOW_PASSWORD_SR")}
-                    </span>
-                  </Button>
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          label={t("PASSWORD_LABEL")}
+          placeholder={t("PASSWORD_PLACEHOLDER")}
+          autoComplete="current-password"
+          showLabel={t("SHOW_PASSWORD_SR")}
+          hideLabel={t("HIDE_PASSWORD_SR")}
+          disabled={isBusy}
+          labelAction={
+            <Link
+              href={APP_ROUTES.AUTH.FORGOT_PASSWORD}
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              {t("FORGOT_PASSWORD_LINK")}
+            </Link>
+          }
         />
-
         {errors.root && (
           <ActionFieldError errors={[{ message: errors.root.message }]} />
         )}
-
-        {/* Submit Action */}
-        <Field className="pt-1">
-          <div className="relative w-full">
-            {/* Logical RTL Placement: -inset-e-2.5 */}
-            {isLastUsed && (
-              <LastUsedBadge className="absolute -inset-e-2.5 -top-2.5 z-10" />
-            )}
-            <Button
-              type="submit"
-              disabled={isSubmitting || googleLoading}
-              className="h-9 w-full text-xs font-medium uppercase shadow-xs"
-            >
-              {isSubmitting ? (
-                <>
-                  <Spinner className="me-2 size-3.5" />
-                  <span>{t("SIGN_IN_SUBMITTING")}</span>
-                </>
-              ) : (
-                t("SIGN_IN_BUTTON")
-              )}
-            </Button>
-          </div>
-        </Field>
-
-        <FieldSeparator className="my-2 *:data-[slot=field-separator-content]:bg-card">
-          {t("OR_DIVIDER")}
-        </FieldSeparator>
-
-        {/* OAuth Section */}
-        <Field>
-          <GoogleSignInButton
-            lastLoginMethod={lastLoginMethod}
-            disabled={isSubmitting}
-            onLoading={setGoogleLoading}
+        <div className="relative w-full pt-1">
+          {isLastUsed && (
+            <LastUsedBadge className="absolute -inset-e-2.5 -top-1.5 z-10" />
+          )}
+          <SubmitButton
+            pending={isSubmitting}
+            disabled={googleLoading}
+            label={t("SIGN_IN_BUTTON")}
+            pendingLabel={t("SIGN_IN_SUBMITTING")}
           />
-        </Field>
-
-        <Field>
-          <FieldDescription className="text-center">
-            {t("DONT_HAVE_ACCOUNT")}{" "}
-            <Link href={APP_ROUTES.AUTH.SIGNUP}>{t("Sign up")}</Link>
-          </FieldDescription>
-        </Field>
+        </div>
+        <OAuthSection
+          dividerLabel={t("OR_DIVIDER")}
+          lastLoginMethod={lastLoginMethod}
+          disabled={isSubmitting}
+          onLoading={setGoogleLoading}
+        />
+        <AuthSwitchLink
+          prompt={t("DONT_HAVE_ACCOUNT")}
+          linkText={t("Sign up")}
+          href={APP_ROUTES.AUTH.SIGNUP}
+        />
       </FieldGroup>
     </form>
   )

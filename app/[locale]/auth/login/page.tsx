@@ -1,28 +1,16 @@
 /**
  * @file app/[locale]/auth/login/page.tsx
- * @role Server Component page for customer sign-in with active session protection
- * @inputs params, locale
- * @outputs Rendered JSX.
- *
- * and unified metadata resolution.
  */
 
-import { redirect } from "next/navigation"
-import { getTranslations } from "next-intl/server"
 import { cookies } from "next/headers"
+import { getTranslations } from "next-intl/server"
 
-import { LoginForm } from "@/components/authentication/login-form"
 import { APP_CONFIG, COOKIES_KEYS } from "@/lib/config/app_config"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCurrentUser } from "@/lib/actions/users"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
+import { AuthBody } from "@/components/authentication/auth-body"
+import { AuthHeader } from "@/components/authentication/auth-header"
+import { LoginForm } from "@/components/authentication/login-form"
 
 interface LoginPageProps {
   params: Promise<{
@@ -42,27 +30,17 @@ export async function generateMetadata({ params }: LoginPageProps) {
 }
 
 export default async function LoginPage() {
-  const cookieStore = await cookies()
-
+  await redirectIfAuthenticated()
   const t = await getTranslations("LoginForm")
-
-  const userResult = await getCurrentUser()
-
-  if (userResult.success && userResult.data) {
-    redirect(APP_ROUTES.HOME)
-  }
-
+  const cookieStore = await cookies()
   const loginMethod = cookieStore.get(COOKIES_KEYS.LOGIN_METHOD)?.value
 
   return (
-    <Card>
-      <CardHeader className="text-center">
-        <CardTitle className="text-xl">{t("TITLE")}</CardTitle>
-        <CardDescription>{t("SUBTITLE")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <>
+      <AuthHeader title={t("TITLE")} description={t("SUBTITLE")} />
+      <AuthBody>
         <LoginForm lastLoginMethod={loginMethod} />
-      </CardContent>
-    </Card>
+      </AuthBody>
+    </>
   )
 }

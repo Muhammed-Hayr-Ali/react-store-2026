@@ -111,14 +111,12 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
                 {t("EDIT_ROLE")}
               </Link>
             </DropdownMenuItem>
-            <AlertDialogTrigger
-              render={
-                <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive">
-                  <Trash2Icon className="me-2 size-3.5" />
-                  {t("DELETE_ROLE")}
-                </DropdownMenuItem>
-              }
-            />
+            <AlertDialogTrigger>
+              <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive">
+                <Trash2Icon className="me-2 size-3.5" />
+                {t("DELETE_ROLE")}
+              </DropdownMenuItem>
+            </AlertDialogTrigger>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -677,4 +675,3 @@ export function RolesTable({
     </div>
   )
 }
-

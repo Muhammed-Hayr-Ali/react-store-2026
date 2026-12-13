@@ -91,8 +91,7 @@ export function DeleteUserDialog({
         }
       }}
     >
-      <AlertDialogTrigger
-        render={
+      <AlertDialogTrigger>{
           children ?? (
             <Button
               type="button"
@@ -104,8 +103,8 @@ export function DeleteUserDialog({
               <span>{t("DELETE_ACCOUNT")}</span>
             </Button>
           )
-        }
-      />
+        }</AlertDialogTrigger>
+      
 
       <AlertDialogContent
         onEscapeKeyDown={(e) => {

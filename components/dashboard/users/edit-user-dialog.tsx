@@ -121,8 +121,7 @@ export function EditUserDialog({
         }
       }}
     >
-      <DialogTrigger
-        render={
+      <DialogTrigger>{
           children ?? (
             <Button
               type="button"
@@ -134,9 +133,8 @@ export function EditUserDialog({
               <span>{t("EDIT_USER_ACTION")}</span>
             </Button>
           )
-        }
-      />
-
+        }</DialogTrigger>
+     
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] max-w-xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
         onInteractOutside={(event) => {

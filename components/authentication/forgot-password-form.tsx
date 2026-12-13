@@ -10,21 +10,16 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Controller, useForm } from "react-hook-form"
-import { MailIcon, AlertCircleIcon, XIcon } from "lucide-react"
+import { useForm } from "react-hook-form"
 
-import { Button } from "@/components/ui/button"
-import { ActionFieldError } from "@/components/shared/action-field-error"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
-import { Spinner } from "@/components/ui/spinner"
-import { IconInput } from "@/components/ui/icon-input"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { FieldGroup } from "@/components/ui/field"
+import { AuthAlert } from "./auth-alert"
+import { AuthBody } from "./auth-body"
+import { AuthHeader } from "./auth-header"
+import { AuthSwitchLink } from "./auth-switch-link"
+import { EmailField } from "./email-field"
 import { ResetPasswordSuccess } from "./reset-password-success"
+import { SubmitButton } from "./submit-button"
 
 import {
   requestPasswordReset,
@@ -32,9 +27,7 @@ import {
   type RequestPasswordResetInput,
 } from "@/lib/actions/authentication"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import Link from "next/link"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-
 export function ForgotPasswordForm() {
   const t = useTranslations("ForgotPassword")
   const translateActionError = useActionErrorTranslator()
@@ -82,7 +75,7 @@ export function ForgotPasswordForm() {
     )
   }
 
-  // Show delivery confirmation after a successful reset request.
+  // The success view brings its own header, so only one title is ever shown.
   if (submittedEmail) {
     return (
       <ResetPasswordSuccess
@@ -95,79 +88,39 @@ export function ForgotPasswordForm() {
     )
   }
 
-  // Render the email input, server-error alert, and submit action.
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup className="space-y-4">
-        {/* Section 12 Form-Level Server Error Alert */}
-        {errorMessage && (
-          <Alert variant="destructive" className="relative pe-9">
-            <AlertCircleIcon className="size-4 shrink-0" />
-
-            <AlertDescription className="text-destructive-foreground/90 text-xs">
-              {errorMessage}
-            </AlertDescription>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="absolute inset-e-3 top-1.5 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <XIcon className="size-4" />
-              <span className="sr-only">{t("DISMISS_ALERT_SR")}</span>
-            </button>
-          </Alert>
-        )}
-        {/* Email Field */}
-        <Controller
-          name="email"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email" className="text-xs">
-                {t("EMAIL_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="email"
-                type="email"
-                placeholder={t("EMAIL_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="email"
-                className="h-9 text-xs"
-                prefixIcon={
-                  <MailIcon className="size-4 text-muted-foreground" />
-                }
+    <>
+      <AuthHeader title={t("TITLE")} description={t("SUBTITLE")} />
+      <AuthBody>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
+          <FieldGroup className="gap-4">
+            <AuthAlert
+              message={errorMessage}
+              dismissLabel={t("DISMISS_ALERT_SR")}
+              onDismiss={() => setErrorMessage(null)}
+            />
+            <EmailField
+              control={form.control}
+              name="email"
+              label={t("EMAIL_LABEL")}
+              placeholder={t("EMAIL_PLACEHOLDER")}
+              disabled={isSubmitting}
+            />
+            <div className="pt-1">
+              <SubmitButton
+                pending={isSubmitting}
+                label={t("SUBMIT_BUTTON")}
+                pendingLabel={t("SUBMITTING_BUTTON")}
               />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
-        />
-        {/* Submit Action */}
-        <Field className="pt-1">
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="h-9 w-full text-xs font-medium uppercase shadow-xs"
-          >
-            {isSubmitting ? (
-              <>
-                <Spinner className="me-2 size-3.5" />
-                <span>{t("SUBMITTING_BUTTON")}</span>
-              </>
-            ) : (
-              t("SUBMIT_BUTTON")
-            )}
-          </Button>
-        </Field>{" "}
-        <Field>
-          <FieldDescription className="text-center">
-            {t("ALREADY_HAVE_ACCOUNT")}{" "}
-            <Link href={APP_ROUTES.AUTH.LOGIN}>{t("Sign in")}</Link>
-          </FieldDescription>
-        </Field>
-      </FieldGroup>
-    </form>
+            </div>
+            <AuthSwitchLink
+              prompt={t("ALREADY_HAVE_ACCOUNT")}
+              linkText={t("Sign in")}
+              href={APP_ROUTES.AUTH.LOGIN}
+            />
+          </FieldGroup>
+        </form>
+      </AuthBody>
+    </>
   )
 }

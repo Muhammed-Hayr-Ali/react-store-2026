@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server"
 
- import { Card, CardContent } from "@/components/ui/card"
+import { AuthBody } from "@/components/authentication/auth-body"
+import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { AuthCallbackView } from "@/components/authentication/auth-callback-view"
@@ -27,17 +28,16 @@ export async function generateMetadata() {
 export default async function CallbackPage({
   searchParams,
 }: CallbackPageProps) {
+  await redirectIfAuthenticated({ allowPendingMfa: true })
   const { code, error, error_code, error_description } = await searchParams
 
   return (
-    <Card>
-      <CardContent>
-        <AuthCallbackView
-          code={code}
-          error={error_code ?? error}
-          errorDescription={error_description}
-        />
-      </CardContent>
-    </Card>
+    <AuthBody>
+      <AuthCallbackView
+        code={code}
+        error={error_code ?? error}
+        errorDescription={error_description}
+      />
+    </AuthBody>
   )
 }

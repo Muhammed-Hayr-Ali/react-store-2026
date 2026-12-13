@@ -14,28 +14,16 @@ import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
-import {
-  EyeIcon,
-  EyeOffIcon,
-  LockIcon,
-  MailIcon,
-  UserIcon,
-  AlertCircleIcon,
-  XIcon,
-} from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { ActionFieldError } from "@/components/shared/action-field-error"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field"
-import { Spinner } from "@/components/ui/spinner"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { IconInput } from "@/components/ui/icon-input"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { AuthAlert } from "./auth-alert"
+import { AuthSwitchLink } from "./auth-switch-link"
+import { EmailField } from "./email-field"
+import { OAuthSection } from "./oauth-section"
+import { PasswordField } from "./password-field"
+import { SubmitButton } from "./submit-button"
 
 import {
   signUpWithPassword,
@@ -44,9 +32,6 @@ import {
 } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import { GoogleSignInButton } from "./google-sign-in-button"
-import Link from "next/link"
-
 export function SignUpForm() {
   // Load translations and navigation for the registration flow.
   const tErrors = useTranslations("ActionErrors")
@@ -54,9 +39,8 @@ export function SignUpForm() {
   const locale = useLocale()
   const router = useRouter()
 
-  // Track password visibility and server-side errors.
+  // Track OAuth progress and server-side errors.
   const [googleLoading, setGoogleLoading] = React.useState(false)
-  const [showPassword, setShowPassword] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
   // Configure registration validation and initial form values.
@@ -107,199 +91,86 @@ export function SignUpForm() {
     }
   }
 
-  // Render registration fields, error feedback, and OAuth sign-up.
+  const isBusy = isSubmitting || googleLoading
+
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup>
-        {/* Section 12 Form-Level Server Error Alert */}
-        {errorMessage && (
-          <Alert variant="destructive" className="relative pe-9">
-            <AlertCircleIcon className="size-4 shrink-0" />
-            <AlertDescription className="text-destructive-foreground/90 text-xs">
-              {errorMessage}
-            </AlertDescription>
-            <button
-              type="button"
-              onClick={() => setErrorMessage(null)}
-              className="absolute inset-e-3 top-1.5 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <XIcon className="size-4" />
-              <span className="sr-only">{t("DISMISS_ALERT_SR")}</span>
-            </button>
-          </Alert>
-        )}
-        {/* firstName Field */}
-        <Controller
-          name="firstName"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="firstName" className="text-xs">
-                {t("FIRST_NAME_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="firstName"
-                type="text"
-                placeholder={t("FIRST_NAME_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="given-name"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-
-                prefixIcon={
-                  <UserIcon className="size-4 text-muted-foreground" />
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+      <FieldGroup className="gap-4">
+        <AuthAlert
+          message={errorMessage}
+          dismissLabel={t("DISMISS_ALERT_SR")}
+          onDismiss={() => setErrorMessage(null)}
         />
-
-        {/* lastName Field */}
-        <Controller
-          name="lastName"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="lastName" className="text-xs">
-                {t("LAST_NAME_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="lastName"
-                type="text"
-                placeholder={t("LAST_NAME_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="family-name"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
+          {(
+            [
+              ["firstName", "FIRST_NAME", "given-name"],
+              ["lastName", "LAST_NAME", "family-name"],
+            ] as const
+          ).map(([name, key, autoComplete]) => (
+            <Controller
+              key={name}
+              name={name}
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor={name}>{t(`${key}_LABEL`)}</FieldLabel>
+                  <IconInput
+                    {...field}
+                    id={name}
+                    type="text"
+                    placeholder={t(`${key}_PLACEHOLDER`)}
+                    aria-invalid={fieldState.invalid}
+                    autoComplete={autoComplete}
+                    className="h-10"
+                    disabled={isBusy}
+                  />
+                  {fieldState.invalid && (
+                    <ActionFieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
               )}
-            </Field>
-          )}
-        />
-        {/* Email Field */}
-        <Controller
+            />
+          ))}
+        </div>
+        <EmailField
+          control={form.control}
           name="email"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="email" className="text-xs">
-                {t("EMAIL_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="email"
-                type="email"
-                placeholder={t("EMAIL_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="email"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-
-                prefixIcon={
-                  <MailIcon className="size-4 text-muted-foreground" />
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          label={t("EMAIL_LABEL")}
+          placeholder={t("EMAIL_PLACEHOLDER")}
+          disabled={isBusy}
         />
-        {/* Password Field */}
-        <Controller
-          name="password"
+        <PasswordField
           control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="password" className="text-xs">
-                {t("PASSWORD_LABEL")}
-              </FieldLabel>
-              <IconInput
-                {...field}
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder={t("PASSWORD_PLACEHOLDER")}
-                aria-invalid={fieldState.invalid}
-                autoComplete="new-password"
-                className="h-9 text-xs"
-                disabled={isSubmitting || googleLoading}
-
-                prefixIcon={
-                  <LockIcon className="size-4 text-muted-foreground" />
-                }
-                suffixIcon={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="size-7 cursor-pointer text-muted-foreground hover:bg-transparent hover:text-foreground focus:outline-none"
-                  >
-                    {showPassword ? (
-                      <EyeIcon className="size-4" />
-                    ) : (
-                      <EyeOffIcon className="size-4" />
-                    )}
-                    <span className="sr-only">
-                      {showPassword
-                        ? t("HIDE_PASSWORD_SR")
-                        : t("SHOW_PASSWORD_SR")}
-                    </span>
-                  </Button>
-                }
-              />
-              {fieldState.invalid && (
-                <ActionFieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
+          name="password"
+          label={t("PASSWORD_LABEL")}
+          placeholder={t("PASSWORD_PLACEHOLDER")}
+          autoComplete="new-password"
+          showLabel={t("SHOW_PASSWORD_SR")}
+          hideLabel={t("HIDE_PASSWORD_SR")}
+          disabled={isBusy}
         />
         {errors.root && (
           <ActionFieldError errors={[{ message: errors.root.message }]} />
         )}
-        {/* Submit Action */}
-        <Field className="pt-1">
-          <Button
-            type="submit"
-            disabled={isSubmitting || googleLoading}
-            className="h-9 w-full text-xs font-medium uppercase shadow-xs"
-          >
-            {isSubmitting ? (
-              <>
-                <Spinner className="me-2 size-3.5" />
-                <span>{t("SUBMITTING_BUTTON")}</span>
-              </>
-            ) : (
-              t("SUBMIT_BUTTON")
-            )}
-          </Button>
-        </Field>
-
-        <FieldSeparator className="my-2 *:data-[slot=field-separator-content]:bg-card">
-          {t("OR_DIVIDER")}
-        </FieldSeparator>
-
-        {/* OAuth Section */}
-        <Field>
-          <GoogleSignInButton
-            disabled={isSubmitting}
-            onLoading={setGoogleLoading}
+        <div className="pt-1">
+          <SubmitButton
+            pending={isSubmitting}
+            disabled={googleLoading}
+            label={t("SUBMIT_BUTTON")}
+            pendingLabel={t("SUBMITTING_BUTTON")}
           />
-        </Field>
-
-        <Field>
-          <FieldDescription className="text-center">
-            {t("ALREADY_HAVE_ACCOUNT")}{" "}
-            <Link href={APP_ROUTES.AUTH.LOGIN}>{t("Sign in")}</Link>
-          </FieldDescription>
-        </Field>
+        </div>
+        <OAuthSection
+          dividerLabel={t("OR_DIVIDER")}
+          disabled={isSubmitting}
+          onLoading={setGoogleLoading}
+        />
+        <AuthSwitchLink
+          prompt={t("ALREADY_HAVE_ACCOUNT")}
+          linkText={t("Sign in")}
+          href={APP_ROUTES.AUTH.LOGIN}
+        />
       </FieldGroup>
     </form>
   )
