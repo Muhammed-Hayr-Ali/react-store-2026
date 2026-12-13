@@ -56,13 +56,26 @@ export function PushNotificationPrompt() {
   const handleEnable = async () => {
     if (subscribing) return
     setSubscribing(true)
+
     try {
-      await OneSignal.Notifications.requestPermission()
-      setVisible(false)
+      // طلب إذن المتصفح مباشرة حتى لا يعلق الزر إذا تأخر SDK
+      const permission = await Notification.requestPermission()
+
+      if (permission === "granted") {
+        // ربط وتفعيل الاشتراك داخل OneSignal
+        await Promise.race([
+          OneSignal.User?.PushSubscription?.optIn?.(),
+          new Promise((resolve) => window.setTimeout(resolve, 4000)),
+        ])
+      } else if (permission === "default") {
+        // إذا تجاهل المستخدم نافذة المتصفح، نؤجل الإظهار
+        localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()))
+      }
     } catch (error) {
-      console.error("Failed to request push permission:", error)
+      console.error("Failed to enable push notifications:", error)
     } finally {
       setSubscribing(false)
+      setVisible(false)
     }
   }
 
@@ -102,7 +115,7 @@ export function PushNotificationPrompt() {
               onClick={handleEnable}
               className="h-8 px-3 text-xs"
             >
-              تفعيل الآن
+              {subscribing ? "جارٍ التفعيل..." : "تفعيل الآن"}
             </Button>
             <Button
               type="button"
