@@ -1,5 +1,5 @@
 /**
- * @file lib\actions\mfa\queries\require-aal2.ts
+ * @file lib/actions/mfa/queries/require-aal2.ts
  * @role Standalone server guard that checks session assurance level (aal1 -> aal2) and redirects to MFA verification.
  */
 
@@ -20,15 +20,26 @@ export async function requireAal2({
 }: RequireAal2Options): Promise<void> {
   const supabase = await createServerClient()
 
-  const { data: aalData, error } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  // التحقق الفعلي من المستخدم عبر خادم Supabase Auth أولاً
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
 
-  if (error || !aalData) {
+  if (userError || !user) {
     return
   }
 
-  const requiresMfaChallenge =
-    aalData.currentLevel === "aal1" && aalData.nextLevel === "aal2"
+  // قراءة مستوى المصادقة الحالي من الـ JWT الموثّق
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const currentLevel = claimsData?.claims?.aal ?? "aal1"
+
+  // التحقق من وجود عامل MFA مفعّل (verified) لدى المستخدم
+  const hasVerifiedMfa = (user.factors ?? []).some(
+    (factor) => factor.status === "verified"
+  )
+
+  const requiresMfaChallenge = currentLevel === "aal1" && hasVerifiedMfa
 
   if (requiresMfaChallenge) {
     const safeReturnTo =

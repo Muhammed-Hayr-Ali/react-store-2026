@@ -1,14 +1,48 @@
 /**
  * @file lib/actions/store/storefront-products/types.ts
- * @role Result types for storefront product listings and search.
+ * @role Result and entity types for storefront explore product listings and search.
  * @inputs None (types/schemas/re-exports only).
- * @outputs StorefrontProductsPage, StorefrontProductsResult
+ * @outputs ExploreProductVariant, ExploreProductItem, StorefrontProductsPage, StorefrontProductsResult
  */
+import type { Database } from "@/lib/database/supabase/database.types"
 import type { ApiResult } from "@/lib/actions/types/utils"
-import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
+
+type ProductRow = Database["public"]["Tables"]["products"]["Row"]
+type VariantRow = Database["public"]["Tables"]["product_variants"]["Row"]
+
+export type ExploreProductVariant = Pick<
+  VariantRow,
+  | "id"
+  | "name"
+  | "sku"
+  | "attributes"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "track_inventory"
+  | "image_url"
+>
+
+export interface ExploreProductItem
+  extends Pick<
+    ProductRow,
+    | "id"
+    | "name"
+    | "slug"
+    | "is_featured"
+    | "default_image_url"
+    | "price"
+    | "compare_at_price"
+    | "stock_quantity"
+    | "track_inventory"
+    | "description"
+  > {
+  // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
+  product_variants: ExploreProductVariant[]
+}
 
 export interface StorefrontProductsPage {
-  items: LatestProductsItem[]
+  items: ExploreProductItem[]
   total: number
   page: number
   pageSize: number

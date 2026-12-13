@@ -6,7 +6,6 @@
  */
 import "server-only"
 
-import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { createPublicServerClient } from "@/lib/database/supabase/public"
 
 import {
@@ -14,7 +13,7 @@ import {
   type StorefrontProductsInput,
   type StorefrontProductsParams,
 } from "./schemas"
-import type { StorefrontProductsResult } from "./types"
+import type { ExploreProductItem, StorefrontProductsResult } from "./types"
 
 const PRODUCT_SELECT = `
   id,
@@ -117,7 +116,7 @@ export async function getStorefrontProducts(
       return { success: false, error: "FETCH_LATEST_PRODUCTS_ERROR" }
     }
 
-    const items: LatestProductsItem[] = (data ?? []).map((row) => ({
+    const items: ExploreProductItem[] = (data ?? []).map((row) => ({
       id: row.id,
       name: row.name,
       slug: row.slug,

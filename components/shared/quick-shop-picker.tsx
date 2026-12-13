@@ -144,8 +144,7 @@ function getVariantPresentation(
       ? variant.attributes
       : null
 
-  const textParts: string[] = []
-  const ariaParts: string[] = []
+  const attributeValues: string[] = []
   let primarySwatch: string | null = null
 
   if (rawAttributes) {
@@ -154,34 +153,19 @@ function getVariantPresentation(
       const val = String(rawValue).trim()
       if (!val) continue
 
-      if (isColorAttributeKey(key)) {
-        const swatchColor = resolveCssColor(val)
-        if (swatchColor && !primarySwatch) {
-          primarySwatch = swatchColor
-        }
+      if (!primarySwatch && (isColorAttributeKey(key) || isListedColor(val))) {
+        primarySwatch = resolveCssColor(val)
       }
 
-      ariaParts.push(val)
-      if (!isListedColor(val)) {
-        textParts.push(val)
-      }
+      attributeValues.push(val)
     }
   }
 
-  const trimmedName = variant.name?.trim() ?? ""
-  if (trimmedName) {
-    if (!primarySwatch) {
-      primarySwatch = resolveCssColor(trimmedName)
-    }
-    ariaParts.push(trimmedName)
-    if (!isListedColor(trimmedName)) {
-      textParts.unshift(trimmedName)
-    }
-  }
+  const title =
+    attributeValues.length > 0 ? attributeValues.join(" · ") : fallbackLabel
 
-  const title = textParts.join(" · ") || fallbackLabel
   const detailParts = [
-    ...ariaParts,
+    title,
     variant.sku?.trim() ? `SKU: ${variant.sku.trim()}` : null,
     stockLabel,
     formattedPrice,

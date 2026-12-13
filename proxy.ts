@@ -38,8 +38,11 @@ export async function proxy(request: NextRequest) {
 
   return intlResponse
 }
-
 export const config = {
-  // مطابقة كافة المسارات باستثناء ملفات النظام والـ API
-  matcher: ["/", "/(ar|en)/:path*", "/((?!api|_next|_vercel|.*\\..*).*)"],
+  // مطابقة كافة المسارات باستثناء ملفات النظام، الـ API، وملف OneSignal Service Worker
+  matcher: [
+    "/",
+    "/(ar|en)/:path*",
+    "/((?!api|_next|_vercel|OneSignalSDKWorker\\.js|.*\\..*).*)",
+  ],
 }

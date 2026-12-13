@@ -8,6 +8,8 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { createBrowserClient } from "@/lib/database/supabase/client"
+import { OneSignalProvider } from "@/components/providers/onesignal-provider"
+import { PushNotificationPrompt } from "@/components/shared/push-notification-prompt"
 import type { CurrentUser } from "../actions/users/queries/get-current-user"
 
 /** بيانات المستخدم الجاهزة للعرض. */
@@ -78,12 +80,32 @@ export function UserProvider({
   const serverUserId = rawUser?.id ?? null
 
   React.useEffect(() => {
+    let active = true
     let knownUserId = serverUserId
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      const nextUserId = session?.user?.id ?? null
+    } = supabase.auth.onAuthStateChange(async (event) => {
+      if (event === "SIGNED_OUT") {
+        if (knownUserId !== null) {
+          knownUserId = null
+          router.refresh()
+        }
+        return
+      }
+
+      if (event !== "SIGNED_IN" && event !== "USER_UPDATED") {
+        return
+      }
+
+      // التحقق عبر getUser() بدلاً من قراءة session.user لتجنب تحذير الأمان في @supabase/ssr
+      const {
+        data: { user: verifiedUser },
+      } = await supabase.auth.getUser()
+
+      if (!active) return
+
+      const nextUserId = verifiedUser?.id ?? null
       // SIGNED_IN يتكرر عند العودة إلى التبويب، لذلك نقارن هوية المستخدم
       if (nextUserId !== knownUserId || event === "USER_UPDATED") {
         knownUserId = nextUserId
@@ -91,7 +113,10 @@ export function UserProvider({
       }
     })
 
-    return () => subscription.unsubscribe()
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [supabase, router, serverUserId])
 
   const user = React.useMemo<FormattedUser | null>(() => {
@@ -128,7 +153,13 @@ export function UserProvider({
     [rawUser, user, permissions, hasPermission]
   )
 
-  return <UserContext.Provider value={value}>{children}</UserContext.Provider>
+  return (
+    <UserContext.Provider value={value}>
+      <OneSignalProvider userId={rawUser?.id} />
+      <PushNotificationPrompt />
+      {children}
+    </UserContext.Provider>
+  )
 }
 
 /**
