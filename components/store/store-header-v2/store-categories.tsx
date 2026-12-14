@@ -1,12 +1,13 @@
 "use client"
 
 /**
- * @file components/store/store-header/store-categories.tsx
- * @description تصنيفات هيدر المتجر: نافذة لسطح المكتب (>= 896px) وقائمة أكورديون للجوال.
+ * @file components/store/store-header-v2/store-categories.tsx
+ * @description تصنيفات هيدر المتجر: نافذة لسطح المكتب (>= 1024px) وقائمة أكورديون للجوال تُعرض عبر Portal لضمان ظهورها بكامل الشاشة خارج سياق تحويلات الكبسولة.
  * "عرض الكل" يفتح /categories/[slug]، والتصنيف الفرعي يفتح /category/[slug].
  */
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, ChevronDown, LayoutGrid } from "lucide-react"
 
@@ -37,8 +38,8 @@ interface CategoriesProps {
   categories?: SimplifiedRootCategory[]
 }
 
-/** يجب أن تطابق أصناف min-[896px] أدناه */
-const DESKTOP_QUERY = "(min-width: 896px)"
+/** يجب أن تطابق أصناف lg أدناه (1024px) */
+const DESKTOP_QUERY = "(min-width: 1024px)"
 
 const RTL_LOCALES = ["ar", "fa", "ur", "he"]
 
@@ -134,27 +135,23 @@ function DesktopCategories({
   const [open, setOpen] = React.useState(false)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
-  // التصنيف النشط مشتق: إذا لم يعد selectedId موجوداً نرجع لأول تصنيف
   const activeCategory = React.useMemo(
     () => categories.find((item) => item.id === selectedId) ?? categories[0],
     [categories, selectedId]
   )
 
   const activeTitle = activeCategory ? getTitle(activeCategory) : ""
-  // "عرض الكل": منتجات التصنيف الرئيسي مع كل تصنيفاته الفرعية
   const activeHref = activeCategory
     ? `${APP_ROUTES.CATEGORIES}/${activeCategory.slug}`
     : APP_ROUTES.CATEGORIES
 
   const close = React.useCallback(() => setOpen(false), [])
 
-  // إغلاق النافذة إذا صغرت الشاشة عن 896px أثناء فتحها
   useCloseOnBreakpoint(false, close)
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       const isDesktop = window.matchMedia(DESKTOP_QUERY).matches
-      // أقل من 896px أو بدون تصنيفات: ننتقل لصفحة التصنيفات بدل زر "ميت"
       if (!isDesktop || categories.length === 0) {
         router.push(APP_ROUTES.CATEGORIES)
         return
@@ -164,7 +161,7 @@ function DesktopCategories({
   }
 
   const triggerClassName = cn(
-    "hidden items-center rounded-lg px-2.5 font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary min-[896px]:flex",
+    "hidden items-center rounded-lg px-2.5 font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary lg:flex",
     compact ? "h-8 gap-1" : "h-9 gap-1.5",
     focusRing,
     className
@@ -194,8 +191,7 @@ function DesktopCategories({
         <LargeDialogContent
           aria-describedby={undefined}
           closeLabel={t("close")}
-          // عرض ثابت: لا يتغير حجم النافذة عند التنقل بين التصنيفات
-          className="hidden max-h-[90vh] w-[min(64rem,92vw)] gap-0 overflow-hidden bg-background p-0 font-normal min-[896px]:flex"
+          className="hidden max-h-[90vh] w-[min(64rem,92vw)] gap-0 overflow-hidden bg-background p-0 font-normal lg:flex"
         >
           {/* رأس النافذة */}
           <div className="shrink-0 border-b border-border/70 px-7 py-4 pe-14 text-start">
@@ -206,7 +202,7 @@ function DesktopCategories({
 
           {/* المحتوى القابل للتمرير */}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {/* التصنيفات الرئيسية (اختيار بالنقر) */}
+            {/* التصنيفات الرئيسية */}
             <div className="border-b border-border/70 bg-muted/30 px-7 py-4">
               <div
                 role="group"
@@ -249,17 +245,15 @@ function DesktopCategories({
               </div>
             </div>
 
-            {/* لوحة التصنيف النشط: key يعيد تشغيل حركة الظهور عند التبديل */}
+            {/* لوحة التصنيف النشط */}
             <div className="px-7 py-5">
               <div
                 key={activeCategory.id}
                 className="flex animate-in items-start gap-7 duration-200 fade-in-0 motion-reduce:animate-none"
               >
-                {/* صورة التصنيف */}
                 <Link
                   href={activeHref}
                   onClick={close}
-                  // رابط مكرر لزر "عرض الكل": نخفيه عن لوحة المفاتيح وقارئات الشاشة
                   tabIndex={-1}
                   aria-hidden="true"
                   className={cn(
@@ -286,7 +280,6 @@ function DesktopCategories({
                   )}
                 </Link>
 
-                {/* العنوان + عرض الكل + التصنيفات الفرعية */}
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="mb-3 flex items-center justify-between gap-4 border-b border-border/60 pb-3">
                     <h3 className="min-w-0 truncate text-base font-medium text-foreground">
@@ -317,7 +310,6 @@ function DesktopCategories({
                             return (
                               <li key={sub.id} className="min-w-0">
                                 <Link
-                                  // منتجات هذا التصنيف الفرعي فقط
                                   href={`${APP_ROUTES.CATEGORY}/${sub.slug}`}
                                   onClick={close}
                                   title={subTitle}
@@ -375,7 +367,7 @@ function DesktopCategories({
 }
 
 /* -------------------------------------------------------------------------- */
-/* الجوال: أكورديون بمستوى واحد، وتصنيف واحد مفتوح في كل مرة                  */
+/* الجوال: أكورديون بمستوى واحد يُعرض عبر Portal في document.body             */
 /* -------------------------------------------------------------------------- */
 
 const compactChipClass = cn(
@@ -399,15 +391,18 @@ function MobileCategories({
 
   const [open, setOpen] = React.useState(false)
   const [openId, setOpenId] = React.useState<string | null>(null)
+  const [mounted, setMounted] = React.useState(false)
 
-  // الروابط المخفية في الهيدر على الجوال
+  React.useEffect(() => {
+    setMounted(true)
+  }, [])
+
   const quickLinks = [
     { href: APP_ROUTES.COLLECTIONS.NEWEST, label: t("newest") },
     { href: APP_ROUTES.COLLECTIONS.FEATURED, label: t("featured") },
     { href: APP_ROUTES.COLLECTIONS.OFFERS, label: t("offers") },
   ]
 
-  // بعد فتح بطاقة: نضمن بقاءها ظاهرة (قد تنزاح عند إغلاق بطاقة فوقها)
   const revealSection = (panel: HTMLElement) => {
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -419,18 +414,15 @@ function MobileCategories({
   }
 
   const openMenu = () => {
-    // الأول مفتوح افتراضياً، ونعيد الضبط عند الفتح لا الإغلاق (لتفادي الوميض أثناء الإغلاق)
     setOpenId(categories[0]?.id ?? null)
     setOpen(true)
   }
   const close = React.useCallback(() => setOpen(false), [])
 
-  // إغلاق قائمة الجوال إذا وصل عرض الشاشة إلى 896px أو أكبر
   useCloseOnBreakpoint(true, close)
 
-  // ظاهر وفعّال على كل القياسات الأقل من 896px، ويختفي فقط عند >= 896px
   const triggerClassName = cn(
-    "inline-flex items-center rounded-lg px-2.5 font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary min-[896px]:hidden",
+    "inline-flex items-center rounded-lg px-2.5 font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary lg:hidden",
     compact ? "h-8 gap-1" : "h-9 gap-1.5",
     focusRing,
     className
@@ -457,6 +449,186 @@ function MobileCategories({
     )
   }
 
+  const mobileMenuContent = (
+    <MobileMenu
+      isOpen={open}
+      className="top-0 z-60 lg:hidden"
+      onOpenChange={(next: boolean) => (next ? openMenu() : close())}
+    >
+      <MobileMenuHeader
+        showCloseButton
+        onClose={close}
+        className="pt-[max(1rem,env(safe-area-inset-top))]"
+      >
+        <h2 className="text-lg font-medium text-foreground">
+          {t("categories")}
+        </h2>
+      </MobileMenuHeader>
+
+      <MobileMenuBody className="space-y-2 px-4 py-4">
+        <ul className="grid grid-cols-3 gap-2">
+          {quickLinks.map((item) => (
+            <li key={item.href} className="min-w-0">
+              <Link
+                href={item.href}
+                onClick={close}
+                className={cn(
+                  "flex min-h-10 items-center justify-center rounded-lg border border-border/70 bg-background px-2 text-xs text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary",
+                  focusRing
+                )}
+              >
+                <span className="truncate">{item.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        {categories.map((category) => {
+          const isOpen = openId === category.id
+          const title = getTitle(category)
+          const viewAllHref = `${APP_ROUTES.CATEGORIES}/${category.slug}`
+          const panelId = `${baseId}-${category.id}`
+
+          return (
+            <section
+              key={category.id}
+              className={cn(
+                "overflow-hidden rounded-xl border transition-colors duration-200",
+                isOpen
+                  ? "border-primary/40 bg-primary/5"
+                  : "border-border/70 bg-background"
+              )}
+            >
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  onClick={() => setOpenId(isOpen ? null : category.id)}
+                  className={cn(
+                    "flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-[13px] transition-colors hover:bg-muted/40",
+                    isOpen
+                      ? "font-medium text-foreground"
+                      : "font-normal text-foreground/85",
+                    focusRing,
+                    "focus-visible:ring-offset-0 focus-visible:ring-inset"
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">{title}</span>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 shrink-0 text-foreground/50 transition-transform duration-200",
+                      isOpen && "rotate-180 text-primary"
+                    )}
+                  />
+                </button>
+              </h3>
+
+              <div
+                id={panelId}
+                role="region"
+                aria-label={title}
+                inert={!isOpen}
+                onTransitionEnd={(event) => {
+                  if (isOpen && event.target === event.currentTarget) {
+                    revealSection(event.currentTarget)
+                  }
+                }}
+                className={cn(
+                  "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                  isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="flex items-start gap-2.5 border-t border-border/50 p-3">
+                    <Link
+                      href={viewAllHref}
+                      onClick={close}
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className={cn(
+                        "group relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40",
+                        focusRing
+                      )}
+                    >
+                      {category.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={category.image_url}
+                          alt={category.image_alt || title}
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
+                        />
+                      ) : (
+                        <LayoutGrid
+                          aria-hidden="true"
+                          className="size-6 text-muted-foreground/45"
+                        />
+                      )}
+                    </Link>
+
+                    <div className="flex min-h-20 min-w-0 flex-1 flex-wrap content-center items-center gap-1">
+                      {category.subcategories.length > 0 ? (
+                        category.subcategories.map((sub: StoreSubcategory) => (
+                          <Link
+                            key={sub.id}
+                            href={`${APP_ROUTES.CATEGORY}/${sub.slug}`}
+                            onClick={close}
+                            className={compactChipClass}
+                          >
+                            <span className="truncate leading-normal">
+                              {getTitle(sub)}
+                            </span>
+                          </Link>
+                        ))
+                      ) : (
+                        <p className="w-full text-[11px] font-normal text-muted-foreground">
+                          {t("noSubcategories")}
+                        </p>
+                      )}
+
+                      <Link
+                        href={viewAllHref}
+                        onClick={close}
+                        className={cn(
+                          compactChipClass,
+                          "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
+                        )}
+                      >
+                        <span>{t("viewAll")}</span>
+                        <ArrowIcon aria-hidden="true" className="size-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )
+        })}
+      </MobileMenuBody>
+
+      <MobileMenuFooter className="border-t border-border/70 bg-muted/30 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-4 text-xs font-normal text-foreground/80">
+          <Link
+            href={APP_ROUTES.CATEGORIES}
+            onClick={close}
+            className={footerLinkClass}
+          >
+            <span>{t("allCategories")}</span>
+            <ArrowIcon aria-hidden="true" className="size-3.5" />
+          </Link>
+
+          <div className="flex items-center gap-5">
+            <FooterAccountLinks className={footerLinkClass} onClick={close} />
+          </div>
+        </div>
+      </MobileMenuFooter>
+    </MobileMenu>
+  )
+
   return (
     <>
       <button
@@ -477,195 +649,7 @@ function MobileCategories({
         />
       </button>
 
-      <MobileMenu
-        isOpen={open}
-        // z أعلى من الشريط اللاصق (z-50)
-        className="top-0 z-60 min-[896px]:hidden"
-        onOpenChange={(next: boolean) => (next ? openMenu() : close())}
-      >
-        <MobileMenuHeader
-          showCloseButton
-          onClose={close}
-          className="pt-[max(1rem,env(safe-area-inset-top))]"
-        >
-          <h2 className="text-lg font-medium text-foreground">
-            {t("categories")}
-          </h2>
-        </MobileMenuHeader>
-
-        <MobileMenuBody className="space-y-2 px-4 py-4">
-          <ul className="grid grid-cols-3 gap-2">
-            {quickLinks.map((item) => (
-              <li key={item.href} className="min-w-0">
-                <Link
-                  href={item.href}
-                  onClick={close}
-                  className={cn(
-                    "flex min-h-10 items-center justify-center rounded-lg border border-border/70 bg-background px-2 text-xs text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary",
-                    focusRing
-                  )}
-                >
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {categories.map((category) => {
-            const isOpen = openId === category.id
-            const title = getTitle(category)
-            // "عرض الكل": منتجات التصنيف الرئيسي مع كل تصنيفاته الفرعية
-            const viewAllHref = `${APP_ROUTES.CATEGORIES}/${category.slug}`
-            const panelId = `${baseId}-${category.id}`
-
-            return (
-              <section
-                key={category.id}
-                className={cn(
-                  "overflow-hidden rounded-xl border transition-colors duration-200",
-                  isOpen
-                    ? "border-primary/40 bg-primary/5"
-                    : "border-border/70 bg-background"
-                )}
-              >
-                {/* رأس البطاقة: الاسم + السهم */}
-                <h3>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => setOpenId(isOpen ? null : category.id)}
-                    className={cn(
-                      "flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start text-[13px] transition-colors hover:bg-muted/40",
-                      isOpen
-                        ? "font-medium text-foreground"
-                        : "font-normal text-foreground/85",
-                      focusRing,
-                      "focus-visible:ring-offset-0 focus-visible:ring-inset"
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{title}</span>
-
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 shrink-0 text-foreground/50 transition-transform duration-200",
-                        isOpen && "rotate-180 text-primary"
-                      )}
-                    />
-                  </button>
-                </h3>
-
-                {/* المحتوى عند الفتح: الصورة والتصنيفات الفرعية على نفس السطر */}
-                <div
-                  id={panelId}
-                  role="region"
-                  aria-label={title}
-                  inert={!isOpen}
-                  onTransitionEnd={(event) => {
-                    if (isOpen && event.target === event.currentTarget) {
-                      revealSection(event.currentTarget)
-                    }
-                  }}
-                  className={cn(
-                    "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-                    isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                  )}
-                >
-                  <div className="min-h-0 overflow-hidden">
-                    <div className="flex items-start gap-2.5 border-t border-border/50 p-3">
-                      {/* صورة التصنيف بنسبة 1:1 */}
-                      <Link
-                        href={viewAllHref}
-                        onClick={close}
-                        // رابط مكرر لزر "عرض الكل"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        className={cn(
-                          "group relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/40",
-                          focusRing
-                        )}
-                      >
-                        {category.image_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={category.image_url}
-                            alt={category.image_alt || title}
-                            loading="lazy"
-                            decoding="async"
-                            className="size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
-                          />
-                        ) : (
-                          <LayoutGrid
-                            aria-hidden="true"
-                            className="size-6 text-muted-foreground/45"
-                          />
-                        )}
-                      </Link>
-
-                      {/* التصنيفات الفرعية: 3 أسطر = ارتفاع الصورة */}
-                      <div className="flex min-h-20 min-w-0 flex-1 flex-wrap content-center items-center gap-1">
-                        {category.subcategories.length > 0 ? (
-                          category.subcategories.map(
-                            (sub: StoreSubcategory) => (
-                              <Link
-                                key={sub.id}
-                                // منتجات هذا التصنيف الفرعي فقط
-                                href={`${APP_ROUTES.CATEGORY}/${sub.slug}`}
-                                onClick={close}
-                                className={compactChipClass}
-                              >
-                                <span className="truncate leading-normal">
-                                  {getTitle(sub)}
-                                </span>
-                              </Link>
-                            )
-                          )
-                        ) : (
-                          <p className="w-full text-[11px] font-normal text-muted-foreground">
-                            {t("noSubcategories")}
-                          </p>
-                        )}
-
-                        {/* عرض الكل في نهاية القائمة */}
-                        <Link
-                          href={viewAllHref}
-                          onClick={close}
-                          className={cn(
-                            compactChipClass,
-                            "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15"
-                          )}
-                        >
-                          <span>{t("viewAll")}</span>
-                          <ArrowIcon aria-hidden="true" className="size-3" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )
-          })}
-        </MobileMenuBody>
-
-        {/* الشريط السفلي: نفس شريط سطح المكتب */}
-        <MobileMenuFooter className="border-t border-border/70 bg-muted/30 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-4 text-xs font-normal text-foreground/80">
-            <Link
-              href={APP_ROUTES.CATEGORIES}
-              onClick={close}
-              className={footerLinkClass}
-            >
-              <span>{t("allCategories")}</span>
-              <ArrowIcon aria-hidden="true" className="size-3.5" />
-            </Link>
-
-            <div className="flex items-center gap-5">
-              <FooterAccountLinks className={footerLinkClass} onClick={close} />
-            </div>
-          </div>
-        </MobileMenuFooter>
-      </MobileMenu>
+      {mounted && createPortal(mobileMenuContent, document.body)}
     </>
   )
 }

@@ -1,6 +1,6 @@
 /**
  * @file components/store/store-header-v2/store-header-v2-client.tsx
- * @role هيدر متجر بخلفية الصفحة الثابتة: كبسولة وسطى بإطار يتلاشى تدريجياً أثناء التمرير بالتزامن مع ظهور البوردر السفلي، وتكيّف كامل للجوال (شعار فقط + كبسولة مصغرة + سلة دائرية).
+ * @role هيدر متجر بخلفية الصفحة الثابتة: كبسولة وسطى بإطار يتلاشى تدريجياً أثناء التمرير بالتزامن مع ظهور البوردر السفلي، وتكيّف كامل للجوال (شعار فقط + كبسولة مدمجة متمركزة + أيقونات دخول/تسجيل + سلة دائرية).
  * @inputs categoriesWithSubcategories: SimplifiedRootCategory[]
  * @outputs Rendered JSX (<header>).
  */
@@ -9,7 +9,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { Flame, SearchIcon } from "lucide-react"
+import { Flame, LogInIcon, SearchIcon, UserPlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname } from "@/i18n/navigation"
@@ -112,15 +112,15 @@ export function StoreHeaderV2Client({
               </span>
             </Link>
 
-            {/* 2. المنتصف (الجوال < lg): كبسولة مصغرة تضم التصنيفات وزر البحث الصغير */}
+            {/* 2. المنتصف (الجوال < lg): كبسولة مدمجة متمركزة تضم زر التصنيفات وزر البحث */}
             <div
               style={pillBorderStyle}
-              className="absolute left-1/2 inline-flex h-9 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent p-1 lg:hidden"
+              className="absolute left-1/2 inline-flex h-8.5 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent p-0.5 lg:hidden"
             >
               <StoreCategories
                 compact
                 categories={categoriesWithSubcategories}
-                className="h-7 rounded-full px-2.5 text-xs font-medium text-foreground/85 hover:bg-muted/60 hover:text-foreground"
+                className="h-7.5 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap text-foreground/85 hover:bg-muted/60 hover:text-foreground min-[380px]:text-xs"
               />
 
               <span aria-hidden="true" className="h-3.5 w-px bg-border/80" />
@@ -130,7 +130,7 @@ export function StoreHeaderV2Client({
                 onClick={() => setSearchOpen(true)}
                 aria-label={t("search")}
                 className={cn(
-                  "inline-flex size-7 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground",
+                  "inline-flex size-7.5 shrink-0 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground",
                   focusRing
                 )}
               >
@@ -201,7 +201,7 @@ export function StoreHeaderV2Client({
               </button>
             </nav>
 
-            {/* 3. اليسار: أزرار الزائر أو حساب المستخدم المسجل + السلة */}
+            {/* 3. اليسار: أزرار الزائر (أيقونات على الجوال ونص على الشاشات الأكبر) أو حساب المستخدم + السلة */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               {user ? (
                 <>
@@ -214,22 +214,31 @@ export function StoreHeaderV2Client({
 
                   <Link
                     href={APP_ROUTES.AUTH.LOGIN}
+                    aria-label={t("signIn")}
+                    title={t("signIn")}
                     className={cn(
-                      "inline-flex h-9 items-center justify-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-foreground/85 transition-colors hover:text-foreground sm:px-3",
+                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground sm:h-9 sm:w-auto sm:px-3",
                       focusRing
                     )}
                   >
-                    {t("signIn")}
+                    <LogInIcon aria-hidden="true" className="size-4 sm:hidden" />
+                    <span className="hidden sm:inline">{t("signIn")}</span>
                   </Link>
 
                   <Link
                     href={APP_ROUTES.AUTH.SIGNUP}
+                    aria-label={t("signUp")}
+                    title={t("signUp")}
                     className={cn(
-                      "inline-flex h-9 items-center justify-center rounded-full bg-primary px-3 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:px-4",
+                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:h-9 sm:w-auto sm:px-4",
                       focusRing
                     )}
                   >
-                    {t("signUp")}
+                    <UserPlusIcon
+                      aria-hidden="true"
+                      className="size-4 sm:hidden"
+                    />
+                    <span className="hidden sm:inline">{t("signUp")}</span>
                   </Link>
                 </>
               )}
