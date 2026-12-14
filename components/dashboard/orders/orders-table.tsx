@@ -28,7 +28,6 @@ import {
   Columns3Icon,
   EyeIcon,
   FilterIcon,
-  MoreHorizontalIcon,
   PackageIcon,
   ReceiptIcon,
   SearchIcon,
@@ -339,27 +338,19 @@ export function OrdersTable({
         enableHiding: false,
         cell: ({ row }) => (
           <div className="flex items-center justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
-                  size="icon"
-                >
-                  <MoreHorizontalIcon className="size-4" />
-                  <span className="sr-only">{t("ACTIONS_LABEL")}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44 text-xs">
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  onClick={() => setSelectedOrderId(row.original.id)}
-                >
-                  <EyeIcon className="me-2 size-3.5" />
-                  {t("REVIEW_ORDER_ACTION")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedOrderId(row.original.id)}
+              aria-label={t("REVIEW_ORDER_ACTION")}
+              className="h-7 gap-1.5 px-2.5 text-xs font-medium"
+            >
+              <EyeIcon className="size-3.5 text-primary" />
+              <span className="hidden sm:inline">
+                {t("REVIEW_ORDER_ACTION")}
+              </span>
+            </Button>
           </div>
         ),
       },

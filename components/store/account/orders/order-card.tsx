@@ -17,7 +17,6 @@ import {
   EyeIcon,
   MapPinIcon,
   PackageIcon,
-  RotateCcwIcon,
   ShoppingBagIcon,
   XCircleIcon,
 } from "lucide-react"
@@ -72,8 +71,8 @@ export function OrderCard({
   onViewDetails,
   onCancelled,
 }: OrderCardProps) {
-  const t = useTranslations("Orders")
   const tErrors = useTranslations("ActionErrors")
+  const t = useTranslations("Orders")
   const format = useFormatter()
   const locale = useLocale()
   const router = useRouter()
@@ -348,7 +347,7 @@ export function OrderCard({
             {isReordering ? (
               <Spinner className="size-3.5" />
             ) : (
-              <RotateCcwIcon className="size-3.5" />
+              <ShoppingBagIcon className="size-3.5" />
             )}
             <span>{t("REORDER_BUTTON")}</span>
           </Button>
