@@ -32,6 +32,7 @@ export async function generateMetadata() {
 export default function HomePage() {
   return (
     <>
+    
       <Suspense fallback={null}>
         <PromoModal />
       </Suspense>

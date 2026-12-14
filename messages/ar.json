@@ -1761,7 +1761,8 @@
     "SUBMITTING_BUTTON": "جارٍ إنشاء الحساب...",
     "OR_DIVIDER": "أو المتابعة باستخدام",
     "ALREADY_HAVE_ACCOUNT": " لديك حساب بالفعل؟",
-    "Sign in": "تسجيل الدخول"
+    "Sign in": "تسجيل الدخول",
+    "AGREE_PREFIX": "أوافق على"
   },
   "PhoneOtp": {
     "WHATSAPP_MESSAGE": "مرحباً! رمز التحقق الخاص بك في {appName} هو: {code}"
@@ -2467,6 +2468,7 @@
     "CODE_INPUT_LABEL": "رمز التحقق المكون من 6 أرقام",
     "VERIFY_BUTTON": "تأكيد الدخول",
     "VERIFY_SUCCESS": "تم التحقق من هويتك بنجاح.",
-    "SIGN_OUT_BUTTON": "تسجيل الخروج"
+    "SIGN_OUT_BUTTON": "تسجيل الخروج",
+    "REDIRECTING_SUBTITLE": "جارٍ تحويلك إلى الصفحة الرئيسية..."
   }
 }

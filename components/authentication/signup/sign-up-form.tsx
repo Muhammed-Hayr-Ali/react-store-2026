@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/sign-up-form.tsx
+ * @file components/authentication/signup/sign-up-form.tsx
  * @role Customer registration form with client validation,
  * @inputs None (no props).
  * @outputs Rendered JSX.
@@ -16,14 +16,16 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 
 import { ActionFieldError } from "@/components/shared/action-field-error"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { IconInput } from "@/components/ui/icon-input"
-import { AuthAlert } from "./auth-alert"
-import { AuthSwitchLink } from "./auth-switch-link"
-import { EmailField } from "./email-field"
-import { OAuthSection } from "./oauth-section"
-import { PasswordField } from "./password-field"
-import { SubmitButton } from "./submit-button"
+import { AuthAlert } from "@/components/authentication/shared/auth-alert"
+import { AuthSwitchLink } from "@/components/authentication/shared/auth-switch-link"
+import { EmailField } from "@/components/authentication/shared/email-field"
+import { LegalLinks } from "@/components/authentication/shared/legal-links"
+import { OAuthSection } from "@/components/authentication/shared/oauth-section"
+import { PasswordField } from "@/components/authentication/shared/password-field"
+import { SubmitButton } from "@/components/authentication/shared/submit-button"
 
 import {
   signUpWithPassword,
@@ -32,18 +34,17 @@ import {
 } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
+
 export function SignUpForm() {
-  // Load translations and navigation for the registration flow.
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("SignUp")
   const locale = useLocale()
   const router = useRouter()
 
-  // Track OAuth progress and server-side errors.
   const [googleLoading, setGoogleLoading] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+  const [agreed, setAgreed] = React.useState(false)
 
-  // Configure registration validation and initial form values.
   const form = useForm<SignUpWithPasswordInput>({
     resolver: zodResolver(signUpWithPasswordSchema),
     defaultValues: {
@@ -58,7 +59,6 @@ export function SignUpForm() {
     formState: { isSubmitting, errors },
   } = form
 
-  // Create the account and display field or account-level errors.
   async function onSubmit(data: SignUpWithPasswordInput) {
     setErrorMessage(null)
     const result = await signUpWithPassword({ ...data, locale })
@@ -69,7 +69,6 @@ export function SignUpForm() {
       return
     }
 
-    // Intercept Server Action validation errors and bind directly to form fields
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof SignUpWithPasswordInput, {
@@ -79,7 +78,6 @@ export function SignUpForm() {
       return
     }
 
-    // Handle duplicate account errors via Section 12 Alert
     if (result.error === "EMAIL_ALREADY_EXISTS") {
       setErrorMessage(tErrors("EMAIL_ALREADY_EXISTS_ERROR"))
     } else {
@@ -95,13 +93,21 @@ export function SignUpForm() {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-4.5">
         <AuthAlert
           message={errorMessage}
           dismissLabel={t("DISMISS_ALERT_SR")}
           onDismiss={() => setErrorMessage(null)}
         />
-        <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
+
+        <OAuthSection
+          dividerPosition="after"
+          dividerLabel={t("OR_DIVIDER")}
+          disabled={isSubmitting}
+          onLoading={setGoogleLoading}
+        />
+
+        <div className="grid gap-3.5 sm:grid-cols-2">
           {(
             [
               ["firstName", "FIRST_NAME", "given-name"],
@@ -113,8 +119,10 @@ export function SignUpForm() {
               name={name}
               control={form.control}
               render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={name}>{t(`${key}_LABEL`)}</FieldLabel>
+                <Field data-invalid={fieldState.invalid} className="gap-1.5">
+                  <FieldLabel htmlFor={name} className="sr-only">
+                    {t(`${key}_LABEL`)}
+                  </FieldLabel>
                   <IconInput
                     {...field}
                     id={name}
@@ -122,7 +130,7 @@ export function SignUpForm() {
                     placeholder={t(`${key}_PLACEHOLDER`)}
                     aria-invalid={fieldState.invalid}
                     autoComplete={autoComplete}
-                    className="h-10"
+                    className="h-10 rounded-full px-4 text-xs md:text-xs"
                     disabled={isBusy}
                   />
                   {fieldState.invalid && (
@@ -133,6 +141,7 @@ export function SignUpForm() {
             />
           ))}
         </div>
+
         <EmailField
           control={form.control}
           name="email"
@@ -140,6 +149,7 @@ export function SignUpForm() {
           placeholder={t("EMAIL_PLACEHOLDER")}
           disabled={isBusy}
         />
+
         <PasswordField
           control={form.control}
           name="password"
@@ -150,9 +160,26 @@ export function SignUpForm() {
           hideLabel={t("HIDE_PASSWORD_SR")}
           disabled={isBusy}
         />
+
         {errors.root && (
           <ActionFieldError errors={[{ message: errors.root.message }]} />
         )}
+
+        <label
+          htmlFor="terms-agreement"
+          className="my-0.5 flex cursor-pointer items-center justify-center gap-2 text-[11px] leading-relaxed text-muted-foreground"
+        >
+          <Checkbox
+            id="terms-agreement"
+            checked={agreed}
+            onCheckedChange={(checked) => setAgreed(checked === true)}
+            required
+          />
+          <span>
+            <LegalLinks prefix={t("AGREE_PREFIX")} />
+          </span>
+        </label>
+
         <div className="pt-1">
           <SubmitButton
             pending={isSubmitting}
@@ -161,16 +188,14 @@ export function SignUpForm() {
             pendingLabel={t("SUBMITTING_BUTTON")}
           />
         </div>
-        <OAuthSection
-          dividerLabel={t("OR_DIVIDER")}
-          disabled={isSubmitting}
-          onLoading={setGoogleLoading}
-        />
-        <AuthSwitchLink
-          prompt={t("ALREADY_HAVE_ACCOUNT")}
-          linkText={t("Sign in")}
-          href={APP_ROUTES.AUTH.LOGIN}
-        />
+
+        <div className="pt-1">
+          <AuthSwitchLink
+            prompt={t("ALREADY_HAVE_ACCOUNT")}
+            linkText={t("Sign in")}
+            href={APP_ROUTES.AUTH.LOGIN}
+          />
+        </div>
       </FieldGroup>
     </form>
   )

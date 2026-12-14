@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/google-sign-in-button.tsx
+ * @file components/authentication/shared/google-sign-in-button.tsx
  * @role Accessible Google OAuth action button with non-blocking transition,
  * @inputs lastLoginMethod, disabled, onLoading
  * @outputs Rendered JSX.
@@ -34,12 +34,8 @@ export function GoogleSignInButton({
   const t = useTranslations("GoogleSignInButton")
   const translateActionError = useActionErrorTranslator()
 
-  // Track the OAuth request while it is being dispatched.
-
   const [isLoading, setIsLoading] = React.useState<boolean>(false)
 
-  // نفس أسلوب الـ mounted المعتمد في المشروع لتفادي Hydration والتحذيرات
-  // Start Google sign-in and report unsuccessful or unexpected responses.
   const handleGoogleSignIn = async () => {
     if (onLoading) onLoading(true)
     setIsLoading(true)
@@ -74,18 +70,18 @@ export function GoogleSignInButton({
 
   const isLastUsed = lastLoginMethod === LOGIN_METHODS.GOOGLE
 
-  // Render the last-used indicator and the pending or idle button state.
   return (
     <div className="relative w-full">
-      {/* Logical RTL Placement: -inset-e-2.5 */}
-      {isLastUsed && <LastUsedBadge className="absolute -inset-e-2.5 -top-2.5 z-10" />}
+      {isLastUsed && (
+        <LastUsedBadge className="absolute -inset-e-2.5 -top-2.5 z-10" />
+      )}
 
       <Button
         type="button"
         variant="outline"
         onClick={handleGoogleSignIn}
         disabled={isLoading || disabled}
-        className="relative flex h-10 w-full items-center justify-center gap-2 text-sm font-medium hover:bg-muted/50"
+        className="relative flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-medium hover:bg-muted/50"
       >
         {isLoading ? (
           <>

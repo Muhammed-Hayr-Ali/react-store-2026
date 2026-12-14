@@ -1,7 +1,11 @@
 "use client"
 
-import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form"
-import { MailIcon } from "lucide-react"
+import {
+  Controller,
+  type Control,
+  type FieldPath,
+  type FieldValues,
+} from "react-hook-form"
 
 import { Field, FieldLabel } from "@/components/ui/field"
 import { IconInput } from "@/components/ui/icon-input"
@@ -27,20 +31,24 @@ export function EmailField<T extends FieldValues>({
       name={name}
       control={control}
       render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+        <Field data-invalid={fieldState.invalid} className="gap-1.5">
+          <FieldLabel htmlFor={name} className="sr-only">
+            {label}
+          </FieldLabel>
           <IconInput
             {...field}
             id={name}
             type="email"
+            dir="ltr"
             autoComplete="email"
             placeholder={placeholder}
             aria-invalid={fieldState.invalid}
             disabled={disabled}
-            className="h-10"
-            prefixIcon={<MailIcon className="size-4 text-muted-foreground" />}
+            className="h-10 rounded-full px-4 text-xs md:text-xs"
           />
-          {fieldState.invalid && <ActionFieldError errors={[fieldState.error]} />}
+          {fieldState.invalid && (
+            <ActionFieldError errors={[fieldState.error]} />
+          )}
         </Field>
       )}
     />

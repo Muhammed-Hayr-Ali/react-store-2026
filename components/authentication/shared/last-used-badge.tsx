@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/last-used-badge.tsx
+ * @file components/authentication/shared/last-used-badge.tsx
  * @role Pulsing indicator dot that renders as a clean circle when collapsed and expands smoothly without leftover spacing.
  * @inputs None (no props).
  * @outputs Rendered JSX.
@@ -7,7 +7,6 @@
 
 "use client"
 
-import * as React from "react"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 

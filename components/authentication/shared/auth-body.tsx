@@ -8,5 +8,5 @@ export function AuthBody({
   className,
   ...props
 }: React.ComponentProps<typeof CardContent>) {
-  return <CardContent className={cn("px-6 sm:px-8", className)} {...props} />
+  return <CardContent className={cn("px-6 sm:px-9", className)} {...props} />
 }

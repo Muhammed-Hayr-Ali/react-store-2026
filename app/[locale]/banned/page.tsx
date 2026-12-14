@@ -11,10 +11,10 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { BannedScreen } from "@/components/authentication/banned-screen"
-import { APP_ROUTES } from "@/lib/config/app-routes"
+ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { getCurrentUser } from "@/lib/actions/users"
+import { BannedScreen } from "@/components/authentication/banned/banned-screen"
 
 export const metadata: Metadata = {
   referrer: "no-referrer",

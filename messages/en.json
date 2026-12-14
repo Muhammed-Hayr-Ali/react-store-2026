@@ -1761,7 +1761,8 @@
     "SUBMITTING_BUTTON": "Creating account...",
     "OR_DIVIDER": "Or continue with",
     "ALREADY_HAVE_ACCOUNT": " Already have an account?",
-    "Sign in": "Sign in"
+    "Sign in": "Sign in",
+    "AGREE_PREFIX": "I agree to the"
   },
   "PhoneOtp": {
     "WHATSAPP_MESSAGE": "Welcome! Your verification code for {appName} is: {code}"
@@ -2467,6 +2468,7 @@
     "CODE_INPUT_LABEL": "6-digit verification code",
     "VERIFY_BUTTON": "Verify & Continue",
     "VERIFY_SUCCESS": "Identity verified successfully.",
-    "SIGN_OUT_BUTTON": "Sign out"
+    "SIGN_OUT_BUTTON": "Sign out",
+    "REDIRECTING_SUBTITLE": "Redirecting you to the home page..."
   }
 }

@@ -13,8 +13,11 @@ export function AuthSwitchLink({
 }) {
   return (
     <Field>
-      <FieldDescription className="text-center">
-        {prompt} <Link href={href}>{linkText}</Link>
+      <FieldDescription className="text-center text-xs text-foreground">
+        {prompt}{" "}
+        <Link href={href} className="font-semibold">
+          {linkText}
+        </Link>
       </FieldDescription>
     </Field>
   )

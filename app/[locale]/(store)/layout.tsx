@@ -9,10 +9,9 @@ import { Suspense } from "react"
 
 import { cn } from "@/lib/utils"
 import { StoreFooter } from "@/components/store/store-footer/store-footer"
-import { StoreHeaderSkeleton } from "@/components/store/store-header/store-header-skeleton"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
-import { StoreHeader } from "@/components/store/store-header/store-header"
 import { StoreMfaAal2Guard } from "@/components/store/maf/mfa-aal2-guard"
+import { StoreHeaderV2 } from "@/components/store/store-header-v2/store-header-v2"
 
 interface StoreLayoutProps {
   children: React.ReactNode
@@ -20,7 +19,7 @@ interface StoreLayoutProps {
 
 export default function StoreLayout({ children }: StoreLayoutProps) {
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+    <div className="relative flex min-h-dvh flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
       <Suspense fallback={null}>
         <StoreMfaAal2Guard />
       </Suspense>
@@ -33,16 +32,14 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
         Skip To Content
       </a>
 
-      {/* 2. الهيدر: يجلب بياناته بنفسه */}
-      <Suspense fallback={<StoreHeaderSkeleton />}>
-        <StoreHeader />
-      </Suspense>
+      {/* 2. الهيدر بدون أي overflow على الأب ليعمل backdrop-filter بحرية */}
+      <StoreHeaderV2 />
 
       {/* 3. المحتوى الرئيسي */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="w-full flex-1 outline-none"
+        className="w-full flex-1 overflow-x-clip outline-none"
       >
         <div
           className={cn(
@@ -55,7 +52,9 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
       </main>
 
       {/* 4. الفوتر */}
-      <StoreFooter />
+      <div className="overflow-x-clip">
+        <StoreFooter />
+      </div>
     </div>
   )
 }

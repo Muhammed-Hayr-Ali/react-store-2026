@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/authentication/banned-screen.tsx
+ * @file components/authentication/banned/banned-screen.tsx
  * @description Explains why an account is restricted and offers a sign-out.
  */
 

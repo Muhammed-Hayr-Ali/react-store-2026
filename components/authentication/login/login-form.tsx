@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/login-form.tsx
+ * @file components/authentication/login/login-form.tsx
  * @role Accessible, client-side login form adhering to Section 12 Alert feedback standards,
  * @inputs None (no props).
  * @outputs Rendered JSX.
@@ -18,13 +18,14 @@ import { useForm } from "react-hook-form"
 import { ActionFieldError } from "@/components/shared/action-field-error"
 import { FieldGroup } from "@/components/ui/field"
 import { Link } from "@/i18n/navigation"
-import { AuthAlert } from "./auth-alert"
-import { AuthSwitchLink } from "./auth-switch-link"
-import { EmailField } from "./email-field"
-import LastUsedBadge from "./last-used-badge"
-import { OAuthSection } from "./oauth-section"
-import { PasswordField } from "./password-field"
-import { SubmitButton } from "./submit-button"
+import { AuthAlert } from "@/components/authentication/shared/auth-alert"
+import { AuthSwitchLink } from "@/components/authentication/shared/auth-switch-link"
+import { EmailField } from "@/components/authentication/shared/email-field"
+import LastUsedBadge from "@/components/authentication/shared/last-used-badge"
+import { LegalLinks } from "@/components/authentication/shared/legal-links"
+import { OAuthSection } from "@/components/authentication/shared/oauth-section"
+import { PasswordField } from "@/components/authentication/shared/password-field"
+import { SubmitButton } from "@/components/authentication/shared/submit-button"
 
 import {
   signInWithPassword,
@@ -35,23 +36,21 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
 import { resolveSafeRedirect } from "@/lib/actions/authentication/safe-redirect"
+
 export function LoginForm({
   lastLoginMethod,
 }: {
   lastLoginMethod?: string | undefined
 }) {
-  // Load translations and resolve the post-login destination.
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("LoginForm")
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectTarget = resolveSafeRedirect(searchParams.get("redirect"))
 
-  // Track OAuth progress and authentication errors.
   const [googleLoading, setGoogleLoading] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
-  // Configure credential validation and initial form values.
   const form = useForm<SignInWithPasswordInput>({
     resolver: zodResolver(signInWithPasswordSchema),
     defaultValues: {
@@ -64,7 +63,6 @@ export function LoginForm({
     formState: { isSubmitting, errors },
   } = form
 
-  // Authenticate the user and display validation or sign-in errors.
   async function onSubmit(data: SignInWithPasswordInput) {
     setErrorMessage(null)
     let result: Awaited<ReturnType<typeof signInWithPassword>>
@@ -82,7 +80,6 @@ export function LoginForm({
       return
     }
 
-    // Intercept Server Action validation errors and bind directly to form fields
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
         form.setError(field as keyof SignInWithPasswordInput, {
@@ -92,7 +89,6 @@ export function LoginForm({
       return
     }
 
-    // Handle authentication failures via persistent Section 12 Alert
     if (result.error === "INVALID_CREDENTIALS") {
       setErrorMessage(tErrors("INVALID_CREDENTIALS_ERROR"))
     } else if (result.error === "EMAIL_NOT_CONFIRMED") {
@@ -111,7 +107,7 @@ export function LoginForm({
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-4.5">
         <AuthAlert
           message={errorMessage}
           dismissLabel={t("DISMISS_ALERT_SR")}
@@ -136,7 +132,7 @@ export function LoginForm({
           labelAction={
             <Link
               href={APP_ROUTES.AUTH.FORGOT_PASSWORD}
-              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              className="text-[11px] font-semibold text-foreground underline-offset-4 hover:underline"
             >
               {t("FORGOT_PASSWORD_LINK")}
             </Link>
@@ -162,11 +158,16 @@ export function LoginForm({
           disabled={isSubmitting}
           onLoading={setGoogleLoading}
         />
-        <AuthSwitchLink
-          prompt={t("DONT_HAVE_ACCOUNT")}
-          linkText={t("Sign up")}
-          href={APP_ROUTES.AUTH.SIGNUP}
-        />
+        <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+          <LegalLinks />
+        </p>
+        <div className="pt-1">
+          <AuthSwitchLink
+            prompt={t("DONT_HAVE_ACCOUNT")}
+            linkText={t("Sign up")}
+            href={APP_ROUTES.AUTH.SIGNUP}
+          />
+        </div>
       </FieldGroup>
     </form>
   )

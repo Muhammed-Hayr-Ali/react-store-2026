@@ -40,15 +40,26 @@ export async function handleAuthCallback(
     validation.data.code
   )
 
-  if (error) {
-    console.error("[handleAuthCallback] OAuth code exchange failed", {
-      message: error.message,
-    })
-    return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
-  }
+  let activeUser = data.user ?? null
 
-  if (!data.session || !data.user) {
-    return { success: false, error: "HANDLE_OAUTH_CALLBACK_ERROR" }
+  if (error || !activeUser) {
+    // في حال تم استهلاك الرمز مسبقاً (مثل React Strict Mode) وكان المستخدم مسجلاً للدخول بالفعل
+    const {
+      data: { user: existingUser },
+    } = await supabase.auth.getUser()
+
+    if (!existingUser) {
+      if (error) {
+        console.error("[handleAuthCallback] OAuth code exchange failed", {
+          message: error.message,
+        })
+        return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
+      }
+
+      return { success: false, error: "HANDLE_OAUTH_CALLBACK_ERROR" }
+    }
+
+    activeUser = existingUser
   }
 
   try {

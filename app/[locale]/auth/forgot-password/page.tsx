@@ -4,10 +4,9 @@
 
 import { getTranslations } from "next-intl/server"
 
+import { ForgotPasswordSection } from "@/components/authentication/forgot-password/forgot-password-section"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { redirectIfAuthenticated } from "@/lib/actions/authentication/redirect-if-authenticated"
-import { ForgotPasswordForm } from "@/components/authentication/forgot-password-form"
 
 interface ForgotPasswordPageProps {
   params: Promise<{
@@ -26,9 +25,6 @@ export async function generateMetadata({ params }: ForgotPasswordPageProps) {
   })
 }
 
-export default async function ForgotPasswordPage() {
-  await redirectIfAuthenticated()
-
-  // The form owns its header because the success view replaces it.
-  return <ForgotPasswordForm />
+export default function ForgotPasswordPage() {
+  return <ForgotPasswordSection />
 }

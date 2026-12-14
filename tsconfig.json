@@ -30,6 +30,6 @@
     "**/*.mts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
-  ],
+, "components/Silk.jsx"  ],
   "exclude": ["node_modules", "lib/actions/_quarantine", "components/_quarantine"]
 }

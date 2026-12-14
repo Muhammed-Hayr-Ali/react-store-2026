@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/reset-password-form.tsx
+ * @file components/authentication/reset-password/reset-password-form.tsx
  * @role Password update form verifying token credentials with Section 12 error handling.
  * @inputs token
  * @outputs Rendered JSX.
@@ -16,16 +16,15 @@ import { z } from "zod"
 import { toast } from "sonner"
 
 import { FieldGroup } from "@/components/ui/field"
-import { AuthAlert } from "./auth-alert"
-import { AuthSwitchLink } from "./auth-switch-link"
-import { PasswordField } from "./password-field"
-import { SubmitButton } from "./submit-button"
+import { AuthAlert } from "@/components/authentication/shared/auth-alert"
+import { AuthSwitchLink } from "@/components/authentication/shared/auth-switch-link"
+import { PasswordField } from "@/components/authentication/shared/password-field"
+import { SubmitButton } from "@/components/authentication/shared/submit-button"
 
 import { confirmPasswordReset } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
-// Define the client-side schema separately because the shared schema uses a refinement.
 const clientResetSchema = z
   .object({
     password: z.string().min(6, "PASSWORD_TOO_SHORT"),
@@ -43,15 +42,12 @@ interface ResetPasswordFormProps {
 }
 
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
-  // Load translations and navigation for the reset flow.
   const t = useTranslations("ResetPassword")
   const translateActionError = useActionErrorTranslator()
   const router = useRouter()
 
-  // Track server-side errors.
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
-  // Configure password validation and initial form values.
   const form = useForm<ClientResetFormValues>({
     resolver: zodResolver(clientResetSchema),
     defaultValues: {
@@ -64,7 +60,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     formState: { isSubmitting },
   } = form
 
-  // Submit the new password and handle validation or token errors.
   async function onSubmit(data: ClientResetFormValues) {
     setErrorMessage(null)
 
@@ -101,7 +96,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-4.5">
         <AuthAlert
           message={errorMessage}
           dismissLabel={t("DISMISS_ALERT_SR")}
@@ -134,11 +129,13 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             pendingLabel={t("SUBMITTING_BUTTON")}
           />
         </div>
-        <AuthSwitchLink
-          prompt={t("ALREADY_HAVE_ACCOUNT")}
-          linkText={t("Sign in")}
-          href={APP_ROUTES.AUTH.LOGIN}
-        />
+        <div className="pt-1">
+          <AuthSwitchLink
+            prompt={t("ALREADY_HAVE_ACCOUNT")}
+            linkText={t("Sign in")}
+            href={APP_ROUTES.AUTH.LOGIN}
+          />
+        </div>
       </FieldGroup>
     </form>
   )

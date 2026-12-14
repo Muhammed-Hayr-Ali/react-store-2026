@@ -1,5 +1,5 @@
 /**
- * @file components/authentication/auth-header.tsx
+ * @file components/authentication/shared/auth-header.tsx
  * @role The single heading used by every auth view (optional status icon).
  */
 
@@ -28,22 +28,22 @@ export function AuthHeader({
   tone = "neutral",
 }: AuthHeaderProps) {
   return (
-    <CardHeader className="flex flex-col items-center gap-2 px-6 text-center sm:px-8">
+    <CardHeader className="flex flex-col items-center gap-1.5 px-6 pb-2 text-center sm:px-9">
       {icon && (
         <div
           aria-hidden="true"
           className={cn(
-            "mb-2 flex size-12 items-center justify-center rounded-full [&>svg]:size-6",
+            "mb-2 flex size-11 items-center justify-center rounded-full [&>svg]:size-5",
             TONES[tone]
           )}
         >
           {icon}
         </div>
       )}
-      <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+      <h1 className="text-xl font-bold tracking-tight text-foreground">
         {title}
       </h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {description}
       </p>
     </CardHeader>

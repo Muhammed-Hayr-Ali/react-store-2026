@@ -1,8 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form"
-import { EyeIcon, EyeOffIcon, LockIcon } from "lucide-react"
+import {
+  Controller,
+  type Control,
+  type FieldPath,
+  type FieldValues,
+} from "react-hook-form"
+import { EyeIcon, EyeOffIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -18,7 +23,7 @@ interface PasswordFieldProps<T extends FieldValues> {
   showLabel: string
   hideLabel: string
   disabled?: boolean
-  /** Rendered at the end of the label row, e.g. "Forgot password?" */
+  /** Rendered under the input, e.g. "Forgot password?" */
   labelAction?: React.ReactNode
 }
 
@@ -40,11 +45,10 @@ export function PasswordField<T extends FieldValues>({
       name={name}
       control={control}
       render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <div className="flex items-center justify-between gap-3">
-            <FieldLabel htmlFor={name}>{label}</FieldLabel>
-            {labelAction}
-          </div>
+        <Field data-invalid={fieldState.invalid} className="gap-1.5">
+          <FieldLabel htmlFor={name} className="sr-only">
+            {label}
+          </FieldLabel>
           <IconInput
             {...field}
             id={name}
@@ -53,8 +57,7 @@ export function PasswordField<T extends FieldValues>({
             autoComplete={autoComplete}
             aria-invalid={fieldState.invalid}
             disabled={disabled}
-            className="h-10"
-            prefixIcon={<LockIcon className="size-4 text-muted-foreground" />}
+            className="h-10 rounded-full ps-4 text-xs md:text-xs"
             suffixIcon={
               <Button
                 type="button"
@@ -63,12 +66,21 @@ export function PasswordField<T extends FieldValues>({
                 onClick={() => setVisible((v) => !v)}
                 className="size-7 cursor-pointer text-muted-foreground hover:bg-transparent hover:text-foreground"
               >
-                {visible ? <EyeIcon className="size-4" /> : <EyeOffIcon className="size-4" />}
+                {visible ? (
+                  <EyeIcon className="size-3.5" />
+                ) : (
+                  <EyeOffIcon className="size-3.5" />
+                )}
                 <span className="sr-only">{visible ? hideLabel : showLabel}</span>
               </Button>
             }
           />
-          {fieldState.invalid && <ActionFieldError errors={[fieldState.error]} />}
+          {fieldState.invalid && (
+            <ActionFieldError errors={[fieldState.error]} />
+          )}
+          {labelAction && (
+            <div className="flex justify-end pt-0.5">{labelAction}</div>
+          )}
         </Field>
       )}
     />
