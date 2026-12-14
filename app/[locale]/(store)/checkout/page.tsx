@@ -1,0 +1,54 @@
+/**
+ * @file app/[locale]/(store)/checkout/page.tsx
+ * @role Store checkout route page fetching verified cart summary and user addresses.
+ */
+
+import type { Metadata } from "next"
+import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
+import { AlertCircleIcon } from "lucide-react"
+
+import { getCheckoutSummary } from "@/lib/actions/checkout"
+import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { APP_ROUTES } from "@/lib/config/app-routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { CheckoutSection } from "@/components/store/checkout/checkout-section"
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Checkout")
+  return {
+    title: t("PAGE_TITLE"),
+    description: t("PAGE_SUBTITLE"),
+  }
+}
+
+export default async function CheckoutPage() {
+  const result = await getCheckoutSummary()
+
+  if (!result.success) {
+    if (
+      result.error === "AUTH_REQUIRED" ||
+      result.error === "PERMISSION_DENIED"
+    ) {
+      redirect(`${APP_ROUTES.AUTH.LOGIN}?next=${APP_ROUTES.CHECKOUT}`)
+    }
+
+    const tErrors = await getTranslations("ActionErrors")
+    const message = tErrors(getActionErrorKey(result.error))
+
+    return (
+      <div className="container mx-auto max-w-5xl px-4 py-8">
+        <Alert variant="destructive">
+          <AlertCircleIcon className="size-4 shrink-0" />
+          <AlertDescription className="text-xs">{message}</AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
+  return (
+    <div className="container mx-auto max-w-6xl px-4 py-6 sm:py-8">
+      <CheckoutSection initialSummary={result.data} />
+    </div>
+  )
+}

@@ -1,0 +1,580 @@
+"use client"
+
+/**
+ * @file components/store/checkout/checkout-section.tsx
+ * @role Full interactive checkout experience: address selection, hybrid shipping summary, Sham Cash payment, and order confirmation screen.
+ */
+
+import * as React from "react"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import { useLocale, useTranslations } from "next-intl"
+import { toast } from "sonner"
+import {
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  CreditCardIcon,
+  InfoIcon,
+  MapPinIcon,
+  MessageSquareShareIcon,
+  PackageCheckIcon,
+  PlusIcon,
+  ShoppingBagIcon,
+  TruckIcon,
+  WalletIcon,
+} from "lucide-react"
+
+import { Link } from "@/i18n/navigation"
+import { APP_ROUTES } from "@/lib/config/app-routes"
+import {
+  checkoutFromCart,
+  type CheckoutAddressRow,
+  type CheckoutSummaryData,
+  type OrderWithItems,
+} from "@/lib/actions/checkout"
+import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useCurrency } from "@/lib/context/currency-context"
+import { useCart } from "@/lib/context/cart-context"
+import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { AddressFormDialog } from "@/components/store/account/addresses/address-form-dialog"
+import { CheckoutStepper } from "./checkout-stepper"
+import { ShamCashPaymentPanel } from "./sham-cash-payment-panel"
+
+interface CheckoutSectionProps {
+  initialSummary: CheckoutSummaryData
+}
+
+export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
+  const t = useTranslations("Checkout")
+  const tErrors = useTranslations("ActionErrors")
+  const locale = useLocale()
+  const router = useRouter()
+  const { currentCurrency, storeRate, formatPrice } = useCurrency()
+  const { refreshCart } = useCart()
+
+  const separator = locale === "ar" ? "، " : ", "
+
+  const [selectedAddressId, setSelectedAddressId] = React.useState<string>(
+    () => initialSummary.defaultAddress?.id ?? ""
+  )
+  const [currentStep, setCurrentStep] = React.useState<2 | 3>(() =>
+    initialSummary.defaultAddress ? 3 : 2
+  )
+  const [deliveryNotes, setDeliveryNotes] = React.useState("")
+  const [receiptFile, setReceiptFile] = React.useState<File | null>(null)
+  const [transactionReference, setTransactionReference] = React.useState("")
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [addAddressOpen, setAddAddressOpen] = React.useState(false)
+  const [completedOrder, setCompletedOrder] =
+    React.useState<OrderWithItems | null>(null)
+
+  const addresses = initialSummary.addresses
+  const selectedAddress: CheckoutAddressRow | null = React.useMemo(() => {
+    if (addresses.length === 0) return null
+    return (
+      addresses.find((a) => a.id === selectedAddressId) ??
+      initialSummary.defaultAddress ??
+      addresses[0] ??
+      null
+    )
+  }, [addresses, selectedAddressId, initialSummary.defaultAddress])
+
+  // شاشة تأكيد نجاح الطلب بعد الإتمام
+  if (completedOrder) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-12 text-center shadow-xs">
+        <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <PackageCheckIcon className="size-7" />
+        </div>
+
+        <h1 className="mt-4 text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          {t("SUCCESS_TITLE")}
+        </h1>
+        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
+          {t("SUCCESS_DESCRIPTION")}
+        </p>
+
+        <div className="mt-5 w-full rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-muted-foreground">
+              {t("ORDER_NUMBER_LABEL")}
+            </span>
+            <bdi dir="ltr" className="font-mono font-bold text-foreground">
+              #{completedOrder.order_number}
+            </bdi>
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+            <span className="text-muted-foreground">
+              {t("PAYMENT_METHOD_LABEL")}
+            </span>
+            <span className="font-medium text-foreground">
+              {t("METHOD_SHAM_CASH_TITLE")}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Button asChild className="h-9 px-5 text-xs font-medium">
+            <Link href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}>
+              {t("VIEW_MY_ORDERS_BUTTON")}
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="h-9 px-5 text-xs font-medium"
+          >
+            <Link href={APP_ROUTES.HOME}>{t("CONTINUE_SHOPPING_BUTTON")}</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  // حالة السلة الفارغة
+  if (initialSummary.items.length === 0) {
+    return (
+      <div className="mx-auto flex min-h-[45vh] max-w-md flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-14 text-center">
+        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <ShoppingBagIcon className="size-5" />
+        </div>
+        <h1 className="mt-3.5 text-base font-semibold text-foreground">
+          {t("EMPTY_CART_TITLE")}
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("EMPTY_CART_DESCRIPTION")}
+        </p>
+        <Button asChild className="mt-5 h-9 px-5 text-xs font-medium">
+          <Link href={APP_ROUTES.HOME}>{t("CONTINUE_SHOPPING_BUTTON")}</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  async function handleSubmitOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (isSubmitting) return
+
+    if (!selectedAddress) {
+      setCurrentStep(2)
+      toast.error(t("SELECT_ADDRESS_REQUIRED"))
+      return
+    }
+
+    if (!receiptFile) {
+      toast.error(tErrors("PAYMENT_RECEIPT_REQUIRED"))
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const formData = new FormData()
+      formData.set("address_id", selectedAddress.id)
+      formData.set("payment_method", "sham_cash")
+      formData.set("currency_code", currentCurrency.code)
+      formData.set("exchange_rate", String(storeRate))
+      formData.set("customer_name", selectedAddress.recipient_name)
+      formData.set("customer_phone", selectedAddress.phone)
+      formData.set("country", selectedAddress.country)
+      formData.set("city", selectedAddress.city)
+      if (selectedAddress.area) formData.set("area", selectedAddress.area)
+      formData.set("street_address", selectedAddress.street_address)
+      if (selectedAddress.building_details) {
+        formData.set("building_details", selectedAddress.building_details)
+      }
+      if (selectedAddress.latitude !== null) {
+        formData.set("latitude", String(selectedAddress.latitude))
+      }
+      if (selectedAddress.longitude !== null) {
+        formData.set("longitude", String(selectedAddress.longitude))
+      }
+      if (deliveryNotes.trim()) {
+        formData.set("delivery_notes", deliveryNotes.trim())
+      }
+      if (transactionReference.trim()) {
+        formData.set("payment_reference", transactionReference.trim())
+      }
+      formData.set("receipt", receiptFile)
+
+      const result = await checkoutFromCart(formData)
+
+      if (!result.success) {
+        toast.error(tErrors(getActionErrorKey(result.error)))
+        return
+      }
+
+      await refreshCart()
+      router.refresh()
+      setCompletedOrder(result.data)
+      toast.success(t("ORDER_PLACED_TOAST"))
+    } catch {
+      toast.error(tErrors("UNEXPECTED_ERROR"))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const comingSoonMethods = [
+    {
+      id: "cards",
+      title: t("METHOD_CARDS_TITLE"),
+      subtitle: t("METHOD_CARDS_SUBTITLE"),
+      icon: CreditCardIcon,
+    },
+    {
+      id: "paymera",
+      title: t("METHOD_PAYMERA_TITLE"),
+      subtitle: t("METHOD_PAYMERA_SUBTITLE"),
+      icon: WalletIcon,
+    },
+    {
+      id: "pay_for_me",
+      title: t("METHOD_PAY_FOR_ME_TITLE"),
+      subtitle: t("METHOD_PAY_FOR_ME_SUBTITLE"),
+      icon: MessageSquareShareIcon,
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <CheckoutStepper
+        currentStep={currentStep}
+        onStepChange={setCurrentStep}
+        canProceedToPayment={selectedAddress !== null}
+      />
+
+      <form
+        onSubmit={handleSubmitOrder}
+        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
+      >
+        {/* العمود الرئيسي: العنوان + طرق الدفع */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* قسم عنوان التوصيل */}
+          <section className="rounded-2xl border border-border/70 bg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <MapPinIcon className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {t("DELIVERY_ADDRESS_SECTION_TITLE")}
+                  </h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("DELIVERY_ADDRESS_SECTION_SUBTITLE")}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddAddressOpen(true)}
+                className="h-8 gap-1.5 px-3 text-xs font-medium"
+              >
+                <PlusIcon className="size-3.5" />
+                <span>{t("ADD_NEW_ADDRESS_BUTTON")}</span>
+              </Button>
+            </div>
+
+            {addresses.length === 0 ? (
+              <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-8 text-center">
+                <p className="text-xs font-medium text-foreground">
+                  {t("NO_ADDRESSES_TITLE")}
+                </p>
+                <p className="mt-1 max-w-xs text-[11px] text-muted-foreground">
+                  {t("NO_ADDRESSES_DESCRIPTION")}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setAddAddressOpen(true)}
+                  className="mt-4 h-9 gap-1.5 px-4 text-xs font-medium"
+                >
+                  <PlusIcon className="size-3.5" />
+                  <span>{t("ADD_NEW_ADDRESS_BUTTON")}</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {addresses.map((addr) => {
+                  const isSelected = selectedAddress?.id === addr.id
+                  const line = [
+                    addr.city,
+                    addr.area,
+                    addr.street_address,
+                    addr.building_details,
+                  ]
+                    .filter(Boolean)
+                    .join(separator)
+
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAddressId(addr.id)
+                        setCurrentStep(3)
+                      }}
+                      className={cn(
+                        "flex flex-col justify-between rounded-xl border p-3.5 text-start transition-all",
+                        isSelected
+                          ? "border-primary bg-primary/[0.03] ring-1 ring-primary/30"
+                          : "border-border/70 bg-background hover:border-border"
+                      )}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {addr.label || addr.recipient_name}
+                          </span>
+                          {isSelected && (
+                            <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
+                          )}
+                        </div>
+                        <p className="text-[11px] font-medium text-foreground/80">
+                          {addr.recipient_name} •{" "}
+                          <bdi dir="ltr">{formatPhoneDisplay(addr.phone)}</bdi>
+                        </p>
+                        <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                          {line}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* ملاحظات التوصيل */}
+            {addresses.length > 0 && (
+              <div className="mt-4 space-y-1.5 border-t border-border/50 pt-4">
+                <Label
+                  htmlFor="checkout-delivery-notes"
+                  className="text-xs font-medium text-foreground"
+                >
+                  {t("DELIVERY_NOTES_LABEL")}
+                </Label>
+                <Textarea
+                  id="checkout-delivery-notes"
+                  rows={2}
+                  maxLength={500}
+                  disabled={isSubmitting}
+                  value={deliveryNotes}
+                  onChange={(e) => setDeliveryNotes(e.target.value)}
+                  placeholder={t("DELIVERY_NOTES_PLACEHOLDER")}
+                  className="resize-none text-xs"
+                />
+              </div>
+            )}
+          </section>
+
+          {/* قسم طرق الدفع */}
+          <section className="space-y-4 rounded-2xl border border-border/70 bg-card p-5">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                {t("PAYMENT_SECTION_TITLE")}
+              </h2>
+
+              <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <InfoIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>{t("PREPAID_NOTICE")}</span>
+              </div>
+            </div>
+
+            <div className="divide-y divide-border/60 rounded-xl border border-border/70 bg-background">
+              {/* الطرق القادمة قريباً */}
+              {comingSoonMethods.map((method) => {
+                const Icon = method.icon
+                return (
+                  <div
+                    key={method.id}
+                    aria-disabled="true"
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 opacity-60 select-none"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground">
+                        <Icon className="size-4" />
+                      </div>
+                      <div className="text-start">
+                        <p className="text-xs font-semibold text-foreground">
+                          {method.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {method.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Badge
+                      variant="secondary"
+                      className="h-6 shrink-0 rounded-full px-2.5 text-[10px] font-medium"
+                    >
+                      {t("COMING_SOON_BADGE")}
+                    </Badge>
+                  </div>
+                )
+              })}
+
+              {/* طريقة الدفع المعتمدة: شام كاش */}
+              <div className="p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary">
+                      <WalletIcon className="size-4" />
+                    </div>
+                    <div className="text-start">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold text-primary">
+                          {t("METHOD_SHAM_CASH_TITLE")}
+                        </p>
+                        <Badge
+                          variant="outline"
+                          className="h-5 rounded-full border-emerald-600/30 bg-emerald-500/10 px-2 text-[10px] text-emerald-700 dark:text-emerald-400"
+                        >
+                          {t("AVAILABLE_NOW_BADGE")}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("METHOD_SHAM_CASH_SUBTITLE")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+                </div>
+
+                <ShamCashPaymentPanel
+                  totalInCents={initialSummary.totalInCents}
+                  receiptFile={receiptFile}
+                  onReceiptFileChange={setReceiptFile}
+                  transactionReference={transactionReference}
+                  onTransactionReferenceChange={setTransactionReference}
+                  isSubmitting={isSubmitting}
+                  disabled={!selectedAddress}
+                />
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* العمود الجانبي: ملخص الطلب */}
+        <aside className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 lg:sticky lg:top-28 lg:col-span-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("SUMMARY_TITLE")}
+            </h2>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {t("ITEMS_COUNT", { count: initialSummary.totalItemsCount })}
+            </span>
+          </div>
+
+          {/* شريط التوصيل المجاني الهجين */}
+          <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
+            <div className="flex items-center gap-2 text-foreground">
+              <TruckIcon className="size-4 shrink-0 text-primary" />
+              <span className="font-medium">
+                {initialSummary.shipping.isFreeShipping
+                  ? t("FREE_SHIPPING_UNLOCKED")
+                  : t("FREE_SHIPPING_REMAINING", {
+                      amount: formatPrice(
+                        initialSummary.shipping.amountRemainingForFreeCents
+                      ),
+                    })}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${initialSummary.shipping.progressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* قائمة المنتجات المختصرة */}
+          <ul className="max-h-64 divide-y divide-border/50 overflow-y-auto pe-1">
+            {initialSummary.items.map((item) => (
+              <li
+                key={item.cart_item_id}
+                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
+                    {item.image_url ? (
+                      <Image
+                        src={item.image_url}
+                        alt={item.product_name}
+                        width={40}
+                        height={40}
+                        unoptimized
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-foreground">
+                      {item.product_name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                      {item.variant_name ? `${item.variant_name} • ` : ""}×{" "}
+                      {item.quantity}
+                    </p>
+                  </div>
+                </div>
+
+                <bdi className="shrink-0 text-xs font-semibold text-foreground tabular-nums">
+                  {formatPrice(item.line_total_cents)}
+                </bdi>
+              </li>
+            ))}
+          </ul>
+
+          {/* المجاميع */}
+          <dl className="space-y-2 border-t border-border/60 pt-3.5 text-xs">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted-foreground">{t("SUBTOTAL_LABEL")}</dt>
+              <dd className="font-medium text-foreground tabular-nums">
+                <bdi>{formatPrice(initialSummary.subtotalInCents)}</bdi>
+              </dd>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <dt className="text-muted-foreground">
+                {t("DELIVERY_FEE_LABEL")}
+              </dt>
+              <dd className="font-medium text-foreground tabular-nums">
+                {initialSummary.shipping.isFreeShipping ? (
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    {t("FREE_LABEL")}
+                  </span>
+                ) : (
+                  <bdi>
+                    {formatPrice(initialSummary.shipping.deliveryFeeCents)}
+                  </bdi>
+                )}
+              </dd>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-foreground">
+              <dt>{t("TOTAL_LABEL")}</dt>
+              <dd className="tabular-nums">
+                <bdi>{formatPrice(initialSummary.totalInCents)}</bdi>
+              </dd>
+            </div>
+          </dl>
+        </aside>
+      </form>
+
+      {/* نافذة إضافة عنوان جديد دون مغادرة الصفحة */}
+      <AddressFormDialog />
+    </div>
+  )
+}

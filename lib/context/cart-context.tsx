@@ -53,6 +53,8 @@ interface CartContextType {
    * @returns نتيجة العملية. **لا يرمي خطأ**.
    */
   removeItem: (itemId: string) => Promise<ApiResult<boolean>>
+  /** يعيد جلب بيانات السلة الحالية من الخادم لتحديث الواجهة فوراً. */
+  refreshCart: () => Promise<void>
   /** `true` ما دامت إحدى عمليات السلة قيد التنفيذ. */
   isPending: boolean
   /** مجموع كميات كل العناصر (وليس عدد الأسطر). مناسب لشارة السلة. */
@@ -182,10 +184,19 @@ export function CartProvider({
       addItem,
       updateItemQuantity,
       removeItem,
+      refreshCart,
       isPending,
       totalItemsCount,
     }),
-    [cart, addItem, updateItemQuantity, removeItem, isPending, totalItemsCount]
+    [
+      cart,
+      addItem,
+      updateItemQuantity,
+      removeItem,
+      refreshCart,
+      isPending,
+      totalItemsCount,
+    ]
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
@@ -198,6 +209,7 @@ export function CartProvider({
  * - `addItem`: إضافة منتج.
  * - `updateItemQuantity`: تعديل كمية عنصر.
  * - `removeItem`: حذف عنصر.
+ * - `refreshCart`: إعادة جلب بيانات السلة من الخادم.
  * - `isPending`: هل توجد عملية جارية.
  *
  * @example

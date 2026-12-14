@@ -323,7 +323,7 @@ export function CartView() {
           ))}
         </ul>
 
-        <aside className="rounded-md bg-muted p-4 sm:p-5 lg:sticky lg:top-32 lg:col-span-4">
+        <aside className="rounded-md bg-muted p-4 sm:p-5 lg:sticky lg:top-22 lg:col-span-4">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
             {t("ORDER_SUMMARY")}
           </h2>
@@ -374,7 +374,7 @@ export function CartView() {
                 onClick={() => flush()}
                 className="h-10 w-full text-sm font-normal"
               >
-                <Link href="/checkout">{t("PROCEED_TO_CHECKOUT")}</Link>
+                <Link href={APP_ROUTES.CHECKOUT}>{t("PROCEED_TO_CHECKOUT")}</Link>
               </Button>
             )}
 

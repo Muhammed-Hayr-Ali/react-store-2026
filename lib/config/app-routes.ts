@@ -3,13 +3,13 @@
  * @description Centralized application route definitions with uppercase keys.
  */
 
-
 export const APP_ROUTES = {
   HOME: "/",
   EXPLORE: "/explore",
   PRODUCTS: "/products",
   SEARCH: "/search",
   CART: "/shop-cart",
+  CHECKOUT: "/checkout",
   ACCOUNT: "/account",
   ACCOUNT_SECTIONS: {
     PROFILE: "/account",

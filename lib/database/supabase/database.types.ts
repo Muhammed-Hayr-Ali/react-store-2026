@@ -413,6 +413,8 @@ export type Database = {
           longitude: number | null
           order_number: string
           payment_method: string
+          payment_receipt_url: string | null
+          payment_reference: string | null
           payment_status: string
           status: string
           street_address: string
@@ -440,6 +442,8 @@ export type Database = {
           longitude?: number | null
           order_number: string
           payment_method?: string
+          payment_receipt_url?: string | null
+          payment_reference?: string | null
           payment_status?: string
           status?: string
           street_address: string
@@ -466,6 +470,8 @@ export type Database = {
           longitude?: number | null
           order_number?: string
           payment_method?: string
+          payment_receipt_url?: string | null
+          payment_reference?: string | null
           payment_status?: string
           status?: string
           street_address?: string
