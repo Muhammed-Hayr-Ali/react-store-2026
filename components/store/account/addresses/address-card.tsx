@@ -28,6 +28,7 @@ import {
 } from "@/lib/actions/addresses"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { SUPPORTED_COUNTRIES } from "@/lib/config/app_config"
+import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -135,77 +136,102 @@ export function AddressCard({ address }: AddressCardProps) {
     }
   }
 
-  const locationLine = [address.city, address.area, address.street_address]
+  const title = address.label || address.recipient_name
+  const separator = locale === "ar" ? "، " : ", "
+  const streetLine = [address.area, address.street_address]
     .filter(Boolean)
-    .join(" — ")
+    .join(separator)
+  const regionLine = [address.city, localizedCountry]
+    .filter(Boolean)
+    .join(separator)
 
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:border-border">
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-foreground">
-            {address.label || address.recipient_name}
-          </span>
+    <article
+      className={`flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-sm ${
+        address.is_default
+          ? "border-primary/40 ring-1 ring-primary/15"
+          : "border-border/70"
+      }`}
+    >
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <div className="flex items-start gap-3">
+          <div
+            className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
+              address.is_default
+                ? "bg-primary/10 text-primary"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <MapPinIcon className="size-5" />
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="truncate text-sm font-semibold text-foreground">
+              {title}
+            </h2>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {matchedCountry && (
+                <Image
+                  src={matchedCountry.flag}
+                  alt=""
+                  width={16}
+                  height={12}
+                  className="h-3 w-4 shrink-0 rounded-xs object-cover"
+                />
+              )}
+              <span className="truncate">{regionLine}</span>
+            </p>
+          </div>
 
           {address.is_default && (
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+            <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
               {t("DEFAULT_BADGE")}
             </span>
           )}
         </div>
 
-        <div className="space-y-1.5 text-xs text-muted-foreground">
-          <p className="flex items-center gap-2 text-foreground/90">
-            <UserIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span>{address.recipient_name}</span>
-          </p>
-
-          <p className="flex items-center gap-2">
-            <PhoneIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <bdi dir="ltr">{address.phone}</bdi>
-          </p>
-
-          <p className="flex items-center gap-2">
-            {matchedCountry ? (
-              <Image
-                src={matchedCountry.flag}
-                alt={matchedCountry.name}
-                width={16}
-                height={12}
-                className="h-3 w-4 shrink-0 rounded-xs object-cover"
-              />
-            ) : (
-              <MapPinIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            )}
-            <span>{localizedCountry}</span>
-          </p>
-
-          <p className="flex items-start gap-2 leading-relaxed">
-            <MapPinIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-            <span>{locationLine}</span>
-          </p>
-
+        <div className="space-y-0.5 text-sm leading-relaxed break-words text-foreground/90">
+          <p>{streetLine}</p>
           {address.building_details && (
-            <p className="ps-5.5 text-[11px] text-muted-foreground/80">
+            <p className="text-xs text-muted-foreground">
               {address.building_details}
             </p>
           )}
         </div>
+
+        <dl className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <dt>
+              <UserIcon className="size-3.5" />
+              <span className="sr-only">{t("RECIPIENT_NAME_LABEL")}</span>
+            </dt>
+            <dd className="truncate">{address.recipient_name}</dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <dt>
+              <PhoneIcon className="size-3.5" />
+              <span className="sr-only">{t("PHONE_LABEL")}</span>
+            </dt>
+            <dd>
+              <bdi dir="ltr">{formatPhoneDisplay(address.phone)}</bdi>
+            </dd>
+          </div>
+        </dl>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/30 px-3 py-2.5">
+        <div className="flex items-center gap-1">
           <AddressFormDialog
             address={address}
             trigger={
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={isBusy}
                 className="h-8 w-fit px-3 text-xs"
               >
-                <PencilIcon className="me-1.5 size-3.5" />
+                <PencilIcon className="size-3.5" />
                 <span>{t("EDIT_BUTTON")}</span>
               </Button>
             }
@@ -220,15 +246,15 @@ export function AddressCard({ address }: AddressCardProps) {
             <AlertDialogTrigger asChild>
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={isBusy}
                 className="h-8 w-fit px-3 text-xs text-destructive hover:bg-destructive/5 hover:text-destructive"
               >
                 {isDeleting ? (
-                  <Spinner className="me-1.5 size-3.5" />
+                  <Spinner className="size-3.5" />
                 ) : (
-                  <Trash2Icon className="me-1.5 size-3.5" />
+                  <Trash2Icon className="size-3.5" />
                 )}
                 <span>{t("DELETE_BUTTON")}</span>
               </Button>
@@ -256,7 +282,7 @@ export function AddressCard({ address }: AddressCardProps) {
                   disabled={isDeleting}
                   className="h-9 px-4 text-xs"
                 >
-                  {isDeleting && <Spinner className="me-1.5 size-3.5" />}
+                  {isDeleting && <Spinner className="size-3.5" />}
                   <span>{t("DELETE_CONFIRM_BUTTON")}</span>
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -267,21 +293,21 @@ export function AddressCard({ address }: AddressCardProps) {
         {!address.is_default && (
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             disabled={isBusy}
             onClick={handleSetDefault}
-            className="h-8 w-fit px-3 text-xs"
+            className="ms-auto h-8 w-fit px-3 text-xs"
           >
             {isSettingDefault ? (
-              <Spinner className="me-1.5 size-3.5" />
+              <Spinner className="size-3.5" />
             ) : (
-              <CheckCircle2Icon className="me-1.5 size-3.5" />
+              <CheckCircle2Icon className="size-3.5" />
             )}
             <span>{t("SET_DEFAULT_BUTTON")}</span>
           </Button>
         )}
       </div>
-    </div>
+    </article>
   )
 }

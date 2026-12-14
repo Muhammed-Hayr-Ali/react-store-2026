@@ -61,7 +61,10 @@ function AvatarCropperBody({
 
   return (
     <>
-      <div className="relative h-64 w-full overflow-hidden rounded-xl bg-muted">
+      <div
+        dir="ltr"
+        className="relative h-64 w-full overflow-hidden rounded-xl bg-muted"
+      >
         <Cropper
           image={imageSrc}
           crop={crop}
@@ -85,13 +88,13 @@ function AvatarCropperBody({
           value={zoom}
           disabled={isSaving}
           onChange={(e) => setZoom(Number(e.target.value))}
-          aria-label="Zoom"
+          aria-label={t("ZOOM_LABEL")}
           className="h-1.5 w-full cursor-pointer accent-primary"
         />
         <ZoomInIcon className="size-4 shrink-0 text-muted-foreground" />
       </div>
 
-      <DialogFooter className="gap-2 sm:gap-2">
+      <DialogFooter className="gap-2">
         <Button
           type="button"
           variant="outline"
@@ -109,7 +112,7 @@ function AvatarCropperBody({
           onClick={handleSave}
           className="h-9 px-4 text-xs"
         >
-          {isSaving && <Spinner className="me-1.5 size-3.5" />}
+          {isSaving && <Spinner className="size-3.5" />}
           <span>{t("SAVE_AVATAR_BUTTON")}</span>
         </Button>
       </DialogFooter>

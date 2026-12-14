@@ -8,7 +8,6 @@
  */
 
 import * as React from "react"
-import Image from "next/image"
 import { useTranslations } from "next-intl"
 import { Loader2Icon, ShoppingBag, Trash2Icon } from "lucide-react"
 
@@ -83,12 +82,11 @@ export function WishlistProductCard({
           className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted/20 p-2.5"
         >
           {product.default_image_url ? (
-            <Image
+            <img
               src={product.default_image_url}
               alt={trimmedName}
               width={180}
               height={180}
-              unoptimized
               className="size-full object-contain transition-transform duration-200 ease-in-out group-hover:scale-105"
             />
           ) : (

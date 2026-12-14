@@ -23,25 +23,28 @@ export function AddressesSectionClient({
 }: AddressesSectionClientProps) {
   const t = useTranslations("Addresses")
   const hasAddresses = addresses.length > 0
+  // العنوان الافتراضي يظهر أولاً
+  const sortedAddresses = [...addresses].sort(
+    (a, b) => Number(b.is_default) - Number(a.is_default)
+  )
 
   return (
-    <div className="flex w-full flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-lg font-bold tracking-tight text-foreground">
             {t("TITLE")}
-          </h1>{" "}
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("SUBTITLE")}
-          </p>
+          </h1>
+          <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
         </div>
 
-        <AddressFormDialog defaultIsDefault={!hasAddresses} />
+        {/* في الحالة الفارغة يكفي زر الإضافة داخل البطاقة */}
+        {hasAddresses && <AddressFormDialog />}
       </div>
 
       {!hasAddresses ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-14 text-center">
-          <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-16 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <MapPinIcon className="size-5" />
           </div>
           <h2 className="mt-3.5 text-sm font-semibold text-foreground">
@@ -56,7 +59,7 @@ export function AddressesSectionClient({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {addresses.map((address) => (
+          {sortedAddresses.map((address) => (
             <AddressCard key={address.id} address={address} />
           ))}
         </div>

@@ -43,31 +43,26 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
   const hasItems = wishlistItems.length > 0
 
   return (
-    <div className="flex w-full flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-            {t("PAGE_TITLE")}
+          <h1 className="text-lg font-bold tracking-tight text-foreground">
+            {t("TITLE")}
           </h1>
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("PAGE_SUBTITLE")}
-          </p>
+          <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
         </div>
-
-        {hasItems && (
-          <Button
-            variant="outline"
-            type="button"
-            size="sm"
-            className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
-            asChild
-          >
-            <Link href={APP_ROUTES.HOME}>
-              <PackageIcon className="me-1.5 size-3.5" />
-              {t("BROWSE_PRODUCTS")}
-            </Link>
-          </Button>
-        )}
+        
+        <Button
+          type="button"
+          size="sm"
+          className="h-9 w-fit px-4 text-xs"
+          asChild
+        >
+          <Link href={APP_ROUTES.HOME}>
+            <PackageIcon className="me-1.5 size-3.5" />
+            <span>{t("BROWSE_PRODUCTS")}</span>
+          </Link>
+        </Button>
       </div>
 
       {!hasItems ? (

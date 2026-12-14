@@ -76,13 +76,13 @@ export function NewsletterSection() {
           disabled={isSubmitting}
           required
           aria-invalid={Boolean(form.formState.errors.email)}
-          className="h-7.5 flex-1 border-0 bg-secondary text-secondary-foreground focus-visible:ring-0"
+          className="flex-1 border-0 bg-secondary text-secondary-foreground focus-visible:ring-0"
         />
 
         <Button
           type="submit"
           variant="secondary"
-          size="icon-lg"
+          size="icon"
           disabled={isSubmitting}
           aria-label={t("SUBSCRIBE_ARIA_LABEL")}
         >

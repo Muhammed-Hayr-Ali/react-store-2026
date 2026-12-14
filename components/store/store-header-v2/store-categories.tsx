@@ -48,6 +48,16 @@ const isRtlLocale = (locale: string) => RTL_LOCALES.includes(locale)
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
+const emptySubscribe = () => () => {}
+
+function useIsClient() {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
+}
+
 /* -------------------------------------------------------------------------- */
 /* المشترك بين النسختين                                                       */
 /* -------------------------------------------------------------------------- */
@@ -388,14 +398,10 @@ function MobileCategories({
 }: CategoriesProps) {
   const { t, ArrowIcon, getTitle } = useCategoryHelpers()
   const baseId = React.useId()
+  const isClient = useIsClient()
 
   const [open, setOpen] = React.useState(false)
   const [openId, setOpenId] = React.useState<string | null>(null)
-  const [mounted, setMounted] = React.useState(false)
-
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
 
   const quickLinks = [
     { href: APP_ROUTES.COLLECTIONS.NEWEST, label: t("newest") },
@@ -649,7 +655,7 @@ function MobileCategories({
         />
       </button>
 
-      {mounted && createPortal(mobileMenuContent, document.body)}
+      {isClient && createPortal(mobileMenuContent, document.body)}
     </>
   )
 }

@@ -21,6 +21,7 @@ export default async function AccountLayout({
   params,
 }: AccountLayoutProps) {
   const { locale } = await params
+
   const currentUserResult = await getCurrentUser()
   const currentUser = currentUserResult.success ? currentUserResult.data : null
 

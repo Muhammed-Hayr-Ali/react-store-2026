@@ -40,8 +40,21 @@ export async function unenrollMfaFactor(
     return { success: false, error: "MFA_STATUS_ERROR" }
   }
 
-  // تتطلب إزالة عامل موثّق وصول الجلسة إلى aal2
-  if (aalData?.currentLevel !== "aal2") {
+  const { data: factorsData, error: factorsError } =
+    await supabase.auth.mfa.listFactors()
+
+  if (factorsError) {
+    console.error("[unenroll-mfa-factor] list factors failed", factorsError)
+    return { success: false, error: "MFA_STATUS_ERROR" }
+  }
+
+  // تتطلب إزالة عامل موثّق وصول الجلسة إلى aal2، أما غير المؤكد فيُحذف مباشرة
+  const isVerified = factorsData.all.some(
+    (factor) =>
+      factor.id === validation.data.factor_id && factor.status === "verified"
+  )
+
+  if (isVerified && aalData?.currentLevel !== "aal2") {
     return { success: false, error: "AAL2_REQUIRED" }
   }
 

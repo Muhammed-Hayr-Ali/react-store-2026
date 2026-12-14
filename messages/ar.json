@@ -2332,7 +2332,7 @@
     "LAST_NAME_LABEL": "اسم العائلة",
     "LAST_NAME_PLACEHOLDER": "أدخل اسم العائلة",
     "PHONE_LABEL": "رقم الهاتف",
-    "PHONE_PLACEHOLDER": "+963992058010",
+    "PHONE_PLACEHOLDER": "+963 987 654 321",
     "EMAIL_LABEL": "البريد الإلكتروني",
     "SUBMIT_BUTTON": "حفظ التغييرات",
     "SUBMITTING_BUTTON": "جارٍ الحفظ...",
@@ -2355,7 +2355,18 @@
     "LOGOUT": "تسجيل الخروج",
     "CANCEL_BUTTON": "إلغاء",
     "SAVE_AVATAR_BUTTON": "احفظ الصورة الرمزية",
-    "CROP_AVATAR_TITLE": "قص الصورة الرمزية"
+    "CROP_AVATAR_TITLE": "قص الصورة الرمزية",
+    "REMOVE_AVATAR_BUTTON": "حذف الصورة",
+    "AVATAR_REMOVED": "تم حذف الصورة الشخصية",
+    "ZOOM_LABEL": "تكبير الصورة"
+  },
+  "RemoveAvatarDialog": {
+    "TITLE": "حذف الصورة الشخصية",
+    "DESCRIPTION": "هل أنت متأكد من حذف صورتك الشخصية؟ ستظهر الصورة الافتراضية بدلاً منها.",
+    "CONFIRM": "حذف",
+    "CONFIRMING": "جارٍ الحذف...",
+    "CANCEL": "إلغاء",
+    "DISMISS_ALERT_SR": "إغلاق التنبيه"
   },
   "Addresses": {
     "META_TITLE": "عناويني — إدارة عناوين التوصيل",
@@ -2416,8 +2427,8 @@
   "Wishlists": {
     "META_TITLE": "قائمة المفضلة",
     "META_DESCRIPTION": "استعرض المنتجات المحفوظة في قائمة المفضلة الخاصة بك وأدرها بسهولة.",
-    "PAGE_TITLE": "قائمة المفضلة",
-    "PAGE_SUBTITLE": "المنتجات التي قمت بحفظها للرجوع إليها لاحقاً",
+    "TITLE": "قائمة المفضلة",
+    "SUBTITLE": "المنتجات التي قمت بحفظها للرجوع إليها لاحقاً",
     "EMPTY_TITLE": "قائمة المفضلة فارغة",
     "EMPTY_DESCRIPTION": "لم تقم بإضافة أي منتجات إلى قائمة المفضلة بعد.",
     "BROWSE_PRODUCTS": "تصفح المنتجات",
@@ -2428,8 +2439,8 @@
   "AccountProtection": {
     "META_TITLE": "حماية الحساب",
     "META_DESCRIPTION": "إدارة المصادقة الثنائية وإعدادات أمان حسابك.",
-    "PAGE_TITLE": "حماية الحساب",
-    "PAGE_SUBTITLE": "عزّز أمان حسابك عبر تفعيل التحقق بخطوتين وإدارة وسائل المصادقة",
+    "TITLE": "حماية الحساب",
+    "SUBTITLE": "عزّز أمان حسابك عبر تفعيل التحقق بخطوتين وإدارة وسائل المصادقة",
     "STATUS_ENABLED": "مفعّلة",
     "STATUS_DISABLED": "غير مفعّلة",
     "TOTP_TITLE": "تطبيق المصادقة (TOTP)",
@@ -2456,7 +2467,8 @@
     "REMOVE_SUCCESS": "تمت إزالة وسيلة المصادقة بنجاح.",
     "CONFIRM_REMOVE_TITLE": "تأكيد إزالة وسيلة المصادقة",
     "CONFIRM_REMOVE_DESCRIPTION": "لأمان حسابك، أدخل رمز التحقق الحالي من «{name}» لتأكيد الإزالة.",
-    "CONFIRM_REMOVE_BUTTON": "تأكيد الإزالة"
+    "CONFIRM_REMOVE_BUTTON": "تأكيد الإزالة",
+    "REMOVE_DIALOG_DESCRIPTION": "هل أنت متأكد من حذف \"{name}\"؟ لن تتمكن من استخدامه لتسجيل الدخول بعد الآن."
   },
   "MfaChallenge": {
     "META_TITLE": "التحقق بخطوتين",

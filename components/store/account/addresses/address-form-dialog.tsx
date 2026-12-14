@@ -63,13 +63,8 @@ export function AddressFormDialog({
     : t("ADD_MODAL_DESCRIPTION")
 
   const triggerNode = trigger ?? (
-    <Button
-      variant="outline"
-      type="button"
-      size="sm"
-      className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
-    >
-      <PlusIcon className="me-1.5 size-3.5" />
+    <Button type="button" size="sm" className="h-9 w-fit px-4 text-xs">
+      <PlusIcon  className="me-1.5 size-3.5" />
       <span>{t("ADD_ADDRESS_BUTTON")}</span>
     </Button>
   )
@@ -124,14 +119,17 @@ export function AddressFormDialog({
         dir={dir}
         className="gap-0 overflow-hidden p-0 text-start sm:max-w-2xl"
       >
-        <DialogHeader className="border-b border-border/60 px-6 py-4 text-start">
+        <DialogHeader className="border-b border-border/60 py-4 ps-6 pe-12 text-start">
           <DialogTitle className="text-base font-medium">{title}</DialogTitle>
           <DialogDescription className="text-xs">
             {description}
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea dir={dir} className={`max-h-[80vh] ${SCROLL_AREA}`}>
+        <ScrollArea
+          dir={dir}
+          className={`*:data-radix-scroll-area-viewport:max-h-[calc(90dvh-6rem)] *:data-[slot=scroll-area-viewport]:max-h-[calc(90dvh-6rem)] ${SCROLL_AREA}`}
+        >
           <div className="px-6 py-5">{formContent}</div>
           <ScrollBar
             orientation="vertical"

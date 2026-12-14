@@ -249,10 +249,11 @@ export function AccountMenuV2() {
         "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         open
           ? "ring-2 ring-primary/50"
-          : "hover:ring-2 hover:ring-border"
+          : "hover:ring-2 hover:ring-border",
+          "transition-all ease-in-out duration-500"
       )}
     >
-      <Avatar className="size-9 border border-border/70">
+      <Avatar className="size-9">
         <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />
         <AvatarFallback className="bg-muted text-xs font-medium text-foreground">
           {user.initials}

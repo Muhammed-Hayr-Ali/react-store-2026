@@ -12,10 +12,9 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { LayoutGridIcon, LogOutIcon } from "lucide-react"
+import { LayoutGridIcon } from "lucide-react"
 
 import { ACCOUNT_NAV_ITEMS } from "@/components/store/account/account-nav-config"
-import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import { cn } from "@/lib/utils"
 
 interface AccountSidebarProps {
@@ -43,7 +42,7 @@ export function AccountSidebar({ locale }: AccountSidebarProps) {
         aria-controls="account-nav-list"
         className="flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-start lg:hidden"
       >
-        <span className="text-sm font-medium text-foreground">
+        <span className="text-sm font-semibold text-foreground">
           {t("nav.manageAccount")}
         </span>
         <LayoutGridIcon
@@ -89,7 +88,7 @@ export function AccountSidebar({ locale }: AccountSidebarProps) {
                   : "text-foreground/80 hover:bg-muted/50 hover:text-foreground"
               )}
             >
-              <Icon className="size-4 shrink-0 stroke-[1.75]" />
+              <Icon className="size-4 shrink-0 stroke-2" />
               <span className="truncate">{t(item.labelKey)}</span>
             </Link>
           )

@@ -17,6 +17,7 @@ import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import {
   AlertCircleIcon,
+  LogOutIcon,
   MailIcon,
   PhoneIcon,
   Trash2Icon,
@@ -61,10 +62,18 @@ import {
 } from "@/components/ui/field"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import { formatPhoneDisplay, normalizePhoneInput } from "@/lib/utils/phone"
+import { AccountSkeleton } from "./account-skeleton"
 import { AvatarCropDialog } from "./avatar-crop-dialog"
+import { RemoveAvatarDialog } from "./remove-avatar-dialog"
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024
-const DEFAULT_AVATAR = "/images/user.png"
+const LEGACY_DEFAULT_AVATAR = "/images/user.png"
+
+function normalizeAvatarUrl(url?: string | null): string {
+  const trimmed = (url ?? "").trim()
+  if (!trimmed || trimmed === LEGACY_DEFAULT_AVATAR) return ""
+  return trimmed
+}
 
 export function AccountSection() {
   const tErrors = useTranslations("ActionErrors")
@@ -73,12 +82,12 @@ export function AccountSection() {
   const { user, rawUser } = useUser()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
-  const serverAvatarUrl = rawUser?.avatar || user?.avatar || DEFAULT_AVATAR
+  const serverAvatarUrl = normalizeAvatarUrl(rawUser?.avatar || user?.avatar)
   const currentEmail = (rawUser?.email ?? user?.email ?? "").trim()
 
   const [uploadedAvatarUrl, setUploadedAvatarUrl] = React.useState<
-    string | null
-  >(null)
+    string | undefined
+  >(undefined)
   const [cropImageSrc, setCropImageSrc] = React.useState<string | null>(null)
   const [cropDialogOpen, setCropDialogOpen] = React.useState(false)
   const [isUploading, setIsUploading] = React.useState(false)
@@ -88,9 +97,9 @@ export function AccountSection() {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
   const avatarUrl =
-    uploadedAvatarUrl && uploadedAvatarUrl !== serverAvatarUrl
-      ? uploadedAvatarUrl
-      : serverAvatarUrl
+    uploadedAvatarUrl !== undefined ? uploadedAvatarUrl : serverAvatarUrl
+
+  const hasAvatar = avatarUrl.length > 0
 
   const isEmailConfirmed =
     currentEmail.length > 0 &&
@@ -185,7 +194,7 @@ export function AccountSection() {
         return
       }
 
-      setUploadedAvatarUrl(result.data.avatarUrl)
+      setUploadedAvatarUrl(normalizeAvatarUrl(result.data.avatarUrl))
       toast.success(t("AVATAR_UPDATED"))
       router.refresh()
     } catch {
@@ -198,6 +207,13 @@ export function AccountSection() {
         setCropImageSrc(null)
       }
     }
+  }
+
+  function handleAvatarRemoved() {
+    setErrorMessage(null)
+    setUploadedAvatarUrl("")
+    toast.success(t("AVATAR_REMOVED"))
+    router.refresh()
   }
 
   async function onSubmit(data: AccountInput) {
@@ -261,21 +277,28 @@ export function AccountSection() {
 
   const isBusy = isSubmitting || isUploading || isDeleting
 
+  // الهيكل يظهر فقط ما دامت بيانات المستخدم لم تصل بعد
+  if (!user && !rawUser) return <AccountSkeleton />
+
   return (
-    <div className="flex w-full flex-col gap-9">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-lg font-bold tracking-tight text-foreground">
             {t("TITLE")}
-          </h1>{" "}
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("SUBTITLE")}
-          </p>
+          </h1>
+          <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
         </div>
 
         <LogoutAlertDialog>
-          <Button variant="outline" size="sm" className="h-9 px-4 text-xs">
-            {t("LOGOUT")}
+          <Button
+            variant="destructive"
+            type="button"
+            size="sm"
+            className="h-9 w-fit px-4 text-xs"
+          >
+            <LogOutIcon className="me-1.5 size-3.5" />
+            <span>{t("LOGOUT")}</span>
           </Button>
         </LogoutAlertDialog>
       </div>
@@ -285,7 +308,7 @@ export function AccountSection() {
           {errorMessage && (
             <Alert variant="destructive" className="relative pe-9">
               <AlertCircleIcon className="size-4 shrink-0" />
-              <AlertDescription className="text-destructive-foreground/90 text-xs">
+              <AlertDescription className="text-xs">
                 {errorMessage}
               </AlertDescription>
               <button
@@ -305,29 +328,50 @@ export function AccountSection() {
             </FieldLabel>
 
             <div className="flex flex-wrap items-center gap-5">
-              <Avatar className="size-20 shrink-0 border border-border/60">
-                <AvatarImage src={avatarUrl} alt={user?.name ?? ""} />
-                <AvatarFallback className="text-sm font-normal">
+              <Avatar className="size-20 shrink-0 border border-border/70">
+                <AvatarImage
+                  src={hasAvatar ? avatarUrl : undefined}
+                  alt={user?.name ?? ""}
+                  className="object-cover"
+                />
+                <AvatarFallback className="bg-muted text-lg font-medium text-foreground">
                   {user?.initials ?? "U"}
                 </AvatarFallback>
               </Avatar>
 
               <div className="flex flex-col gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="h-9 w-fit px-4 text-xs"
-                >
-                  {isUploading ? (
-                    <Spinner className="me-1.5 size-3.5" />
-                  ) : (
-                    <UploadIcon className="me-1.5 size-3.5" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-9 w-fit px-4 text-xs"
+                  >
+                    {isUploading ? (
+                      <Spinner className="size-3.5" />
+                    ) : (
+                      <UploadIcon className="size-3.5" />
+                    )}
+                    <span>{t("CHOOSE_FILE_BUTTON")}</span>
+                  </Button>
+
+                  {hasAvatar && (
+                    <RemoveAvatarDialog onSuccess={handleAvatarRemoved}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isBusy}
+                        className="h-9 w-fit px-3 text-xs text-destructive hover:bg-destructive/5 hover:text-destructive"
+                      >
+                        <Trash2Icon className="size-3.5" />
+                        <span>{t("REMOVE_AVATAR_BUTTON")}</span>
+                      </Button>
+                    </RemoveAvatarDialog>
                   )}
-                  <span>{t("CHOOSE_FILE_BUTTON")}</span>
-                </Button>
+                </div>
 
                 <FieldDescription className="text-xs">
                   {t("AVATAR_DESCRIPTION")}
@@ -340,6 +384,8 @@ export function AccountSection() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/avif"
                 onChange={handleAvatarChange}
+                tabIndex={-1}
+                aria-hidden="true"
                 className="sr-only"
               />
             </div>
@@ -399,6 +445,9 @@ export function AccountSection() {
                     autoComplete="family-name"
                     className="h-9 w-full text-xs"
                     disabled={isBusy}
+                    prefixIcon={
+                      <UserIcon className="size-4 text-muted-foreground" />
+                    }
                   />
                   {fieldState.invalid && (
                     <ActionFieldError errors={[fieldState.error]} />
@@ -453,7 +502,7 @@ export function AccountSection() {
                 value={currentEmail}
                 readOnly
                 disabled
-                className="h-9 w-full bg-muted/30 text-xs"
+                className="h-9 w-full text-xs"
                 prefixIcon={
                   <MailIcon className="size-4 text-muted-foreground" />
                 }
@@ -465,15 +514,15 @@ export function AccountSection() {
             <ActionFieldError errors={[{ message: errors.root.message }]} />
           )}
 
-          <div className="pt-3">
+          <div>
             <Button
               type="submit"
               disabled={isBusy}
-              className="h-9 w-fit min-w-36 px-6 text-xs font-medium uppercase shadow-xs"
+              className="h-9 w-full min-w-36 px-6 text-xs font-medium shadow-xs sm:w-fit"
             >
               {isSubmitting ? (
                 <>
-                  <Spinner className="me-2 size-3.5" />
+                  <Spinner className="size-3.5" />
                   <span>{t("SUBMITTING_BUTTON")}</span>
                 </>
               ) : (
@@ -484,10 +533,8 @@ export function AccountSection() {
         </FieldGroup>
       </form>
 
-      <FieldSeparator />
-
       {/* قسم حذف الحساب */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-sm font-medium text-destructive">
             {t("DELETE_ACCOUNT_TITLE")}
@@ -507,12 +554,12 @@ export function AccountSection() {
               variant="destructive"
               size="sm"
               disabled={isBusy}
-              className="h-9 w-fit px-4 text-xs"
+              className="h-9 w-fit shrink-0 px-4 text-xs"
             >
               {isDeleting ? (
-                <Spinner className="me-1.5 size-3.5" />
+                <Spinner className="size-3.5" />
               ) : (
-                <Trash2Icon className="me-1.5 size-3.5" />
+                <Trash2Icon className="size-3.5" />
               )}
               <span>{t("DELETE_ACCOUNT_BUTTON")}</span>
             </Button>
@@ -558,7 +605,7 @@ export function AccountSection() {
                 disabled={!isEmailConfirmed || isDeleting}
                 className="h-9 px-4 text-xs"
               >
-                {isDeleting && <Spinner className="me-1.5 size-3.5" />}
+                {isDeleting && <Spinner className="size-3.5" />}
                 <span>{t("DELETE_CONFIRM_BUTTON")}</span>
               </AlertDialogAction>
             </AlertDialogFooter>

@@ -2332,7 +2332,7 @@
     "LAST_NAME_LABEL": "Last Name",
     "LAST_NAME_PLACEHOLDER": "Enter your last name",
     "PHONE_LABEL": "Phone Number",
-    "PHONE_PLACEHOLDER": "+963992058010",
+    "PHONE_PLACEHOLDER": "+963 987 654 321",
     "EMAIL_LABEL": "Email Address",
     "SUBMIT_BUTTON": "Save Changes",
     "SUBMITTING_BUTTON": "Saving...",
@@ -2355,7 +2355,18 @@
     "LOGOUT": "Log Out",
     "CANCEL_BUTTON": "Cancel",
     "SAVE_AVATAR_BUTTON": "Save the avatar",
-    "CROP_AVATAR_TITLE": "Crop the avatar"
+    "CROP_AVATAR_TITLE": "Crop the avatar",
+    "REMOVE_AVATAR_BUTTON": "Remove photo",
+    "AVATAR_REMOVED": "Profile photo removed",
+    "ZOOM_LABEL": "Zoom"
+  },
+  "RemoveAvatarDialog": {
+    "TITLE": "Remove profile photo",
+    "DESCRIPTION": "Are you sure you want to remove your profile photo? The default image will be shown instead.",
+    "CONFIRM": "Remove",
+    "CONFIRMING": "Removing...",
+    "CANCEL": "Cancel",
+    "DISMISS_ALERT_SR": "Dismiss alert"
   },
   "Addresses": {
     "META_TITLE": "My Addresses — Manage Delivery Addresses",
@@ -2416,8 +2427,8 @@
   "Wishlists": {
     "META_TITLE": "Wishlists",
     "META_DESCRIPTION": "View and manage the products saved in your wishlist.",
-    "PAGE_TITLE": "My Wishlists",
-    "PAGE_SUBTITLE": "Products you have saved for later",
+    "TITLE": "My Wishlists",
+    "SUBTITLE": "Products you have saved for later",
     "EMPTY_TITLE": "Your wishlist is empty",
     "EMPTY_DESCRIPTION": "You haven't added any products to your wishlist yet.",
     "BROWSE_PRODUCTS": "Browse Products",
@@ -2428,8 +2439,8 @@
   "AccountProtection": {
     "META_TITLE": "Account Protection",
     "META_DESCRIPTION": "Manage two-factor authentication and account security settings.",
-    "PAGE_TITLE": "Account Protection",
-    "PAGE_SUBTITLE": "Strengthen your account security with two-factor authentication and enrolled methods",
+    "TITLE": "Account Protection",
+    "SUBTITLE": "Strengthen your account security with two-factor authentication and enrolled methods",
     "STATUS_ENABLED": "Enabled",
     "STATUS_DISABLED": "Disabled",
     "TOTP_TITLE": "Authenticator App (TOTP)",
@@ -2456,7 +2467,8 @@
     "REMOVE_SUCCESS": "Authentication method removed.",
     "CONFIRM_REMOVE_TITLE": "Confirm authentication method removal",
     "CONFIRM_REMOVE_DESCRIPTION": "For your security, enter the current 6-digit code from “{name}” to confirm removal.",
-    "CONFIRM_REMOVE_BUTTON": "Confirm removal"
+    "CONFIRM_REMOVE_BUTTON": "Confirm removal",
+    "REMOVE_DIALOG_DESCRIPTION": "Are you sure you want to remove \"{name}\"? You will no longer be able to use it to sign in."
   },
   "MfaChallenge": {
     "META_TITLE": "Two-Factor Verification",

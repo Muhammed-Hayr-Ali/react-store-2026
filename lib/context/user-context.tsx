@@ -136,7 +136,7 @@ export function UserProvider({
       initials: getInitials(name),
       email,
       username: emailName ? `@${emailName}` : "",
-      avatar: rawUser.avatar || DEFAULT_AVATAR,
+      avatar: rawUser.avatar || "",
       role: rawUser.role,
     }
   }, [rawUser])

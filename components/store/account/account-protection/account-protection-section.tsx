@@ -33,10 +33,12 @@ export async function AccountProtectionSection() {
     const message = tErrors(getActionErrorKey(errorCode))
 
     return (
-      <Alert variant="destructive" className="w-full">
-        <AlertCircleIcon className="size-4 shrink-0" />
-        <AlertDescription className="text-xs">{message}</AlertDescription>
-      </Alert>
+      <div className="w-full px-4 md:px-6 lg:px-8">
+        <Alert variant="destructive">
+          <AlertCircleIcon className="size-4 shrink-0" />
+          <AlertDescription className="text-xs">{message}</AlertDescription>
+        </Alert>
+      </div>
     )
   }
 

@@ -13,7 +13,6 @@ import {
   CheckIcon,
   CopyIcon,
   KeyRoundIcon,
-  Loader2Icon,
   PlusIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
@@ -35,7 +34,10 @@ import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { IconInput } from "@/components/ui/icon-input"
 import { Label } from "@/components/ui/label"
+import { Spinner } from "@/components/ui/spinner"
+import { RemoveFactorDialog } from "./remove-factor-dialog"
 
 interface AccountProtectionSectionClientProps {
   initialStatus: MfaStatusPayload
@@ -55,16 +57,11 @@ export function AccountProtectionSectionClient({
   const [otpCode, setOtpCode] = React.useState("")
   const [copiedSecret, setCopiedSecret] = React.useState(false)
 
-  // حالة التحقق المطلوبة لإزالة عامل موثّق إذا كانت الجلسة على aal1
   const [factorToRemove, setFactorToRemove] =
     React.useState<MfaFactorSummary | null>(null)
-  const [stepUpCode, setStepUpCode] = React.useState("")
 
   const [isEnrolling, setIsEnrolling] = React.useState(false)
   const [isVerifying, setIsVerifying] = React.useState(false)
-  const [removingFactorId, setRemovingFactorId] = React.useState<string | null>(
-    null
-  )
 
   const verifiedFactors = React.useMemo(
     () => initialStatus.factors.filter((f) => f.status === "verified"),
@@ -137,7 +134,10 @@ export function AccountProtectionSectionClient({
     const pendingId = enrollment.factorId
     setEnrollment(null)
     setOtpCode("")
-    await unenrollMfaFactor({ factor_id: pendingId })
+    const result = await unenrollMfaFactor({ factor_id: pendingId })
+    if (!result.success) {
+      toast.error(tErrors(getActionErrorKey(result.error)))
+    }
     router.refresh()
   }
 
@@ -153,339 +153,71 @@ export function AccountProtectionSectionClient({
     }
   }
 
-  const executeUnenroll = async (factor: MfaFactorSummary) => {
-    setRemovingFactorId(factor.id)
-    try {
-      const result = await unenrollMfaFactor({ factor_id: factor.id })
-
-      if (!result.success) {
-        if (result.error === "AAL2_REQUIRED") {
-          setFactorToRemove(factor)
-          setStepUpCode("")
-          return
-        }
-
-        toast.error(tErrors(getActionErrorKey(result.error)))
-        return
-      }
-
-      toast.success(t("REMOVE_SUCCESS"))
-      setFactorToRemove(null)
-      setStepUpCode("")
-      router.refresh()
-    } finally {
-      setRemovingFactorId(null)
-    }
-  }
-
-  const handleConfirmStepUpAndRemove = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!factorToRemove || removingFactorId) return
-
-    const cleanCode = stepUpCode.replace(/\D/g, "")
-    if (cleanCode.length !== 6) {
-      toast.error(tErrors("INVALID_OTP_CODE"))
-      return
-    }
-
-    setRemovingFactorId(factorToRemove.id)
-    try {
-      const verifyResult = await verifyMfaCode({
-        factor_id: factorToRemove.id,
-        code: cleanCode,
-      })
-
-      if (!verifyResult.success) {
-        toast.error(tErrors(getActionErrorKey(verifyResult.error)))
-        return
-      }
-
-      const removeResult = await unenrollMfaFactor({
-        factor_id: factorToRemove.id,
-      })
-
-      if (!removeResult.success) {
-        toast.error(tErrors(getActionErrorKey(removeResult.error)))
-        return
-      }
-
-      toast.success(t("REMOVE_SUCCESS"))
-      setFactorToRemove(null)
-      setStepUpCode("")
-      router.refresh()
-    } finally {
-      setRemovingFactorId(null)
-    }
-  }
-
   return (
-    <div className="flex w-full flex-col gap-8">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-            {t("PAGE_TITLE")}
+          <h1 className="text-lg font-bold tracking-tight text-foreground">
+            {t("TITLE")}
           </h1>
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("PAGE_SUBTITLE")}
-          </p>
+          <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
         </div>
-
         <Badge
-          variant={isMfaEnabled ? "default" : "secondary"}
-          className="gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+          variant="outline"
+          className={`h-9 w-fit gap-1.5 rounded-full px-4 py-1 text-xs ${
+            isMfaEnabled
+              ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+              : "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+          }`}
         >
           {isMfaEnabled ? (
-            <>
-              <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-              <span>{t("STATUS_ENABLED")}</span>
-            </>
+            <ShieldCheckIcon aria-hidden="true" className="me-1.5 size-3.5" />
           ) : (
-            <>
-              <ShieldAlertIcon aria-hidden="true" className="size-3.5" />
-              <span>{t("STATUS_DISABLED")}</span>
-            </>
+            <ShieldAlertIcon aria-hidden="true" className="me-1.5 size-3.5" />
           )}
+          <span>{t(isMfaEnabled ? "STATUS_ENABLED" : "STATUS_DISABLED")}</span>
         </Badge>
       </div>
 
       {/* Two-Factor Authentication Card */}
-      <section className="rounded-2xl border border-border/70 bg-card p-5 sm:p-6">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div className="flex items-start gap-3.5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-              <SmartphoneIcon aria-hidden="true" className="size-5" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("TOTP_TITLE")}
-              </h2>
-              <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
-                {t("TOTP_DESCRIPTION")}
-              </p>
-            </div>
+      <section
+        className={`overflow-hidden rounded-2xl border bg-card ${
+          isMfaEnabled ? "border-primary/40" : "border-border/70"
+        }`}
+      >
+        <div className="flex items-start gap-3 p-5">
+          <div
+            className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
+              isMfaEnabled
+                ? "bg-primary/10 text-primary"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            <SmartphoneIcon aria-hidden="true" className="size-5" />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("TOTP_TITLE")}
+            </h2>
+            <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
+              {t("TOTP_DESCRIPTION")}
+            </p>
           </div>
         </div>
 
-        {/* Active Enrollment Setup Flow */}
-        {enrollment ? (
-          <div className="mt-6 rounded-xl border border-border/80 bg-muted/20 p-4 sm:p-5">
-            <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
-              <div className="mx-auto flex size-44 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-white p-3">
-                <img
-                  src={enrollment.qrCode}
-                  alt={t("QR_CODE_ALT")}
-                  className="size-full object-contain"
-                />
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-foreground">
-                    {t("SCAN_QR_TITLE")}
-                  </p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t("SCAN_QR_DESCRIPTION")}
-                  </p>
-                </div>
-
-                {/* Manual Secret Key */}
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">
-                    {t("MANUAL_KEY_LABEL")}
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <code
-                      dir="ltr"
-                      className="flex-1 truncate rounded-lg border border-border/70 bg-background px-3 py-2 font-mono text-xs text-foreground"
-                    >
-                      {enrollment.secret}
-                    </code>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      aria-label={t("COPY_SECRET_ARIA")}
-                      onClick={handleCopySecret}
-                    >
-                      {copiedSecret ? (
-                        <CheckIcon className="size-3.5 text-emerald-600" />
-                      ) : (
-                        <CopyIcon className="size-3.5" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* 6-Digit Verification Form */}
-                <form
-                  onSubmit={handleVerifyEnrollment}
-                  className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-end"
-                >
-                  <div className="flex-1 space-y-1.5">
-                    <Label htmlFor="mfa-otp-code" className="text-xs">
-                      {t("VERIFICATION_CODE_LABEL")}
-                    </Label>
-                    <Input
-                      id="mfa-otp-code"
-                      dir="ltr"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      placeholder="000000"
-                      value={otpCode}
-                      onChange={(e) =>
-                        setOtpCode(e.target.value.replace(/\D/g, ""))
-                      }
-                      className="h-9 font-mono tracking-widest"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={isVerifying || otpCode.length !== 6}
-                      className="h-9 px-4 text-xs"
-                    >
-                      {isVerifying && (
-                        <Loader2Icon className="me-1.5 size-3.5 animate-spin" />
-                      )}
-                      {t("VERIFY_AND_ENABLE")}
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isVerifying}
-                      onClick={handleCancelEnrollment}
-                      className="h-9 px-3 text-xs"
-                    >
-                      {t("CANCEL")}
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* Start New Enrollment Form */
-          <form
-            onSubmit={handleStartEnroll}
-            className="mt-5 flex flex-col gap-3 border-t border-border/60 pt-5 sm:flex-row sm:items-end"
-          >
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="mfa-device-name" className="text-xs">
-                {t("DEVICE_NAME_LABEL")}
-              </Label>
-              <Input
-                id="mfa-device-name"
-                type="text"
-                maxLength={80}
-                placeholder={t("DEVICE_NAME_PLACEHOLDER")}
-                value={friendlyName}
-                onChange={(e) => setFriendlyName(e.target.value)}
-                className="h-9 text-xs"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isEnrolling}
-              className="h-9 w-fit px-4 text-xs"
-            >
-              {isEnrolling ? (
-                <Loader2Icon className="me-1.5 size-3.5 animate-spin" />
-              ) : (
-                <PlusIcon className="me-1.5 size-3.5" />
-              )}
-              {t("SETUP_TOTP_BUTTON")}
-            </Button>
-          </form>
-        )}
-
-        {/* Step-up AAL2 Confirmation Box before Removing Factor */}
-        {factorToRemove && (
-          <form
-            onSubmit={handleConfirmStepUpAndRemove}
-            className="mt-5 space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
-          >
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-foreground">
-                {t("CONFIRM_REMOVE_TITLE")}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t("CONFIRM_REMOVE_DESCRIPTION", {
-                  name: factorToRemove.friendlyName || t("DEFAULT_FACTOR_NAME"),
-                })}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                dir="ltr"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                placeholder="000000"
-                value={stepUpCode}
-                onChange={(e) =>
-                  setStepUpCode(e.target.value.replace(/\D/g, ""))
-                }
-                className="h-9 max-w-44 font-mono tracking-widest"
-              />
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="submit"
-                  variant="destructive"
-                  size="sm"
-                  disabled={
-                    removingFactorId === factorToRemove.id ||
-                    stepUpCode.length !== 6
-                  }
-                  className="h-9 px-4 text-xs"
-                >
-                  {removingFactorId === factorToRemove.id && (
-                    <Loader2Icon className="me-1.5 size-3.5 animate-spin" />
-                  )}
-                  {t("CONFIRM_REMOVE_BUTTON")}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={removingFactorId === factorToRemove.id}
-                  onClick={() => {
-                    setFactorToRemove(null)
-                    setStepUpCode("")
-                  }}
-                  className="h-9 px-3 text-xs"
-                >
-                  {t("CANCEL")}
-                </Button>
-              </div>
-            </div>
-          </form>
-        )}
-
         {/* Enrolled Factors List */}
         {initialStatus.factors.length > 0 && (
-          <div className="mt-6 space-y-2.5 border-t border-border/60 pt-5">
+          <div className="space-y-2.5 border-t border-border/60 p-5">
             <h3 className="text-xs font-semibold text-foreground">
               {t("ENROLLED_FACTORS_TITLE")}
             </h3>
 
-            <div className="divide-y divide-border/60 rounded-xl border border-border/70">
+            <ul className="divide-y divide-border/60 rounded-xl border border-border/70">
               {initialStatus.factors.map((factor) => {
                 const isVerified = factor.status === "verified"
-                const isDeleting = removingFactorId === factor.id
 
                 return (
-                  <div
+                  <li
                     key={factor.id}
                     className="flex items-center justify-between gap-3 px-4 py-3"
                   >
@@ -521,25 +253,161 @@ export function AccountProtectionSectionClient({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      disabled={isDeleting}
-                      aria-busy={isDeleting}
                       aria-label={t("REMOVE_FACTOR_ARIA")}
-                      onClick={() => executeUnenroll(factor)}
+                      onClick={() => setFactorToRemove(factor)}
                       className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
-                      {isDeleting ? (
-                        <Loader2Icon className="size-4 animate-spin text-destructive" />
-                      ) : (
-                        <Trash2Icon className="size-4" />
-                      )}
+                      <Trash2Icon className="size-4" />
                     </Button>
-                  </div>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
           </div>
         )}
+
+        {/* Active Enrollment Setup Flow */}
+        {enrollment ? (
+          <div className="grid gap-6 border-t border-border/60 bg-muted/30 p-5 md:grid-cols-[auto_1fr] md:items-start">
+            <div className="mx-auto flex size-44 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-white p-3">
+              <img
+                src={enrollment.qrCode}
+                alt={t("QR_CODE_ALT")}
+                className="size-full object-contain"
+              />
+            </div>
+
+            <div className="min-w-0 space-y-5">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  {t("SCAN_QR_TITLE")}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t("SCAN_QR_DESCRIPTION")}
+                </p>
+              </div>
+
+              {/* Manual Secret Key */}
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  {t("MANUAL_KEY_LABEL")}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <code
+                    dir="ltr"
+                    className="min-w-0 flex-1 rounded-lg border border-border/70 bg-background px-3 py-2 font-mono text-xs break-all text-foreground"
+                  >
+                    {enrollment.secret}
+                  </code>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t("COPY_SECRET_ARIA")}
+                    onClick={handleCopySecret}
+                  >
+                    {copiedSecret ? (
+                      <CheckIcon className="size-3.5 text-emerald-600" />
+                    ) : (
+                      <CopyIcon className="size-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {/* 6-Digit Verification Form */}
+              <form onSubmit={handleVerifyEnrollment} className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="mfa-otp-code" className="text-xs">
+                    {t("VERIFICATION_CODE_LABEL")}
+                  </Label>
+                  <Input
+                    id="mfa-otp-code"
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={6}
+                    placeholder="000000"
+                    value={otpCode}
+                    onChange={(e) =>
+                      setOtpCode(e.target.value.replace(/\D/g, ""))
+                    }
+                    className="h-11 max-w-56 text-center font-mono text-lg tracking-[0.4em]"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isVerifying || otpCode.length !== 6}
+                    className="h-9 px-4 text-xs"
+                  >
+                    {isVerifying && <Spinner className="size-3.5" />}
+                    {t("VERIFY_AND_ENABLE")}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isVerifying}
+                    onClick={handleCancelEnrollment}
+                    className="h-9 px-3 text-xs"
+                  >
+                    {t("CANCEL")}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        ) : (
+          /* Start New Enrollment Form */
+          <form
+            onSubmit={handleStartEnroll}
+            className="flex flex-col gap-3 border-t border-border/60 bg-muted/30 p-5 sm:flex-row sm:items-end"
+          >
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="mfa-device-name" className="text-xs">
+                {t("DEVICE_NAME_LABEL")}
+              </Label>
+              <IconInput
+                id="mfa-device-name"
+                type="text"
+                maxLength={80}
+                placeholder={t("DEVICE_NAME_PLACEHOLDER")}
+                value={friendlyName}
+                onChange={(e) => setFriendlyName(e.target.value)}
+                className="h-9 w-full bg-background text-xs"
+                prefixIcon={
+                  <SmartphoneIcon className="size-4 text-muted-foreground" />
+                }
+              />
+            </div>
+
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isEnrolling}
+              className="h-9 w-full px-4 text-xs sm:w-fit"
+            >
+              {isEnrolling ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <PlusIcon className="size-3.5" />
+              )}
+              {t("SETUP_TOTP_BUTTON")}
+            </Button>
+          </form>
+        )}
       </section>
+
+      <RemoveFactorDialog
+        factor={factorToRemove}
+        sessionLevel={initialStatus.assurance.currentLevel}
+        onClose={() => setFactorToRemove(null)}
+      />
     </div>
   )
 }

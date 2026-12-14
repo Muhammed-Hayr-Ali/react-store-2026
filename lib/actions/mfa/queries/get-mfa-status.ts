@@ -32,10 +32,8 @@ export async function getMfaStatus(): Promise<ApiResult<MfaStatusPayload>> {
     return { success: false, error: "MFA_STATUS_ERROR" }
   }
 
-  const allFactors = [
-    ...(factorsData?.totp ?? []),
-    ...(factorsData?.phone ?? []),
-  ]
+  // totp و phone تحويان العوامل المؤكدة فقط، أما all فتشمل غير المؤكدة أيضاً
+  const allFactors = factorsData?.all ?? []
 
   const factors: MfaFactorSummary[] = allFactors.map((factor) => ({
     id: factor.id,
