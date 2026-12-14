@@ -1,6 +1,6 @@
 /**
  * @file components/store/account/account/account-skeleton.tsx
- * @role Loading skeleton mirroring the layout of AccountSection.
+ * @role Loading skeleton mirroring the exact layout and spacing of AccountSection.
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */
@@ -11,15 +11,15 @@ export function AccountSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="flex w-full flex-col gap-8 px-4 md:px-6 lg:px-8"
+      className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8"
     >
       {/* الترويسة */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <Skeleton className="h-8 w-44 rounded-lg" />
+          <Skeleton className="h-7 w-40 rounded-md" />
           <Skeleton className="h-4 w-64 max-w-full rounded-md" />
         </div>
-        <Skeleton className="h-9 w-24 rounded-md" />
+        <Skeleton className="h-9 w-28 shrink-0 rounded-full" />
       </div>
 
       <div className="flex w-full flex-col gap-8">
@@ -27,9 +27,12 @@ export function AccountSkeleton() {
         <div className="flex flex-col gap-3.5">
           <Skeleton className="h-4 w-24 rounded-md" />
           <div className="flex flex-wrap items-center gap-5">
-            <Skeleton className="size-20 shrink-0 rounded-full" />
+            <Skeleton className="size-20 shrink-0 rounded-full border border-border/70" />
             <div className="flex flex-col gap-2">
-              <Skeleton className="h-9 w-32 rounded-md" />
+              <div className="flex flex-wrap items-center gap-2">
+                <Skeleton className="h-9 w-32 rounded-md" />
+                <Skeleton className="h-9 w-24 rounded-md" />
+              </div>
               <Skeleton className="h-4 w-52 rounded-md" />
             </div>
           </div>
@@ -47,13 +50,16 @@ export function AccountSkeleton() {
           ))}
         </div>
 
-        <Skeleton className="h-9 w-full rounded-md sm:w-36" />
+        {/* زر الحفظ */}
+        <div>
+          <Skeleton className="h-9 w-full rounded-md sm:w-36" />
+        </div>
       </div>
 
-      {/* حذف الحساب */}
-      <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <Skeleton className="h-5 w-28 rounded-md" />
+      {/* قسم حذف الحساب */}
+      <div className="flex flex-col gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
+          <Skeleton className="h-4.5 w-28 rounded-md" />
           <Skeleton className="h-4 w-64 max-w-full rounded-md" />
         </div>
         <Skeleton className="h-9 w-32 shrink-0 rounded-md" />

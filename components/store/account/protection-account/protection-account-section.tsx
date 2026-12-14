@@ -13,9 +13,9 @@ import { getMfaStatus } from "@/lib/actions/mfa"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AccountProtectionSectionClient } from "./account-protection-section-client"
+import { ProtectionAccountSectionClient } from "./protection-account-section-client"
 
-export async function AccountProtectionSection() {
+export async function ProtectionAccountSection() {
   const result = await getMfaStatus()
 
   if (!result.success) {
@@ -33,7 +33,7 @@ export async function AccountProtectionSection() {
     const message = tErrors(getActionErrorKey(errorCode))
 
     return (
-      <div className="w-full px-4 md:px-6 lg:px-8">
+      <div className="w-full px-2 md:px-6 lg:px-8">
         <Alert variant="destructive">
           <AlertCircleIcon className="size-4 shrink-0" />
           <AlertDescription className="text-xs">{message}</AlertDescription>
@@ -46,5 +46,5 @@ export async function AccountProtectionSection() {
     redirect(APP_ROUTES.AUTH.LOGIN)
   }
 
-  return <AccountProtectionSectionClient initialStatus={result.data} />
+  return <ProtectionAccountSectionClient initialStatus={result.data} />
 }

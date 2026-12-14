@@ -36,7 +36,8 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
   }
 
   const wishlistItems = React.useMemo(
-    () => items.filter((item) => !removedIds.has(item.product_id)),
+    () =>
+      items.filter((item) => item.product && !removedIds.has(item.product_id)),
     [items, removedIds]
   )
 
@@ -51,23 +52,26 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
           </h1>
           <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
         </div>
-        
-        <Button
-          type="button"
-          size="sm"
-          className="h-9 w-fit px-4 text-xs"
-          asChild
-        >
-          <Link href={APP_ROUTES.HOME}>
-            <PackageIcon className="me-1.5 size-3.5" />
-            <span>{t("BROWSE_PRODUCTS")}</span>
-          </Link>
-        </Button>
+
+        {hasItems && (
+          <Button
+            variant="outline"
+            type="button"
+            size="sm"
+            className="h-9 w-fit px-4 text-xs font-medium"
+            asChild
+          >
+            <Link href={APP_ROUTES.HOME}>
+              <PackageIcon className="size-3.5" />
+              <span>{t("BROWSE_PRODUCTS")}</span>
+            </Link>
+          </Button>
+        )}
       </div>
 
       {!hasItems ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-14 text-center">
-          <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-16 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <HeartIcon className="size-5" />
           </div>
           <h2 className="mt-3.5 text-sm font-semibold text-foreground">
@@ -78,21 +82,20 @@ export function WishlistsSectionClient({ items }: WishlistsSectionClientProps) {
           </p>
           <div className="mt-5">
             <Button
-              variant="outline"
               type="button"
               size="sm"
               className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
               asChild
             >
               <Link href={APP_ROUTES.HOME}>
-                <PackageIcon className="me-1.5 size-3.5" />
-                {t("BROWSE_PRODUCTS")}
+                <PackageIcon className="size-3.5" />
+                <span>{t("BROWSE_PRODUCTS")}</span>
               </Link>
             </Button>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
           {wishlistItems.map((item) => (
             <WishlistProductCard
               key={item.id}

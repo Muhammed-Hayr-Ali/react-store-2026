@@ -63,8 +63,12 @@ export function AddressFormDialog({
     : t("ADD_MODAL_DESCRIPTION")
 
   const triggerNode = trigger ?? (
-    <Button type="button" size="sm" className="h-9 w-fit px-4 text-xs">
-      <PlusIcon  className="me-1.5 size-3.5" />
+    <Button
+      type="button"
+      size="sm"
+      className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
+    >
+      <PlusIcon className="size-3.5" />
       <span>{t("ADD_ADDRESS_BUTTON")}</span>
     </Button>
   )

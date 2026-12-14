@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/store/account/account-protection/account-protection-section-client.tsx
+ * @file components/store/account/account-protection/protection-account-section-client.tsx
  * @role Client UI for managing Two-Factor Authentication (TOTP enrollment, verification, and factor removal).
  * @inputs initialStatus: MfaStatusPayload
  * @outputs Rendered JSX.
@@ -37,15 +37,15 @@ import { Input } from "@/components/ui/input"
 import { IconInput } from "@/components/ui/icon-input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
-import { RemoveFactorDialog } from "./remove-factor-dialog"
+import { ProtectionRemoveFactorDialog } from "./protection-remove-factor-dialog"
 
-interface AccountProtectionSectionClientProps {
+interface ProtectionAccountSectionClientProps {
   initialStatus: MfaStatusPayload
 }
 
-export function AccountProtectionSectionClient({
+export function ProtectionAccountSectionClient({
   initialStatus,
-}: AccountProtectionSectionClientProps) {
+}: ProtectionAccountSectionClientProps) {
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("AccountProtection")
   const format = useFormatter()
@@ -164,16 +164,16 @@ export function AccountProtectionSectionClient({
         </div>
         <Badge
           variant="outline"
-          className={`h-9 w-fit gap-1.5 rounded-full px-4 py-1 text-xs ${
+          className={`h-9 w-fit gap-1.5 rounded-full px-4 py-1 text-xs font-medium ${
             isMfaEnabled
               ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
               : "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
           }`}
         >
           {isMfaEnabled ? (
-            <ShieldCheckIcon aria-hidden="true" className="me-1.5 size-3.5" />
+            <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
           ) : (
-            <ShieldAlertIcon aria-hidden="true" className="me-1.5 size-3.5" />
+            <ShieldAlertIcon aria-hidden="true" className="size-3.5" />
           )}
           <span>{t(isMfaEnabled ? "STATUS_ENABLED" : "STATUS_DISABLED")}</span>
         </Badge>
@@ -342,10 +342,10 @@ export function AccountProtectionSectionClient({
                     type="submit"
                     size="sm"
                     disabled={isVerifying || otpCode.length !== 6}
-                    className="h-9 px-4 text-xs"
+                    className="h-9 min-w-36 px-6 text-xs font-medium shadow-xs"
                   >
                     {isVerifying && <Spinner className="size-3.5" />}
-                    {t("VERIFY_AND_ENABLE")}
+                    <span>{t("VERIFY_AND_ENABLE")}</span>
                   </Button>
 
                   <Button
@@ -354,7 +354,7 @@ export function AccountProtectionSectionClient({
                     size="sm"
                     disabled={isVerifying}
                     onClick={handleCancelEnrollment}
-                    className="h-9 px-3 text-xs"
+                    className="h-9 px-4 text-xs font-medium"
                   >
                     {t("CANCEL")}
                   </Button>
@@ -390,20 +390,20 @@ export function AccountProtectionSectionClient({
               type="submit"
               size="sm"
               disabled={isEnrolling}
-              className="h-9 w-full px-4 text-xs sm:w-fit"
+              className="h-9 w-full px-4 text-xs font-medium shadow-xs sm:w-fit sm:min-w-36 sm:px-6"
             >
               {isEnrolling ? (
                 <Spinner className="size-3.5" />
               ) : (
                 <PlusIcon className="size-3.5" />
               )}
-              {t("SETUP_TOTP_BUTTON")}
+              <span>{t("SETUP_TOTP_BUTTON")}</span>
             </Button>
           </form>
         )}
       </section>
 
-      <RemoveFactorDialog
+      <ProtectionRemoveFactorDialog
         factor={factorToRemove}
         sessionLevel={initialStatus.assurance.currentLevel}
         onClose={() => setFactorToRemove(null)}

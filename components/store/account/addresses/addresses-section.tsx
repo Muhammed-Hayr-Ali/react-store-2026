@@ -29,7 +29,7 @@ export async function AddressesSection() {
       : tErrors("GENERIC_ERROR")
 
     return (
-      <div className="w-full px-4 md:px-6 lg:px-8">
+      <div className="w-full px-2 md:px-6 lg:px-8">
         <Alert variant="destructive">
           <AlertCircleIcon className="size-4 shrink-0" />
           <AlertDescription className="text-xs">{message}</AlertDescription>

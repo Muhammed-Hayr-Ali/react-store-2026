@@ -19,7 +19,7 @@ export const APP_ROUTES = {
     SUPPORT: "/account/support",
     COUPONS: "/account/coupons",
     NOTIFICATIONS: "/account/notifications",
-    ACCOUNT_PROTECTION: "/account/account_protection",
+    PROTECTION_ACCOUNT: "/account/protection_account",
   },
   TERMS: "/terms",
   PRIVACY: "/privacy",

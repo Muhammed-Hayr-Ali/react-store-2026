@@ -295,9 +295,9 @@ export function AccountSection() {
             variant="destructive"
             type="button"
             size="sm"
-            className="h-9 w-fit px-4 text-xs"
+            className="h-9 w-fit px-4 text-xs font-medium"
           >
-            <LogOutIcon className="me-1.5 size-3.5" />
+            <LogOutIcon className="size-3.5" />
             <span>{t("LOGOUT")}</span>
           </Button>
         </LogoutAlertDialog>
@@ -347,7 +347,7 @@ export function AccountSection() {
                     size="sm"
                     disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-9 w-fit px-4 text-xs"
+                    className="h-9 w-fit px-4 text-xs font-medium"
                   >
                     {isUploading ? (
                       <Spinner className="size-3.5" />
@@ -364,7 +364,7 @@ export function AccountSection() {
                         variant="ghost"
                         size="sm"
                         disabled={isBusy}
-                        className="h-9 w-fit px-3 text-xs text-destructive hover:bg-destructive/5 hover:text-destructive"
+                        className="h-9 w-fit px-3 text-xs font-medium text-destructive hover:bg-destructive/5 hover:text-destructive"
                       >
                         <Trash2Icon className="size-3.5" />
                         <span>{t("REMOVE_AVATAR_BUTTON")}</span>
@@ -554,7 +554,7 @@ export function AccountSection() {
               variant="destructive"
               size="sm"
               disabled={isBusy}
-              className="h-9 w-fit shrink-0 px-4 text-xs"
+              className="h-9 w-fit shrink-0 px-4 text-xs font-medium"
             >
               {isDeleting ? (
                 <Spinner className="size-3.5" />
@@ -595,7 +595,7 @@ export function AccountSection() {
             <AlertDialogFooter>
               <AlertDialogCancel
                 disabled={isDeleting}
-                className="h-9 px-4 text-xs"
+                className="h-9 px-4 text-xs font-medium"
               >
                 {t("DELETE_CANCEL_BUTTON")}
               </AlertDialogCancel>
@@ -603,7 +603,7 @@ export function AccountSection() {
                 variant="destructive"
                 onClick={handleDeleteAccount}
                 disabled={!isEmailConfirmed || isDeleting}
-                className="h-9 px-4 text-xs"
+                className="h-9 px-4 text-xs font-medium"
               >
                 {isDeleting && <Spinner className="size-3.5" />}
                 <span>{t("DELETE_CONFIRM_BUTTON")}</span>

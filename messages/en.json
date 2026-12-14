@@ -2190,7 +2190,7 @@
       "coupons": "My Coupons",
       "notifications": "Back in Stock Alerts",
       "logout": "Log Out",
-      "account_protection": "Account Protection"
+      "protection_account": "Account Protection"
     }
   },
   "OrdersManagement": {
@@ -2432,9 +2432,11 @@
     "EMPTY_TITLE": "Your wishlist is empty",
     "EMPTY_DESCRIPTION": "You haven't added any products to your wishlist yet.",
     "BROWSE_PRODUCTS": "Browse Products",
-    "ADD_TO_CART": "Add to Cart",
     "REMOVE_FROM_WISHLIST": "Remove from Wishlist",
-    "OUT_OF_STOCK": "Out of Stock"
+    "OUT_OF_STOCK": "Out of Stock",
+    "ADD_TO_CART": "Add to cart",
+    "REMOVE_ARIA": "Remove {name} from wishlist",
+    "REMOVE_SUCCESS": "Removed from wishlist"
   },
   "AccountProtection": {
     "META_TITLE": "Account Protection",

@@ -41,17 +41,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 
-interface RemoveFactorDialogProps {
+interface ProtectionRemoveFactorDialogProps {
   factor: MfaFactorSummary | null
   sessionLevel: MfaAssuranceStatus["currentLevel"]
   onClose: () => void
 }
 
-export function RemoveFactorDialog({
+export function ProtectionRemoveFactorDialog({
   factor,
   sessionLevel,
   onClose,
-}: RemoveFactorDialogProps) {
+}: ProtectionRemoveFactorDialogProps) {
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("AccountProtection")
   const locale = useLocale()

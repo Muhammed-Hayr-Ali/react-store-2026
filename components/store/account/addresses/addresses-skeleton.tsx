@@ -1,6 +1,6 @@
 /**
  * @file components/store/account/addresses/addresses-skeleton.tsx
- * @role Loading skeleton mirroring AddressesSectionClient and AddressCard.
+ * @role Loading skeleton mirroring the exact layout and spacing of AddressesSectionClient and AddressCard.
  * @inputs count?: number
  * @outputs Rendered JSX.
  */
@@ -15,15 +15,15 @@ export function AddressesSkeleton({ count = 2 }: AddressesSkeletonProps) {
   return (
     <div
       aria-busy="true"
-      className="flex w-full flex-col gap-8 px-4 md:px-6 lg:px-8"
+      className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8"
     >
       {/* الترويسة */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <Skeleton className="h-8 w-44 rounded-lg" />
-          <Skeleton className="h-4 w-44 max-w-full rounded-md" />
+          <Skeleton className="h-7 w-40 rounded-md" />
+          <Skeleton className="h-4 w-56 max-w-full rounded-md" />
         </div>
-        <Skeleton className="h-9 w-28 rounded-md" />
+        <Skeleton className="h-9 w-28 shrink-0 rounded-full" />
       </div>
 
       {/* البطاقات */}
@@ -43,20 +43,22 @@ export function AddressesSkeleton({ count = 2 }: AddressesSkeletonProps) {
                 {index === 0 && <Skeleton className="h-5 w-16 rounded-full" />}
               </div>
 
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-3/4 rounded-md" />
-                <Skeleton className="h-3.5 w-1/2 rounded-md" />
+              <div className="space-y-1">
+                <Skeleton className="h-5 w-3/4 rounded-md" />
+                <Skeleton className="h-4 w-1/2 rounded-md" />
               </div>
 
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
+              <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Skeleton className="h-4 w-24 rounded-md" />
                 <Skeleton className="h-4 w-28 rounded-md" />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 bg-muted/30 px-3 py-2.5">
-              <Skeleton className="h-8 w-20 rounded-md" />
-              <Skeleton className="h-8 w-20 rounded-md" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/30 px-3 py-2.5">
+              <div className="flex items-center gap-1">
+                <Skeleton className="h-8 w-20 rounded-md" />
+                <Skeleton className="h-8 w-20 rounded-md" />
+              </div>
               {index > 0 && <Skeleton className="ms-auto h-8 w-28 rounded-md" />}
             </div>
           </div>

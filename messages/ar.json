@@ -1811,7 +1811,7 @@
       "coupons": "قسائمي",
       "notifications": "طلب إشعار عند التوفر",
       "logout": "تسجيل الخروج",
-      "account_protection": "حماية الحساب"
+      "protection_account": "حماية الحساب"
     }
   },
   "Search": {
@@ -2432,9 +2432,11 @@
     "EMPTY_TITLE": "قائمة المفضلة فارغة",
     "EMPTY_DESCRIPTION": "لم تقم بإضافة أي منتجات إلى قائمة المفضلة بعد.",
     "BROWSE_PRODUCTS": "تصفح المنتجات",
-    "ADD_TO_CART": "أضف إلى السلة",
     "REMOVE_FROM_WISHLIST": "إزالة من المفضلة",
-    "OUT_OF_STOCK": "غير متوفر حالياً"
+    "OUT_OF_STOCK": "غير متوفر حالياً",
+    "ADD_TO_CART": "أضف إلى السلة",
+    "REMOVE_ARIA": "إزالة {name} من المفضلة",
+    "REMOVE_SUCCESS": "تمت الإزالة من المفضلة"
   },
   "AccountProtection": {
     "META_TITLE": "حماية الحساب",

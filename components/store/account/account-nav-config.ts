@@ -13,7 +13,7 @@ import {
   PackageIcon,
   TagIcon,
   UserIcon,
-  UserShieldIcon
+  UserShieldIcon,
 } from "lucide-react"
 
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -28,7 +28,7 @@ export interface AccountNavItem {
     | "nav.support"
     | "nav.coupons"
     | "nav.notifications"
-    | "nav.account_protection"
+    | "nav.protection_account"
   href: string
   icon: LucideIcon
   exact: boolean
@@ -85,9 +85,9 @@ export const ACCOUNT_NAV_ITEMS: readonly AccountNavItem[] = [
     exact: false,
   },
   {
-    key: "account_protection",
-    labelKey: "nav.account_protection",
-    href: APP_ROUTES.ACCOUNT_SECTIONS.ACCOUNT_PROTECTION,
+    key: "protection_account",
+    labelKey: "nav.protection_account",
+    href: APP_ROUTES.ACCOUNT_SECTIONS.PROTECTION_ACCOUNT,
     icon: UserShieldIcon,
     exact: false,
   },

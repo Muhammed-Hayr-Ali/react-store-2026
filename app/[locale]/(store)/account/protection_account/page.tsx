@@ -9,9 +9,9 @@ import { getTranslations } from "next-intl/server"
 
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { AccountProtectionSkeleton } from "@/components/store/account/account-protection/account-protection-skeleton"
-import { AccountProtectionSection } from "@/components/store/account/account-protection/account-protection-section"
-
+import { ProtectionAccountSkeleton } from "@/components/store/account/protection-account/protection-account-skeleton"
+import { ProtectionAccountSection } from "@/components/store/account/protection-account/protection-account-section"
+ 
 export async function generateMetadata() {
   const t = await getTranslations("AccountProtection")
 
@@ -25,8 +25,8 @@ export async function generateMetadata() {
 
 export default function AccountProtectionPage() {
   return (
-    <Suspense fallback={<AccountProtectionSkeleton />}>
-      <AccountProtectionSection />
+    <Suspense fallback={<ProtectionAccountSkeleton />}>
+      <ProtectionAccountSection />
     </Suspense>
   )
 }
