@@ -239,6 +239,7 @@ export const ACTION_ERROR_KEYS = [
   "INVALID_RECEIPT_FILE_TYPE",
   "RECEIPT_FILE_TOO_LARGE",
   "UPLOAD_RECEIPT_FAILED",
+  "UPDATE_ORDER_FAILED",
 ] as const
 
 export type ActionErrorKey = (typeof ACTION_ERROR_KEYS)[number]

@@ -42,6 +42,7 @@ export const APP_ROUTES = {
   },
   DASHBOARD: {
     OVERVIEW: "/dashboard",
+    ORDERS: "/dashboard/orders",
     CATEGORIES: "/dashboard/categories",
     BRANDS: "/dashboard/brands",
     PROMO_BANNERS: "/dashboard/promo-banners",

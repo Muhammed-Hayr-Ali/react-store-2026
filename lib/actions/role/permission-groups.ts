@@ -432,10 +432,33 @@ export const PERMISSION_GROUPS = [
     ],
   },
 
+ // ==========================================
+  // 10. Orders Management
+  // ==========================================
   {
     id: "orders_group",
     label: "orders_group",
     permissions: [
+      {
+        key: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
+        label: "view_orders_dashboard",
+        description: "view_orders_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_ORDERS,
+        label: "read_orders",
+        description: "read_orders_desc",
+      },
+      {
+        key: PERMISSIONS.UPDATE_ORDER,
+        label: "update_order",
+        description: "update_order_desc",
+      },
+      {
+        key: PERMISSIONS.DELETE_ORDER,
+        label: "delete_order",
+        description: "delete_order_desc",
+      },
       {
         key: PERMISSIONS.MANAGE_ORDERS,
         label: "manage_orders",
@@ -443,4 +466,6 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
+
+  
 ] as const satisfies PermissionGroup[]

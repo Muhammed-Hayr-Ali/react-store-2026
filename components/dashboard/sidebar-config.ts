@@ -7,8 +7,9 @@ import {
   Tags,
   Mail,
   PackageIcon,
-  MessageSquareIcon, // <-- 1. أضفنا هذه الأيقونة
+  MessageSquareIcon,
   Megaphone,
+  ShoppingBagIcon,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -50,6 +51,13 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: LayoutDashboard,
     },
     {
+      key: "orders-management",
+      label: "ORDERS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.ORDERS,
+      icon: ShoppingBagIcon,
+      requiredPermission: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
+    },
+    {
       key: "categories-management",
       label: "CATEGORIES_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.CATEGORIES,
@@ -77,17 +85,13 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: PackageIcon,
       requiredPermission: PERMISSIONS.VIEW_PRODUCTS_DASHBOARD,
     },
-
-    // --- 2. تمت إضافة قسم التقييمات هنا بعد المنتجات مباشرة ---
     {
       key: "reviews-management",
       label: "REVIEWS_MANAGEMENT",
-      url: APP_ROUTES.DASHBOARD.REVIEWS, // تأكد أن هذا المسار موجود في appRoutes
+      url: APP_ROUTES.DASHBOARD.REVIEWS,
       icon: MessageSquareIcon,
       requiredPermission: PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
     },
-    // -----------------------------------------------------------
-
     {
       key: "users-management",
       label: "USERS_MANAGEMENT",
@@ -102,7 +106,6 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: Mail,
       requiredPermission: PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
     },
-
     {
       key: "team-management",
       label: "TEAM_MANAGEMENT",
