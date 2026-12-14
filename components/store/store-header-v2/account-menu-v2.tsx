@@ -71,7 +71,7 @@ function InlinePreferences() {
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   return (
-    <div className="space-y-2 pt-1">
+    <div className="space-y-2 py-1">
       {/* اللغة والعملة */}
       <div className="grid grid-cols-2 gap-1.5">
         <div
@@ -225,18 +225,19 @@ export function AccountMenuV2() {
 
       <div className="my-1 border-t border-border/60" />
 
+      <InlinePreferences />
+
+      <div className="my-1 border-t border-border/60" />
+
       <LogoutAlertDialog onSuccess={() => setOpen(false)}>
         <button
           type="button"
-          className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs text-destructive transition-colors hover:bg-destructive/10"
+          className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
         >
           <LogOutIcon className="size-3.5" />
           <span>{t("log_out")}</span>
         </button>
       </LogoutAlertDialog>
-
-      <div className="my-1.5 border-t border-border/60" />
-      <InlinePreferences />
     </div>
   )
 
@@ -246,11 +247,8 @@ export function AccountMenuV2() {
       aria-label={t("accountMenu")}
       title={user.name}
       className={cn(
-        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        open
-          ? "ring-2 ring-primary/50"
-          : "hover:ring-2 hover:ring-border",
-          "transition-all ease-in-out duration-500"
+        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-500 ease-in-out outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
       )}
     >
       <Avatar className="size-9">
@@ -285,7 +283,7 @@ export function AccountMenuV2() {
         dir={dir}
         align="end"
         sideOffset={8}
-        className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl "
+        className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
       >
         {menuBody}
       </PopoverContent>

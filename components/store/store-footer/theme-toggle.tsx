@@ -118,7 +118,7 @@ export function ThemeToggle({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-40 p-1">
+      <PopoverContent align="end" sideOffset={8} className="w-40 p-1 rounded-lg">
         {renderOptionsList(true)}
       </PopoverContent>
     </Popover>
