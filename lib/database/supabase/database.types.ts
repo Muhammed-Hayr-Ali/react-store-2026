@@ -330,6 +330,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          image_url: string | null
           line_total: number
           order_id: string
           product_id: string | null
@@ -344,6 +345,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          image_url?: string | null
           line_total: number
           order_id: string
           product_id?: string | null
@@ -357,6 +359,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          image_url?: string | null
           line_total?: number
           order_id?: string
           product_id?: string | null
@@ -396,11 +399,12 @@ export type Database = {
           address_id: string | null
           area: string | null
           building_details: string | null
-          city: string | null
+          city: string
+          country: string
           created_at: string
           currency_code: string
-          customer_name: string | null
-          customer_phone: string | null
+          customer_name: string
+          customer_phone: string
           delivery_fee: number
           delivery_notes: string | null
           discount_amount: number
@@ -411,22 +415,23 @@ export type Database = {
           payment_method: string
           payment_status: string
           status: string
-          street_address: string | null
+          street_address: string
           subtotal_amount: number
           total_amount: number
           updated_at: string
-          user_id: string | null
+          user_id: string
         }
         ComputedFields: never
         Insert: {
           address_id?: string | null
           area?: string | null
           building_details?: string | null
-          city?: string | null
+          city: string
+          country?: string
           created_at?: string
           currency_code: string
-          customer_name?: string | null
-          customer_phone?: string | null
+          customer_name: string
+          customer_phone: string
           delivery_fee?: number
           delivery_notes?: string | null
           discount_amount?: number
@@ -437,21 +442,22 @@ export type Database = {
           payment_method?: string
           payment_status?: string
           status?: string
-          street_address?: string | null
+          street_address: string
           subtotal_amount?: number
           total_amount: number
           updated_at?: string
-          user_id?: string | null
+          user_id?: string
         }
         Update: {
           address_id?: string | null
           area?: string | null
           building_details?: string | null
-          city?: string | null
+          city?: string
+          country?: string
           created_at?: string
           currency_code?: string
-          customer_name?: string | null
-          customer_phone?: string | null
+          customer_name?: string
+          customer_phone?: string
           delivery_fee?: number
           delivery_notes?: string | null
           discount_amount?: number
@@ -462,11 +468,11 @@ export type Database = {
           payment_method?: string
           payment_status?: string
           status?: string
-          street_address?: string | null
+          street_address?: string
           subtotal_amount?: number
           total_amount?: number
           updated_at?: string
-          user_id?: string | null
+          user_id?: string
         }
         Relationships: [
           {
