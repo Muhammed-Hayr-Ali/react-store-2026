@@ -72,10 +72,10 @@ export default function DashboardBreadcrumb() {
 
   if (visibleItems.length === 0) return null
 
-  // Render linked ancestors and the current page label.
+ // Render linked ancestors and the current page label.
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
+    <Breadcrumb className="flex min-w-0 items-center">
+      <BreadcrumbList className="flex-nowrap items-center gap-1.5 text-xs sm:text-sm">
         {visibleItems.map((item, index) => {
           const isLast = index === visibleItems.length - 1
           const label =
@@ -88,14 +88,22 @@ export default function DashboardBreadcrumb() {
           return (
             <React.Fragment key={item.segment}>
               {index > 0 && (
-                <BreadcrumbSeparator className="hidden md:block rtl:rotate-180" />
+                <BreadcrumbSeparator className="hidden shrink-0 md:flex md:items-center rtl:rotate-180" />
               )}
               {/* On small screens only the current page is shown. */}
-              <BreadcrumbItem className={isLast ? "min-w-0" : "hidden md:block"}>
+              <BreadcrumbItem
+                className={
+                  isLast
+                    ? "flex min-w-0 items-center"
+                    : "hidden md:flex md:items-center"
+                }
+              >
                 {isLast ? (
-                  <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate leading-none">
+                    {label}
+                  </BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink asChild>
+                  <BreadcrumbLink asChild className="leading-none">
                     <Link href={item.href}>{label}</Link>
                   </BreadcrumbLink>
                 )}
