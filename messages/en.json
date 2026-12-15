@@ -243,7 +243,11 @@
     "INVALID_RECEIPT_FILE_TYPE": "Unsupported file format. Please upload a JPG, PNG, or WebP image.",
     "RECEIPT_FILE_TOO_LARGE": "Receipt image size exceeds the 10MB limit.",
     "UPLOAD_RECEIPT_FAILED": "Failed to upload transfer receipt image. Please try again.",
-    "UPDATE_ORDER_FAILED": "Failed to update order status. Please try again."
+    "UPDATE_ORDER_FAILED": "Failed to update order status. Please try again.",
+    "INVALID_DELIVERY_TOKEN": "The delivery confirmation link or token is invalid.",
+    "INVALID_BACKUP_CODE": "The backup verification code is incorrect.",
+    "ORDER_ALREADY_DELIVERED": "This order has already been marked as delivered.",
+    "ORDER_NOT_SHIPPED": "This action is only available when the order is out for delivery."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -308,7 +312,8 @@
     "scrollPrev": "Scroll left",
     "scrollNext": "Scroll right",
     "search": "Search",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "deliveryConfirm": "Confirm Deliveries"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "By continuing, you agree to our",
@@ -740,7 +745,20 @@
     "NAV_LOG_OUT": "Log out",
     "NAV_USER": "user",
     "STORE_CONSOLE": "Store Console",
-    "CLOSE_SIDEBAR": "Close sidebar"
+    "CLOSE_SIDEBAR": "Close sidebar",
+    "SECTION_GENERAL": "General",
+    "SECTION_SALES": "Sales",
+    "SECTION_CATALOG": "Catalog",
+    "SECTION_CUSTOMERS": "Customers",
+    "SECTION_ADMIN": "Administration",
+
+    "SEARCH": "Search...",
+    "NO_RESULTS": "No results",
+    "MORE": "More",
+    "SHORT_OVERVIEW": "Home",
+    "SHORT_ORDERS": "Orders",
+    "SHORT_PRODUCTS": "Products",
+    "SHORT_USERS": "Users"
   },
   "Footer": {
     "app_description": "Marketna: Your smart destination for everyday essentials where quality, variety, and speed come together.",
@@ -2230,7 +2248,6 @@
       "protection_account": "Account Protection"
     }
   },
-
   "Common": {
     "CLOSE": "Close",
     "MENU": "Menu",
@@ -2509,7 +2526,29 @@
     "DELIVERY_NOTES_PREFIX": "Notes",
     "PAYMENT_INFO_TITLE": "Payment Information",
     "PAYMENT_METHOD_LABEL": "Payment Method",
-    "PAYMENT_STATUS_LABEL": "Payment Status"
+    "PAYMENT_STATUS_LABEL": "Payment Status",
+    "CONFIRM_RECEIPT_BUTTON": "Confirm Receipt",
+    "CONFIRM_RECEIPT_TITLE": "Confirm Order Receipt",
+    "CONFIRM_RECEIPT_SUBTITLE": "Digital verification code to complete delivery",
+    "DELIVERY_QR_SCAN_INSTRUCTION": "Show this QR code to the courier to scan and confirm delivery.",
+    "DELIVERY_QR_SECURITY_HINT": "Single-use code. Your order status updates automatically once scanned.",
+    "DELIVERY_BACKUP_CODE_LABEL": "Or share this backup code with the courier",
+    "DELIVERY_SINGLE_USE_BADGE": "Protected by a single-use digital signature",
+    "DELIVERY_QR_SUCCESS_TITLE": "Order Received Successfully!",
+    "DELIVERY_QR_SUCCESS_DESCRIPTION": "Order #{orderNumber} has been marked as delivered. Thank you for shopping with us.",
+    "DELIVERY_CONFIRMED_TOAST": "Order delivery confirmed successfully",
+    "CLOSE_BUTTON": "Close",
+    "DELIVERY_INVALID_LINK": "Invalid or expired delivery confirmation link.",
+    "COURIER_HANDOVER_TITLE": "Confirm Order Handover",
+    "COURIER_CONFIRM_BUTTON": "Confirm Delivery Now",
+    "DELIVERY_ALREADY_COMPLETED_TITLE": "Delivery Confirmed",
+    "DELIVERY_ALREADY_COMPLETED_DESC": "Order status has been updated to Delivered and this link is now invalidated.",
+    "DELIVERY_ORDER_NOT_SHIPPED": "This order cannot be confirmed in its current status.",
+    "DELIVERY_UNAUTHORIZED_TITLE": "Unauthorized to Confirm Delivery",
+    "DELIVERY_UNAUTHORIZED_DESC": "This page is restricted to authorized delivery couriers and staff with order update permissions.",
+    "DELIVERY_LOOKUP_CODE_BUTTON": "Verify Code",
+    "DELIVERY_ENTER_BACKUP_CODE_LABEL": "Enter the 6-digit backup code from the customer",
+    "BACK_TO_HOME_BUTTON": "Back to Home"
   },
   "Checkout": {
     "PAGE_TITLE": "Checkout",
@@ -2527,7 +2566,7 @@
     "DELIVERY_NOTES_LABEL": "Delivery Notes (Optional)",
     "DELIVERY_NOTES_PLACEHOLDER": "e.g. Floor number, nearby landmark, or preferred delivery time...",
     "PAYMENT_SECTION_TITLE": "Choose a payment method to continue",
-    "PREPAID_NOTICE": "Prepayment is required for your address before we dispatch your order.",
+    "PREPAID_NOTICE": "Orders are confirmed and dispatched once advance payment is completed and the transfer receipt is attached.",
     "COMING_SOON_BADGE": "Coming Soon",
     "AVAILABLE_NOW_BADGE": "Available",
     "METHOD_CARDS_TITLE": "Visa - Mastercard - Apple Pay",

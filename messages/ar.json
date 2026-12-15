@@ -243,7 +243,11 @@
     "INVALID_RECEIPT_FILE_TYPE": "صيغة الملف غير مدعومة. يرجى رفع صورة بصيغة JPG أو PNG أو WebP.",
     "RECEIPT_FILE_TOO_LARGE": "حجم صورة الوصل يتجاوز الحد المسموح (10 ميغابايت).",
     "UPLOAD_RECEIPT_FAILED": "تعذّر رفع صورة وصل التحويل. يرجى المحاولة مرة أخرى.",
-    "UPDATE_ORDER_FAILED": "تعذّر تحديث حالة الطلب. يرجى المحاولة مرة أخرى."
+    "UPDATE_ORDER_FAILED": "تعذّر تحديث حالة الطلب. يرجى المحاولة مرة أخرى.",
+    "INVALID_DELIVERY_TOKEN": "رابط أو رمز تأكيد التسليم غير صالح.",
+    "INVALID_BACKUP_CODE": "رمز التحقق البديل غير صحيح.",
+    "ORDER_ALREADY_DELIVERED": "تم تأكيد تسليم هذا الطلب مسبقاً.",
+    "ORDER_NOT_SHIPPED": "لا يمكن تنفيذ هذه العملية إلا عندما يكون الطلب في حالة خرج للتوصيل."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -308,7 +312,8 @@
     "scrollPrev": "التمرير لليمين",
     "scrollNext": "التمرير لليسار",
     "search": "بحث",
-    "dashboard": "لوحة التحكم"
+    "dashboard": "لوحة التحكم",
+    "deliveryConfirm": "تأكيد تسليم الطلبات"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "بالمتابعة، فإنك توافق على",
@@ -740,7 +745,19 @@
     "NAV_LOG_OUT": "تسجيل الخروج",
     "NAV_USER": "مستخدم",
     "STORE_CONSOLE": "لوحة المتجر",
-    "CLOSE_SIDEBAR": "إغلاق الشريط الجانبي"
+    "CLOSE_SIDEBAR": "إغلاق الشريط الجانبي",
+    "SECTION_GENERAL": "عام",
+    "SECTION_SALES": "المبيعات",
+    "SECTION_CATALOG": "الكتالوج",
+    "SECTION_CUSTOMERS": "العملاء",
+    "SECTION_ADMIN": "الإدارة",
+    "SEARCH": "بحث...",
+    "NO_RESULTS": "لا توجد نتائج",
+    "MORE": "المزيد",
+    "SHORT_OVERVIEW": "الرئيسية",
+    "SHORT_ORDERS": "الطلبات",
+    "SHORT_PRODUCTS": "المنتجات",
+    "SHORT_USERS": "المستخدمين"
   },
   "Footer": {
     "app_description": "ماركتنا: وجهتك الذكية للمستلزمات اليومية حيث تجتمع الجودة والتنوع والسرعة.",
@@ -2508,7 +2525,29 @@
     "PAYMENT_METHOD_LABEL": "طريقة الدفع",
     "PAYMENT_STATUS_LABEL": "حالة الدفع",
     "REORDER_BUTTON": "اطلبها مجدداً",
-    "REORDER_SUCCESS": "تمت إضافة أصناف الطلب إلى سلة التسوق"
+    "REORDER_SUCCESS": "تمت إضافة أصناف الطلب إلى سلة التسوق",
+    "CONFIRM_RECEIPT_BUTTON": "تأكيد الاستلام",
+    "CONFIRM_RECEIPT_TITLE": "تأكيد استلام الطلب",
+    "CONFIRM_RECEIPT_SUBTITLE": "رمز التحقق الرقمي لإتمام التسليم",
+    "DELIVERY_QR_SCAN_INSTRUCTION": "أظهر هذا الباركود لمندوب التوصيل لمسحه وتأكيد تسليم الطلب.",
+    "DELIVERY_QR_SECURITY_HINT": "يُستخدم هذا الرمز لمرة واحدة فقط ويتم تحديث حالة طلبك تلقائياً فور المسح.",
+    "DELIVERY_BACKUP_CODE_LABEL": "أو أعطِ المندوب هذا الرمز البديل",
+    "DELIVERY_SINGLE_USE_BADGE": "محمي بتوقيع رقمي صالح لمرة واحدة",
+    "DELIVERY_QR_SUCCESS_TITLE": "تم استلام طلبك بنجاح!",
+    "DELIVERY_QR_SUCCESS_DESCRIPTION": "تم تأكيد تسليم الطلب #{orderNumber} بنجاح. نتمنى لك تجربة تسوق رائعة.",
+    "DELIVERY_CONFIRMED_TOAST": "تم تأكيد تسليم الطلب بنجاح",
+    "CLOSE_BUTTON": "إغلاق",
+    "DELIVERY_INVALID_LINK": "رابط التأكيد غير صالح أو منتهي الصلاحية.",
+    "COURIER_HANDOVER_TITLE": "تأكيد تسليم الطلب للعميل",
+    "COURIER_CONFIRM_BUTTON": "تأكيد التسليم الآن",
+    "DELIVERY_ALREADY_COMPLETED_TITLE": "تم تسجيل التسليم بنجاح",
+    "DELIVERY_ALREADY_COMPLETED_DESC": "تم تحويل حالة الطلب إلى «تم التسليم» وإبطال هذا الرابط.",
+    "DELIVERY_ORDER_NOT_SHIPPED": "لا يمكن تأكيد تسليم هذا الطلب في حالته الحالية.",
+    "DELIVERY_UNAUTHORIZED_TITLE": "غير مصرح بتأكيد التسليم",
+    "DELIVERY_UNAUTHORIZED_DESC": "هذه الصفحة مخصصة لمندوبي التوصيل والمشرفين المخوّلين بتحديث حالة الطلبات.",
+    "DELIVERY_LOOKUP_CODE_BUTTON": "التحقق من الرمز",
+    "DELIVERY_ENTER_BACKUP_CODE_LABEL": "أدخل الرمز البديل المكون من 6 أرقام من العميل",
+    "BACK_TO_HOME_BUTTON": "العودة للرئيسية"
   },
   "Checkout": {
     "PAGE_TITLE": "إتمام الطلب",
@@ -2526,7 +2565,7 @@
     "DELIVERY_NOTES_LABEL": "ملاحظات التوصيل (اختياري)",
     "DELIVERY_NOTES_PLACEHOLDER": "مثال: الطابق، علامة مميزة بجانب البناء، أو وقت التوصيل المفضل...",
     "PAYMENT_SECTION_TITLE": "اختر طريقة الدفع للمتابعة",
-    "PREPAID_NOTICE": "لعنوانك الدفع بيكون مسبقاً، قبل ما نبعتلك الطلب.",
+    "PREPAID_NOTICE": "يتم تأكيد الطلب وتجهيزه للتوصيل فور إتمام عملية الدفع المسبق وإرفاق إيصال التحويل.",
     "COMING_SOON_BADGE": "قريباً",
     "AVAILABLE_NOW_BADGE": "متاح",
     "METHOD_CARDS_TITLE": "فيزا - ماستركارد - آبل باي",

@@ -1,20 +1,33 @@
 /**
  * @file lib/utils/format-order-amount.ts
- * @role Formats an order monetary amount using its stored ISO currency code.
+ * @role Deterministic currency formatter across Server (Node ICU) and Client (Browser ICU) to prevent hydration mismatches.
  */
+
+const CURRENCY_SYMBOLS: Record<string, Record<string, string>> = {
+  SYP: { ar: "ل.س", en: "SYP" },
+  USD: { ar: "$", en: "$" },
+}
 
 export function formatOrderAmount(
   amount: number,
   currencyCode: string,
   locale: string
 ): string {
-  try {
-    return new Intl.NumberFormat(locale === "ar" ? "ar-SY" : "en-US", {
-      style: "currency",
-      currency: currencyCode,
-      maximumFractionDigits: currencyCode === "SYP" ? 0 : 2,
-    }).format(amount)
-  } catch {
-    return `${amount} ${currencyCode}`
-  }
+  const normalizedCode = (currencyCode || "SYP").toUpperCase()
+  const baseLocale = locale.split("-")[0]?.toLowerCase() === "ar" ? "ar" : "en"
+
+  const formattedNumber = new Intl.NumberFormat(
+    baseLocale === "ar" ? "ar-EG" : "en-US",
+    {
+      maximumFractionDigits: normalizedCode === "SYP" ? 0 : 2,
+      minimumFractionDigits: 0,
+    }
+  ).format(amount)
+
+  const symbol =
+    CURRENCY_SYMBOLS[normalizedCode]?.[baseLocale] ?? normalizedCode
+
+  return baseLocale === "ar"
+    ? `${formattedNumber} ${symbol}`
+    : `${symbol}${formattedNumber}`
 }

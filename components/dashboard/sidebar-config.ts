@@ -8,6 +8,7 @@ import {
   Mail,
   PackageIcon,
   MessageSquareIcon,
+  Award,
   Megaphone,
   ShoppingBagIcon,
 } from "lucide-react"
@@ -27,8 +28,21 @@ export interface SidebarItem {
     url: string
     requiredPermission?: AppPermission
   }[]
-  hasSeparator?: boolean
+  section: SidebarSection
+  // Compact label for the mobile bottom bar.
+  shortLabel?: string
 }
+
+// Section headings, rendered in this order.
+export const SIDEBAR_SECTIONS = [
+  "GENERAL",
+  "SALES",
+  "CATALOG",
+  "CUSTOMERS",
+  "ADMIN",
+] as const
+
+export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number]
 
 // Group the sidebar's primary navigation entries.
 interface SidebarConfig {
@@ -40,18 +54,23 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
   MAV_MAIN: [
     {
       key: "store",
+      section: "GENERAL",
       label: "STORE",
       url: process.env.NEXT_PUBLIC_APP_URL ?? APP_ROUTES.HOME,
       icon: StoreIcon,
     },
     {
       key: "overview",
+      shortLabel: "SHORT_OVERVIEW",
+      section: "GENERAL",
       label: "OVERVIEW",
       url: APP_ROUTES.DASHBOARD.OVERVIEW,
       icon: LayoutDashboard,
     },
     {
       key: "orders-management",
+      shortLabel: "SHORT_ORDERS",
+      section: "SALES",
       label: "ORDERS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.ORDERS,
       icon: ShoppingBagIcon,
@@ -59,6 +78,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "categories-management",
+      section: "CATALOG",
       label: "CATEGORIES_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.CATEGORIES,
       icon: Tags,
@@ -66,13 +86,15 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "brands-management",
+      section: "CATALOG",
       label: "BRANDS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.BRANDS,
-      icon: Tags,
+      icon: Award,
       requiredPermission: PERMISSIONS.VIEW_BRANDS_DASHBOARD,
     },
     {
       key: "promo-banners-management",
+      section: "CATALOG",
       label: "PROMO_BANNERS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.PROMO_BANNERS,
       icon: Megaphone,
@@ -80,6 +102,8 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "products-management",
+      shortLabel: "SHORT_PRODUCTS",
+      section: "CATALOG",
       label: "PRODUCTS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.PRODUCTS,
       icon: PackageIcon,
@@ -87,6 +111,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "reviews-management",
+      section: "SALES",
       label: "REVIEWS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.REVIEWS,
       icon: MessageSquareIcon,
@@ -94,6 +119,8 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "users-management",
+      shortLabel: "SHORT_USERS",
+      section: "CUSTOMERS",
       label: "USERS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.USERS,
       icon: Users,
@@ -101,6 +128,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "newsletter-subscribers",
+      section: "CUSTOMERS",
       label: "NEWSLETTER_SUBSCRIBERS",
       url: APP_ROUTES.DASHBOARD.NEWSLETTER_SUBSCRIBERS,
       icon: Mail,
@@ -108,6 +136,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
     },
     {
       key: "team-management",
+      section: "ADMIN",
       label: "TEAM_MANAGEMENT",
       url: "#",
       icon: UserCog,

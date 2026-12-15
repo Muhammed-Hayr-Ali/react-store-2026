@@ -16,3 +16,20 @@ export {
   updateAdminOrderStatus,
   type UpdateAdminOrderInput,
 } from "./mutations/update-admin-order-status"
+export {
+  getCustomerDeliveryProof,
+  type DeliveryProofData,
+} from "./queries/get-customer-delivery-proof"
+export { checkOrderDeliveryStatus } from "./queries/check-order-delivery-status"
+export {
+  getDeliveryOrderByToken,
+  type DeliveryOrderPreview,
+} from "./queries/get-delivery-order-by-token"
+export {
+  confirmDeliveryByToken,
+  type ConfirmDeliveryInput,
+} from "./mutations/confirm-delivery-by-token"
+
+export { getDeliveryOrderByBackupCode } from "./queries/get-delivery-order-by-backup-code"
+
+

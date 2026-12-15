@@ -87,10 +87,13 @@ export default function DashboardBreadcrumb() {
 
           return (
             <React.Fragment key={item.segment}>
-              {index > 0 && <BreadcrumbSeparator />}
-              <BreadcrumbItem>
+              {index > 0 && (
+                <BreadcrumbSeparator className="hidden md:block rtl:rotate-180" />
+              )}
+              {/* On small screens only the current page is shown. */}
+              <BreadcrumbItem className={isLast ? "min-w-0" : "hidden md:block"}>
                 {isLast ? (
-                  <BreadcrumbPage>{label}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
                     <Link href={item.href}>{label}</Link>

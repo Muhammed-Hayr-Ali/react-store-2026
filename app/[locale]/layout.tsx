@@ -32,7 +32,6 @@ import { CartProvider, type ActiveCartData } from "@/lib/context/cart-context"
 import { getWishlistProductIds } from "@/lib/actions/wishlists"
 import { getCart } from "@/lib/actions/cart"
 import type { AppLocale } from "@/i18n/routing"
-import { ScreenSizeIndicator } from "@/components/shared/screen-size-indicator"
 
 const plexArabic = localFont({
   src: [
@@ -80,7 +79,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   // لا نمنع التكبير: منعه يخالف معيار WCAG 1.4.4 ويضرّ مستخدمي ضعف البصر
-  userScalable: true,
+  maximumScale: 1,
+  userScalable: false,
 }
 
 export const metadata: Metadata = {
@@ -113,17 +113,13 @@ export default async function RootLayout({
 
   // 1. نجلب كل حالة المستخدم بالتوازي بدل تسلسل رحلات متعددة إلى Supabase
   //    في كل طلب (كان التخطيط الجذري ينتظر 5 استعلامات بالتتابع).
-  const [
-    currentUserResult,
-    exchangeRateResult,
-    wishlistResult,
-    cartResult,
-  ] = await Promise.all([
-    getCurrentUser(),
-    getStoreExchangeRate("USD", "new"),
-    getWishlistProductIds(),
-    getCart(),
-  ])
+  const [currentUserResult, exchangeRateResult, wishlistResult, cartResult] =
+    await Promise.all([
+      getCurrentUser(),
+      getStoreExchangeRate("USD", "new"),
+      getWishlistProductIds(),
+      getCart(),
+    ])
 
   const currentUser = currentUserResult.success ? currentUserResult.data : null
   const permissions = currentUser?.permissions || []

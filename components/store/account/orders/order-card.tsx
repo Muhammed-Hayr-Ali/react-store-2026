@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/account/orders/order-card.tsx
- * @role Client card displaying an order summary, status badge, item thumbnails, reorder, and cancel actions.
+ * @role Client card displaying an order summary, status badge, item thumbnails, QR receipt confirmation, reorder, and cancel actions.
  * @inputs order: OrderWithItems, onViewDetails: () => void, onCancelled: (orderId: string) => void
  * @outputs Rendered JSX.
  */
@@ -17,6 +17,7 @@ import {
   EyeIcon,
   MapPinIcon,
   PackageIcon,
+  QrCodeIcon,
   ShoppingBagIcon,
   XCircleIcon,
 } from "lucide-react"
@@ -44,6 +45,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { DeliveryQrDialog } from "./delivery-qr-dialog"
 
 interface OrderCardProps {
   order: OrderWithItems
@@ -78,11 +80,16 @@ export function OrderCard({
   const router = useRouter()
   const { addItem } = useCart()
 
+  const [currentStatus, setCurrentStatus] = React.useState<OrderStatus>(
+    order.status
+  )
   const [isCancelling, setIsCancelling] = React.useState(false)
   const [isReordering, setIsReordering] = React.useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false)
+  const [qrDialogOpen, setQrDialogOpen] = React.useState(false)
 
-  const canCancel = order.status === "pending"
+  const canCancel = currentStatus === "pending"
+  const canConfirmReceipt = currentStatus === "shipped"
   const canReorder = order.items.some((item) => Boolean(item.product_id))
   const totalItemsCount = order.items.reduce(
     (sum, item) => sum + item.quantity,
@@ -108,6 +115,7 @@ export function OrderCard({
       }
 
       setCancelDialogOpen(false)
+      setCurrentStatus("cancelled")
       onCancelled(order.id)
       toast.success(t("CANCEL_SUCCESS"))
       router.refresh()
@@ -145,9 +153,9 @@ export function OrderCard({
     <article
       className={cn(
         "flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card transition-shadow hover:shadow-sm",
-        order.status === "delivered"
+        currentStatus === "delivered"
           ? "border-border/70"
-          : order.status === "cancelled"
+          : currentStatus === "cancelled"
             ? "border-border/60 opacity-90"
             : "border-primary/30"
       )}
@@ -195,10 +203,10 @@ export function OrderCard({
             variant="outline"
             className={cn(
               "h-7 shrink-0 rounded-full px-3 text-[11px] font-medium",
-              ORDER_STATUS_STYLES[order.status]
+              ORDER_STATUS_STYLES[currentStatus]
             )}
           >
-            {t(`STATUS_${order.status.toUpperCase()}`)}
+            {t(`STATUS_${currentStatus.toUpperCase()}`)}
           </Badge>
         </div>
 
@@ -277,6 +285,28 @@ export function OrderCard({
             <EyeIcon className="size-3.5" />
             <span>{t("VIEW_DETAILS_BUTTON")}</span>
           </Button>
+
+          {canConfirmReceipt && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setQrDialogOpen(true)}
+                className="h-8 w-fit gap-1.5 px-3 text-xs font-semibold shadow-xs"
+              >
+                <QrCodeIcon className="size-3.5" />
+                <span>{t("CONFIRM_RECEIPT_BUTTON")}</span>
+              </Button>
+
+              <DeliveryQrDialog
+                orderId={order.id}
+                orderNumber={order.order_number}
+                open={qrDialogOpen}
+                onOpenChange={setQrDialogOpen}
+                onDelivered={() => setCurrentStatus("delivered")}
+              />
+            </>
+          )}
 
           {canCancel && (
             <AlertDialog

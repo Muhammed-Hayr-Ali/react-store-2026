@@ -51,17 +51,17 @@ export default async function DashboardLayout({
       {/* الـ AppSidebar يعالج جلب بياناته وصلاحياته ذاتياً على السيرفر */}
       <AppSidebar side={side} />
 
-      <SidebarInset className="flex min-h-screen w-full flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger className="-ms-1" />
+      <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger className="-ms-1 size-10 md:size-7" />
             <Separator orientation="vertical" className="me-2 h-4 self-auto" />
 
             <DashboardBreadcrumb />
           </div>
         </header>
 
-        <div className="flex-1 px-4 py-4 md:px-6 md:py-6">{children}</div>
+        <div className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   )

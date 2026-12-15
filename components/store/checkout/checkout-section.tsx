@@ -2,13 +2,14 @@
 
 /**
  * @file components/store/checkout/checkout-section.tsx
- * @role Full interactive checkout experience: address selection, hybrid shipping summary, Sham Cash payment, and order confirmation screen.
+ * @role Full interactive checkout experience: smooth animated inline address form/selection, hybrid shipping summary, Sham Cash payment, and order confirmation screen.
  */
 
 import * as React from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
+import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import {
   CheckCircle2Icon,
@@ -22,6 +23,7 @@ import {
   ShoppingBagIcon,
   TruckIcon,
   WalletIcon,
+  XIcon,
 } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
@@ -41,7 +43,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { AddressFormDialog } from "@/components/store/account/addresses/address-form-dialog"
+import { AddressForm } from "@/components/store/account/addresses/address-form-modal"
 import { CheckoutStepper } from "./checkout-stepper"
 import { ShamCashPaymentPanel } from "./sham-cash-payment-panel"
 
@@ -49,9 +51,15 @@ interface CheckoutSectionProps {
   initialSummary: CheckoutSummaryData
 }
 
+const addressPanelTransition = {
+  duration: 0.28,
+  ease: [0.22, 1, 0.36, 1] as const,
+}
+
 export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
-  const t = useTranslations("Checkout")
   const tErrors = useTranslations("ActionErrors")
+  const t = useTranslations("Checkout")
+  const tAddresses = useTranslations("Addresses")
   const locale = useLocale()
   const router = useRouter()
   const { currentCurrency, storeRate, formatPrice } = useCurrency()
@@ -59,30 +67,41 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
 
   const separator = locale === "ar" ? "، " : ", "
 
+  const [addedAddresses, setAddedAddresses] = React.useState<
+    CheckoutAddressRow[]
+  >([])
+
+  const localAddresses = React.useMemo(() => {
+    const serverIds = new Set(initialSummary.addresses.map((a) => a.id))
+    const uniqueAdded = addedAddresses.filter((a) => !serverIds.has(a.id))
+    return [...uniqueAdded, ...initialSummary.addresses]
+  }, [addedAddresses, initialSummary.addresses])
+
   const [selectedAddressId, setSelectedAddressId] = React.useState<string>(
     () => initialSummary.defaultAddress?.id ?? ""
   )
   const [currentStep, setCurrentStep] = React.useState<2 | 3>(() =>
     initialSummary.defaultAddress ? 3 : 2
   )
+  const [isAddingAddress, setIsAddingAddress] = React.useState<boolean>(
+    () => initialSummary.addresses.length === 0
+  )
   const [deliveryNotes, setDeliveryNotes] = React.useState("")
   const [receiptFile, setReceiptFile] = React.useState<File | null>(null)
   const [transactionReference, setTransactionReference] = React.useState("")
   const [isSubmitting, setIsSubmitting] = React.useState(false)
-  const [addAddressOpen, setAddAddressOpen] = React.useState(false)
   const [completedOrder, setCompletedOrder] =
     React.useState<OrderWithItems | null>(null)
 
-  const addresses = initialSummary.addresses
   const selectedAddress: CheckoutAddressRow | null = React.useMemo(() => {
-    if (addresses.length === 0) return null
+    if (localAddresses.length === 0) return null
     return (
-      addresses.find((a) => a.id === selectedAddressId) ??
+      localAddresses.find((a) => a.id === selectedAddressId) ??
       initialSummary.defaultAddress ??
-      addresses[0] ??
+      localAddresses[0] ??
       null
     )
-  }, [addresses, selectedAddressId, initialSummary.defaultAddress])
+  }, [localAddresses, selectedAddressId, initialSummary.defaultAddress])
 
   // شاشة تأكيد نجاح الطلب بعد الإتمام
   if (completedOrder) {
@@ -240,22 +259,25 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
     },
   ]
 
+  const showInlineAddressForm = localAddresses.length === 0 || isAddingAddress
+
   return (
     <div className="space-y-6">
       <CheckoutStepper
         currentStep={currentStep}
         onStepChange={setCurrentStep}
-        canProceedToPayment={selectedAddress !== null}
+        canProceedToPayment={selectedAddress !== null && !showInlineAddressForm}
       />
 
-      <form
-        onSubmit={handleSubmitOrder}
-        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
-      >
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         {/* العمود الرئيسي: العنوان + طرق الدفع */}
         <div className="space-y-6 lg:col-span-8">
-          {/* قسم عنوان التوصيل */}
-          <section className="rounded-2xl border border-border/70 bg-card p-5">
+          {/* قسم عنوان التوصيل مع حركة فتح وإغلاق ناعمة */}
+          <motion.section
+            layout="position"
+            transition={addressPanelTransition}
+            className="rounded-2xl border border-border/70 bg-card p-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -271,112 +293,173 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setAddAddressOpen(true)}
-                className="h-8 gap-1.5 px-3 text-xs font-medium"
-              >
-                <PlusIcon className="size-3.5" />
-                <span>{t("ADD_NEW_ADDRESS_BUTTON")}</span>
-              </Button>
+              {localAddresses.length > 0 && (
+                <AnimatePresence mode="wait" initial={false}>
+                  {isAddingAddress ? (
+                    <motion.div
+                      key="close-address-btn"
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.92 }}
+                      transition={{ duration: 0.16 }}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsAddingAddress(false)}
+                        className="h-9 w-fit px-4 text-xs font-medium"
+                      >
+                        <XIcon className="size-3.5" />
+                        <span>{tAddresses("CANCEL_BUTTON")}</span>
+                      </Button>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="add-address-btn"
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.92 }}
+                      transition={{ duration: 0.16 }}
+                    >
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setIsAddingAddress(true)}
+                        className="h-9 w-fit px-4 text-xs font-medium shadow-xs"
+                      >
+                        <PlusIcon className="size-3.5" />
+                        <span>{tAddresses("ADD_ADDRESS_BUTTON")}</span>
+                      </Button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              )}
             </div>
 
-            {addresses.length === 0 ? (
-              <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-8 text-center">
-                <p className="text-xs font-medium text-foreground">
-                  {t("NO_ADDRESSES_TITLE")}
-                </p>
-                <p className="mt-1 max-w-xs text-[11px] text-muted-foreground">
-                  {t("NO_ADDRESSES_DESCRIPTION")}
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setAddAddressOpen(true)}
-                  className="mt-4 h-9 gap-1.5 px-4 text-xs font-medium"
+            <AnimatePresence mode="wait" initial={false}>
+              {showInlineAddressForm ? (
+                <motion.div
+                  key="inline-address-form"
+                  initial={{ opacity: 0, height: 0, y: -6 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  exit={{ opacity: 0, height: 0, y: -6 }}
+                  transition={addressPanelTransition}
+                  className="overflow-hidden"
                 >
-                  <PlusIcon className="size-3.5" />
-                  <span>{t("ADD_NEW_ADDRESS_BUTTON")}</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {addresses.map((addr) => {
-                  const isSelected = selectedAddress?.id === addr.id
-                  const line = [
-                    addr.city,
-                    addr.area,
-                    addr.street_address,
-                    addr.building_details,
-                  ]
-                    .filter(Boolean)
-                    .join(separator)
-
-                  return (
-                    <button
-                      key={addr.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAddressId(addr.id)
+                  <div className="mt-4 border-t border-border/50 pt-4">
+                    <AddressForm
+                      defaultIsDefault={localAddresses.length === 0}
+                      onSuccess={(newAddress) => {
+                        setAddedAddresses((prev) => {
+                          const withoutDuplicate = prev.filter(
+                            (a) => a.id !== newAddress.id
+                          )
+                          return [newAddress, ...withoutDuplicate]
+                        })
+                        setSelectedAddressId(newAddress.id)
+                        setIsAddingAddress(false)
                         setCurrentStep(3)
                       }}
-                      className={cn(
-                        "flex flex-col justify-between rounded-xl border p-3.5 text-start transition-all",
-                        isSelected
-                          ? "border-primary bg-primary/[0.03] ring-1 ring-primary/30"
-                          : "border-border/70 bg-background hover:border-border"
-                      )}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-foreground">
-                            {addr.label || addr.recipient_name}
-                          </span>
-                          {isSelected && (
-                            <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
-                          )}
-                        </div>
-                        <p className="text-[11px] font-medium text-foreground/80">
-                          {addr.recipient_name} •{" "}
-                          <bdi dir="ltr">{formatPhoneDisplay(addr.phone)}</bdi>
-                        </p>
-                        <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                          {line}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-
-            {/* ملاحظات التوصيل */}
-            {addresses.length > 0 && (
-              <div className="mt-4 space-y-1.5 border-t border-border/50 pt-4">
-                <Label
-                  htmlFor="checkout-delivery-notes"
-                  className="text-xs font-medium text-foreground"
+                      onCancel={
+                        localAddresses.length > 0
+                          ? () => setIsAddingAddress(false)
+                          : undefined
+                      }
+                    />
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="saved-addresses-list"
+                  initial={{ opacity: 0, height: 0, y: 6 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  exit={{ opacity: 0, height: 0, y: 6 }}
+                  transition={addressPanelTransition}
+                  className="overflow-hidden"
                 >
-                  {t("DELIVERY_NOTES_LABEL")}
-                </Label>
-                <Textarea
-                  id="checkout-delivery-notes"
-                  rows={2}
-                  maxLength={500}
-                  disabled={isSubmitting}
-                  value={deliveryNotes}
-                  onChange={(e) => setDeliveryNotes(e.target.value)}
-                  placeholder={t("DELIVERY_NOTES_PLACEHOLDER")}
-                  className="resize-none text-xs"
-                />
-              </div>
-            )}
-          </section>
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {localAddresses.map((addr) => {
+                      const isSelected = selectedAddress?.id === addr.id
+                      const line = [
+                        addr.city,
+                        addr.area,
+                        addr.street_address,
+                        addr.building_details,
+                      ]
+                        .filter(Boolean)
+                        .join(separator)
+
+                      return (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAddressId(addr.id)
+                            setCurrentStep(3)
+                          }}
+                          className={cn(
+                            "flex flex-col justify-between rounded-xl border p-3.5 text-start transition-all",
+                            isSelected
+                              ? "border-primary bg-primary/[0.03] ring-1 ring-primary/30"
+                              : "border-border/70 bg-background hover:border-border"
+                          )}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-foreground">
+                                {addr.label || addr.recipient_name}
+                              </span>
+                              {isSelected && (
+                                <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
+                              )}
+                            </div>
+                            <p className="text-[11px] font-medium text-foreground/80">
+                              {addr.recipient_name} •{" "}
+                              <bdi dir="ltr">
+                                {formatPhoneDisplay(addr.phone)}
+                              </bdi>
+                            </p>
+                            <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                              {line}
+                            </p>
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {/* ملاحظات التوصيل */}
+                  <div className="mt-4 space-y-1.5 border-t border-border/50 pt-4">
+                    <Label
+                      htmlFor="checkout-delivery-notes"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      {t("DELIVERY_NOTES_LABEL")}
+                    </Label>
+                    <Textarea
+                      id="checkout-delivery-notes"
+                      rows={2}
+                      maxLength={500}
+                      disabled={isSubmitting}
+                      value={deliveryNotes}
+                      onChange={(e) => setDeliveryNotes(e.target.value)}
+                      placeholder={t("DELIVERY_NOTES_PLACEHOLDER")}
+                      className="resize-none text-xs"
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.section>
 
           {/* قسم طرق الدفع */}
-          <section className="space-y-4 rounded-2xl border border-border/70 bg-card p-5">
+          <motion.form
+            layout="position"
+            transition={addressPanelTransition}
+            onSubmit={handleSubmitOrder}
+            className="space-y-4 rounded-2xl border border-border/70 bg-card p-5"
+          >
             <div className="space-y-2">
               <h2 className="text-sm font-semibold text-foreground">
                 {t("PAYMENT_SECTION_TITLE")}
@@ -457,11 +540,11 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                   transactionReference={transactionReference}
                   onTransactionReferenceChange={setTransactionReference}
                   isSubmitting={isSubmitting}
-                  disabled={!selectedAddress}
+                  disabled={!selectedAddress || showInlineAddressForm}
                 />
               </div>
             </div>
-          </section>
+          </motion.form>
         </div>
 
         {/* العمود الجانبي: ملخص الطلب */}
@@ -571,10 +654,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </div>
           </dl>
         </aside>
-      </form>
-
-      {/* نافذة إضافة عنوان جديد دون مغادرة الصفحة */}
-      <AddressFormDialog />
+      </div>
     </div>
   )
 }
