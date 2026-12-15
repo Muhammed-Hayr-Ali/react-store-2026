@@ -54,14 +54,14 @@ export default async function DashboardLayout({
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
           <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger className="-ms-1 size-10 md:size-7" />
-            <Separator orientation="vertical" className="me-2 h-4 self-auto" />
+            <SidebarTrigger className="-ms-1 hidden md:inline-flex" />
+            <Separator orientation="vertical" className="me-2 hidden h-4 self-auto md:block" />
 
             <DashboardBreadcrumb />
           </div>
         </header>
 
-        <div className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">{children}</div>
+        <div className="min-w-0 flex-1 px-4 pt-4 pb-28 md:px-6 md:py-6">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   )
