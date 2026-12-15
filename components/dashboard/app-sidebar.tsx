@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { useTranslations } from "next-intl"
-import { Search } from "lucide-react"
+import { useLocale } from "next-intl"
 import { NavMain } from "@/components/dashboard/nav-main"
 import { StoreSwitcher } from "@/components/dashboard/store-switcher"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Sidebar,
   SidebarContent,
@@ -22,54 +22,35 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 }
 
 export function AppSidebar({ side, ...props }: AppSidebarProps) {
-  const t = useTranslations("DashboardSidebar")
   // Read the signed-in user and permissions for the dashboard navigation.
   const { user, permissions } = useUser()
-  const { isMobile, state } = useSidebar()
-  const [query, setQuery] = React.useState("")
+  const { isMobile } = useSidebar()
+  const locale = useLocale()
+  const dir = locale === "ar" ? "rtl" : "ltr"
 
   if (!user) return null
 
-  // Phones get a bottom bar and sheet instead of a side drawer.
+  // Phones get the bottom bar and sheet instead of a side drawer.
   if (isMobile) return <MobileNav />
 
-  const isCollapsed = state === "collapsed"
-
+  // Header and footer stay fixed; only the navigation between them scrolls.
   return (
-    <Sidebar
-      variant="floating"
-      collapsible="icon"
-      {...props}
-      side={side}
-      className="[&_[data-sidebar=sidebar]]:overflow-hidden [&_[data-sidebar=sidebar]]:rounded-2xl"
-    >
-      <SidebarHeader className="shrink-0 gap-3 p-3 group-data-[collapsible=icon]:p-2">
+    <Sidebar collapsible="icon" {...props} side={side}>
+      <SidebarHeader className="shrink-0 border-b">
         <StoreSwitcher />
-        {!isCollapsed && (
-          <label className="flex h-9 items-center gap-2 rounded-xl border bg-background px-3 focus-within:ring-2 focus-within:ring-ring/40">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("SEARCH")}
-              aria-label={t("SEARCH")}
-              className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-          </label>
-        )}
       </SidebarHeader>
-      <SidebarContent className="min-h-0 overscroll-contain [scrollbar-width:thin] group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none]">
-        <NavMain
-          permissions={permissions}
-          query={isCollapsed ? "" : query}
-          onNavigate={() => setQuery("")}
-        />
+      <SidebarContent className="min-h-0 overflow-hidden p-0 ">
+        <ScrollArea
+          dir={dir}
+          className="h-full w-full overscroll-contain pe-1.5 group-data-[collapsible=icon]:pe-0 group-data-[collapsible=icon]:**:data-radix-scroll-area-scrollbar:hidden"
+        >
+          <NavMain permissions={permissions} />
+        </ScrollArea>
       </SidebarContent>
-      <SidebarFooter className="shrink-0 p-2">
+      <SidebarFooter className="shrink-0 border-t">
         <NavUser />
       </SidebarFooter>
-      <SidebarRail />
+      {/* <SidebarRail /> */}
     </Sidebar>
   )
 }

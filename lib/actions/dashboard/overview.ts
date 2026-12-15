@@ -1,20 +1,23 @@
 "use server"
 
-import { createClient } from "@/lib/database/supabase/server"
 /**
  * @file lib/actions/dashboard/overview.ts
  * @description Server-side data aggregator for User & Admin dashboard overview statistics.
  */
 
+import { createClient } from "@/lib/database/supabase/server"
 import type {
   ActiveExchangeRate,
   AdminOverviewStats,
   AdminRecentOrder,
+  DailySalesPoint,
   DashboardOverviewData,
   LowStockProduct,
   UserOverviewStats,
   UserRecentOrder,
 } from "./types"
+
+const STORE_TIME_ZONE = "Asia/Damascus"
 
 const USER_RECENT_ORDER_COLUMNS =
   "id, order_number, status, payment_status, total_amount, currency_code, created_at" as const
@@ -28,7 +31,91 @@ const LOW_STOCK_PRODUCT_COLUMNS =
 const EXCHANGE_RATE_COLUMNS =
   "currency_code, store_rate, raw_sell, updated_at" as const
 
-export async function getDashboardOverviewData(): Promise<DashboardOverviewData> {
+function getStoreDateKey(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: STORE_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date)
+}
+
+function formatStoreDateLabel(date: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-SY" : "en-US", {
+    timeZone: STORE_TIME_ZONE,
+    month: "short",
+    day: "numeric",
+  }).format(date)
+}
+
+function buildLast30DaysSales(
+  rows: Array<{
+    total_amount: number | string | null
+    currency_code: string | null
+    created_at: string
+  }>,
+  locale: string
+): {
+  points: DailySalesPoint[]
+  totalUsd: number
+  totalSyp: number
+} {
+  const now = new Date()
+  const bucketMap = new Map<
+    string,
+    { label: string; usd: number; syp: number }
+  >()
+  const orderedKeys: string[] = []
+
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000)
+    const key = getStoreDateKey(d)
+    if (!bucketMap.has(key)) {
+      bucketMap.set(key, {
+        label: formatStoreDateLabel(d, locale),
+        usd: 0,
+        syp: 0,
+      })
+      orderedKeys.push(key)
+    }
+  }
+
+  for (const row of rows) {
+    const dayKey = getStoreDateKey(new Date(row.created_at))
+    const entry = bucketMap.get(dayKey)
+    if (!entry) continue
+
+    const amount = Number(row.total_amount || 0)
+    const code = (row.currency_code || "SYP").toUpperCase()
+
+    if (code === "USD") {
+      entry.usd += amount
+    } else {
+      entry.syp += amount
+    }
+  }
+
+  let totalUsd = 0
+  let totalSyp = 0
+
+  const points: DailySalesPoint[] = orderedKeys.map((key) => {
+    const { label, usd, syp } = bucketMap.get(key) ?? {
+      label: key,
+      usd: 0,
+      syp: 0,
+    }
+    totalUsd += usd
+    totalSyp += syp
+
+    return { date: key, label, usd, syp }
+  })
+
+  return { points, totalUsd, totalSyp }
+}
+
+export async function getDashboardOverviewData(
+  locale = "ar"
+): Promise<DashboardOverviewData> {
   const supabase = await createClient()
 
   const {
@@ -103,23 +190,26 @@ export async function getDashboardOverviewData(): Promise<DashboardOverviewData>
     }
   }
 
+  // هامش 31 يوماً يضمن شمول كامل بداية اليوم الأول بتوقيت المتجر
+  const thirtyOneDaysAgoIso = new Date(
+    Date.now() - 31 * 24 * 60 * 60 * 1000
+  ).toISOString()
+
   const [
-    paidOrdersRes,
-    allStoreOrdersRes,
+    sales30dRes,
     pendingOrdersRes,
     activeStoreOrdersRes,
-    customersRes,
-    productsStockRes,
     pendingReviewsRes,
+    productsStockRes,
     recentStoreOrdersRes,
     exchangeRatesRes,
   ] = await Promise.all([
     supabase
       .from("orders")
-      .select("total_amount, currency_code")
+      .select("total_amount, currency_code, created_at")
       .eq("payment_status", "paid")
-      .neq("status", "cancelled"),
-    supabase.from("orders").select("id", { count: "exact", head: true }),
+      .neq("status", "cancelled")
+      .gte("created_at", thirtyOneDaysAgoIso),
     supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
@@ -129,9 +219,9 @@ export async function getDashboardOverviewData(): Promise<DashboardOverviewData>
       .select("id", { count: "exact", head: true })
       .in("status", ["confirmed", "processing", "shipped"]),
     supabase
-      .from("profiles")
+      .from("product_reviews")
       .select("id", { count: "exact", head: true })
-      .eq("status", "active"),
+      .eq("is_approved", false),
     supabase
       .from("products")
       .select(LOW_STOCK_PRODUCT_COLUMNS)
@@ -140,10 +230,6 @@ export async function getDashboardOverviewData(): Promise<DashboardOverviewData>
       .order("stock_quantity", { ascending: true })
       .limit(20)
       .returns<LowStockProduct[]>(),
-    supabase
-      .from("product_reviews")
-      .select("id", { count: "exact", head: true })
-      .eq("is_approved", false),
     supabase
       .from("orders")
       .select(ADMIN_RECENT_ORDER_COLUMNS)
@@ -158,25 +244,23 @@ export async function getDashboardOverviewData(): Promise<DashboardOverviewData>
       .returns<ActiveExchangeRate[]>(),
   ])
 
-  const revenueByCurrency: Record<string, number> = {}
-  for (const row of paidOrdersRes.data ?? []) {
-    const code = row.currency_code || "SYP"
-    revenueByCurrency[code] =
-      (revenueByCurrency[code] ?? 0) + Number(row.total_amount || 0)
-  }
+  const { points, totalUsd, totalSyp } = buildLast30DaysSales(
+    sales30dRes.data ?? [],
+    locale
+  )
 
   const lowStockItems = (productsStockRes.data ?? [])
     .filter((p) => p.stock_quantity <= p.low_stock_threshold)
     .slice(0, 5)
 
   const adminStats: AdminOverviewStats = {
-    revenueByCurrency,
-    totalOrders: allStoreOrdersRes.count ?? 0,
+    salesLast30Days: points,
+    totalSales30DaysUsd: totalUsd,
+    totalSales30DaysSyp: totalSyp,
     pendingVerificationCount: pendingOrdersRes.count ?? 0,
     activeOrdersCount: activeStoreOrdersRes.count ?? 0,
-    activeCustomers: customersRes.count ?? 0,
-    lowStockItems,
     pendingReviewsCount: pendingReviewsRes.count ?? 0,
+    lowStockItems,
     recentStoreOrders: recentStoreOrdersRes.data ?? [],
     latestExchangeRates: exchangeRatesRes.data ?? [],
   }

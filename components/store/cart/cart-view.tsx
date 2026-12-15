@@ -377,17 +377,6 @@ export function CartView() {
                 <Link href={APP_ROUTES.CHECKOUT}>{t("PROCEED_TO_CHECKOUT")}</Link>
               </Button>
             )}
-
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isCheckoutDisabled}
-              onClick={handleWhatsAppOrder}
-              className="h-10 w-full gap-1.5 border-emerald-600/40 bg-background text-xs font-medium text-emerald-700 hover:border-emerald-600/70 hover:bg-emerald-500/10 hover:text-emerald-800 disabled:opacity-40 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
-            >
-              <MessageCircleIcon aria-hidden="true" className="size-4" />
-              <span>{t("ORDER_VIA_WHATSAPP")}</span>
-            </Button>
           </div>
         </aside>
       </div>

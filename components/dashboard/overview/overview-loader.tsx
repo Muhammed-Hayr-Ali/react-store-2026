@@ -11,7 +11,7 @@ interface OverviewLoaderProps {
 }
 
 export async function OverviewLoader({ locale }: OverviewLoaderProps) {
-  const data = await getDashboardOverviewData()
+  const data = await getDashboardOverviewData(locale)
 
   return <OverviewClient data={data} locale={locale} />
 }

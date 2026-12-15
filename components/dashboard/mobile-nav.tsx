@@ -3,13 +3,28 @@
 import * as React from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
-import { LayoutGrid, LogOut, X } from "lucide-react"
+import {
+  LayoutGrid,
+  LogOut,
+  PackageCheckIcon,
+  StoreIcon,
+  UserIcon,
+  X,
+} from "lucide-react"
 
+import { cn } from "@/lib/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
+import { PERMISSIONS } from "@/lib/actions/role/types"
+import { useUser } from "@/lib/context/user-context"
+import {
+  useLanguagePreference,
+  useThemePreference,
+} from "@/lib/hooks/use-store-preferences"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useSidebar } from "@/components/ui/sidebar"
-import { useUser } from "@/lib/context/user-context"
 import { LogoutAlertDialog } from "../shared/logout-alert"
+import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
 import { SIDEBAR_SECTIONS } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
@@ -24,7 +39,95 @@ const PRIMARY_KEYS = [
 const TAB_CLASS =
   "flex min-w-0 flex-1 flex-col items-center gap-1 py-1.5 text-[11px] font-medium"
 
+const TILE_CLASS =
+  "flex min-h-22 flex-col items-center justify-center gap-2 rounded-2xl border bg-muted/40 p-2 text-center text-xs leading-snug font-medium transition-transform active:scale-95"
+
+function MobilePreferencesSection() {
+  const tPrefs = useTranslations("Navigation.preferences")
+  const {
+    optimisticLocale,
+    isPending: langPending,
+    handleLanguageChange,
+  } = useLanguagePreference()
+  const {
+    theme,
+    isMounted: themeMounted,
+    isPending: themePending,
+    handleThemeChange,
+  } = useThemePreference()
+
+  const activeTheme = themeMounted ? (theme ?? "system") : "system"
+  const trackClass =
+    "flex h-10 w-full items-center rounded-2xl border bg-muted/40 p-1"
+
+  const getOptionClass = (selected: boolean) =>
+    cn(
+      "h-8 flex-1 rounded-xl px-2.5 text-xs font-medium transition-all duration-200",
+      selected
+        ? "bg-background text-foreground shadow-xs"
+        : "text-muted-foreground hover:text-foreground"
+    )
+
+  return (
+    <section className="space-y-2">
+      {/* اللغة */}
+      <div
+        role="group"
+        aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
+        className={trackClass}
+      >
+        {PREFERENCES_CONFIG.language.options.map((opt) => {
+          const selected = optimisticLocale === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              lang={opt.value}
+              disabled={langPending}
+              aria-pressed={selected}
+              onClick={() => handleLanguageChange(opt.value)}
+              className={getOptionClass(selected)}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* المظهر */}
+      <div
+        role="group"
+        aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
+        className={trackClass}
+      >
+        {PREFERENCES_CONFIG.appearance.options.map(
+          ({ value, key, icon: Icon }) => {
+            const selected = activeTheme === value
+            return (
+              <button
+                key={value}
+                type="button"
+                disabled={themePending}
+                aria-pressed={selected}
+                onClick={() => handleThemeChange(value)}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5",
+                  getOptionClass(selected)
+                )}
+              >
+                {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+                <span>{tPrefs(key)}</span>
+              </button>
+            )
+          }
+        )}
+      </div>
+    </section>
+  )
+}
+
 export function MobileNav() {
+  const tHeader = useTranslations("StoreHeader")
   const t = useTranslations("DashboardSidebar")
   const dir = useLocale() === "ar" ? "rtl" : "ltr"
   const { user, permissions } = useUser()
@@ -34,6 +137,10 @@ export function MobileNav() {
 
   if (!user) return null
 
+  const canConfirmDelivery =
+    permissions.includes(PERMISSIONS.UPDATE_ORDER) ||
+    permissions.includes(PERMISSIONS.MANAGE_ORDERS)
+
   const links = items.filter((item) => !item.items)
   const tabs = [
     ...links.filter((item) => PRIMARY_KEYS.includes(item.key)),
@@ -42,9 +149,7 @@ export function MobileNav() {
     ),
   ].slice(0, 4)
 
-  const moreActive =
-    openMobile ||
-    !tabs.some((tab) => isActivePath(tab.url))
+  const moreActive = openMobile || !tabs.some((tab) => isActivePath(tab.url))
 
   const close = () => setOpenMobile(false)
 
@@ -69,7 +174,7 @@ export function MobileNav() {
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary text-primary-foreground" : ""}`}
               >
-                <Icon className="size-[18px]" />
+                <Icon className="size-4.5" />
               </span>
               <span className="max-w-full truncate">
                 {t(tab.shortLabel ?? tab.label)}
@@ -87,7 +192,7 @@ export function MobileNav() {
           <span
             className={`flex h-7 w-12 items-center justify-center rounded-full ${moreActive ? "bg-primary text-primary-foreground" : ""}`}
           >
-            <LayoutGrid className="size-[18px]" />
+            <LayoutGrid className="size-4.5" />
           </span>
           <span>{t("MORE")}</span>
         </button>
@@ -152,7 +257,11 @@ export function MobileNav() {
                           href={tile.url}
                           onClick={close}
                           aria-current={active ? "page" : undefined}
-                          className={`flex min-h-22 flex-col items-center justify-center gap-2 rounded-2xl border p-2 text-center text-xs leading-snug font-medium transition-transform active:scale-95 ${active ? "border-primary bg-primary text-primary-foreground" : "bg-muted/40"}`}
+                          className={cn(
+                            TILE_CLASS,
+                            active &&
+                              "border-primary bg-primary text-primary-foreground"
+                          )}
                         >
                           <Icon className="size-5" />
                           <span>{t(tile.label)}</span>
@@ -163,6 +272,46 @@ export function MobileNav() {
                 </section>
               )
             })}
+
+            {/* قسم الحساب والروابط السريعة بنفس شبكة البلاطات */}
+            <section>
+              <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
+                {tHeader("accountMenu")}
+              </h3>
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href={APP_ROUTES.HOME}
+                  onClick={close}
+                  className={TILE_CLASS}
+                >
+                  <StoreIcon className="size-5" />
+                  <span>{tHeader("store")}</span>
+                </Link>
+
+                <Link
+                  href={APP_ROUTES.ACCOUNT}
+                  onClick={close}
+                  className={TILE_CLASS}
+                >
+                  <UserIcon className="size-5" />
+                  <span>{tHeader("profile")}</span>
+                </Link>
+
+                {canConfirmDelivery && (
+                  <Link
+                    href="/delivery/confirm"
+                    onClick={close}
+                    className={TILE_CLASS}
+                  >
+                    <PackageCheckIcon className="size-5" />
+                    <span>{tHeader("deliveryConfirm")}</span>
+                  </Link>
+                )}
+              </div>
+            </section>
+
+            {/* مبدلات اللغة والمظهر بنفس حواف وخلفية البلاطات */}
+            <MobilePreferencesSection />
 
             <button
               type="button"

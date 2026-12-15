@@ -2,32 +2,51 @@
 
 /**
  * @file components/dashboard/overview/overview-client.tsx
- * @role Client view rendering User & Admin dashboard KPI cards, recent orders, stock alerts, and Motion animations.
+ * @role Client view rendering User & Admin dashboard KPI cards, dual-currency 30-day sales chart, recent orders, stock alerts, and Motion animations.
  */
 
+import * as React from "react"
 import Link from "next/link"
 import { useFormatter, useTranslations } from "next-intl"
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from "recharts"
 import {
   AlertTriangleIcon,
   ArrowUpLeftIcon,
   ArrowUpRightIcon,
-  BanknoteIcon,
+  BarChart3Icon,
   CheckCircle2Icon,
   ClockIcon,
   HeartIcon,
   MapPinIcon,
+  MessageSquareWarningIcon,
   PackageIcon,
-  ShoppingBagIcon,
+  TrendingUpIcon,
   TruckIcon,
-  UsersIcon,
 } from "lucide-react"
 
-import type { DashboardOverviewData } from "@/lib/actions/dashboard/types"
+import type {
+  DailySalesPoint,
+  DashboardOverviewData,
+} from "@/lib/actions/dashboard/types"
 import type { OrderStatus } from "@/lib/actions/orders"
 import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import {
   AnimatedNumber,
   MotionCard,
@@ -39,9 +58,239 @@ interface OverviewClientProps {
   locale: string
 }
 
-export function OverviewClient({ data, locale }: OverviewClientProps) {
+function Sales30DaysChart({
+  points,
+  totalUsd,
+  totalSyp,
+  locale,
+}: {
+  points: DailySalesPoint[]
+  totalUsd: number
+  totalSyp: number
+  locale: string
+}) {
   const t = useTranslations("DashboardPage")
+  const [chartType, setChartType] = React.useState<"bar" | "area">("bar")
+
+  const chartConfig = React.useMemo<ChartConfig>(
+    () => ({
+      usd: {
+        label: "USD ($)",
+        color: "var(--chart-1, #10b981)",
+      },
+      syp: {
+        label: locale === "ar" ? "ل.س (SYP)" : "SYP",
+        color: "var(--chart-2, hsl(var(--primary)))",
+      },
+    }),
+    [locale]
+  )
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t("SALES_30_DAYS_TITLE")}
+          </span>
+
+          <div className="flex flex-wrap items-center gap-3 pt-0.5 tabular-nums">
+            <div className="flex items-center gap-1.5">
+              <span
+                className="size-2.5 rounded-full"
+                style={{ backgroundColor: "var(--color-usd)" }}
+              />
+              <bdi className="text-lg font-bold text-foreground">
+                {formatOrderAmount(totalUsd, "USD", locale)}
+              </bdi>
+            </div>
+
+            <span className="text-border">|</span>
+
+            <div className="flex items-center gap-1.5">
+              <span
+                className="size-2.5 rounded-full"
+                style={{ backgroundColor: "var(--color-syp)" }}
+              />
+              <bdi className="text-lg font-bold text-foreground">
+                {formatOrderAmount(totalSyp, "SYP", locale)}
+              </bdi>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground">
+            {t("SALES_30_DAYS_HINT")}
+          </p>
+        </div>
+
+        {/* مبدّل عرض المخطط: أعمدة مزدوجة أو منحنيين */}
+        <div
+          role="group"
+          aria-label={t("SALES_30_DAYS_TITLE")}
+          className="inline-flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setChartType("bar")}
+            aria-pressed={chartType === "bar"}
+            className={`inline-flex size-7 items-center justify-center rounded-md transition-colors ${
+              chartType === "bar"
+                ? "bg-background text-primary shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <BarChart3Icon className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setChartType("area")}
+            aria-pressed={chartType === "area"}
+            className={`inline-flex size-7 items-center justify-center rounded-md transition-colors ${
+              chartType === "area"
+                ? "bg-background text-primary shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <TrendingUpIcon className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <ChartContainer config={chartConfig} className="h-40 w-full">
+        {chartType === "bar" ? (
+          <BarChart
+            data={points}
+            margin={{ top: 8, right: 6, left: 6, bottom: 0 }}
+            barGap={2}
+          >
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              interval={6}
+            />
+            <YAxis yAxisId="usd" hide domain={[0, "auto"]} />
+            <YAxis yAxisId="syp" hide domain={[0, "auto"]} />
+            <ChartTooltip
+              cursor={{ fill: "hsl(var(--muted) / 0.45)" }}
+              content={
+                <ChartTooltipContent
+                  indicator="dot"
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload?.label ?? ""
+                  }
+                  formatter={(value, name) => {
+                    const code = name === "usd" ? "USD" : "SYP"
+                    return (
+                      <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
+                        {formatOrderAmount(Number(value ?? 0), code, locale)}
+                      </bdi>
+                    )
+                  }}
+                />
+              }
+            />
+            <Bar
+              yAxisId="usd"
+              dataKey="usd"
+              fill="var(--color-usd)"
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              yAxisId="syp"
+              dataKey="syp"
+              fill="var(--color-syp)"
+              radius={[3, 3, 0, 0]}
+            />
+          </BarChart>
+        ) : (
+          <AreaChart
+            data={points}
+            margin={{ top: 8, right: 6, left: 6, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id="fillUsd30d" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-usd)"
+                  stopOpacity={0.28}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-usd)"
+                  stopOpacity={0.02}
+                />
+              </linearGradient>
+              <linearGradient id="fillSyp30d" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-syp)"
+                  stopOpacity={0.28}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-syp)"
+                  stopOpacity={0.02}
+                />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              interval={6}
+            />
+            <YAxis yAxisId="usd" hide domain={[0, "auto"]} />
+            <YAxis yAxisId="syp" hide domain={[0, "auto"]} />
+            <ChartTooltip
+              cursor={false}
+              content={
+                <ChartTooltipContent
+                  indicator="dot"
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload?.label ?? ""
+                  }
+                  formatter={(value, name) => {
+                    const code = name === "usd" ? "USD" : "SYP"
+                    return (
+                      <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
+                        {formatOrderAmount(Number(value ?? 0), code, locale)}
+                      </bdi>
+                    )
+                  }}
+                />
+              }
+            />
+            <Area
+              yAxisId="usd"
+              dataKey="usd"
+              type="monotone"
+              fill="url(#fillUsd30d)"
+              stroke="var(--color-usd)"
+              strokeWidth={2}
+            />
+            <Area
+              yAxisId="syp"
+              dataKey="syp"
+              type="monotone"
+              fill="url(#fillSyp30d)"
+              stroke="var(--color-syp)"
+              strokeWidth={2}
+            />
+          </AreaChart>
+        )}
+      </ChartContainer>
+    </div>
+  )
+}
+
+export function OverviewClient({ data, locale }: OverviewClientProps) {
   const tOrders = useTranslations("OrdersManagement")
+  const t = useTranslations("DashboardPage")
   const format = useFormatter()
   const ArrowIcon = locale === "ar" ? ArrowUpLeftIcon : ArrowUpRightIcon
 
@@ -72,115 +321,76 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </Button>
           </div>
 
-          <MotionStaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* إجمالي المبيعات المدفوعة */}
-            <MotionCard className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t("TOTAL_REVENUE")}
-                </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <BanknoteIcon className="size-4" />
-                </div>
-              </div>
-              <div className="space-y-1">
-                {Object.keys(adminStats.revenueByCurrency).length > 0 ? (
-                  Object.entries(adminStats.revenueByCurrency).map(
-                    ([currency, amount]) => (
-                      <div
-                        key={currency}
-                        className="text-xl font-bold text-foreground tabular-nums"
-                      >
-                        <bdi>{formatOrderAmount(amount, currency, locale)}</bdi>
-                      </div>
-                    )
-                  )
-                ) : (
-                  <span className="text-2xl font-bold text-foreground">0</span>
-                )}
-                <p className="text-[11px] text-muted-foreground">
-                  {t("PAID_ORDERS_ONLY_HINT")}
-                </p>
-              </div>
+          {/* مخطط المبيعات خلال 30 يوماً + بطاقتان أصغر فوق بعضهما */}
+          <MotionStaggerGroup className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <MotionCard className="lg:col-span-8">
+              <Sales30DaysChart
+                points={adminStats.salesLast30Days}
+                totalUsd={adminStats.totalSales30DaysUsd}
+                totalSyp={adminStats.totalSales30DaysSyp}
+                locale={locale}
+              />
             </MotionCard>
 
-            {/* طلبات بانتظار التأكيد */}
-            <MotionCard interactive>
-              <Link
-                href={`/${locale}/dashboard/orders`}
-                className="group flex h-full flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-amber-500/40"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("PENDING_ORDERS_KPI")}
-                  </span>
-                  <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                    <ClockIcon className="size-4" />
+            <div className="flex flex-col gap-4 lg:col-span-4">
+              {/* 1. بانتظار التأكيد */}
+              <MotionCard interactive className="flex-1">
+                <Link
+                  href={`/${locale}/dashboard/orders`}
+                  className="group flex h-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs transition-colors hover:border-amber-500/40"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("PENDING_ORDERS_KPI")}
+                    </span>
+                    <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <ClockIcon className="size-3.5" />
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <span className="text-2xl font-bold text-foreground tabular-nums">
-                    <AnimatedNumber
-                      value={adminStats.pendingVerificationCount}
-                      locale={locale}
-                    />
-                  </span>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {t("ACTIVE_IN_PIPELINE", {
-                      count: adminStats.activeOrdersCount,
-                    })}
-                  </p>
-                </div>
-              </Link>
-            </MotionCard>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xl font-bold text-foreground tabular-nums">
+                      <AnimatedNumber
+                        value={adminStats.pendingVerificationCount}
+                        locale={locale}
+                      />
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {t("ACTIVE_IN_PIPELINE", {
+                        count: adminStats.activeOrdersCount,
+                      })}
+                    </span>
+                  </div>
+                </Link>
+              </MotionCard>
 
-            {/* إجمالي طلبات المتجر */}
-            <MotionCard className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t("STORE_ORDERS")}
-                </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <ShoppingBagIcon className="size-4" />
-                </div>
-              </div>
-              <div>
-                <span className="text-2xl font-bold text-foreground tabular-nums">
-                  <AnimatedNumber
-                    value={adminStats.totalOrders}
-                    locale={locale}
-                  />
-                </span>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {t("PENDING_REVIEWS_HINT", {
-                    count: adminStats.pendingReviewsCount,
-                  })}
-                </p>
-              </div>
-            </MotionCard>
-
-            {/* العملاء النشطون */}
-            <MotionCard className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t("ACTIVE_CUSTOMERS")}
-                </span>
-                <div className="flex size-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <UsersIcon className="size-4" />
-                </div>
-              </div>
-              <div>
-                <span className="text-2xl font-bold text-foreground tabular-nums">
-                  <AnimatedNumber
-                    value={adminStats.activeCustomers}
-                    locale={locale}
-                  />
-                </span>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {t("VERIFIED_ACCOUNTS_HINT")}
-                </p>
-              </div>
-            </MotionCard>
+              {/* 2. التعليقات بحاجة للمراجعة */}
+              <MotionCard interactive className="flex-1">
+                <Link
+                  href={`/${locale}/dashboard/reviews`}
+                  className="group flex h-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs transition-colors hover:border-primary/40"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("PENDING_REVIEWS_KPI")}
+                    </span>
+                    <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <MessageSquareWarningIcon className="size-3.5" />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xl font-bold text-foreground tabular-nums">
+                      <AnimatedNumber
+                        value={adminStats.pendingReviewsCount}
+                        locale={locale}
+                      />
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {t("AWAITING_MODERATION_HINT")}
+                    </span>
+                  </div>
+                </Link>
+              </MotionCard>
+            </div>
           </MotionStaggerGroup>
 
           {/* شبكة: أحدث طلبات المتجر + تنبيهات المخزون وأسعار الصرف */}

@@ -11,13 +11,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -29,18 +27,15 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import {
-  SIDEBAR_SECTIONS,
-  type SidebarItem,
-} from "./sidebar-config"
+import { SIDEBAR_SECTIONS, type SidebarItem } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
-// Active page is a solid pill; everything else stays quiet.
+// Soft tinted pill on the active page.
 const ITEM_CLASS = [
-  "h-10 gap-3 rounded-xl px-3 text-start text-sm text-sidebar-foreground/70 transition-all",
+  "h-9 gap-3 rounded-lg text-start text-sm text-sidebar-foreground/75 transition-colors",
   "[&>svg]:size-[18px]",
-  "data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm",
-  "data-[active=true]:hover:bg-primary/90 data-[active=true]:hover:text-primary-foreground",
+  "data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary",
+  "data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary",
 ].join(" ")
 
 interface NavMainProps {
@@ -122,7 +117,7 @@ export function NavMain({
   })).filter((group) => group.items.length > 0)
 
   return (
-    <nav className="pb-2">
+    <nav className="py-2">
       {sections.length === 0 && (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">
           {t("NO_RESULTS")}
@@ -139,9 +134,7 @@ export function NavMain({
               {t(`SECTION_${section}`)}
             </SidebarGroupLabel>
           )}
-          <SidebarMenu className="gap-1 md:gap-0.5">
-            {items.map(renderItem)}
-          </SidebarMenu>
+          <SidebarMenu className="gap-0.5">{items.map(renderItem)}</SidebarMenu>
         </SidebarGroup>
       ))}
     </nav>
@@ -173,6 +166,7 @@ function NavGroup({
 
   // Open the group whenever navigation lands on one of its children.
   const [open, setOpen] = React.useState(hasActiveChild)
+  const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [wasActive, setWasActive] = React.useState(hasActiveChild)
   if (wasActive !== hasActiveChild) {
     setWasActive(hasActiveChild)
@@ -205,12 +199,12 @@ function NavGroup({
     }
   }
 
-  // The inline sub-menu is hidden in icon mode, so use a flyout menu instead.
+  // The inline sub-menu is hidden in icon mode, so use a flyout popover instead.
   if (isCollapsed) {
     return (
       <SidebarMenuItem>
-        <DropdownMenu dir={isRtl ? "rtl" : "ltr"}>
-          <DropdownMenuTrigger asChild>
+        <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <PopoverTrigger asChild>
             <SidebarMenuButton
               tooltip={{ children: label, side: endSide }}
               isActive={hasActiveChild}
@@ -220,29 +214,39 @@ function NavGroup({
               {IconComponent && <IconComponent />}
               <span>{label}</span>
             </SidebarMenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
+          </PopoverTrigger>
+          <PopoverContent
+            dir={isRtl ? "rtl" : "ltr"}
             side={endSide}
             align="start"
             sideOffset={8}
-            className="min-w-52"
+            className="!block w-52 !gap-0 rounded-xl !p-1"
           >
-            <DropdownMenuLabel>{label}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {item.items?.map((sub) => (
-              <DropdownMenuItem key={sub.key} asChild>
+            <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground select-none">
+              {label}
+            </div>
+            <div aria-hidden className="my-1 h-px w-full bg-border" />
+            <div className="flex flex-col gap-0.5">
+              {item.items?.map((sub) => (
                 <Link
+                  key={sub.key}
                   href={sub.url}
-                  className={
-                    isActivePath(sub.url) ? "bg-accent font-medium" : undefined
-                  }
+                  onClick={() => {
+                    setPopoverOpen(false)
+                    onLinkClick()
+                  }}
+                  className={`flex w-full items-center rounded-lg px-2 py-1.5 text-sm leading-tight transition-colors hover:bg-accent hover:text-accent-foreground ${
+                    isActivePath(sub.url)
+                      ? "bg-accent font-medium text-accent-foreground"
+                      : "text-foreground"
+                  }`}
                 >
                   {t(sub.label)}
                 </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
       </SidebarMenuItem>
     )
   }
@@ -266,13 +270,13 @@ function NavGroup({
           </SidebarMenuButton>
         </CollapsibleTrigger>
         <CollapsibleContent ref={contentRef}>
-          <SidebarMenuSub className="ms-5 me-0 gap-1 pe-0">
+          <SidebarMenuSub className="mx-0 my-0.5 ms-3.5 gap-0.5 border-s px-0 ps-2.5 pe-0">
             {item.items?.map((sub) => (
-              <SidebarMenuSubItem key={sub.key}>
+              <SidebarMenuSubItem key={sub.key} className="m-0">
                 <SidebarMenuSubButton
                   asChild
                   isActive={isActivePath(sub.url)}
-                  className="h-10 rounded-lg text-[15px] data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary md:h-8 md:text-sm"
+                  className="h-9 rounded-lg px-2 text-sm data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary md:h-8"
                 >
                   <Link href={sub.url} onClick={onLinkClick}>
                     <span>{t(sub.label)}</span>

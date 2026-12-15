@@ -1,6 +1,6 @@
 /**
  * @file components/store/store-header-v2/account-menu-v2.tsx
- * @role قائمة الحساب المدمجة للمستخدم المسجل في الهيدر التجريبي، تستخدم صورة المستخدم الدائرية كزر فتح مباشر وتضم بيانات المستخدم والملف الشخصي والمفضلة وتأكيد التسليم ولوحة التحكم (للمخولين) ومبدلات اللغة والعملة والمظهر.
+ * @role قائمة الحساب المدمجة للمستخدم المسجل في الهيدر التجريبي، تستخدم صورة المستخدم الدائرية كزر فتح مباشر وتضم بيانات المستخدم والملف الشخصي وطلباتي والمفضلة وتأكيد التسليم ولوحة التحكم (للمخولين) ومبدلات اللغة والعملة والمظهر.
  * @inputs None (reads user, permissions, locale, and store preferences from context/hooks).
  * @outputs Rendered JSX.
  */
@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOutIcon,
   PackageCheckIcon,
+  ShoppingBagIcon,
   UserIcon,
 } from "lucide-react"
 
@@ -228,6 +229,15 @@ export function AccountMenuV2() {
       >
         <UserIcon className={iconClass} />
         <span>{t("profile")}</span>
+      </Link>
+
+      <Link
+        href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}
+        onClick={() => setOpen(false)}
+        className={itemClass}
+      >
+        <ShoppingBagIcon className={iconClass} />
+        <span>{t("orders")}</span>
       </Link>
 
       <Link

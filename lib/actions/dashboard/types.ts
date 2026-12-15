@@ -3,7 +3,7 @@
  * @description Type definitions for dashboard overview statistics derived from generated Supabase database types.
  */
 
-import type { Tables } from "@/lib/database/supabase/database.types" // عدّل المسار إذا كان ملف الأنواع المولدة في مسار مختلف مثل @/lib/supabase/database.types
+import type { Tables } from "@/lib/database/supabase/database.types"
 
 export type OrderRow = Tables<"orders">
 export type ProductRow = Tables<"products">
@@ -43,6 +43,13 @@ export type ActiveExchangeRate = Pick<
   "currency_code" | "store_rate" | "raw_sell" | "updated_at"
 >
 
+export interface DailySalesPoint {
+  date: string
+  label: string
+  usd: number
+  syp: number
+}
+
 export interface UserOverviewStats {
   totalOrders: number
   activeDeliveries: number
@@ -52,13 +59,13 @@ export interface UserOverviewStats {
 }
 
 export interface AdminOverviewStats {
-  revenueByCurrency: Record<string, number>
-  totalOrders: number
+  salesLast30Days: DailySalesPoint[]
+  totalSales30DaysUsd: number
+  totalSales30DaysSyp: number
   pendingVerificationCount: number
   activeOrdersCount: number
-  activeCustomers: number
-  lowStockItems: LowStockProduct[]
   pendingReviewsCount: number
+  lowStockItems: LowStockProduct[]
   recentStoreOrders: AdminRecentOrder[]
   latestExchangeRates: ActiveExchangeRate[]
 }

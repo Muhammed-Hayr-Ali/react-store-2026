@@ -53,13 +53,6 @@ interface SidebarConfig {
 export const SIDEBAR_CONFIG: SidebarConfig = {
   MAV_MAIN: [
     {
-      key: "store",
-      section: "GENERAL",
-      label: "STORE",
-      url: process.env.NEXT_PUBLIC_APP_URL ?? APP_ROUTES.HOME,
-      icon: StoreIcon,
-    },
-    {
       key: "overview",
       shortLabel: "SHORT_OVERVIEW",
       section: "GENERAL",

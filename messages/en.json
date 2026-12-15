@@ -313,7 +313,9 @@
     "scrollNext": "Scroll right",
     "search": "Search",
     "dashboard": "Dashboard",
-    "deliveryConfirm": "Confirm Deliveries"
+    "deliveryConfirm": "Confirm Deliveries",
+    "store": "Store",
+    "orders": "My Orders"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "By continuing, you agree to our",
@@ -447,8 +449,6 @@
     "DELIVERY_BY_ADDRESS": "Calculated by address",
     "TOTAL": "Total",
     "UPDATING_CART": "Updating cart...",
-    "ORDER_VIA_WHATSAPP": "Order via WhatsApp",
-    "WHATSAPP_GREETING": "Hello, I would like to place the following order:",
     "QUANTITY": "Quantity",
     "cart": "Chopping Cart"
   },
@@ -716,7 +716,12 @@
     "SAVED_ADDRESSES": "Saved Addresses",
     "WISHLIST_ITEMS": "Wishlist",
     "RECENT_ACTIVITIES": "My Recent Orders",
-    "NO_USER_ORDERS_YET": "You haven't placed any orders yet."
+    "NO_USER_ORDERS_YET": "You haven't placed any orders yet.",
+    "SALES_30_DAYS_TITLE": "Sales (Last 30 Days)",
+    "SALES_30_DAYS_HINT": "Paid non-cancelled orders over the past 30 days",
+    "HOVER_DAY_FOR_DETAILS": "Hover a day for details",
+    "PENDING_REVIEWS_KPI": "Reviews Needing Moderation",
+    "AWAITING_MODERATION_HINT": "Awaiting approval"
   },
   "DashboardSidebar": {
     "STORE": "Store",
@@ -751,7 +756,6 @@
     "SECTION_CATALOG": "Catalog",
     "SECTION_CUSTOMERS": "Customers",
     "SECTION_ADMIN": "Administration",
-
     "SEARCH": "Search...",
     "NO_RESULTS": "No results",
     "MORE": "More",
