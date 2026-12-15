@@ -437,7 +437,7 @@ function OrderReviewDialogContent({
           {/* 3. محتوى المرحلة المعروضة */}
           <ScrollArea
             dir={dir}
-            className={`*:data-[slot=scroll-area-viewport]:max-h-[calc(92dvh-12.5rem)] *:data-[slot=scroll-area-viewport]:min-h-[360px] ${SCROLL_AREA}`}
+            className={`*:data-[slot=scroll-area-viewport]:max-h-[calc(92dvh-12.5rem)] *:data-[slot=scroll-area-viewport]:min-h-90 ${SCROLL_AREA}`}
           >
             <div className="space-y-4 px-6 py-5">
               {/* المرحلة 1: بانتظار التأكيد -> المبلغ بنفس سطر العنوان + الوصل مع زر تكبير */}
