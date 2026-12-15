@@ -1,16 +1,14 @@
 /**
- * @file app/[locale]/(store)/account/wishlists/page.tsx
- * @role Saved wishlists page displaying the user's wishlists section.
+ * @file app/[locale]/(store)/account/addresses/page.tsx
+ * @role Saved addresses page displaying the user's addresses section.
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */
-import { Suspense } from "react"
 import { getTranslations } from "next-intl/server"
 
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { AddressesSection } from "@/components/store/account/addresses/addresses-section"
-import { AddressesSkeleton } from "@/components/store/account/addresses/addresses-skeleton"
 
 export async function generateMetadata() {
   const t = await getTranslations("Addresses")
@@ -24,9 +22,5 @@ export async function generateMetadata() {
 }
 
 export default function AddressesPage() {
-  return (
-    <Suspense fallback={<AddressesSkeleton />}>
-      <AddressesSection />
-    </Suspense>
-  )
+  return <AddressesSection />
 }
