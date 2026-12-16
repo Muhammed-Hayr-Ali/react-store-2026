@@ -240,8 +240,8 @@ export function PromoBannersTable({
   initialIsMobile = false,
 }: PromoBannersTableProps) {
   const locale = useLocale()
-  const t = useTranslations("PromoBannersManagement")
   const errorT = useTranslations("ActionErrors")
+  const t = useTranslations("PromoBannersManagement")
   const isMobile = useIsMobile()
   const [banners, setBanners] =
     React.useState<AdminPromoBannerSummary[]>(initialBanners)
@@ -420,7 +420,7 @@ export function PromoBannersTable({
           const imageUrl = getSiteAssetUrl(banner.image_url)
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-9 shrink-0 rounded-lg after:rounded-lg">
+              <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
                 {imageUrl && (
                   <AvatarImage
                     src={imageUrl}
@@ -429,7 +429,7 @@ export function PromoBannersTable({
                   />
                 )}
                 <AvatarFallback className="rounded-lg bg-secondary">
-                  <MegaphoneIcon className="size-4 text-primary" />
+                  <MegaphoneIcon className="size-3.5 text-primary" />
                 </AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col items-start">

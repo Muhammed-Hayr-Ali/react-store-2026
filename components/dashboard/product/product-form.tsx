@@ -1803,7 +1803,7 @@ export default function ProductForm({
                           {descriptionValue.length}/500
                         </span>
                       </div>
-                      <InputGroup className="bg-background">
+                      <InputGroup>
                         <InputGroupTextarea
                           {...field}
                           id="product-description"
@@ -2036,7 +2036,7 @@ export default function ProductForm({
                           {(field.value ?? "").length}/160
                         </span>
                       </div>
-                      <InputGroup className="bg-background">
+                      <InputGroup>
                         <InputGroupTextarea
                           {...field}
                           id="meta-description"
@@ -2667,7 +2667,7 @@ function VariantAttributesManager({
             setSelectedKeyType(val)
           }}
         >
-          <SelectTrigger className="h-8 w-36 bg-background text-xs">
+          <SelectTrigger className="data-[size=default]:h-8 w-36 text-xs">
             <SelectValue placeholder={t("SELECT_ATTRIBUTE")} />
           </SelectTrigger>
           <SelectContent>
@@ -2676,10 +2676,7 @@ function VariantAttributesManager({
                 {t(`ATTRIBUTE_${key.toUpperCase()}`)}
               </SelectItem>
             ))}
-            <SelectItem
-              value="custom"
-              className="text-xs font-medium text-primary"
-            >
+            <SelectItem value="custom" className="text-xs">
               {t("CUSTOM_ATTRIBUTE")}
             </SelectItem>
           </SelectContent>
@@ -2696,7 +2693,7 @@ function VariantAttributesManager({
                 addAttribute()
               }
             }}
-            className="h-8 w-32 bg-background text-xs"
+            className="h-8 w-32 text-xs"
             autoFocus
           />
         )}
@@ -2711,7 +2708,7 @@ function VariantAttributesManager({
               addAttribute()
             }
           }}
-          className="h-8 min-w-30 flex-1 bg-background text-xs"
+          className="h-8 min-w-30 flex-1 text-xs"
         />
 
         <Button

@@ -667,7 +667,12 @@
     "INVALID_PROMO_BANNER_DATE_ERROR": "أدخل تاريخاً ووقتاً صالحين.",
     "PROMO_BANNER_ENDS_BEFORE_STARTS_ERROR": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.",
     "INVALID_PROMO_BANNER_LINK_ERROR": "أدخل رابطاً صالحاً أو مساراً نسبياً مثل /products.",
-    "INVALID_PROMO_BANNER_IMAGE_URL_ERROR": "أدخل رابط صورة صالحاً أو مساراً نسبياً للأصل."
+    "INVALID_PROMO_BANNER_IMAGE_URL_ERROR": "أدخل رابط صورة صالحاً أو مساراً نسبياً للأصل.",
+    "TOTAL_BANNERS_LEGEND": "جميع البنرات الترويجية المسجلة",
+    "STATUS_LEGEND_ACTIVE": "بنرات مفعّلة ضمن فترة العرض الحالية",
+    "STATUS_LEGEND_SCHEDULED": "بنرات مجدولة لبدء العرض لاحقاً",
+    "STATUS_LEGEND_EXPIRED": "بنرات انتهت فترة عرضها المحددة",
+    "STATUS_LEGEND_INACTIVE": "بنرات معطّلة حالياً ولا تظهر للزوار"
   },
   "CategoriesScroll": {
     "title": "التصنيفات",

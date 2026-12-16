@@ -3,9 +3,11 @@ import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import { MegaphoneIcon } from "lucide-react"
 
+import { PromoBannersSummary } from "@/components/dashboard/promo-banners/promo-banners-summary"
 import { PromoBannersTable } from "@/components/dashboard/promo-banners/promo-banners-table"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { getAdminPromoBannersList } from "@/lib/actions/promo-banners"
+import { getPromoBannersSummary } from "@/lib/actions/promo-banners/queries/get-promo-banners-summary"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
@@ -38,9 +40,18 @@ export default async function Page({ params }: PageProps) {
     namespace: "PromoBannersManagement",
   })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
-  const result = await getAdminPromoBannersList()
-  if (!result.success) {
-    throw new Error(errorT(getActionErrorKey(result.error)))
+
+  const [listResult, summaryResult] = await Promise.all([
+    getAdminPromoBannersList(),
+    getPromoBannersSummary(),
+  ])
+
+  if (!listResult.success) {
+    throw new Error(errorT(getActionErrorKey(listResult.error)))
+  }
+
+  if (!summaryResult.success) {
+    throw new Error(errorT(getActionErrorKey(summaryResult.error)))
   }
 
   const headersList = await headers()
@@ -65,8 +76,18 @@ export default async function Page({ params }: PageProps) {
           </p>
         </div>
       </header>
+
+      <PromoBannersSummary
+        summary={summaryResult.data}
+        totalLabel={t("FILTER_ALL")}
+        activeLabel={t("FILTER_ACTIVE")}
+        scheduledLabel={t("FILTER_SCHEDULED")}
+        expiredLabel={t("FILTER_EXPIRED")}
+        inactiveLabel={t("FILTER_INACTIVE")}
+      />
+
       <PromoBannersTable
-        initialBanners={result.data}
+        initialBanners={listResult.data}
         initialIsMobile={initialIsMobile}
       />
     </div>

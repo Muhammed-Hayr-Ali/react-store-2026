@@ -667,7 +667,12 @@
     "INVALID_PROMO_BANNER_DATE_ERROR": "Enter a valid date and time.",
     "PROMO_BANNER_ENDS_BEFORE_STARTS_ERROR": "The end date must be after the start date.",
     "INVALID_PROMO_BANNER_LINK_ERROR": "Enter a valid URL or a relative path such as /products.",
-    "INVALID_PROMO_BANNER_IMAGE_URL_ERROR": "Enter a valid image URL or relative asset path."
+    "INVALID_PROMO_BANNER_IMAGE_URL_ERROR": "Enter a valid image URL or relative asset path.",
+    "TOTAL_BANNERS_LEGEND": "All registered promotional banners",
+    "STATUS_LEGEND_ACTIVE": "Banners currently active within their display window",
+    "STATUS_LEGEND_SCHEDULED": "Banners scheduled to go live later",
+    "STATUS_LEGEND_EXPIRED": "Banners whose display window has ended",
+    "STATUS_LEGEND_INACTIVE": "Banners currently disabled and hidden"
   },
   "CategoriesScroll": {
     "title": "Categories",
