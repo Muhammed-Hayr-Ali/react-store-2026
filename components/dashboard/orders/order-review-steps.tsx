@@ -1,0 +1,390 @@
+"use client"
+
+/**
+ * @file components/dashboard/orders/order-review-steps.tsx
+ * @role The four read-only step views of the order review dialog (payment, address, items, dispatch).
+ */
+
+import * as React from "react"
+import Image from "next/image"
+import {
+  useTranslations,
+} from "next-intl"
+import {
+  ExternalLinkIcon,
+  FileImageIcon,
+  MapPinIcon,
+  PhoneIcon,
+  PrinterIcon,
+  ReceiptIcon,
+  ShoppingBagIcon,
+  UserIcon,
+} from "lucide-react"
+
+import type { OrderWithItems } from "@/lib/actions/orders"
+import {
+  formatPhoneDisplay,
+} from "@/lib/utils/phone"
+import {
+  cn,
+} from "@/lib/utils"
+import {
+  Badge,
+} from "@/components/ui/badge"
+import {
+  Button,
+} from "@/components/ui/button"
+import {
+  Checkbox,
+} from "@/components/ui/checkbox"
+import {
+  Spinner,
+} from "@/components/ui/spinner"
+import type { ThermalPaperWidth } from "./order-thermal-receipt"
+import {
+  CARD,
+  CopyButton,
+  StatusSelect,
+} from "./order-review-parts"
+
+export type Money = (amount: number) => string
+
+export function PaymentStep({
+  order,
+  receipt,
+  money,
+}: {
+  order: OrderWithItems
+  receipt: { loading: boolean; url: string | null }
+  money: Money
+}) {
+  const t = useTranslations("OrdersManagement")
+  const [zoomed, setZoomed] = React.useState(false)
+
+  return (
+    <div className={cn(CARD, "space-y-3 text-xs")}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex items-center gap-2 font-semibold">
+          <ReceiptIcon className="size-4 text-primary" />
+          {t("STEP_PAYMENT_HEADING")}
+        </div>
+
+        <div className="flex items-center gap-3">
+          {receipt.url && (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 rounded-full px-3 text-[11px]"
+            >
+              <a href={receipt.url} target="_blank" rel="noopener noreferrer">
+                <ExternalLinkIcon className="size-3" />
+                {t("OPEN_FULL_RECEIPT")}
+              </a>
+            </Button>
+          )}
+          <div className="tabular-nums">
+            <span className="text-muted-foreground">
+              {t("EXPECTED_AMOUNT_LABEL")}:{" "}
+            </span>
+            <bdi className="text-sm font-bold">{money(order.total_amount)}</bdi>
+          </div>
+        </div>
+      </div>
+
+      {order.payment_reference && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-muted-foreground">
+            {t("TRANSACTION_REF_LABEL")}:
+          </span>
+          <div className="flex items-center gap-2">
+            <code
+              dir="ltr"
+              className="rounded bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-semibold"
+            >
+              {order.payment_reference}
+            </code>
+            <CopyButton
+              value={order.payment_reference}
+              label={t("COPY_REF_ARIA")}
+            />
+          </div>
+        </div>
+      )}
+
+      {!order.payment_receipt_url ? (
+        <p className="text-muted-foreground">{t("NO_RECEIPT_REQUIRED_NOTE")}</p>
+      ) : receipt.loading ? (
+        <div className="flex h-56 items-center justify-center">
+          <Spinner className="size-5" />
+        </div>
+      ) : receipt.url ? (
+        // Click the image to zoom in and out.
+        <div className="flex justify-center">
+          <Image
+            src={receipt.url}
+            alt="Payment Receipt"
+            width={640}
+            height={800}
+            unoptimized
+            onClick={() => setZoomed((prev) => !prev)}
+            className={cn(
+              "w-auto cursor-zoom-in rounded-lg object-contain transition-all",
+              zoomed ? "max-h-[70dvh]" : "max-h-[40dvh]"
+            )}
+          />
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <FileImageIcon className="size-4" />
+          {t("RECEIPT_UNAVAILABLE")}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function AddressStep({
+  order,
+  addressLine,
+}: {
+  order: OrderWithItems
+  addressLine: string
+}) {
+  const t = useTranslations("OrdersManagement")
+
+  return (
+    <div className={cn(CARD, "space-y-3 text-xs")}>
+      <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex items-center gap-2 font-semibold">
+          <MapPinIcon className="size-4 text-primary" />
+          {t("CUSTOMER_AND_ADDRESS_TITLE")}
+        </div>
+        <Badge variant="secondary" className="rounded-full text-[11px]">
+          {order.city}
+          {order.area ? ` — ${order.area}` : ""}
+        </Badge>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <p className="flex items-center gap-1.5 font-medium">
+          <UserIcon className="size-3.5 text-muted-foreground" />
+          {order.customer_name}
+        </p>
+        <p className="flex items-center gap-1.5 text-muted-foreground">
+          <PhoneIcon className="size-3.5" />
+          <bdi dir="ltr">{formatPhoneDisplay(order.customer_phone)}</bdi>
+        </p>
+      </div>
+
+      <p className="rounded-lg bg-muted/35 px-3 py-2 leading-relaxed">
+        {addressLine}
+      </p>
+
+      {order.delivery_notes && (
+        <p className="rounded-lg border bg-muted/25 px-3 py-2 text-[11px]">
+          <span className="font-semibold">{t("DELIVERY_NOTES_LABEL")}: </span>
+          {order.delivery_notes}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function ItemsStep({
+  order,
+  checked,
+  onChange,
+  money,
+}: {
+  order: OrderWithItems
+  checked: Record<string, boolean>
+  onChange: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
+  money: Money
+}) {
+  const t = useTranslations("OrdersManagement")
+
+  const total = order.items.length
+  const packedItems = order.items.filter((item) => checked[item.id])
+  const packed = packedItems.length
+
+  // Totals follow what has actually been packed so far.
+  const packedSubtotal = packedItems.reduce(
+    (sum, item) => sum + item.line_total,
+    0
+  )
+  const deliveryFee = order.delivery_fee ?? 0
+
+  const toggle = (id: string) =>
+    onChange((prev) => ({ ...prev, [id]: !prev[id] }))
+
+  const toggleAll = (value: boolean) =>
+    onChange(
+      value ? Object.fromEntries(order.items.map((item) => [item.id, true])) : {}
+    )
+
+  return (
+    <div className={cn(CARD, "space-y-3 text-xs")}>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 border-b pb-2.5">
+        <label className="flex cursor-pointer items-center gap-2.5 font-semibold">
+          <Checkbox
+            checked={total > 0 && packed === total}
+            onCheckedChange={(value) => toggleAll(Boolean(value))}
+          />
+          {t("SELECT_ALL_ITEMS_LABEL")}
+        </label>
+        <span className="rounded-lg bg-muted/50 px-2.5 py-1 font-semibold tabular-nums">
+          {t("PACKED_ITEMS_COUNTER", { checked: packed, total })}
+        </span>
+      </div>
+
+      {/* Products */}
+      <ul className="divide-y divide-border/60 border-b pb-3">
+        {order.items.map((item) => {
+          const isChecked = Boolean(checked[item.id])
+
+          return (
+            <li key={item.id}>
+              <label
+                className={cn(
+                  "-mx-2 flex cursor-pointer items-center gap-3 rounded-lg px-2 py-3 transition-colors",
+                  isChecked ? "bg-emerald-500/5" : "hover:bg-muted/25"
+                )}
+              >
+                <Checkbox
+                  checked={isChecked}
+                  onCheckedChange={() => toggle(item.id)}
+                />
+
+                <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
+                  {item.image_url ? (
+                    <Image
+                      src={item.image_url}
+                      alt={item.product_name}
+                      width={44}
+                      height={44}
+                      unoptimized
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cn(
+                      "truncate font-medium",
+                      isChecked && "text-emerald-800 dark:text-emerald-300"
+                    )}
+                  >
+                    {item.product_name}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    {item.variant_name ? `${item.variant_name} • ` : ""}
+                    <bdi>{money(item.unit_price)}</bdi> × {item.quantity}
+                  </p>
+                </div>
+
+                <bdi className="shrink-0 font-semibold tabular-nums">
+                  {money(item.line_total)}
+                </bdi>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+
+      {/* Totals follow what has been packed */}
+      <div className="space-y-1.5">
+        <Row label={t("SUBTOTAL_LABEL")} value={money(packedSubtotal)} />
+        <Row
+          label={t("DELIVERY_FEE_LABEL")}
+          value={deliveryFee > 0 ? money(deliveryFee) : t("FREE_DELIVERY")}
+        />
+        <div className="border-t pt-2 text-sm font-bold">
+          <Row
+            label={t("TOTAL_LABEL")}
+            value={money(packedSubtotal + deliveryFee)}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DispatchStep({
+  order,
+  addressLine,
+  paperWidth,
+  onPaperWidthChange,
+  onPrint,
+  money,
+}: {
+  order: OrderWithItems
+  addressLine: string
+  paperWidth: ThermalPaperWidth
+  onPaperWidthChange: (width: ThermalPaperWidth) => void
+  onPrint: () => void
+  money: Money
+}) {
+  const t = useTranslations("OrdersManagement")
+
+  return (
+    <>
+      <div className={cn(CARD, "flex flex-wrap items-center justify-between gap-3")}>
+        <div className="space-y-1 text-xs">
+          <p className="font-semibold">{t("STAGE_SHIPPED_TITLE")}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {t("STAGE_SHIPPED_PRINT_HINT")}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <StatusSelect
+            value={paperWidth}
+            options={["80mm", "58mm"] as const}
+            ariaLabel={t("PAPER_WIDTH_ARIA")}
+            className="w-28 shrink-0"
+            onChange={onPaperWidthChange}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onPrint}
+            className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
+          >
+            <PrinterIcon className="size-3.5 text-primary" />
+            {t("PRINT_THERMAL_RECEIPT_BUTTON")}
+          </Button>
+        </div>
+      </div>
+
+      <div
+        className={cn(CARD, "flex flex-wrap items-center justify-between gap-2")}
+      >
+        <div className="space-y-0.5 text-xs">
+          <p className="font-semibold">{t("DELIVERY_HANDOFF_TITLE")}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {order.customer_name} • {addressLine}
+          </p>
+        </div>
+        <bdi className="rounded-lg bg-muted/50 px-3 py-1.5 text-sm font-bold tabular-nums">
+          {money(order.total_amount)}
+        </bdi>
+      </div>
+    </>
+  )
+}
+
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between">
+      <span className="text-muted-foreground">{label}</span>
+      <bdi className="tabular-nums">{value}</bdi>
+    </div>
+  )
+}
+

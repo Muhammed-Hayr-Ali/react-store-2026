@@ -24,6 +24,7 @@ export type AdminRecentOrder = Pick<
   OrderRow,
   | "id"
   | "order_number"
+  | "user_id"
   | "customer_name"
   | "city"
   | "status"
@@ -31,7 +32,10 @@ export type AdminRecentOrder = Pick<
   | "total_amount"
   | "currency_code"
   | "created_at"
->
+> & {
+  customer_full_name: string
+  customer_avatar: string | null
+}
 
 export type LowStockProduct = Pick<
   ProductRow,
@@ -43,11 +47,40 @@ export type ActiveExchangeRate = Pick<
   "currency_code" | "store_rate" | "raw_sell" | "updated_at"
 >
 
+export type ExchangeRateHistoryRow = Pick<
+  ExchangeRateRow,
+  | "id"
+  | "currency_code"
+  | "city"
+  | "unit"
+  | "raw_buy"
+  | "raw_sell"
+  | "store_rate"
+  | "fetched_at"
+  | "updated_at"
+>
+
+export interface DailyExchangeRatePoint {
+  date: string
+  label: string
+  storeRate: number
+  rawSell: number
+  rawBuy: number
+}
+
 export interface DailySalesPoint {
   date: string
   label: string
   usd: number
   syp: number
+}
+
+export interface MonthlyMetricComparison {
+  currentUsd: number
+  currentSyp: number
+  previousUsd: number
+  previousSyp: number
+  changePercent: number | null
 }
 
 export interface UserOverviewStats {
@@ -59,15 +92,28 @@ export interface UserOverviewStats {
 }
 
 export interface AdminOverviewStats {
+  totalOrdersCount: number
+  pendingVerificationCount: number
+  activeOrdersCount: number
+  salesMonthly: MonthlyMetricComparison
+  cancelledMonthly: MonthlyMetricComparison
+
   salesLast30Days: DailySalesPoint[]
   totalSales30DaysUsd: number
   totalSales30DaysSyp: number
-  pendingVerificationCount: number
-  activeOrdersCount: number
+
+  exchangeRateHistory30Days: DailyExchangeRatePoint[]
+  latestStoreRate: number | null
+  latestRawSell: number | null
+  latestRawBuy: number | null
   pendingReviewsCount: number
   lowStockItems: LowStockProduct[]
   recentStoreOrders: AdminRecentOrder[]
   latestExchangeRates: ActiveExchangeRate[]
+  totalUsersCount: number
+  avgOrderValueUsd: number
+  avgOrderValueSyp: number
+  paidOrdersRatioPercent: number
 }
 
 export interface DashboardOverviewData {

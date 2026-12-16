@@ -2,70 +2,77 @@
 
 /**
  * @file components/dashboard/orders/order-review-dialog.tsx
- * @role Stage-driven admin order review container (Dialog on desktop, BottomSheet on mobile) with 4 admin stages:
- *  1. pending    -> Inline header with amount + payment status, receipt preview with zoom modal
- *  2. confirmed  -> Delivery address & coverage verification
- *  3. processing -> Interactive item picking checklist
- *  4. shipped    -> Thermal receipt printing & dispatch summary
+ * @role Step-by-step admin order review: verify payment, confirm address, pack items, print and hand off to delivery.
+ *
+ * Related files: order-review-steps.tsx (the four step views), order-review-parts.tsx (small shared pieces).
  */
 
 import * as React from "react"
-import Image from "next/image"
-import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { useReactToPrint } from "react-to-print"
-import { toast } from "sonner"
 import {
+  useFormatter,
+  useLocale,
+  useTranslations,
+} from "next-intl"
+import {
+  useReactToPrint,
+} from "react-to-print"
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
   CheckCircle2Icon,
   CheckIcon,
-  ClipboardCheckIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  FileImageIcon,
   MapPinIcon,
-  Maximize2Icon,
-  MoreHorizontalIcon,
-  PhoneIcon,
-  PrinterIcon,
+  PackageCheckIcon,
   ReceiptIcon,
-  ShoppingBagIcon,
   TruckIcon,
-  UserIcon,
   XCircleIcon,
+  XIcon,
 } from "lucide-react"
 
 import {
-  getOrderReceiptSignedUrl,
   updateAdminOrderStatus,
-  ORDER_STATUSES,
-  PAYMENT_STATUSES,
   type OrderStatus,
   type OrderWithItems,
   type PaymentStatus,
 } from "@/lib/actions/orders"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
-import { PERMISSIONS } from "@/lib/actions/role/types"
-import { useUser } from "@/lib/context/user-context"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { formatOrderAmount } from "@/lib/utils/format-order-amount"
-import { formatPhoneDisplay } from "@/lib/utils/phone"
-import { SCROLL_AREA } from "@/lib/config/app_config"
-import { cn } from "@/lib/utils"
-import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+  getActionErrorKey,
+} from "@/lib/actions/error-keys"
+import {
+  PERMISSIONS,
+} from "@/lib/actions/role/types"
+import {
+  useUser,
+} from "@/lib/context/user-context"
+import {
+  formatOrderAmount,
+} from "@/lib/utils/format-order-amount"
+import {
+  SCROLL_AREA,
+} from "@/lib/config/app_config"
+import {
+  cn,
+} from "@/lib/utils"
+import {
+  ORDER_STATUS_STYLES,
+} from "@/components/store/account/orders/order-card"
+import {
+  Badge,
+} from "@/components/ui/badge"
+import {
+  Button,
+} from "@/components/ui/button"
+import {
+  ScrollArea,
+  ScrollBar,
+} from "@/components/ui/scroll-area"
+import {
+  Spinner,
+} from "@/components/ui/spinner"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -73,30 +80,63 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetDescription,
-  BottomSheetFooter,
-  BottomSheetHeader,
-  BottomSheetTitle,
-} from "@/components/shared/bottom-sheet"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
-import { Spinner } from "@/components/ui/spinner"
-import {
   OrderThermalReceipt,
   type ThermalPaperWidth,
 } from "./order-thermal-receipt"
+import {
+  DispatchStep,
+  AddressStep,
+  ItemsStep,
+  PaymentStep,
+} from "./order-review-steps"
+import { useReceiptUrl } from "./order-review-parts"
+
+/* -------------------------------------------------------------------------- */
+/*  Config                                                                    */
+/* -------------------------------------------------------------------------- */
+
+type StepId = "payment" | "address" | "items" | "dispatch"
+
+const STEPS: Array<{
+  id: StepId
+  titleKey: string
+  icon: React.ComponentType<{ className?: string }>
+}> = [
+  { id: "payment", titleKey: "STEP_PAYMENT_TITLE", icon: ReceiptIcon },
+  { id: "address", titleKey: "STEP_ADDRESS_TITLE", icon: MapPinIcon },
+  { id: "items", titleKey: "STEP_ITEMS_TITLE", icon: PackageCheckIcon },
+  { id: "dispatch", titleKey: "STEP_DISPATCH_TITLE", icon: TruckIcon },
+]
+
+const PAYMENT_STATUS_STYLES: Record<PaymentStatus, string> = {
+  paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  failed: "border-destructive/30 bg-destructive/10 text-destructive",
+  pending:
+    "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  refunded: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+}
+
+const PILL = "h-8 gap-1.5 rounded-full px-3.5 text-xs"
+
+function getInitialStep(order: OrderWithItems): StepId {
+  if (order.status === "shipped" || order.status === "delivered") {
+    return "dispatch"
+  }
+  if (order.status === "processing" || order.status === "confirmed") {
+    return "items"
+  }
+  if (
+    order.payment_status === "paid" ||
+    order.payment_method === "cash_on_delivery"
+  ) {
+    return "address"
+  }
+  return "payment"
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Public component                                                          */
+/* -------------------------------------------------------------------------- */
 
 interface OrderReviewDialogProps {
   order: OrderWithItems | null
@@ -109,130 +149,60 @@ interface OrderReviewDialogProps {
   ) => void
 }
 
-interface PendingChange {
-  status: OrderStatus
-  paymentStatus: PaymentStatus
-  label: string
+export function OrderReviewDialog({ order, ...props }: OrderReviewDialogProps) {
+  if (!order) return null
+
+  return <OrderReviewBody key={order.id} order={order} {...props} />
 }
 
-const PAPER_WIDTH_STORAGE_KEY = "orders:thermal-paper-width"
+/* -------------------------------------------------------------------------- */
+/*  Body: state + frame                                                       */
+/* -------------------------------------------------------------------------- */
 
-const LIFECYCLE_STEPS: OrderStatus[] = [
-  "pending",
-  "confirmed",
-  "processing",
-  "shipped",
-]
-
-const NEXT_ORDER_STATUS_MAP: Partial<
-  Record<OrderStatus, { next: OrderStatus; actionKey: string }>
-> = {
-  pending: { next: "confirmed", actionKey: "ACTION_ACCEPT_ORDER" },
-  confirmed: { next: "processing", actionKey: "ACTION_START_PROCESSING" },
-  processing: { next: "shipped", actionKey: "ACTION_MARK_SHIPPED" },
+type BodyProps = Omit<OrderReviewDialogProps, "order"> & {
+  order: OrderWithItems
 }
 
-const slimPrimaryThumbClassName =
-  "[&_[data-slot=scroll-area-thumb]]:bg-primary [&_[data-radix-scroll-area-thumb]]:bg-primary"
-
-function readPaperWidth(): ThermalPaperWidth {
-  try {
-    return window.localStorage.getItem(PAPER_WIDTH_STORAGE_KEY) === "58mm"
-      ? "58mm"
-      : "80mm"
-  } catch {
-    return "80mm"
-  }
-}
-
-export function OrderReviewDialog(props: OrderReviewDialogProps) {
-  return (
-    <OrderReviewDialogContent key={props.order?.id ?? "closed"} {...props} />
-  )
-}
-
-function OrderReviewDialogContent({
+function OrderReviewBody({
   order,
   open,
   onOpenChange,
   onOrderUpdated,
-}: OrderReviewDialogProps) {
-  const tErrors = useTranslations("ActionErrors")
+}: BodyProps) {
   const t = useTranslations("OrdersManagement")
+  const tErrors = useTranslations("ActionErrors")
   const locale = useLocale()
   const format = useFormatter()
-  const isMobile = useIsMobile()
   const { hasPermission } = useUser()
 
-  const canUpdateOrder =
+  const canUpdate =
     hasPermission(PERMISSIONS.UPDATE_ORDER) ||
     hasPermission(PERMISSIONS.MANAGE_ORDERS)
 
-  const [status, setStatus] = React.useState<OrderStatus>(
-    () => order?.status ?? "pending"
-  )
-  const [viewedStage, setViewedStage] = React.useState<OrderStatus>(
-    () => order?.status ?? "pending"
-  )
+  const [step, setStep] = React.useState<StepId>(() => getInitialStep(order))
+  const [status, setStatus] = React.useState<OrderStatus>(order.status)
   const [paymentStatus, setPaymentStatus] = React.useState<PaymentStatus>(
-    () => order?.payment_status ?? "pending"
+    order.payment_status
   )
-  const [checkedItemIds, setCheckedItemIds] = React.useState<
-    Record<string, boolean>
-  >({})
-  const [receiptState, setReceiptState] = React.useState<{
-    path: string
-    url: string | null
-  } | null>(null)
-  const [zoomOpen, setZoomOpen] = React.useState(false)
-  const [paperWidth, setPaperWidth] =
-    React.useState<ThermalPaperWidth>(readPaperWidth)
-  const [pendingChange, setPendingChange] =
-    React.useState<PendingChange | null>(null)
+  const [checked, setChecked] = React.useState<Record<string, boolean>>({})
+  const [paperWidth, setPaperWidth] = React.useState<ThermalPaperWidth>("80mm")
   const [isUpdating, setIsUpdating] = React.useState(false)
-  const [copiedRef, setCopiedRef] = React.useState(false)
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
 
-  const receiptPrintRef = React.useRef<HTMLDivElement>(null)
-  const handlePrintReceipt = useReactToPrint({
-    contentRef: receiptPrintRef,
-    documentTitle: order ? `Receipt-${order.order_number}` : "Order-Receipt",
+  const receipt = useReceiptUrl(order.payment_receipt_url ?? null, open)
+
+  const printRef = React.useRef<HTMLDivElement>(null)
+  const print = useReactToPrint({
+    contentRef: printRef,
+    documentTitle: `Receipt-${order.order_number}`,
   })
 
-  const receiptPath = order?.payment_receipt_url ?? null
-
-  React.useEffect(() => {
-    if (!open || !receiptPath) return
-
-    let active = true
-    getOrderReceiptSignedUrl(receiptPath)
-      .then((res) => {
-        if (!active) return
-        setReceiptState({
-          path: receiptPath,
-          url: res.success ? res.data : null,
-        })
-      })
-      .catch(() => {
-        if (active) setReceiptState({ path: receiptPath, url: null })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [open, receiptPath])
-
-  if (!order) return null
-
-  const hasPaymentProof = Boolean(
-    order.payment_receipt_url || order.payment_reference
-  )
-  const loadingReceipt =
-    Boolean(receiptPath) && receiptState?.path !== receiptPath
-  const receiptUrl =
-    receiptPath && receiptState?.path === receiptPath ? receiptState.url : null
-
   const dir = locale === "ar" ? "rtl" : "ltr"
-  const separator = locale === "ar" ? "، " : ", "
+  const NextArrow = dir === "rtl" ? ArrowLeftIcon : ArrowRightIcon
+
+  const money = (amount: number) =>
+    formatOrderAmount(amount, order.currency_code, locale)
+
   const addressLine = [
     order.country,
     order.city,
@@ -241,892 +211,388 @@ function OrderReviewDialogContent({
     order.building_details,
   ]
     .filter(Boolean)
-    .join(separator)
+    .join(locale === "ar" ? "، " : ", ")
 
-  const isPaid = paymentStatus === "paid"
-  const currentStepIndex =
-    status === "delivered"
-      ? LIFECYCLE_STEPS.length
-      : LIFECYCLE_STEPS.indexOf(status)
-  const nextStep = NEXT_ORDER_STATUS_MAP[status]
-  const needsVerification =
-    hasPaymentProof && status === "pending" && paymentStatus === "pending"
+  const stepIndex = STEPS.findIndex((s) => s.id === step)
 
-  const checkedCount = order.items.filter(
-    (item) => checkedItemIds[item.id]
-  ).length
-  const allItemsChecked =
-    order.items.length > 0 && checkedCount === order.items.length
+  const allPacked =
+    order.items.length > 0 && order.items.every((item) => checked[item.id])
+  const canOpenDispatch =
+    allPacked || status === "shipped" || status === "delivered"
 
-  const money = (value: number) =>
-    formatOrderAmount(value, order.currency_code, locale)
-  const statusLabel = (s: OrderStatus) => t(`STATUS_${s.toUpperCase()}`)
-  const paymentLabel = (s: PaymentStatus) =>
-    t(`PAYMENT_STATUS_${s.toUpperCase()}`)
-
-  const formattedDate = format.dateTime(new Date(order.created_at), {
-    dateStyle: "long",
-    timeStyle: "short",
-  })
-
-  const printableOrder: OrderWithItems = {
-    ...order,
-    status,
-    payment_status: paymentStatus,
+  function handleSelectStep(nextStep: StepId) {
+    setErrorMessage(null)
+    setStep(nextStep)
   }
 
-  function changePaperWidth(value: string) {
-    const width = value as ThermalPaperWidth
-    setPaperWidth(width)
-    try {
-      window.localStorage.setItem(PAPER_WIDTH_STORAGE_KEY, width)
-    } catch {
-      // التخزين غير متاح
-    }
-  }
-
-  function toggleItemCheck(itemId: string) {
-    setCheckedItemIds((prev) => ({
-      ...prev,
-      [itemId]: !prev[itemId],
-    }))
-  }
-
-  async function applyStatusUpdate(
+  async function update(
     nextStatus: OrderStatus,
-    nextPaymentStatus: PaymentStatus
+    nextPayment: PaymentStatus,
+    options?: {
+      nextStep?: StepId
+      closeOnSuccess?: boolean
+    }
   ) {
-    if (!order || !canUpdateOrder || isUpdating) return
+    if (!canUpdate || isUpdating) return
 
+    setErrorMessage(null)
     setIsUpdating(true)
     try {
       const result = await updateAdminOrderStatus({
         order_id: order.id,
         status: nextStatus,
-        payment_status: nextPaymentStatus,
+        payment_status: nextPayment,
       })
 
       if (!result.success) {
-        toast.error(tErrors(getActionErrorKey(result.error)))
+        setErrorMessage(tErrors(getActionErrorKey(result.error)))
         return
       }
 
       setStatus(nextStatus)
-      setViewedStage(nextStatus)
-      setPaymentStatus(nextPaymentStatus)
-      onOrderUpdated(order.id, nextStatus, nextPaymentStatus)
-      toast.success(t("ORDER_UPDATED_SUCCESS"))
+      setPaymentStatus(nextPayment)
+      onOrderUpdated(order.id, nextStatus, nextPayment)
+
+      if (options?.closeOnSuccess) {
+        onOpenChange(false)
+        return
+      }
+
+      if (options?.nextStep) setStep(options.nextStep)
     } catch {
-      toast.error(tErrors("UNEXPECTED_ERROR"))
+      setErrorMessage(tErrors("UNEXPECTED_ERROR"))
     } finally {
       setIsUpdating(false)
     }
   }
 
-  const paymentBadge = (
-    <Badge
-      variant="outline"
-      className={cn(
-        "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-        isPaid
-          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-      )}
-    >
-      {paymentLabel(paymentStatus)}
-    </Badge>
-  )
+  const spinnerOr = (icon: React.ReactNode) =>
+    isUpdating ? <Spinner className="size-3.5" /> : icon
 
-  const headerBadgesAndPrint = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-base font-semibold">
-          #{order.order_number}
-        </span>
-        <Badge variant="outline" className="text-[11px] font-normal">
-          {t(`PAYMENT_${order.payment_method.toUpperCase()}`)}
-        </Badge>
-        <Badge
-          variant="outline"
-          className={cn(
-            "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-            ORDER_STATUS_STYLES[status]
-          )}
-        >
-          {statusLabel(status)}
-        </Badge>
-      </div>
+  function renderStepActions() {
+    if (!canUpdate) return null
 
-      <DropdownMenu dir={dir} modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 px-3 text-xs font-medium"
-          >
-            <PrinterIcon className="size-3.5 text-primary" />
-            <span>{t("PRINT_THERMAL_RECEIPT_BUTTON")}</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="z-[70]">
-          <DropdownMenuItem onSelect={() => handlePrintReceipt()}>
-            <PrinterIcon className="size-3.5" />
-            {t("PRINT_THERMAL_RECEIPT_BUTTON")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel className="text-xs">
-            {t("PAPER_WIDTH_ARIA")}
-          </DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={paperWidth}
-            onValueChange={changePaperWidth}
-          >
-            <DropdownMenuRadioItem value="80mm">80mm</DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="58mm">58mm</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-
-  const lifecycleNav = status !== "cancelled" && (
-    <nav
-      aria-label={t("REVIEW_TABS_ARIA")}
-      className={cn(
-        "flex gap-2 border-b border-border/60 bg-muted/20 py-3",
-        isMobile ? "px-4" : "px-6"
-      )}
-    >
-      {LIFECYCLE_STEPS.map((step, idx) => {
-        const isDone = idx < currentStepIndex
-        const isCurrent = idx === currentStepIndex
-        const isViewed = viewedStage === step
+    switch (step) {
+      case "payment":
         return (
-          <button
-            key={step}
-            type="button"
-            onClick={() => setViewedStage(step)}
-            className={cn(
-              "min-w-0 flex-1 border-t-[3px] pt-2 text-start text-xs transition-colors",
-              isDone &&
-                "border-emerald-600 text-emerald-700 dark:text-emerald-400",
-              isCurrent && "border-primary font-semibold text-foreground",
-              !isDone &&
-                !isCurrent &&
-                "border-border text-muted-foreground hover:text-foreground",
-              isViewed && "underline decoration-2 underline-offset-4"
-            )}
-          >
-            <span className="block truncate">
-              {idx + 1}. {statusLabel(step)}
-            </span>
-          </button>
-        )
-      })}
-    </nav>
-  )
-
-  const stageBodyContent = (
-    <div className={cn("space-y-4", isMobile ? "px-4 py-4" : "px-6 py-5")}>
-      {/* المرحلة 1: بانتظار التأكيد */}
-      {viewedStage === "pending" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ReceiptIcon className="size-4 text-primary" />
-              <span>{t("STAGE_PENDING_TITLE")}</span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-xs text-muted-foreground">
-                  {t("EXPECTED_AMOUNT_LABEL")}:
-                </span>
-                <bdi className="text-lg font-bold tracking-tight text-foreground tabular-nums">
-                  {money(order.total_amount)}
-                </bdi>
-              </div>
-              {paymentBadge}
-            </div>
-          </div>
-
-          {order.payment_reference && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-4 py-2.5 text-xs">
-              <span className="text-muted-foreground">
-                {t("TRANSACTION_REF_LABEL")}
-              </span>
-              <div className="flex items-center gap-2">
-                <code dir="ltr" className="font-mono text-sm font-semibold">
-                  {order.payment_reference}
-                </code>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t("COPY_REF_ARIA")}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        order.payment_reference ?? ""
-                      )
-                      setCopiedRef(true)
-                      setTimeout(() => setCopiedRef(false), 1800)
-                    } catch {
-                      toast.error(tErrors("UNEXPECTED_ERROR"))
-                    }
-                  }}
-                  className="size-7"
-                >
-                  {copiedRef ? (
-                    <CheckIcon className="size-3.5 text-emerald-600" />
-                  ) : (
-                    <CopyIcon className="size-3.5" />
-                  )}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {order.payment_receipt_url ? (
-            loadingReceipt ? (
-              <div className="flex h-60 items-center justify-center rounded-xl bg-muted/30">
-                <Spinner className="size-6" />
-              </div>
-            ) : receiptUrl ? (
-              <div className="relative flex justify-center overflow-hidden rounded-xl border border-border/70 bg-muted/20 p-3">
-                <Image
-                  src={receiptUrl}
-                  alt="Sham Cash Receipt"
-                  width={520}
-                  height={640}
-                  unoptimized
-                  onClick={() => setZoomOpen(true)}
-                  className="max-h-72 w-auto cursor-zoom-in rounded-lg object-contain shadow-2xs"
-                />
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setZoomOpen(true)}
-                  className="absolute inset-e-3 bottom-3 h-8 gap-1.5 border border-border/80 bg-background/90 px-3 text-xs font-medium shadow-xs backdrop-blur-xs hover:bg-background"
-                >
-                  <Maximize2Icon className="size-3.5 text-primary" />
-                  <span>{t("ZOOM_RECEIPT_BUTTON")}</span>
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
-                <FileImageIcon className="size-4" />
-                <span>{t("RECEIPT_UNAVAILABLE")}</span>
-              </div>
-            )
-          ) : (
-            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 text-xs text-muted-foreground">
-              {t("NO_RECEIPT_REQUIRED_NOTE")}
-            </div>
-          )}
-
-          {canUpdateOrder && !isPaid && !needsVerification && (
+          <>
             <Button
-              type="button"
               variant="outline"
               size="sm"
               disabled={isUpdating}
-              onClick={() => applyStatusUpdate(status, "paid")}
-              className="h-9 w-full gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+              onClick={() => update(status, "failed")}
+              className={cn(
+                PILL,
+                "border-destructive/40 text-destructive hover:bg-destructive/10"
+              )}
             >
-              <CheckIcon className="size-3.5" />
-              <span>{t("ACTION_CONFIRM_PAID")}</span>
+              <XCircleIcon className="size-3.5" />
+              {t("ACTION_MARK_PAYMENT_FAILED")}
             </Button>
-          )}
-        </div>
-      )}
-
-      {/* المرحلة 2: تم التأكيد */}
-      {viewedStage === "confirmed" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <MapPinIcon className="size-4 text-primary" />
-            <span>{t("STAGE_CONFIRMED_TITLE")}</span>
-          </div>
-
-          <div className="space-y-4 rounded-xl border border-border/70 bg-card p-5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3.5">
-              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <UserIcon className="size-4 text-muted-foreground" />
-                <span>{order.customer_name}</span>
-              </p>
-              <a
-                href={`tel:${order.customer_phone}`}
-                dir="ltr"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5 font-mono text-xs font-semibold text-foreground hover:bg-muted"
-              >
-                <PhoneIcon className="size-3.5 text-primary" />
-                {formatPhoneDisplay(order.customer_phone)}
-              </a>
-            </div>
-
-            <div className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">
-                {t("RECEIPT_ADDRESS_LABEL")}
-              </span>
-              <p className="text-base leading-relaxed font-medium text-foreground">
-                {addressLine}
-              </p>
-            </div>
-
-            {order.delivery_notes && (
-              <div className="rounded-lg bg-amber-500/10 px-3.5 py-2.5 text-xs text-foreground">
-                <span className="font-semibold">
-                  {t("DELIVERY_NOTES_LABEL")}:{" "}
-                </span>
-                {order.delivery_notes}
-              </div>
-            )}
-          </div>
-
-          {canUpdateOrder && status === "confirmed" && (
             <Button
-              type="button"
-              variant="outline"
+              size="sm"
+              disabled={isUpdating}
+              onClick={() => update(status, "paid", { nextStep: "address" })}
+              className={cn(
+                PILL,
+                "bg-emerald-600 font-semibold text-white hover:bg-emerald-700"
+              )}
+            >
+              {spinnerOr(<CheckIcon className="size-3.5" />)}
+              {t("ACTION_MARK_PAYMENT_PAID")}
+            </Button>
+          </>
+        )
+
+      case "address":
+        return (
+          <>
+            {status !== "cancelled" && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isUpdating}
+                onClick={() => update("cancelled", paymentStatus)}
+                className={cn(
+                  PILL,
+                  "border-destructive/40 text-destructive hover:bg-destructive/10"
+                )}
+              >
+                <XCircleIcon className="size-3.5" />
+                {t("ACTION_CANCEL_OUT_OF_RANGE")}
+              </Button>
+            )}
+            <Button
               size="sm"
               disabled={isUpdating}
               onClick={() =>
-                setPendingChange({
-                  status: "cancelled",
-                  paymentStatus,
-                  label: statusLabel("cancelled"),
-                })
+                update("confirmed", paymentStatus, { nextStep: "items" })
               }
-              className="h-9 w-full gap-1.5 border-destructive/30 text-xs font-medium text-destructive hover:bg-destructive/10"
+              className={cn(PILL, "font-semibold")}
             >
-              <XCircleIcon className="size-3.5" />
-              <span>{t("ACTION_CANCEL_OUT_OF_RANGE")}</span>
+              {spinnerOr(<CheckCircle2Icon className="size-3.5" />)}
+              {t("ACTION_CONFIRM_ADDRESS_AND_ORDER")}
             </Button>
-          )}
-        </div>
-      )}
+          </>
+        )
 
-      {/* المرحلة 3: قيد التجهيز */}
-      {viewedStage === "processing" && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ClipboardCheckIcon className="size-4 text-primary" />
-              <span>{t("STAGE_PROCESSING_TITLE")}</span>
-            </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "px-2.5 py-0.5 text-xs tabular-nums",
-                allItemsChecked &&
-                  "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-              )}
-            >
-              {checkedCount} / {order.items.length}
-            </Badge>
-          </div>
+      case "items":
+        return (
+          <Button
+            size="sm"
+            disabled={isUpdating || !canOpenDispatch}
+            onClick={() =>
+              status === "pending" || status === "confirmed"
+                ? update("processing", paymentStatus, { nextStep: "dispatch" })
+                : handleSelectStep("dispatch")
+            }
+            className={cn(PILL, "font-semibold")}
+          >
+            {t("ACTION_PROCEED_TO_PRINT_DISPATCH")}
+            <NextArrow className="size-3.5" />
+          </Button>
+        )
 
-          <ul className="divide-y divide-border/60 rounded-xl border border-border/70 bg-card">
-            {order.items.map((item) => {
-              const isChecked = Boolean(checkedItemIds[item.id])
-              return (
-                <li key={item.id}>
-                  <label
-                    className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 p-4 text-xs transition-colors select-none hover:bg-muted/30",
-                      isChecked && "bg-emerald-500/5"
-                    )}
-                  >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={() => toggleItemCheck(item.id)}
-                      />
-                      <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
-                        {item.image_url ? (
-                          <Image
-                            src={item.image_url}
-                            alt={item.product_name}
-                            width={48}
-                            height={48}
-                            unoptimized
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className={cn(
-                            "truncate text-sm font-medium",
-                            isChecked
-                              ? "text-muted-foreground line-through"
-                              : "text-foreground"
-                          )}
-                        >
-                          {item.product_name}
-                        </p>
-                        {item.variant_name && (
-                          <p className="text-xs text-muted-foreground">
-                            {item.variant_name}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <Badge
-                      variant={isChecked ? "secondary" : "default"}
-                      className="shrink-0 px-3 py-1 font-mono text-sm font-bold tabular-nums"
-                    >
-                      × {item.quantity}
-                    </Badge>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
-
-      {/* المرحلة 4: خرج للتوصيل */}
-      {viewedStage === "shipped" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <TruckIcon className="size-4 text-primary" />
-            <span>{t("STAGE_SHIPPED_TITLE")}</span>
-          </div>
-
-          <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-5">
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t("STAGE_SHIPPED_PRINT_HINT")}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2.5">
+      case "dispatch":
+        if (status === "delivered") {
+          return (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                {t("ORDER_LIFECYCLE_FINISHED")}
+              </span>
               <Button
                 type="button"
-                onClick={() => handlePrintReceipt()}
-                className="h-10 flex-1 gap-2 text-xs font-semibold"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                className={PILL}
               >
-                <PrinterIcon className="size-4" />
-                <span>{t("PRINT_THERMAL_RECEIPT_BUTTON")}</span>
+                {t("CLOSE_BUTTON")}
               </Button>
-
-              <div className="flex overflow-hidden rounded-lg border border-border bg-background p-0.5">
-                {(["80mm", "58mm"] as const).map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => changePaperWidth(w)}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 font-mono text-xs transition-colors",
-                      paperWidth === w
-                        ? "bg-primary font-semibold text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
             </div>
-          </div>
+          )
+        }
 
-          <div className="space-y-2.5 rounded-xl border border-border/70 bg-card p-4 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                {t("RECEIPT_CUSTOMER_LABEL")}
-              </span>
-              <span className="font-semibold">{order.customer_name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                {t("RECEIPT_PHONE_LABEL")}
-              </span>
-              <bdi dir="ltr" className="font-mono font-semibold">
-                {formatPhoneDisplay(order.customer_phone)}
-              </bdi>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                {t("RECEIPT_ADDRESS_LABEL")}
-              </span>
-              <span className="max-w-[65%] text-end font-medium">
-                {addressLine}
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-t border-border/60 pt-2.5">
-              <span className="text-muted-foreground">
-                {t("TOTAL_LABEL")} ({paymentLabel(paymentStatus)})
-              </span>
-              <bdi className="text-base font-bold tabular-nums">
-                {money(order.total_amount)}
-              </bdi>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* عرض احتياطي لحالتي تم التسليم أو ملغي */}
-      {(viewedStage === "delivered" || viewedStage === "cancelled") && (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border/70 bg-card">
-            <ul className="divide-y divide-border/60">
-              {order.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-3 p-3.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-foreground">
-                      {item.product_name}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground tabular-nums">
-                      <bdi>{money(item.unit_price)}</bdi> × {item.quantity}
-                    </p>
-                  </div>
-                  <bdi className="shrink-0 font-semibold tabular-nums">
-                    {money(item.line_total)}
-                  </bdi>
-                </li>
-              ))}
-            </ul>
-
-            <div className="space-y-1.5 border-t border-border/60 bg-muted/30 p-3.5 text-xs">
-              <div className="flex justify-between text-muted-foreground">
-                <span>{t("SUBTOTAL_LABEL")}</span>
-                <bdi className="tabular-nums">
-                  {money(order.subtotal_amount)}
-                </bdi>
-              </div>
-              <div className="flex justify-between text-muted-foreground">
-                <span>{t("DELIVERY_FEE_LABEL")}</span>
-                <bdi className="tabular-nums">
-                  {order.delivery_fee > 0
-                    ? money(order.delivery_fee)
-                    : t("FREE_DELIVERY")}
-                </bdi>
-              </div>
-              <div className="flex justify-between text-sm font-bold">
-                <span>{t("TOTAL_LABEL")}</span>
-                <bdi className="tabular-nums">{money(order.total_amount)}</bdi>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1.5 rounded-xl border border-border/70 bg-card p-4 text-xs">
-            <p className="font-semibold">{order.customer_name}</p>
-            <p className="text-muted-foreground">{addressLine}</p>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-
-  const footerActions = (
-    <div
-      data-vaul-no-drag
-      className="pointer-events-auto relative z-20 flex w-full items-center justify-between gap-2"
-    >
-      {canUpdateOrder ? (
-        <DropdownMenu dir={dir} modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={isUpdating}
-              aria-label={t("MORE_ACTIONS_ARIA")}
-            >
-              <MoreHorizontalIcon className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            side="top"
-            sideOffset={6}
-            collisionPadding={12}
-            className="z-[70] w-52 overflow-hidden p-0"
-          >
-            <ScrollArea
-              dir={dir}
-              className={`*:data-[slot=scroll-area-viewport]:max-h-[min(18rem,calc(var(--radix-dropdown-menu-content-available-height)-0.5rem))] ${SCROLL_AREA}`}
-            >
-              <div className="p-1">
-                <DropdownMenuLabel className="text-xs">
-                  {t("CHANGE_STATUS_MANUALLY_ARIA")}
-                </DropdownMenuLabel>
-                {ORDER_STATUSES.filter((s) => s !== status).map((s) => (
-                  <DropdownMenuItem
-                    key={s}
-                    className={cn(
-                      "text-xs",
-                      s === "cancelled" && "text-destructive"
-                    )}
-                    onSelect={() =>
-                      setPendingChange({
-                        status: s,
-                        paymentStatus,
-                        label: statusLabel(s),
-                      })
-                    }
-                  >
-                    {statusLabel(s)}
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-xs">
-                  {t("PAYMENT_STATUS_LABEL")}
-                </DropdownMenuLabel>
-                {PAYMENT_STATUSES.filter((s) => s !== paymentStatus).map(
-                  (s) => (
-                    <DropdownMenuItem
-                      key={s}
-                      className="text-xs"
-                      onSelect={() =>
-                        setPendingChange({
-                          status,
-                          paymentStatus: s,
-                          label: paymentLabel(s),
-                        })
-                      }
-                    >
-                      {paymentLabel(s)}
-                    </DropdownMenuItem>
-                  )
+        if (status === "shipped") {
+          return (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isUpdating}
+                onClick={() =>
+                  update("delivered", "paid", { closeOnSuccess: true })
+                }
+                className={cn(
+                  PILL,
+                  "border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
                 )}
-              </div>
-              <ScrollBar
-                orientation="vertical"
-                className={`my-1.5 w-1 p-0 ${slimPrimaryThumbClassName}`}
-              />
-            </ScrollArea>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        <span />
-      )}
+              >
+                {spinnerOr(<CheckCircle2Icon className="size-3.5" />)}
+                {t("ACTION_MARK_DELIVERED")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                className={cn(PILL, "font-semibold")}
+              >
+                {t("CLOSE_BUTTON")}
+              </Button>
+            </div>
+          )
+        }
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpenChange(false)
-          }}
-          className="h-9 px-4 text-xs font-medium"
-        >
-          {t("CLOSE_BUTTON")}
-        </Button>
-
-        {canUpdateOrder && nextStep && (
+        return (
           <Button
-            type="button"
+            size="sm"
             disabled={isUpdating}
-            onClick={(e) => {
-              e.stopPropagation()
-              applyStatusUpdate(
-                nextStep.next,
-                needsVerification ? "paid" : paymentStatus
-              )
-            }}
-            className="h-9 gap-1.5 px-4 text-xs font-semibold"
+            onClick={() =>
+              update("shipped", paymentStatus, { closeOnSuccess: true })
+            }
+            className={cn(PILL, "font-semibold")}
           >
-            {isUpdating ? (
-              <Spinner className="size-3.5" />
-            ) : (
-              <CheckCircle2Icon className="size-3.5" />
-            )}
-            <span>
-              {t(
-                needsVerification
-                  ? "ACTION_CONFIRM_PAID_AND_ACCEPT"
-                  : nextStep.actionKey
-              )}
-            </span>
+            {spinnerOr(<TruckIcon className="size-3.5" />)}
+            {t("ACTION_HANDOFF_TO_DELIVERY")}
           </Button>
-        )}
-      </div>
-    </div>
-  )
+        )
+    }
+  }
 
   return (
     <>
       <div className="hidden">
         <OrderThermalReceipt
-          ref={receiptPrintRef}
-          order={printableOrder}
+          ref={printRef}
+          order={{ ...order, status, payment_status: paymentStatus }}
           paperWidth={paperWidth}
         />
       </div>
 
-      {isMobile ? (
-        <BottomSheet
-          open={open}
-          onOpenChange={onOpenChange}
-          modal={!zoomOpen && pendingChange === null}
-        >
-          <BottomSheetContent dir={dir} ariaLabel={`#${order.order_number}`}>
-            <BottomSheetHeader className="border-b border-border/60 pb-3 text-start">
-              <BottomSheetTitle className="sr-only">
-                #{order.order_number}
-              </BottomSheetTitle>
-              {headerBadgesAndPrint}
-              <BottomSheetDescription className="text-xs">
-                {formattedDate}
-              </BottomSheetDescription>
-            </BottomSheetHeader>
-
-            {lifecycleNav}
-
-            <BottomSheetBody className="p-0 shadow-none">
-              <ScrollArea
-                dir={dir}
-                type="always"
-                className={`h-[64dvh] max-h-[calc(90dvh-11rem)] ${SCROLL_AREA}`}
-              >
-                {stageBodyContent}
-                <ScrollBar
-                  orientation="vertical"
-                  className={`my-3 w-1.5 p-0 ${slimPrimaryThumbClassName}`}
-                />
-              </ScrollArea>
-            </BottomSheetBody>
-
-            <BottomSheetFooter className="border-t border-border/60 bg-muted/20 px-4 py-3">
-              {footerActions}
-            </BottomSheetFooter>
-          </BottomSheetContent>
-        </BottomSheet>
-      ) : (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-          <DialogContent
-            dir={dir}
-            className="w-[95vw] gap-0 overflow-hidden p-0 text-start sm:max-w-3xl lg:max-w-4xl"
-          >
-            <DialogHeader className="border-b border-border/60 py-4 ps-6 pe-12 text-start">
-              <DialogTitle className="sr-only">
-                #{order.order_number}
-              </DialogTitle>
-              {headerBadgesAndPrint}
-              <DialogDescription className="text-xs">
-                {formattedDate}
-              </DialogDescription>
-            </DialogHeader>
-
-            {lifecycleNav}
-
-            <ScrollArea
-              dir={dir}
-              className={`*:data-[slot=scroll-area-viewport]:max-h-[calc(92dvh-12.5rem)] *:data-[slot=scroll-area-viewport]:min-h-90 ${SCROLL_AREA}`}
-            >
-              {stageBodyContent}
-              <ScrollBar
-                orientation="vertical"
-                className={`my-3 w-1.5 p-0 ${slimPrimaryThumbClassName}`}
-              />
-            </ScrollArea>
-
-            <DialogFooter className="border-t border-border/60 bg-muted/20 px-6 py-3 sm:justify-between">
-              {footerActions}
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* نافذة تكبير صورة الوصل */}
-      <Dialog open={zoomOpen} onOpenChange={setZoomOpen}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           dir={dir}
-          className="w-[95vw] gap-0 overflow-hidden p-0 text-start sm:max-w-3xl"
+          showCloseButton={false}
+          className="gap-0 overflow-hidden rounded-2xl p-0 text-start sm:max-w-3xl"
         >
-          <DialogHeader className="border-b border-border/60 py-3.5 ps-5 pe-12 text-start">
-            <DialogTitle className="text-sm font-semibold">
-              {t("STAGE_PENDING_TITLE")} — #{order.order_number}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {t("EXPECTED_AMOUNT_LABEL")}:{" "}
-              <bdi className="font-bold text-foreground tabular-nums">
-                {money(order.total_amount)}
-              </bdi>
-            </DialogDescription>
+          <DialogHeader className="border-b bg-card/60 px-6 py-3 text-start">
+            <div className="flex items-center justify-between gap-x-3 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <DialogTitle className="font-mono text-base font-bold">
+                  <bdi dir="ltr">#{order.order_number}</bdi>
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {format.dateTime(new Date(order.created_at), {
+                    dateStyle: "long",
+                    timeStyle: "short",
+                  })}
+                </DialogDescription>
+                <Badge variant="outline" className="rounded-full text-[11px]">
+                  {t(`PAYMENT_${order.payment_method.toUpperCase()}`)}
+                </Badge>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-full text-[11px]",
+                    ORDER_STATUS_STYLES[status]
+                  )}
+                >
+                  {t(`STATUS_${status.toUpperCase()}`)}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "rounded-full text-[11px]",
+                    PAYMENT_STATUS_STYLES[paymentStatus]
+                  )}
+                >
+                  {t(`PAYMENT_STATUS_${paymentStatus.toUpperCase()}`)}
+                </Badge>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("CLOSE_BUTTON")}
+                    className="ms-1 size-8 rounded-full bg-muted hover:bg-muted/70"
+                  >
+                    <XIcon className="size-4" />
+                  </Button>
+                </DialogClose>
+              </div>
+            </div>
           </DialogHeader>
 
-          <div className="flex max-h-[78dvh] items-center justify-center overflow-auto bg-muted/25 p-4">
-            {receiptUrl && (
-              <Image
-                src={receiptUrl}
-                alt="Sham Cash Receipt Enlarged"
-                width={900}
-                height={1200}
-                unoptimized
-                className="max-h-[72dvh] w-auto rounded-lg object-contain shadow-xs"
-              />
-            )}
+          <div
+            role="tablist"
+            aria-label={t("WORKFLOW_STEPS_ARIA")}
+            className="flex gap-1 overflow-x-auto border-b bg-muted/25 px-6 py-2.5"
+          >
+            {STEPS.map((s, index) => {
+              const Icon = s.icon
+              const selected = step === s.id
+              const done = index < stepIndex
+
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  disabled={s.id === "dispatch" && !canOpenDispatch}
+                  onClick={() => handleSelectStep(s.id)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50",
+                    selected
+                      ? "bg-background font-semibold shadow-xs ring-1 ring-border"
+                      : done
+                        ? "text-emerald-700 hover:bg-background/70 dark:text-emerald-400"
+                        : "text-muted-foreground hover:bg-background/70"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-5 items-center justify-center rounded-full text-[10px] font-bold",
+                      selected
+                        ? "bg-foreground text-background"
+                        : done
+                          ? "bg-emerald-600 text-white"
+                          : "border bg-background"
+                    )}
+                  >
+                    {done ? <CheckIcon className="size-3" /> : index + 1}
+                  </span>
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">{t(s.titleKey)}</span>
+                </button>
+              )
+            })}
           </div>
 
-          <DialogFooter className="border-t border-border/60 bg-muted/20 px-5 py-3">
-            {receiptUrl && (
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 px-3 text-xs"
-              >
-                <a href={receiptUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLinkIcon className="size-3.5" />
-                  <span>{t("OPEN_FULL_RECEIPT")}</span>
-                </a>
-              </Button>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setZoomOpen(false)}
-              className="h-8 px-4 text-xs"
-            >
-              {t("CLOSE_BUTTON")}
-            </Button>
+          <ScrollArea
+            dir={dir}
+            className={`*:data-[slot=scroll-area-viewport]:max-h-[calc(100dvh-13rem)] ${SCROLL_AREA}`}
+          >
+            <div className="space-y-4 px-6 py-5">
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertCircleIcon className="size-4 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t("CLOSE_BUTTON")}
+                    onClick={() => setErrorMessage(null)}
+                    className="rounded-md p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+                  >
+                    <XIcon className="size-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {step === "payment" && (
+                <PaymentStep order={order} receipt={receipt} money={money} />
+              )}
+              {step === "address" && (
+                <AddressStep order={order} addressLine={addressLine} />
+              )}
+              {step === "items" && (
+                <ItemsStep
+                  order={order}
+                  checked={checked}
+                  onChange={setChecked}
+                  money={money}
+                />
+              )}
+              {step === "dispatch" && (
+                <DispatchStep
+                  order={order}
+                  addressLine={addressLine}
+                  paperWidth={paperWidth}
+                  onPaperWidthChange={setPaperWidth}
+                  onPrint={() => print()}
+                  money={money}
+                />
+              )}
+            </div>
+            <ScrollBar orientation="vertical" className="my-3 w-1.5 p-0" />
+          </ScrollArea>
+
+          <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t bg-card/60 px-6 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {renderStepActions()}
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog
-        open={pendingChange !== null}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setPendingChange(null)
-        }}
-      >
-        <AlertDialogContent dir={dir}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("CONFIRM_CHANGE_TITLE")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("CONFIRM_CHANGE_DESCRIPTION", {
-                order: order.order_number,
-                value: pendingChange?.label ?? "",
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("BACK_BUTTON")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!pendingChange) return
-                applyStatusUpdate(
-                  pendingChange.status,
-                  pendingChange.paymentStatus
-                )
-              }}
-            >
-              {t("CONFIRM_BUTTON")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

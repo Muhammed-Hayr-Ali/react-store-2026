@@ -105,6 +105,30 @@ export function OrdersTable({
   const [selectedOrderId, setSelectedOrderId] = React.useState<string | null>(
     null
   )
+  const [isOpen, setIsOpen] = React.useState(false)
+
+  const handleOpenOrderReview = React.useCallback((orderId: string) => {
+    setSelectedOrderId(orderId)
+    setIsOpen(true)
+  }, [])
+
+  const handleOrderUpdated = React.useCallback(
+    (
+      orderId: string,
+      nextStatus: OrderStatus,
+      nextPaymentStatus: PaymentStatus
+    ) => {
+      setStatusOverrides((prev) => ({
+        ...prev,
+        [orderId]: {
+          status: nextStatus,
+          payment_status: nextPaymentStatus,
+        },
+      }))
+      router.refresh()
+    },
+    [router]
+  )
 
   const data = React.useMemo(
     () =>
@@ -215,7 +239,7 @@ export function OrdersTable({
               <div className="flex min-w-0 flex-col">
                 <button
                   type="button"
-                  onClick={() => setSelectedOrderId(order.id)}
+                  onClick={() => handleOpenOrderReview(order.id)}
                   dir="ltr"
                   className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
                 >
@@ -342,7 +366,7 @@ export function OrdersTable({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setSelectedOrderId(row.original.id)}
+              onClick={() => handleOpenOrderReview(row.original.id)}
               aria-label={t("REVIEW_ORDER_ACTION")}
               className="h-7 gap-1.5 px-2.5 text-xs font-medium"
             >
@@ -355,7 +379,7 @@ export function OrdersTable({
         ),
       },
     ],
-    [t, locale, format]
+    [t, locale, format, handleOpenOrderReview]
   )
 
   const table = useReactTable({
@@ -442,7 +466,10 @@ export function OrdersTable({
                     className="flex cursor-pointer items-center justify-between"
                   >
                     <span>{label}</span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
                       {count}
                     </Badge>
                   </DropdownMenuItem>
@@ -650,19 +677,11 @@ export function OrdersTable({
       </div>
 
       <OrderReviewDialog
-        key={selectedOrder?.id ?? "closed"}
+        key={`${selectedOrder?.id ?? "none"}-${isOpen}`}
         order={selectedOrder}
-        open={selectedOrder !== null}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen) setSelectedOrderId(null)
-        }}
-        onOrderUpdated={(orderId, status, payment_status) => {
-          setStatusOverrides((prev) => ({
-            ...prev,
-            [orderId]: { status, payment_status },
-          }))
-          router.refresh()
-        }}
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        onOrderUpdated={handleOrderUpdated}
       />
     </div>
   )

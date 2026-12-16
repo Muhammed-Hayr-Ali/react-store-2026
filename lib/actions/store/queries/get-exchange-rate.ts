@@ -20,7 +20,6 @@ export const getStoreExchangeRate = cache(
   ): Promise<ApiResult<ExchangeRateRow | null>> => {
     const normalizedCode = currencyCode.trim().toUpperCase() || "USD"
     const normalizedUnit = unit.trim().toLowerCase() || "new"
-
     const normalizedCity = city.trim().toLowerCase() || "damascus"
 
     try {
@@ -34,8 +33,9 @@ export const getStoreExchangeRate = cache(
         .eq("currency_code", normalizedCode)
         .eq("unit", normalizedUnit)
         .eq("city", normalizedCity)
-        // لا يوجد قيد تفرّد، فنأخذ أحدث صف
+        // لا يوجد قيد تفرّد، فنأخذ أحدث صف مع ترتيب ثانوي بـ fetched_at لضمان الثبات
         .order("updated_at", { ascending: false })
+        .order("fetched_at", { ascending: false })
         .limit(1)
         .maybeSingle()
 

@@ -10,9 +10,13 @@ import type {
   ActiveExchangeRate,
   AdminOverviewStats,
   AdminRecentOrder,
+  DailyExchangeRatePoint,
   DailySalesPoint,
   DashboardOverviewData,
+  ExchangeRateHistoryRow,
   LowStockProduct,
+  MonthlyMetricComparison,
+  OrderRow,
   UserOverviewStats,
   UserRecentOrder,
 } from "./types"
@@ -23,13 +27,36 @@ const USER_RECENT_ORDER_COLUMNS =
   "id, order_number, status, payment_status, total_amount, currency_code, created_at" as const
 
 const ADMIN_RECENT_ORDER_COLUMNS =
-  "id, order_number, customer_name, city, status, payment_status, total_amount, currency_code, created_at" as const
+  "id, order_number, user_id, customer_name, city, status, payment_status, total_amount, currency_code, created_at, profiles!orders_user_id_fkey(first_name, last_name, avatar)" as const
 
 const LOW_STOCK_PRODUCT_COLUMNS =
   "id, name, stock_quantity, low_stock_threshold" as const
 
 const EXCHANGE_RATE_COLUMNS =
   "currency_code, store_rate, raw_sell, updated_at" as const
+
+const EXCHANGE_RATE_HISTORY_COLUMNS =
+  "id, currency_code, city, unit, raw_buy, raw_sell, store_rate, fetched_at, updated_at" as const
+
+type AdminRecentOrderQueryRow = Pick<
+  OrderRow,
+  | "id"
+  | "order_number"
+  | "user_id"
+  | "customer_name"
+  | "city"
+  | "status"
+  | "payment_status"
+  | "total_amount"
+  | "currency_code"
+  | "created_at"
+> & {
+  profiles: {
+    first_name: string | null
+    last_name: string | null
+    avatar: string | null
+  } | null
+}
 
 function getStoreDateKey(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -40,6 +67,21 @@ function getStoreDateKey(date: Date): string {
   }).format(date)
 }
 
+function getStoreMonthKey(date: Date): string {
+  return getStoreDateKey(date).slice(0, 7)
+}
+
+function getPreviousMonthKey(yearMonth: string): string {
+  const [yStr, mStr] = yearMonth.split("-")
+  let year = Number(yStr)
+  let month = Number(mStr) - 1
+  if (month < 1) {
+    month = 12
+    year -= 1
+  }
+  return `${year}-${String(month).padStart(2, "0")}`
+}
+
 function formatStoreDateLabel(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-SY" : "en-US", {
     timeZone: STORE_TIME_ZONE,
@@ -48,19 +90,73 @@ function formatStoreDateLabel(date: Date, locale: string): string {
   }).format(date)
 }
 
+function computeChangePercent(
+  currentTotal: number,
+  previousTotal: number
+): number | null {
+  if (previousTotal <= 0) {
+    return currentTotal > 0 ? 100 : null
+  }
+  return Number((((currentTotal - previousTotal) / previousTotal) * 100).toFixed(1))
+}
+
+function buildMonthlyComparison(
+  rows: Array<{
+    total_amount: number | string | null
+    currency_code: string | null
+    created_at: string
+  }>,
+  now: Date
+): MonthlyMetricComparison {
+  const currentMonthKey = getStoreMonthKey(now)
+  const previousMonthKey = getPreviousMonthKey(currentMonthKey)
+
+  let currentUsd = 0
+  let currentSyp = 0
+  let previousUsd = 0
+  let previousSyp = 0
+
+  for (const row of rows) {
+    const d = new Date(row.created_at)
+    if (Number.isNaN(d.getTime())) continue
+    const monthKey = getStoreMonthKey(d)
+    const amount = Number(row.total_amount || 0)
+    const code = (row.currency_code || "SYP").toUpperCase()
+
+    if (monthKey === currentMonthKey) {
+      if (code === "USD") currentUsd += amount
+      else currentSyp += amount
+    } else if (monthKey === previousMonthKey) {
+      if (code === "USD") previousUsd += amount
+      else previousSyp += amount
+    }
+  }
+
+  const currentCombined = currentUsd + currentSyp / 150
+  const previousCombined = previousUsd + previousSyp / 150
+
+  return {
+    currentUsd,
+    currentSyp,
+    previousUsd,
+    previousSyp,
+    changePercent: computeChangePercent(currentCombined, previousCombined),
+  }
+}
+
 function buildLast30DaysSales(
   rows: Array<{
     total_amount: number | string | null
     currency_code: string | null
     created_at: string
   }>,
-  locale: string
+  locale: string,
+  now: Date
 ): {
   points: DailySalesPoint[]
   totalUsd: number
   totalSyp: number
 } {
-  const now = new Date()
   const bucketMap = new Map<
     string,
     { label: string; usd: number; syp: number }
@@ -111,6 +207,70 @@ function buildLast30DaysSales(
   })
 
   return { points, totalUsd, totalSyp }
+}
+
+function buildLast30DaysExchangeRates(
+  rows: ExchangeRateHistoryRow[],
+  locale: string
+): {
+  points: DailyExchangeRatePoint[]
+  latestStoreRate: number | null
+  latestRawSell: number | null
+  latestRawBuy: number | null
+} {
+  const latestRow = rows.length > 0 ? rows[rows.length - 1] : null
+
+  const byDayMap = new Map<
+    string,
+    {
+      label: string
+      storeRate: number
+      rawSell: number
+      rawBuy: number
+    }
+  >()
+
+  for (const row of rows) {
+    const timestamp = row.updated_at || row.fetched_at
+    const dateObj = new Date(timestamp)
+    if (Number.isNaN(dateObj.getTime())) continue
+
+    const dayKey = getStoreDateKey(dateObj)
+    const rawSell = Number(row.raw_sell ?? 0)
+    const rawBuy = Number(row.raw_buy ?? 0)
+    const computedStoreRate =
+      row.store_rate != null
+        ? Number(row.store_rate)
+        : Math.ceil(rawSell || rawBuy)
+
+    byDayMap.set(dayKey, {
+      label: formatStoreDateLabel(dateObj, locale),
+      storeRate: computedStoreRate,
+      rawSell,
+      rawBuy,
+    })
+  }
+
+  const points: DailyExchangeRatePoint[] = Array.from(byDayMap.entries()).map(
+    ([date, val]) => ({
+      date,
+      label: val.label,
+      storeRate: val.storeRate,
+      rawSell: val.rawSell,
+      rawBuy: val.rawBuy,
+    })
+  )
+
+  const latestStoreRate = latestRow
+    ? latestRow.store_rate != null
+      ? Number(latestRow.store_rate)
+      : Math.ceil(Number(latestRow.raw_sell || latestRow.raw_buy || 0))
+    : null
+
+  const latestRawSell = latestRow ? Number(latestRow.raw_sell ?? 0) : null
+  const latestRawBuy = latestRow ? Number(latestRow.raw_buy ?? 0) : null
+
+  return { points, latestStoreRate, latestRawSell, latestRawBuy }
 }
 
 export async function getDashboardOverviewData(
@@ -190,25 +350,43 @@ export async function getDashboardOverviewData(
     }
   }
 
-  // هامش 31 يوماً يضمن شمول كامل بداية اليوم الأول بتوقيت المتجر
+  const now = new Date()
+  const lookbackStartIso = new Date(
+    now.getTime() - 70 * 24 * 60 * 60 * 1000
+  ).toISOString()
   const thirtyOneDaysAgoIso = new Date(
-    Date.now() - 31 * 24 * 60 * 60 * 1000
+    now.getTime() - 31 * 24 * 60 * 60 * 1000
   ).toISOString()
 
   const [
-    sales30dRes,
+    allOrdersCountRes,
+    paidOrdersWindowRes,
+    cancelledOrdersWindowRes,
+    allWindowOrdersCountRes,
     pendingOrdersRes,
     activeStoreOrdersRes,
     pendingReviewsRes,
+    usersCountRes,
     productsStockRes,
     recentStoreOrdersRes,
     exchangeRatesRes,
+    exchangeRateHistoryRes,
   ] = await Promise.all([
+    supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase
       .from("orders")
       .select("total_amount, currency_code, created_at")
       .eq("payment_status", "paid")
       .neq("status", "cancelled")
+      .gte("created_at", lookbackStartIso),
+    supabase
+      .from("orders")
+      .select("total_amount, currency_code, created_at")
+      .eq("status", "cancelled")
+      .gte("created_at", lookbackStartIso),
+    supabase
+      .from("orders")
+      .select("id, payment_status", { count: "exact" })
       .gte("created_at", thirtyOneDaysAgoIso),
     supabase
       .from("orders")
@@ -222,6 +400,7 @@ export async function getDashboardOverviewData(
       .from("product_reviews")
       .select("id", { count: "exact", head: true })
       .eq("is_approved", false),
+    supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase
       .from("products")
       .select(LOW_STOCK_PRODUCT_COLUMNS)
@@ -235,34 +414,112 @@ export async function getDashboardOverviewData(
       .select(ADMIN_RECENT_ORDER_COLUMNS)
       .order("created_at", { ascending: false })
       .limit(6)
-      .returns<AdminRecentOrder[]>(),
+      .returns<AdminRecentOrderQueryRow[]>(),
     supabase
       .from("exchange_rates")
       .select(EXCHANGE_RATE_COLUMNS)
       .order("updated_at", { ascending: false })
       .limit(4)
       .returns<ActiveExchangeRate[]>(),
+    supabase
+      .from("exchange_rates")
+      .select(EXCHANGE_RATE_HISTORY_COLUMNS)
+      .eq("currency_code", "USD")
+      .eq("city", "damascus")
+      .eq("unit", "new")
+      .gte("fetched_at", thirtyOneDaysAgoIso)
+      .order("updated_at", { ascending: true })
+      .order("fetched_at", { ascending: true })
+      .returns<ExchangeRateHistoryRow[]>(),
   ])
 
-  const { points, totalUsd, totalSyp } = buildLast30DaysSales(
-    sales30dRes.data ?? [],
-    locale
+  const paidRows = paidOrdersWindowRes.data ?? []
+  const salesMonthly = buildMonthlyComparison(paidRows, now)
+  const cancelledMonthly = buildMonthlyComparison(
+    cancelledOrdersWindowRes.data ?? [],
+    now
   )
+
+  const { points, totalUsd, totalSyp } = buildLast30DaysSales(
+    paidRows,
+    locale,
+    now
+  )
+
+  const {
+    points: exchangeRateHistory30Days,
+    latestStoreRate,
+    latestRawSell,
+    latestRawBuy,
+  } = buildLast30DaysExchangeRates(exchangeRateHistoryRes.data ?? [], locale)
 
   const lowStockItems = (productsStockRes.data ?? [])
     .filter((p) => p.stock_quantity <= p.low_stock_threshold)
     .slice(0, 5)
 
+  const recentStoreOrders: AdminRecentOrder[] = (
+    recentStoreOrdersRes.data ?? []
+  ).map(({ profiles, ...order }) => {
+    const profileFullName = [profiles?.first_name, profiles?.last_name]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join(" ")
+      .trim()
+
+    return {
+      ...order,
+      customer_full_name: profileFullName || order.customer_name,
+      customer_avatar: profiles?.avatar ?? null,
+    }
+  })
+
+  const windowOrders = allWindowOrdersCountRes.data ?? []
+  const paidCountInWindow = windowOrders.filter(
+    (o) => o.payment_status === "paid"
+  ).length
+  const paidOrdersRatioPercent =
+    windowOrders.length > 0
+      ? Number(((paidCountInWindow / windowOrders.length) * 100).toFixed(1))
+      : 0
+
+  const usdOrdersInWindow = paidRows.filter(
+    (r) =>
+      new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso) &&
+      (r.currency_code || "SYP").toUpperCase() === "USD"
+  )
+  const sypOrdersInWindow = paidRows.filter(
+    (r) =>
+      new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso) &&
+      (r.currency_code || "SYP").toUpperCase() !== "USD"
+  )
+
+  const avgOrderValueUsd =
+    usdOrdersInWindow.length > 0 ? totalUsd / usdOrdersInWindow.length : 0
+  const avgOrderValueSyp =
+    sypOrdersInWindow.length > 0 ? totalSyp / sypOrdersInWindow.length : 0
+
   const adminStats: AdminOverviewStats = {
+    totalOrdersCount: allOrdersCountRes.count ?? 0,
+    pendingVerificationCount: pendingOrdersRes.count ?? 0,
+    activeOrdersCount: activeStoreOrdersRes.count ?? 0,
+    salesMonthly,
+    cancelledMonthly,
+
     salesLast30Days: points,
     totalSales30DaysUsd: totalUsd,
     totalSales30DaysSyp: totalSyp,
-    pendingVerificationCount: pendingOrdersRes.count ?? 0,
-    activeOrdersCount: activeStoreOrdersRes.count ?? 0,
+
+    exchangeRateHistory30Days,
+    latestStoreRate,
+    latestRawSell,
+    latestRawBuy,
     pendingReviewsCount: pendingReviewsRes.count ?? 0,
     lowStockItems,
-    recentStoreOrders: recentStoreOrdersRes.data ?? [],
+    recentStoreOrders,
     latestExchangeRates: exchangeRatesRes.data ?? [],
+    totalUsersCount: usersCountRes.count ?? 0,
+    avgOrderValueUsd,
+    avgOrderValueSyp,
+    paidOrdersRatioPercent,
   }
 
   return {

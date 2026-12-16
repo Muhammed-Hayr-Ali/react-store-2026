@@ -2,11 +2,12 @@
 
 /**
  * @file components/dashboard/overview/overview-client.tsx
- * @role Client view rendering User & Admin dashboard KPI cards, dual-currency 30-day sales chart, recent orders, stock alerts, and Motion animations.
+ * @role Client view rendering User & Admin dashboard KPI cards, dual-currency 30-day sales chart, exchange rate bar chart with manual refresh, responsive recent orders table, stock alerts, and Motion animations.
  */
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
 import {
   Area,
@@ -19,24 +20,34 @@ import {
 } from "recharts"
 import {
   AlertTriangleIcon,
+  ArrowDownRightIcon,
   ArrowUpLeftIcon,
   ArrowUpRightIcon,
   BarChart3Icon,
   CheckCircle2Icon,
   ClockIcon,
+  DollarSignIcon,
+  GaugeIcon,
   HeartIcon,
   MapPinIcon,
   MessageSquareWarningIcon,
   PackageIcon,
+  RefreshCwIcon,
+  ShoppingBagIcon,
   TrendingUpIcon,
   TruckIcon,
+  UsersIcon,
+  XCircleIcon,
 } from "lucide-react"
 
 import type {
+  DailyExchangeRatePoint,
   DailySalesPoint,
   DashboardOverviewData,
+  MonthlyMetricComparison,
 } from "@/lib/actions/dashboard/types"
 import type { OrderStatus } from "@/lib/actions/orders"
+import { refreshExchangeRate } from "@/lib/actions/exchange-rate"
 import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
 import { Badge } from "@/components/ui/badge"
@@ -58,6 +69,139 @@ interface OverviewClientProps {
   locale: string
 }
 
+const ORDER_STATUS_DOT_STYLES: Record<string, string> = {
+  pending: "bg-amber-500 ring-amber-500/20",
+  confirmed: "bg-sky-500 ring-sky-500/20",
+  processing: "bg-indigo-500 ring-indigo-500/20",
+  shipped: "bg-violet-500 ring-violet-500/20",
+  delivered: "bg-emerald-500 ring-emerald-500/20",
+  cancelled: "bg-rose-500 ring-rose-500/20",
+}
+
+const LEGEND_ORDER_STATUSES = [
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "cancelled",
+] as const
+
+function CustomerAvatarCircle({
+  name,
+  avatarUrl,
+}: {
+  name: string
+  avatarUrl: string | null
+}) {
+  const initial = name.trim().charAt(0).toUpperCase() || "?"
+
+  if (avatarUrl) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={name}
+        className="size-8 shrink-0 rounded-full border border-border object-cover"
+      />
+    )
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-primary/10 text-xs font-bold text-primary"
+    >
+      {initial}
+    </div>
+  )
+}
+
+function ComparisonBadge({
+  changePercent,
+  positiveWhenHigher,
+}: {
+  changePercent: number | null
+  positiveWhenHigher: boolean
+}) {
+  const t = useTranslations("DashboardPage")
+
+  if (changePercent === null) {
+    return (
+      <Badge variant="outline" className="text-[10px] font-medium tabular-nums">
+        {t("NO_PRIOR_MONTH_DATA")}
+      </Badge>
+    )
+  }
+
+  const isHigher = changePercent >= 0
+  const isFavorable = positiveWhenHigher ? isHigher : !isHigher
+  const Icon = isHigher ? ArrowUpRightIcon : ArrowDownRightIcon
+  const formattedPercent = isHigher ? `+${changePercent}%` : `${changePercent}%`
+
+  return (
+    <Badge
+      variant="outline"
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+        isFavorable
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          : "border-destructive/30 bg-destructive/10 text-destructive"
+      }`}
+    >
+      <Icon className="size-3" />
+      <span>{t("VS_LAST_MONTH", { percent: formattedPercent })}</span>
+    </Badge>
+  )
+}
+
+function MonthlyDualCurrencyCard({
+  title,
+  metric,
+  icon,
+  positiveWhenHigher,
+  locale,
+}: {
+  title: string
+  metric: MonthlyMetricComparison
+  icon: React.ReactNode
+  positiveWhenHigher: boolean
+  locale: string
+}) {
+  const t = useTranslations("DashboardPage")
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          {title}
+        </span>
+        <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          {icon}
+        </div>
+      </div>
+
+      <div className="space-y-1 tabular-nums">
+        <div className="text-xl font-bold tracking-tight text-foreground">
+          <bdi>{formatOrderAmount(metric.currentUsd, "USD", locale)}</bdi>
+        </div>
+        <div className="text-base font-semibold text-foreground/90">
+          <bdi>{formatOrderAmount(metric.currentSyp, "SYP", locale)}</bdi>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <ComparisonBadge
+          changePercent={metric.changePercent}
+          positiveWhenHigher={positiveWhenHigher}
+        />
+        <span className="text-[11px] text-muted-foreground tabular-nums">
+          {t("PREVIOUS_MONTH_LABEL")}{" "}
+          <bdi>{formatOrderAmount(metric.previousUsd, "USD", locale)}</bdi> •{" "}
+          <bdi>{formatOrderAmount(metric.previousSyp, "SYP", locale)}</bdi>
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function Sales30DaysChart({
   points,
   totalUsd,
@@ -75,15 +219,15 @@ function Sales30DaysChart({
   const chartConfig = React.useMemo<ChartConfig>(
     () => ({
       usd: {
-        label: "USD ($)",
+        label: t("CURRENCY_USD_LABEL"),
         color: "var(--chart-1, #10b981)",
       },
       syp: {
-        label: locale === "ar" ? "ل.س (SYP)" : "SYP",
+        label: t("CURRENCY_SYP_LABEL"),
         color: "var(--chart-2, hsl(var(--primary)))",
       },
     }),
-    [locale]
+    [t]
   )
 
   return (
@@ -123,7 +267,6 @@ function Sales30DaysChart({
           </p>
         </div>
 
-        {/* مبدّل عرض المخطط: أعمدة مزدوجة أو منحنيين */}
         <div
           role="group"
           aria-label={t("SALES_30_DAYS_TITLE")}
@@ -156,7 +299,7 @@ function Sales30DaysChart({
         </div>
       </div>
 
-      <ChartContainer config={chartConfig} className="h-40 w-full">
+      <ChartContainer config={chartConfig} className="h-44 w-full">
         {chartType === "bar" ? (
           <BarChart
             data={points}
@@ -288,6 +431,202 @@ function Sales30DaysChart({
   )
 }
 
+function ExchangeRate30DaysCard({
+  points,
+  latestStoreRate,
+  latestRawSell,
+  latestRawBuy,
+  locale,
+}: {
+  points: DailyExchangeRatePoint[]
+  latestStoreRate: number | null
+  latestRawSell: number | null
+  latestRawBuy: number | null
+  locale: string
+}) {
+  const t = useTranslations("DashboardPage")
+  const router = useRouter()
+  const [isPending, startTransition] = React.useTransition()
+  const [statusMessage, setStatusMessage] = React.useState<{
+    type: "success" | "error"
+    text: string
+  } | null>(null)
+
+  const chartConfig = React.useMemo<ChartConfig>(
+    () => ({
+      storeRate: {
+        label: t("STORE_RATE_SERIES_LABEL"),
+        color: "var(--chart-1, #10b981)",
+      },
+      rawSell: {
+        label: t("SELL_RATE_SERIES_LABEL"),
+        color: "var(--chart-2, hsl(var(--primary)))",
+      },
+      rawBuy: {
+        label: t("BUY_RATE_SERIES_LABEL"),
+        color: "var(--chart-3, #f59e0b)",
+      },
+    }),
+    [t]
+  )
+
+  const handleManualRefresh = () => {
+    setStatusMessage(null)
+    startTransition(async () => {
+      const res = await refreshExchangeRate({
+        currencyCode: "USD",
+        city: "damascus",
+        unit: "new",
+      })
+
+      if (!res.ok) {
+        setStatusMessage({
+          type: "error",
+          text: res.error || t("EXCHANGE_RATE_REFRESH_ERROR"),
+        })
+        return
+      }
+
+      setStatusMessage({
+        type: "success",
+        text: `${res.store_rate.toLocaleString(locale)} SYP`,
+      })
+      router.refresh()
+    })
+  }
+
+  const displayStoreRate = latestStoreRate ?? 0
+  const displaySellRate = latestRawSell ?? 0
+  const displayBuyRate = latestRawBuy ?? 0
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">
+            {t("APPROVED_EXCHANGE_RATE_TITLE")}
+          </span>
+
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <bdi className="text-xl font-bold text-foreground">
+              {displayStoreRate > 0
+                ? displayStoreRate.toLocaleString(locale)
+                : "—"}
+            </bdi>
+            {displayStoreRate > 0 && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("EXCHANGE_RATE_UNIT_SUFFIX")}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: "var(--color-rawSell)" }}
+              />
+              {t("SELL_RATE_SERIES_LABEL")}:{" "}
+              <bdi className="font-semibold text-foreground">
+                {displaySellRate > 0
+                  ? displaySellRate.toLocaleString(locale)
+                  : "—"}
+              </bdi>
+            </span>
+
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: "var(--color-rawBuy)" }}
+              />
+              {t("BUY_RATE_SERIES_LABEL")}:{" "}
+              <bdi className="font-semibold text-foreground">
+                {displayBuyRate > 0
+                  ? displayBuyRate.toLocaleString(locale)
+                  : "—"}
+              </bdi>
+            </span>
+          </div>
+
+          {statusMessage && (
+            <p
+              className={`text-[11px] ${
+                statusMessage.type === "success"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-destructive"
+              }`}
+            >
+              {statusMessage.text}
+            </p>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleManualRefresh}
+          disabled={isPending}
+          className="h-7 gap-1.5 px-2.5 text-xs"
+        >
+          <RefreshCwIcon
+            className={`size-3.5 ${isPending ? "animate-spin" : ""}`}
+          />
+          <span>
+            {isPending
+              ? t("EXCHANGE_RATE_REFRESHING")
+              : t("EXCHANGE_RATE_REFRESH_BTN")}
+          </span>
+        </Button>
+      </div>
+
+      {points.length > 0 ? (
+        <ChartContainer config={chartConfig} className="h-44 w-full">
+          <BarChart
+            data={points}
+            margin={{ top: 6, right: 6, left: 6, bottom: 0 }}
+          >
+            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={6}
+              interval="preserveStartEnd"
+            />
+            <YAxis hide domain={[0, "dataMax + 20"]} />
+            <ChartTooltip
+              cursor={{ fill: "hsl(var(--muted) / 0.45)" }}
+              content={
+                <ChartTooltipContent
+                  indicator="dot"
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload?.label ?? ""
+                  }
+                  formatter={(value) => (
+                    <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
+                      {Number(value ?? 0).toLocaleString(locale)} SYP
+                    </bdi>
+                  )}
+                />
+              }
+            />
+            <Bar
+              dataKey="storeRate"
+              fill="var(--color-storeRate)"
+              radius={[3, 3, 0, 0]}
+            />
+          </BarChart>
+        </ChartContainer>
+      ) : (
+        <div className="flex h-44 items-center justify-center text-xs text-muted-foreground">
+          {t("NO_EXCHANGE_RATE_HISTORY")}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function OverviewClient({ data, locale }: OverviewClientProps) {
   const tOrders = useTranslations("OrdersManagement")
   const t = useTranslations("DashboardPage")
@@ -321,9 +660,79 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </Button>
           </div>
 
-          {/* مخطط المبيعات خلال 30 يوماً + بطاقتان أصغر فوق بعضهما */}
-          <MotionStaggerGroup className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <MotionCard className="lg:col-span-8">
+          {/* Row 1: 3 بطاقات (الطلبات، المبيعات $، الطلبات التي تم إلغاؤها) */}
+          <MotionStaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <MotionCard interactive>
+              <Link
+                href={`/${locale}/dashboard/orders`}
+                className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("ORDERS_CARD_TITLE")}
+                  </span>
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <ShoppingBagIcon className="size-4" />
+                  </div>
+                </div>
+
+                <div className="space-y-1 tabular-nums">
+                  <div className="text-2xl font-bold text-foreground">
+                    <AnimatedNumber
+                      value={adminStats.totalOrdersCount}
+                      locale={locale}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("ALL_RECORDED_ORDERS_HINT")}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <Badge
+                    variant="outline"
+                    className="inline-flex items-center gap-1 rounded-full border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 tabular-nums"
+                  >
+                    <ClockIcon className="size-3" />
+                    <span>
+                      {t("PENDING_ORDERS_KPI")}:{" "}
+                      {adminStats.pendingVerificationCount.toLocaleString(locale)}
+                    </span>
+                  </Badge>
+
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {t("ACTIVE_IN_PIPELINE", {
+                      count: adminStats.activeOrdersCount,
+                    })}
+                  </span>
+                </div>
+              </Link>
+            </MotionCard>
+
+            <MotionCard>
+              <MonthlyDualCurrencyCard
+                title={t("SALES_CARD_TITLE")}
+                metric={adminStats.salesMonthly}
+                icon={<DollarSignIcon className="size-4" />}
+                positiveWhenHigher={true}
+                locale={locale}
+              />
+            </MotionCard>
+
+            <MotionCard>
+              <MonthlyDualCurrencyCard
+                title={t("CANCELLED_ORDERS_CARD_TITLE")}
+                metric={adminStats.cancelledMonthly}
+                icon={<XCircleIcon className="size-4" />}
+                positiveWhenHigher={false}
+                locale={locale}
+              />
+            </MotionCard>
+          </MotionStaggerGroup>
+
+          {/* Row 2: المبيعات خلال 30 يوم + سعر الصرف المعتمد بنفس السطر */}
+          <MotionStaggerGroup className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <MotionCard>
               <Sales30DaysChart
                 points={adminStats.salesLast30Days}
                 totalUsd={adminStats.totalSales30DaysUsd}
@@ -332,70 +741,20 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
               />
             </MotionCard>
 
-            <div className="flex flex-col gap-4 lg:col-span-4">
-              {/* 1. بانتظار التأكيد */}
-              <MotionCard interactive className="flex-1">
-                <Link
-                  href={`/${locale}/dashboard/orders`}
-                  className="group flex h-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs transition-colors hover:border-amber-500/40"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {t("PENDING_ORDERS_KPI")}
-                    </span>
-                    <div className="flex size-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                      <ClockIcon className="size-3.5" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xl font-bold text-foreground tabular-nums">
-                      <AnimatedNumber
-                        value={adminStats.pendingVerificationCount}
-                        locale={locale}
-                      />
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {t("ACTIVE_IN_PIPELINE", {
-                        count: adminStats.activeOrdersCount,
-                      })}
-                    </span>
-                  </div>
-                </Link>
-              </MotionCard>
-
-              {/* 2. التعليقات بحاجة للمراجعة */}
-              <MotionCard interactive className="flex-1">
-                <Link
-                  href={`/${locale}/dashboard/reviews`}
-                  className="group flex h-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs transition-colors hover:border-primary/40"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {t("PENDING_REVIEWS_KPI")}
-                    </span>
-                    <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <MessageSquareWarningIcon className="size-3.5" />
-                    </div>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xl font-bold text-foreground tabular-nums">
-                      <AnimatedNumber
-                        value={adminStats.pendingReviewsCount}
-                        locale={locale}
-                      />
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">
-                      {t("AWAITING_MODERATION_HINT")}
-                    </span>
-                  </div>
-                </Link>
-              </MotionCard>
-            </div>
+            <MotionCard>
+              <ExchangeRate30DaysCard
+                points={adminStats.exchangeRateHistory30Days}
+                latestStoreRate={adminStats.latestStoreRate}
+                latestRawSell={adminStats.latestRawSell}
+                latestRawBuy={adminStats.latestRawBuy}
+                locale={locale}
+              />
+            </MotionCard>
           </MotionStaggerGroup>
 
-          {/* شبكة: أحدث طلبات المتجر + تنبيهات المخزون وأسعار الصرف */}
-          <MotionStaggerGroup className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <MotionCard className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-xs lg:col-span-2">
+          {/* Row 3: أحدث طلبات المتجر بسطر واحد */}
+          <MotionStaggerGroup className="grid grid-cols-1 gap-4">
+            <MotionCard className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-xs">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">
                   {t("RECENT_STORE_ORDERS_TITLE")}
@@ -409,44 +768,129 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
               </div>
 
               {adminStats.recentStoreOrders.length > 0 ? (
-                <div className="divide-y divide-border/60">
-                  {adminStats.recentStoreOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          dir="ltr"
-                          className="font-mono font-semibold text-foreground"
-                        >
-                          #{order.order_number}
-                        </span>
-                        <span className="truncate text-muted-foreground">
-                          {order.customer_name} • {order.city}
-                        </span>
-                      </div>
+                <div className="space-y-3">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-start text-xs">
+                      <thead>
+                        <tr className="border-b border-border/70 text-[11px] font-medium text-muted-foreground">
+                          <th className="py-2 pe-2 text-start">
+                            {t("COL_CUSTOMER")}
+                          </th>
+                          <th className="hidden px-2 py-2 text-start md:table-cell">
+                            {t("COL_CITY")}
+                          </th>
+                          <th className="px-2 py-2 text-start">
+                            {t("COL_AMOUNT")}
+                          </th>
+                          <th className="px-2 py-2 text-center md:text-start">
+                            {t("COL_STATUS")}
+                          </th>
+                          <th className="py-2 ps-2 text-end">
+                            {t("COL_DATE")}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/50">
+                        {adminStats.recentStoreOrders.map((order) => {
+                          const statusLabel = tOrders(
+                            `STATUS_${order.status.toUpperCase()}`
+                          )
+                          const dotClass =
+                            ORDER_STATUS_DOT_STYLES[order.status] ??
+                            "bg-muted-foreground ring-muted-foreground/20"
 
-                      <div className="flex items-center gap-2.5">
-                        <Badge
-                          variant="outline"
-                          className={`rounded-full px-2 py-0 text-[10px] font-medium ${
-                            ORDER_STATUS_STYLES[order.status as OrderStatus] ??
-                            ""
-                          }`}
-                        >
-                          {tOrders(`STATUS_${order.status.toUpperCase()}`)}
-                        </Badge>
-                        <bdi className="font-semibold text-foreground tabular-nums">
-                          {formatOrderAmount(
-                            order.total_amount,
-                            order.currency_code,
-                            locale
-                          )}
-                        </bdi>
+                          return (
+                            <tr
+                              key={order.id}
+                              className="transition-colors hover:bg-muted/30"
+                            >
+                              <td className="py-2.5 pe-2">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="hidden md:block">
+                                    <CustomerAvatarCircle
+                                      name={order.customer_full_name}
+                                      avatarUrl={order.customer_avatar}
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="max-w-[120px] truncate font-medium text-foreground sm:max-w-[180px] md:max-w-none">
+                                      {order.customer_full_name}
+                                    </div>
+                                    <div
+                                      dir="ltr"
+                                      className="font-mono text-[10px] text-muted-foreground"
+                                    >
+                                      #{order.order_number}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="hidden px-2 py-2.5 whitespace-nowrap text-muted-foreground md:table-cell">
+                                {order.city}
+                              </td>
+
+                              <td className="px-2 py-2.5 whitespace-nowrap tabular-nums">
+                                <bdi className="font-semibold text-foreground">
+                                  {formatOrderAmount(
+                                    order.total_amount,
+                                    order.currency_code,
+                                    locale
+                                  )}
+                                </bdi>
+                              </td>
+
+                              <td className="px-2 py-2.5 text-center whitespace-nowrap md:text-start">
+                                {/* دائرة ملونة على الجوال */}
+                                <span
+                                  title={statusLabel}
+                                  aria-label={statusLabel}
+                                  className={`inline-block size-2.5 rounded-full ring-4 md:hidden ${dotClass}`}
+                                />
+
+                                {/* شارة نصية على الشاشات المتوسطة والكبيرة */}
+                                <Badge
+                                  variant="outline"
+                                  className={`hidden rounded-full px-2 py-0.5 text-[10px] font-medium md:inline-flex ${
+                                    ORDER_STATUS_STYLES[
+                                      order.status as OrderStatus
+                                    ] ?? ""
+                                  }`}
+                                >
+                                  {statusLabel}
+                                </Badge>
+                              </td>
+
+                              <td className="py-2.5 ps-2 text-end whitespace-nowrap text-[10px] text-muted-foreground tabular-nums md:text-[11px]">
+                                {format.dateTime(new Date(order.created_at), {
+                                  dateStyle: "short",
+                                  timeStyle: "short",
+                                })}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* دليل ألوان حالات الطلب أسفل الجدول */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
+                    {LEGEND_ORDER_STATUSES.map((statusKey) => (
+                      <div
+                        key={statusKey}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 rounded-full ring-2 ${ORDER_STATUS_DOT_STYLES[statusKey]}`}
+                        />
+                        <span>
+                          {tOrders(`STATUS_${statusKey.toUpperCase()}`)}
+                        </span>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-1 items-center justify-center py-10 text-xs text-muted-foreground">
@@ -454,76 +898,129 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                 </div>
               )}
             </MotionCard>
+          </MotionStaggerGroup>
 
-            <MotionCard className="space-y-4">
-              {/* تنبيهات المخزون */}
-              <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                    <AlertTriangleIcon className="size-4 text-amber-500" />
-                    <span>{t("LOW_STOCK_TITLE")}</span>
+          {/* Row 4: 4 بطاقات */}
+          <MotionStaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MotionCard interactive>
+              <Link
+                href={`/${locale}/dashboard/reviews`}
+                className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("PENDING_REVIEWS_KPI")}
+                  </span>
+                  <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <MessageSquareWarningIcon className="size-3.5" />
                   </div>
-                  <Badge
-                    variant="secondary"
-                    className="text-[10px] tabular-nums"
-                  >
-                    {adminStats.lowStockItems.length}
-                  </Badge>
                 </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-bold text-foreground tabular-nums">
+                    <AnimatedNumber
+                      value={adminStats.pendingReviewsCount}
+                      locale={locale}
+                    />
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {t("AWAITING_MODERATION_HINT")}
+                  </span>
+                </div>
+              </Link>
+            </MotionCard>
 
-                {adminStats.lowStockItems.length > 0 ? (
-                  <ul className="divide-y divide-border/50 text-xs">
-                    {adminStats.lowStockItems.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 py-2"
-                      >
-                        <span className="truncate font-medium text-foreground">
-                          {item.name}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className="shrink-0 border-destructive/30 bg-destructive/10 text-[10px] text-destructive tabular-nums"
-                        >
-                          {t("STOCK_LEFT", { count: item.stock_quantity })}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
-                    <CheckCircle2Icon className="size-4 text-emerald-500" />
-                    <span>{t("ALL_STOCK_HEALTHY")}</span>
-                  </div>
-                )}
+            <MotionCard className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <AlertTriangleIcon className="size-4 text-amber-500" />
+                  <span>{t("LOW_STOCK_TITLE")}</span>
+                </div>
+                <Badge variant="secondary" className="text-[10px] tabular-nums">
+                  {adminStats.lowStockItems.length}
+                </Badge>
               </div>
 
-              {/* أسعار الصرف المعتمدة */}
-              {adminStats.latestExchangeRates.length > 0 && (
-                <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-                  <h3 className="mb-2.5 text-xs font-semibold text-foreground">
-                    {t("EXCHANGE_RATES_TITLE")}
-                  </h3>
-                  <div className="space-y-2 text-xs">
-                    {adminStats.latestExchangeRates.map((rate) => (
-                      <div
-                        key={rate.currency_code}
-                        className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5"
+              {adminStats.lowStockItems.length > 0 ? (
+                <ul className="divide-y divide-border/50 text-xs">
+                  {adminStats.lowStockItems.slice(0, 3).map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="truncate font-medium text-foreground">
+                        {item.name}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 border-destructive/30 bg-destructive/10 text-[10px] text-destructive tabular-nums"
                       >
-                        <span className="font-mono font-semibold">
-                          1 {rate.currency_code}
-                        </span>
-                        <span className="font-semibold text-foreground tabular-nums">
-                          {(rate.store_rate ?? rate.raw_sell).toLocaleString(
-                            locale
-                          )}{" "}
-                          SYP
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                        {t("STOCK_LEFT", { count: item.stock_quantity })}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                  <CheckCircle2Icon className="size-4 text-emerald-500" />
+                  <span>{t("ALL_STOCK_HEALTHY")}</span>
                 </div>
               )}
+            </MotionCard>
+
+            <MotionCard className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("TOTAL_USERS_TITLE")}
+                </span>
+                <div className="flex size-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <UsersIcon className="size-3.5" />
+                </div>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-2xl font-bold text-foreground tabular-nums">
+                  <AnimatedNumber
+                    value={adminStats.totalUsersCount}
+                    locale={locale}
+                  />
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {t("REGISTERED_ACCOUNTS_HINT")}
+                </span>
+              </div>
+            </MotionCard>
+
+            <MotionCard className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("COLLECTION_AVG_ORDER_TITLE")}
+                </span>
+                <div className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <GaugeIcon className="size-3.5" />
+                </div>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                <span className="text-2xl font-bold text-foreground">
+                  {adminStats.paidOrdersRatioPercent}%
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {t("PAID_ORDERS_30D_HINT")}
+                </span>
+              </div>
+
+              <div className="space-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                <div>
+                  {t("AVG_ORDER_VALUE_LABEL")}{" "}
+                  <bdi className="font-medium text-foreground">
+                    {formatOrderAmount(adminStats.avgOrderValueUsd, "USD", locale)}
+                  </bdi>
+                </div>
+                <div>
+                  <bdi className="font-medium text-foreground">
+                    {formatOrderAmount(adminStats.avgOrderValueSyp, "SYP", locale)}
+                  </bdi>
+                </div>
+              </div>
             </MotionCard>
           </MotionStaggerGroup>
         </section>
