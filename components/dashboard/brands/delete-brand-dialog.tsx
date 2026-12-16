@@ -2,13 +2,14 @@
 
 /**
  * @file components/dashboard/brands/delete-brand-dialog.tsx
- * @description Confirms and deletes a storefront brand.
+ * @description Confirms and deletes a storefront brand, with optional storage image cleanup.
  */
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
+import { LoaderCircleIcon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -21,12 +22,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { deleteBrand } from "@/lib/actions/brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { LoaderCircleIcon } from "lucide-react"
 
 interface DeleteBrandDialogProps {
   brand: BrandRecord | null
@@ -38,6 +39,7 @@ interface DeleteBrandDialogProps {
 
 interface DeleteBrandFormValues {
   confirmName: string
+  deleteImage: boolean
 }
 
 export function DeleteBrandDialog({
@@ -52,22 +54,29 @@ export function DeleteBrandDialog({
   const [isPending, startTransition] = React.useTransition()
 
   const form = useForm<DeleteBrandFormValues>({
-    defaultValues: { confirmName: "" },
+    defaultValues: { confirmName: "", deleteImage: true },
     mode: "onChange",
   })
+
+  const hasBrandImage = Boolean(brand?.image_url?.trim())
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (isPending) return
     onOpenChange(nextOpen)
-    if (!nextOpen) form.reset()
+    if (!nextOpen) form.reset({ confirmName: "", deleteImage: true })
   }
 
   const handleDelete = () => {
     if (!brand || !form.formState.isValid) return
 
+    const shouldDeleteImage = hasBrandImage && form.getValues("deleteImage")
+
     startTransition(async () => {
       try {
-        const result = await deleteBrand({ id: brand.id })
+        const result = await deleteBrand({
+          id: brand.id,
+          deleteImage: shouldDeleteImage,
+        })
 
         if (!result.success) {
           toast.error(
@@ -78,7 +87,7 @@ export function DeleteBrandDialog({
           return
         }
 
-        form.reset()
+        form.reset({ confirmName: "", deleteImage: true })
         onOpenChange(false)
         onDeleted(brand)
         toast.success(t("DELETE_SUCCESS"))
@@ -114,40 +123,69 @@ export function DeleteBrandDialog({
               . {t("DELETE_DIALOG_WARNING")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <Controller
-            name="confirmName"
-            control={form.control}
-            rules={{
-              required: t("BRAND_NAME_CONFIRMATION_REQUIRED"),
-              validate: (value) =>
-                value === brand.name || t("BRAND_NAME_CONFIRMATION_MISMATCH"),
-            }}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel
-                  htmlFor="confirm-brand-name"
-                  className="text-xs text-muted-foreground"
-                >
-                  {t("TYPE_BRAND_NAME_TO_CONFIRM")}{" "}
-                  <span className="font-semibold text-foreground select-all">
-                    {brand.name}
-                  </span>
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="confirm-brand-name"
-                  disabled={isPending}
-                  placeholder={t("CONFIRM_BRAND_NAME_PLACEHOLDER")}
-                  autoComplete="off"
-                  className="h-9 text-xs"
-                  aria-invalid={fieldState.invalid}
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
+
+          <div className="space-y-3.5">
+            <Controller
+              name="confirmName"
+              control={form.control}
+              rules={{
+                required: t("BRAND_NAME_CONFIRMATION_REQUIRED"),
+                validate: (value) =>
+                  value === brand.name || t("BRAND_NAME_CONFIRMATION_MISMATCH"),
+              }}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel
+                    htmlFor="confirm-brand-name"
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("TYPE_BRAND_NAME_TO_CONFIRM")}{" "}
+                    <span className="font-semibold text-foreground select-all">
+                      {brand.name}
+                    </span>
+                  </FieldLabel>
+                  <Input
+                    {...field}
+                    id="confirm-brand-name"
+                    disabled={isPending}
+                    placeholder={t("CONFIRM_BRAND_NAME_PLACEHOLDER")}
+                    autoComplete="off"
+                    className="h-9 text-xs"
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
+
+            {hasBrandImage && (
+              <Controller
+                name="deleteImage"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="delete-brand-image"
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 py-2.5 text-xs"
+                    >
+                      <Checkbox
+                        id="delete-brand-image"
+                        checked={field.value}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                        disabled={isPending}
+                      />
+                      <span>{t("DELETE_IMAGE_CHECKBOX")}</span>
+                    </FieldLabel>
+                  </Field>
                 )}
-              </Field>
+              />
             )}
-          />
+          </div>
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending} className="h-9 text-xs">
               {t("CANCEL_BUTTON")}

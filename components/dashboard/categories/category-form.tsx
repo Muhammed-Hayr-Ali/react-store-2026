@@ -493,16 +493,7 @@ export function CategoryFormSheet({
         )}
       />
 
-      <div className="space-y-3 border-t border-border/60 pt-4">
-        <div>
-          <p className="text-xs font-medium text-foreground">
-            {t("IMAGE_SECTION")}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {t("IMAGE_DESCRIPTION")}
-          </p>
-        </div>
-
+      <div className="w-full space-y-6">
         <BucketImagePicker
           bucket="categories"
           value={values.image_url || null}
@@ -515,7 +506,7 @@ export function CategoryFormSheet({
             quality: 0.82,
             fileNamePrefix: imagePrefix,
           }}
-          label={t("IMAGE_URL_LABEL")}
+          label={t("IMAGE_SECTION")}
           onError={handlePickerError}
         />
 

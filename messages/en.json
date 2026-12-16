@@ -255,7 +255,26 @@
     "DELETE_BUCKET_IMAGES_ERROR": "Failed to delete the selected image(s) from storage.",
     "IMAGE_FILE_REQUIRED": "Please select an image file first.",
     "IMAGE_FILE_TOO_LARGE": "The image file exceeds the maximum allowed size.",
-    "INVALID_IMAGE_FILE_TYPE": "Unsupported image file format."
+    "INVALID_IMAGE_FILE_TYPE": "Unsupported image file format.",
+    "PROMO_BANNER_PERMISSION_DENIED": "You do not have permission to manage promotional banners.",
+    "INVALID_BUCKET": "The storage bucket is not allowed.",
+    "INVALID_BUCKET_NAME": "Invalid storage bucket name.",
+    "MISSING_SUPABASE_ADMIN_ENV": "Server storage admin credentials are not configured.",
+    "CREATE_BUCKET_ERROR": "Failed to create storage bucket.",
+    "UPDATE_BUCKET_ERROR": "Failed to update storage bucket settings.",
+    "INVALID_FOLDER_PATH": "Invalid folder path.",
+    "INVALID_FOLDER_NAME": "Invalid folder name.",
+    "INVALID_TARGET_FOLDER": "Invalid target folder.",
+    "CANNOT_RENAME_ROOT_FOLDER": "Cannot rename the root folder.",
+    "CANNOT_COPY_ROOT_FOLDER": "Cannot copy the root folder.",
+    "CANNOT_DELETE_ROOT_FOLDER": "Cannot delete the root folder.",
+    "CANNOT_MOVE_INTO_SELF": "Cannot move a folder into itself.",
+    "CANNOT_COPY_INTO_SELF": "Cannot copy a folder into itself.",
+    "LIST_FOLDER_ERROR": "Failed to list folder contents.",
+    "CREATE_FOLDER_ERROR": "Failed to create folder.",
+    "RENAME_FOLDER_ERROR": "Failed to rename or move folder.",
+    "COPY_FOLDER_ERROR": "Failed to copy folder.",
+    "FOLDER_OPERATION_FAILED": "Folder operation failed."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -409,7 +428,7 @@
     "FIRST_PAGE": "First page",
     "LAST_PAGE": "Last page",
     "IMAGE_ALT_PLACEHOLDER": "Brand image alt text",
-    "IMAGE_DESCRIPTION": "Choose an image from the library or enter an image URL.",
+    "IMAGE_DESCRIPTION": "Select an image from the library or upload an image",
     "IMAGE_PREVIEW_LABEL": "Image preview",
     "IMAGE_SECTION": "Brand image",
     "IMAGE_URL_PLACEHOLDER": "https://example.com/brand.jpg",
@@ -424,7 +443,8 @@
     "FORM_EDIT_DESCRIPTION": "Update the brand details and storefront settings.",
     "TOTAL_BRANDS_LEGEND": "All registered brands",
     "STATUS_LEGEND_ACTIVE": "Active",
-    "STATUS_LEGEND_INACTIVE": "Inactive"
+    "STATUS_LEGEND_INACTIVE": "Inactive",
+    "DELETE_IMAGE_CHECKBOX": "Also delete brand image from storage"
   },
   "Cart": {
     "TITLE": "Shopping Cart",
@@ -523,7 +543,7 @@
     "SORT_ORDER_PLACEHOLDER": "0",
     "ACTIVE_LABEL": "Visible in storefront",
     "IMAGE_SECTION": "Category image",
-    "IMAGE_DESCRIPTION": "Choose an image from the library or enter an image URL.",
+    "IMAGE_DESCRIPTION": "Select an image from the library or upload an image",
     "IMAGE_URL_LABEL": "Image URL",
     "IMAGE_URL_PLACEHOLDER": "https://example.com/category.jpg or /categories/categorise.png",
     "IMAGE_PREVIEW_LABEL": "Image preview",
@@ -566,7 +586,8 @@
     "FORM_CREATE_DESCRIPTION": "Add a category and optionally place it under a parent.",
     "INACTIVE": "Inactive",
     "UPDATE_SUCCESS": "category updated successfully.",
-    "CREATE_SUCCESS": "category created successfully."
+    "CREATE_SUCCESS": "category created successfully.",
+    "DELETE_IMAGE_CHECKBOX": "Also delete category image from storage"
   },
   "PromoBannersManagement": {
     "META_TITLE": "Promotional banners",
@@ -678,7 +699,10 @@
     "STATUS_LEGEND_ACTIVE": "Banners currently active within their display window",
     "STATUS_LEGEND_SCHEDULED": "Banners scheduled to go live later",
     "STATUS_LEGEND_EXPIRED": "Banners whose display window has ended",
-    "STATUS_LEGEND_INACTIVE": "Banners currently disabled and hidden"
+    "STATUS_LEGEND_INACTIVE": "Banners currently disabled and hidden",
+    "DELETE_IMAGE_CHECKBOX": "Also delete banner image from storage",
+    "IMAGE_DESCRIPTION": "Select an image from the library or upload an image",
+    "IMAGE_SECTION": "Promo banner image"
   },
   "CategoriesScroll": {
     "title": "Categories",
@@ -2386,7 +2410,11 @@
     "CROP_AVATAR_TITLE": "Crop the avatar",
     "REMOVE_AVATAR_BUTTON": "Remove photo",
     "AVATAR_REMOVED": "Profile photo removed",
-    "ZOOM_LABEL": "Zoom"
+    "CROP_AVATAR_HINT": "Drag to reposition, use the slider to zoom",
+    "RESET_BUTTON": "Reset",
+    "ZOOM_LABEL": "Zoom",
+    "ZOOM_IN": "Zoom in",
+    "ZOOM_OUT": "Zoom out"
   },
   "RemoveAvatarDialog": {
     "TITLE": "Remove profile photo",
@@ -2765,9 +2793,10 @@
     "CONFIRM": "Confirm Crop",
     "CANCEL": "Cancel",
     "PROCESSING": "Processing...",
-    "ZOOM": "Zoom ({value}x)",
-    "OFFSET_X": "Horizontal offset ({value}px)",
-    "OFFSET_Y": "Vertical offset ({value}px)"
+    "HINT": "Drag to reposition, use the slider to zoom",
+    "RESET": "Reset",
+    "ZOOM_IN": "Zoom in",
+    "ZOOM_OUT": "Zoom out"
   },
   "BucketImagePicker": {
     "LABEL": "Item Image",
@@ -2785,6 +2814,13 @@
     "CROP_DIALOG_TITLE": "Crop Image",
     "CROP_CONFIRM": "Confirm Crop",
     "CROP_CANCEL": "Cancel",
-    "CROP_PROCESSING": "Processing..."
+    "CROP_PROCESSING": "Processing...",
+    "SELECT_ALL": "Select all",
+    "DESELECT_ALL": "Deselect all",
+    "DELETE_SELECTED": "Delete selected",
+    "SELECT_IMAGE": "Select image",
+    "DOWNLOAD": "Download",
+    "CONFIRM_DELETE": "Delete selected images ({count})? This cannot be undone.",
+    "DROP_HINT": "or drag and drop an image here"
   }
 }

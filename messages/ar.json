@@ -255,7 +255,26 @@
     "DELETE_BUCKET_IMAGES_ERROR": "تعذّر حذف الصورة أو الصور من التخزين.",
     "IMAGE_FILE_REQUIRED": "يرجى اختيار ملف صورة أولاً.",
     "IMAGE_FILE_TOO_LARGE": "حجم ملف الصورة يتجاوز الحد المسموح.",
-    "INVALID_IMAGE_FILE_TYPE": "صيغة ملف الصورة غير مدعومة."
+    "INVALID_IMAGE_FILE_TYPE": "صيغة ملف الصورة غير مدعومة.",
+    "PROMO_BANNER_PERMISSION_DENIED": "ليس لديك صلاحية لإدارة البنرات الترويجية.",
+    "INVALID_BUCKET": "اسم دلو التخزين غير مسموح به.",
+    "INVALID_BUCKET_NAME": "اسم دلو التخزين غير صالح.",
+    "MISSING_SUPABASE_ADMIN_ENV": "إعدادات صلاحيات التخزين الإدارية غير مكتملة على الخادم.",
+    "CREATE_BUCKET_ERROR": "تعذر إنشاء دلو التخزين.",
+    "UPDATE_BUCKET_ERROR": "تعذر تحديث إعدادات دلو التخزين.",
+    "INVALID_FOLDER_PATH": "مسار المجلد غير صالح.",
+    "INVALID_FOLDER_NAME": "اسم المجلد غير صالح.",
+    "INVALID_TARGET_FOLDER": "المجلد الهدف غير صالح.",
+    "CANNOT_RENAME_ROOT_FOLDER": "لا يمكن إعادة تسمية المجلد الجذر.",
+    "CANNOT_COPY_ROOT_FOLDER": "لا يمكن نسخ المجلد الجذر.",
+    "CANNOT_DELETE_ROOT_FOLDER": "لا يمكن حذف المجلد الجذر.",
+    "CANNOT_MOVE_INTO_SELF": "لا يمكن نقل المجلد إلى داخل نفسه.",
+    "CANNOT_COPY_INTO_SELF": "لا يمكن نسخ المجلد إلى داخل نفسه.",
+    "LIST_FOLDER_ERROR": "تعذر جلب محتويات المجلد.",
+    "CREATE_FOLDER_ERROR": "تعذر إنشاء المجلد.",
+    "RENAME_FOLDER_ERROR": "تعذر إعادة تسمية أو نقل المجلد.",
+    "COPY_FOLDER_ERROR": "تعذر نسخ المجلد.",
+    "FOLDER_OPERATION_FAILED": "فشلت العملية المطلوبة على المجلد."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -409,7 +428,7 @@
     "FIRST_PAGE": "الصفحة الأولى",
     "LAST_PAGE": "الصفحة الأخيرة",
     "IMAGE_ALT_PLACEHOLDER": "النص البديل لصورة العلامة التجارية",
-    "IMAGE_DESCRIPTION": "اختر صورة من المكتبة أو أدخل رابط الصورة.",
+    "IMAGE_DESCRIPTION": "اختر صورة من المكتبة أو قم بتحميل صورة",
     "IMAGE_PREVIEW_LABEL": "معاينة الصورة",
     "IMAGE_SECTION": "صورة العلامة التجارية",
     "IMAGE_URL_PLACEHOLDER": "https://example.com/brand.jpg",
@@ -424,7 +443,8 @@
     "FORM_EDIT_DESCRIPTION": "حدّث تفاصيل العلامة التجارية وإعدادات ظهورها في المتجر.",
     "TOTAL_BRANDS_LEGEND": "جميع العلامات التجارية المسجلة",
     "STATUS_LEGEND_ACTIVE": "نشط",
-    "STATUS_LEGEND_INACTIVE": "غير نشط"
+    "STATUS_LEGEND_INACTIVE": "غير نشط",
+    "DELETE_IMAGE_CHECKBOX": "حذف صورة العلامة التجارية من التخزين أيضاً"
   },
   "Cart": {
     "TITLE": "سلة التسوق",
@@ -523,7 +543,7 @@
     "SORT_ORDER_PLACEHOLDER": "0",
     "ACTIVE_LABEL": "ظاهر في المتجر",
     "IMAGE_SECTION": "صورة التصنيف",
-    "IMAGE_DESCRIPTION": "اختر صورة من المكتبة أو أدخل رابط الصورة.",
+    "IMAGE_DESCRIPTION": "اختر صورة من المكتبة أو قم بتحميل صورة",
     "IMAGE_URL_LABEL": "رابط الصورة",
     "IMAGE_URL_PLACEHOLDER": "https://example.com/category.jpg أو /categories/categorise.png",
     "IMAGE_PREVIEW_LABEL": "معاينة الصورة",
@@ -566,7 +586,8 @@
     "FORM_CREATE_DESCRIPTION": "أضف تصنيفاً جديداً وضعه اختيارياً تحت تصنيف رئيسي.",
     "INACTIVE": "غير نشط",
     "UPDATE_SUCCESS": "تم تحديث التصنيف بنجاح.",
-    "CREATE_SUCCESS": "تم إنشاء التصنيف بنجاح."
+    "CREATE_SUCCESS": "تم إنشاء التصنيف بنجاح.",
+    "DELETE_IMAGE_CHECKBOX": "حذف صورة التصنيف من التخزين أيضاً"
   },
   "PromoBannersManagement": {
     "META_TITLE": "إدارة البانرات الترويجية",
@@ -678,7 +699,10 @@
     "STATUS_LEGEND_ACTIVE": "بنرات مفعّلة ضمن فترة العرض الحالية",
     "STATUS_LEGEND_SCHEDULED": "بنرات مجدولة لبدء العرض لاحقاً",
     "STATUS_LEGEND_EXPIRED": "بنرات انتهت فترة عرضها المحددة",
-    "STATUS_LEGEND_INACTIVE": "بنرات معطّلة حالياً ولا تظهر للزوار"
+    "STATUS_LEGEND_INACTIVE": "بنرات معطّلة حالياً ولا تظهر للزوار",
+    "DELETE_IMAGE_CHECKBOX": "حذف صورة البنر من التخزين أيضاً",
+    "IMAGE_DESCRIPTION": "اختر صورة من المكتبة أو قم بتحميل صورة",
+    "IMAGE_SECTION": "صورة البانر الترويجي"
   },
   "CategoriesScroll": {
     "title": "التصنيفات",
@@ -2386,7 +2410,11 @@
     "CROP_AVATAR_TITLE": "قص الصورة الرمزية",
     "REMOVE_AVATAR_BUTTON": "حذف الصورة",
     "AVATAR_REMOVED": "تم حذف الصورة الشخصية",
-    "ZOOM_LABEL": "تكبير الصورة"
+    "CROP_AVATAR_HINT": "اسحب الصورة لتحديد موضعها، وكبّرها بالشريط",
+    "RESET_BUTTON": "إعادة ضبط",
+    "ZOOM_LABEL": "تكبير الصورة",
+    "ZOOM_IN": "تكبير",
+    "ZOOM_OUT": "تصغير"
   },
   "RemoveAvatarDialog": {
     "TITLE": "حذف الصورة الشخصية",
@@ -2765,9 +2793,10 @@
     "CONFIRM": "تأكيد القص",
     "CANCEL": "إلغاء",
     "PROCESSING": "جاري المعالجة...",
-    "ZOOM": "التقريب ({value}x)",
-    "OFFSET_X": "إزاحة أفقية ({value}px)",
-    "OFFSET_Y": "إزاحة رأسية ({value}px)"
+    "HINT": "اسحب الصورة لتحديد موضعها، وكبّرها بالشريط",
+    "RESET": "إعادة ضبط",
+    "ZOOM_IN": "تكبير",
+    "ZOOM_OUT": "تصغير"
   },
   "BucketImagePicker": {
     "LABEL": "صورة العنصر",
@@ -2785,6 +2814,13 @@
     "CROP_DIALOG_TITLE": "قص الصورة",
     "CROP_CONFIRM": "تأكيد القص",
     "CROP_CANCEL": "إلغاء",
-    "CROP_PROCESSING": "جاري المعالجة..."
+    "CROP_PROCESSING": "جاري المعالجة...",
+    "SELECT_ALL": "تحديد الكل",
+    "DESELECT_ALL": "إلغاء تحديد الكل",
+    "DELETE_SELECTED": "حذف المحدد",
+    "SELECT_IMAGE": "تحديد الصورة",
+    "DOWNLOAD": "تنزيل",
+    "CONFIRM_DELETE": "هل تريد حذف الصور المحددة ({count})؟ لا يمكن التراجع.",
+    "DROP_HINT": "أو اسحب الصورة وأفلتها هنا"
   }
 }

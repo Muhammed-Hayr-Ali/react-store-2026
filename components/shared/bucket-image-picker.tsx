@@ -2,12 +2,40 @@
 
 /**
  * @file components/shared/bucket-image-picker.tsx
- * @role Reusable UI component to crop/upload a new image, pick an existing image,
- *       or delete image(s) from a Supabase Storage bucket (e.g., `brands`, `categories`).
+ * @role Pick, upload (with crop), download and delete images of a Supabase
+ *       Storage bucket (e.g. `brands`, `categories`, `promo-banners`).
  */
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  DownloadIcon,
+  ListXIcon,
+  Loader2Icon,
+  PlusIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
   deleteBucketImages,
   listBucketImages,
@@ -29,8 +57,75 @@ export interface BucketImagePickerProps {
   label?: string
   uploadLabel?: string
   deleteLabel?: string
+  /** @deprecated No empty-state text is rendered any more. */
   emptyGalleryText?: string
   onError?: (errorCode: string, translatedMessage: string) => void
+}
+
+function getFileName(url: string, fallback: string): string {
+  const lastSegment = url.split(/[?#]/)[0].split("/").pop()
+  if (!lastSegment) return `${fallback}.webp`
+  try {
+    return decodeURIComponent(lastSegment)
+  } catch {
+    return lastSegment
+  }
+}
+
+async function downloadImage(url: string, fileName: string) {
+  const link = document.createElement("a")
+  link.download = fileName
+
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    link.href = URL.createObjectURL(await response.blob())
+  } catch {
+    // Fetch failed (e.g. CORS): let the browser open the file itself.
+    link.href = url
+    link.target = "_blank"
+    link.rel = "noopener noreferrer"
+  }
+
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  if (link.href.startsWith("blob:")) {
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+}
+
+/** Icon button whose name is shown in a tooltip. */
+function HeaderAction({
+  label,
+  className = "",
+  children,
+  ...props
+}: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={`size-8 ${className}`}
+          aria-label={label}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 export function BucketImagePicker({
@@ -44,276 +139,351 @@ export function BucketImagePicker({
   label,
   uploadLabel,
   deleteLabel,
-  emptyGalleryText,
   onError,
 }: BucketImagePickerProps) {
   const t = useTranslations("BucketImagePicker")
   const translateActionError = useActionErrorTranslator()
 
-  const resolvedLabel = label ?? t("LABEL")
-  const resolvedUploadLabel = uploadLabel ?? t("UPLOAD_AND_CROP")
-  const resolvedDeleteLabel = deleteLabel ?? t("DELETE")
-  const resolvedEmptyGalleryText = emptyGalleryText ?? t("EMPTY_GALLERY")
-
   const [images, setImages] = useState<BucketStorageImage[]>([])
-  const [isLoadingList, setIsLoadingList] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
-  const [deletingPaths, setDeletingPaths] = useState<string[]>([])
-  const [pendingSrc, setPendingSrc] = useState<string | null>(null)
-  const [cropOpen, setCropOpen] = useState(false)
-
-  const reportError = useCallback(
-    (code: string) => {
-      onError?.(code, translateActionError(code))
-    },
-    [onError, translateActionError]
+  const [isLoading, setIsLoading] = useState(true)
+  const [busy, setBusy] = useState<"upload" | "delete" | "download" | null>(
+    null
   )
+  const [cropSrc, setCropSrc] = useState<string | null>(null)
+  const [marked, setMarked] = useState<string[]>([])
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  const refreshImages = useCallback(async () => {
-    setIsLoadingList(true)
+  // Kept in a ref so an inline `onError` does not trigger a refetch on every render.
+  const reportRef = useRef<(code: string) => void>(() => {})
+  useEffect(() => {
+    reportRef.current = (code) => onError?.(code, translateActionError(code))
+  })
+
+  // Ignores late responses after `bucket` / `folder` change.
+  const requestRef = useRef(0)
+
+  const loadImages = useCallback(async () => {
+    const requestId = ++requestRef.current
+    setIsLoading(true)
     try {
       const result = await listBucketImages(bucket, folder)
+      if (requestId !== requestRef.current) return
       if (!result.success) {
-        reportError(result.error)
+        reportRef.current(result.error)
         return
       }
       setImages(result.data)
     } finally {
-      setIsLoadingList(false)
+      if (requestId === requestRef.current) setIsLoading(false)
     }
-  }, [bucket, folder, reportError])
+  }, [bucket, folder])
 
   useEffect(() => {
-    let active = true
-
-    Promise.resolve().then(async () => {
-      if (!active) return
-      setIsLoadingList(true)
-      try {
-        const result = await listBucketImages(bucket, folder)
-        if (!active) return
-        if (!result.success) {
-          reportError(result.error)
-          return
-        }
-        setImages(result.data)
-      } finally {
-        if (active) {
-          setIsLoadingList(false)
-        }
-      }
-    })
-
-    return () => {
-      active = false
-    }
-  }, [bucket, folder, reportError])
+    void Promise.resolve().then(loadImages)
+  }, [loadImages])
 
   useEffect(() => {
-    return () => {
-      if (pendingSrc?.startsWith("blob:")) {
-        URL.revokeObjectURL(pendingSrc)
-      }
-    }
-  }, [pendingSrc])
+    if (!cropSrc) return
+    return () => URL.revokeObjectURL(cropSrc)
+  }, [cropSrc])
 
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ""
+  const isLocked = isLoading || busy !== null
+  const selectedImage = images.find((item) => item.url === value)
+  // A value that is not part of this bucket listing still gets its own tile.
+  const externalValue = value && !selectedImage ? value : null
+  // While images are marked, clicking a tile marks it instead of picking it.
+  const markedImages = images.filter((item) => marked.includes(item.path))
+  const isMarking = markedImages.length > 0
+  const allMarked = isMarking && markedImages.length === images.length
+  // With nothing to show, the upload area takes the full width.
+  const isEmpty = !isLoading && images.length === 0 && !externalValue
+  // What the header download / delete buttons act on.
+  const downloadTargets: { url: string; name?: string }[] = isMarking
+    ? markedImages
+    : value
+      ? [{ url: value }]
+      : []
+  const deleteTargets = isMarking
+    ? markedImages
+    : selectedImage
+      ? [selectedImage]
+      : []
+
+  const selectFile = (file?: File) => {
     if (!file) return
 
     if (!file.type.startsWith("image/")) {
-      reportError("INVALID_IMAGE_FILE_TYPE")
-      return
+      reportRef.current("INVALID_IMAGE_FILE_TYPE")
+    } else if (maxBytes && file.size > maxBytes) {
+      reportRef.current("IMAGE_FILE_TOO_LARGE")
+    } else {
+      setCropSrc(URL.createObjectURL(file))
     }
-
-    if (maxBytes && file.size > maxBytes) {
-      reportError("IMAGE_FILE_TOO_LARGE")
-      return
-    }
-
-    if (pendingSrc?.startsWith("blob:")) {
-      URL.revokeObjectURL(pendingSrc)
-    }
-
-    const objectUrl = URL.createObjectURL(file)
-    setPendingSrc(objectUrl)
-    setCropOpen(true)
   }
 
-  const handleCancelCrop = () => {
-    setCropOpen(false)
-    if (pendingSrc?.startsWith("blob:")) {
-      URL.revokeObjectURL(pendingSrc)
-    }
-    setPendingSrc(null)
+  const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    selectFile(event.target.files?.[0])
+    event.target.value = ""
   }
 
-  const handleConfirmCrop = async (croppedFile: File) => {
-    setIsUploading(true)
+  const canDrop = !isLocked && cropSrc === null
+
+  const handleDragOver = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return
+    // Always cancel, otherwise the browser opens the dropped file.
+    event.preventDefault()
+    event.dataTransfer.dropEffect = canDrop ? "copy" : "none"
+    setIsDragging(canDrop)
+  }
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false)
+    }
+  }
+
+  const handleDrop = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return
+    event.preventDefault()
+    setIsDragging(false)
+    if (canDrop) selectFile(event.dataTransfer.files[0])
+  }
+
+  const handleUpload = async (file: File) => {
+    setBusy("upload")
     try {
       const formData = new FormData()
       formData.set("bucket", bucket)
-      formData.set("file", croppedFile)
+      formData.set("file", file)
       formData.set("prefix", prefix)
       if (folder) formData.set("folder", folder)
       if (maxBytes) formData.set("maxBytes", String(maxBytes))
 
-      const uploaded = await uploadBucketImage(formData)
-      if (!uploaded.success) {
-        reportError(uploaded.error)
+      const result = await uploadBucketImage(formData)
+      if (!result.success) {
+        reportRef.current(result.error)
         return
       }
 
-      onChange(uploaded.data.url)
       setImages((prev) => [
-        uploaded.data,
-        ...prev.filter((item) => item.path !== uploaded.data.path),
+        result.data,
+        ...prev.filter((item) => item.path !== result.data.path),
       ])
-      handleCancelCrop()
+      onChange(result.data.url)
+      setCropSrc(null)
     } finally {
-      setIsUploading(false)
+      setBusy(null)
     }
   }
 
-  const handleDeleteImage = async (target: BucketStorageImage) => {
-    if (deletingPaths.includes(target.path)) return
-
-    setDeletingPaths((prev) => [...prev, target.path])
+  const handleDownload = async () => {
+    setBusy("download")
     try {
-      const result = await deleteBucketImages({
-        bucket,
-        paths: [target.path],
-      })
+      for (const { url, name } of downloadTargets) {
+        await downloadImage(url, name || getFileName(url, prefix))
+      }
+    } finally {
+      setBusy(null)
+    }
+  }
 
+  const handleDelete = async () => {
+    const paths = deleteTargets.map((item) => item.path)
+    const removesValue = deleteTargets.some((item) => item.url === value)
+
+    setBusy("delete")
+    try {
+      const result = await deleteBucketImages({ bucket, paths })
       if (!result.success) {
-        reportError(result.error)
+        reportRef.current(result.error)
         return
       }
 
-      setImages((prev) => prev.filter((item) => item.path !== target.path))
-      if (value === target.url) {
-        onChange(null)
-      }
+      setImages((prev) => prev.filter((item) => !paths.includes(item.path)))
+      setMarked([])
+      if (removesValue) onChange(null)
     } finally {
-      setDeletingPaths((prev) => prev.filter((p) => p !== target.path))
+      setBusy(null)
     }
+  }
+
+  const renderTile = (url: string, name: string, path?: string) => {
+    const isActive = isMarking
+      ? path !== undefined && marked.includes(path)
+      : url === value
+
+    const handleClick = () => {
+      if (!isMarking) {
+        onChange(isActive ? null : url)
+      } else if (path !== undefined) {
+        setMarked((prev) =>
+          isActive ? prev.filter((item) => item !== path) : [...prev, path]
+        )
+      }
+    }
+
+    return (
+      <div key={path ?? url} className="relative">
+        <button
+          type="button"
+          onClick={handleClick}
+          disabled={busy !== null}
+          aria-pressed={isActive}
+          aria-label={name}
+          className={`block aspect-square w-full overflow-hidden rounded-lg border-2 bg-muted transition ${
+            isActive
+              ? "border-primary"
+              : "border-transparent hover:border-foreground/30"
+          }`}
+        >
+          <img
+            src={url}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            className="size-full object-cover"
+          />
+        </button>
+
+        {isActive && (
+          <span className="pointer-events-none absolute end-1.5 bottom-1.5 rounded-full bg-primary p-0.5 text-primary-foreground">
+            <CheckIcon className="size-3" />
+          </span>
+        )}
+      </div>
+    )
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm font-medium">{resolvedLabel}</span>
+    <div
+      className="w-full min-w-0 space-y-2"
+      onDragEnter={handleDragOver}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <span className="text-xs">{label ?? t("LABEL")}</span>
 
-        <div className="flex items-center gap-2">
-          {value && (
-            <button
-              type="button"
-              onClick={() => onChange(null)}
-              className="rounded-lg border px-3 py-1.5 text-xs hover:bg-muted"
+        <TooltipProvider>
+          <div className="flex items-center gap-1">
+            {images.length > 0 && (
+              <HeaderAction
+                label={allMarked ? t("DESELECT_ALL") : t("SELECT_ALL")}
+                onClick={() =>
+                  setMarked(allMarked ? [] : images.map((item) => item.path))
+                }
+                disabled={isLocked}
+              >
+                {allMarked ? (
+                  <ListXIcon className="size-4" />
+                ) : (
+                  <CheckCheckIcon className="size-4" />
+                )}
+              </HeaderAction>
+            )}
+
+            {downloadTargets.length > 0 && (
+              <HeaderAction
+                label={t("DOWNLOAD")}
+                onClick={() => void handleDownload()}
+                disabled={busy !== null}
+              >
+                {busy === "download" ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  <DownloadIcon className="size-4" />
+                )}
+              </HeaderAction>
+            )}
+
+            {deleteTargets.length > 0 && (
+              <HeaderAction
+                label={deleteLabel ?? t("DELETE")}
+                onClick={() => setConfirmOpen(true)}
+                disabled={isLocked}
+                className="text-destructive"
+              >
+                {busy === "delete" ? (
+                  <Loader2Icon className="size-4 animate-spin" />
+                ) : (
+                  <Trash2Icon className="size-4" />
+                )}
+              </HeaderAction>
+            )}
+
+            {(isMarking ? !allMarked : Boolean(value)) && (
+              <HeaderAction
+                label={t("CLEAR_SELECTION")}
+                onClick={() => (isMarking ? setMarked([]) : onChange(null))}
+                disabled={busy !== null}
+              >
+                <XIcon className="size-4" />
+              </HeaderAction>
+            )}
+
+            <HeaderAction
+              label={t("REFRESH")}
+              onClick={() => void loadImages()}
+              disabled={isLocked}
             >
-              {t("CLEAR_SELECTION")}
-            </button>
-          )}
-
-          <label className="cursor-pointer rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90">
-            {isUploading ? t("UPLOADING") : resolvedUploadLabel}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleFileInputChange}
-              disabled={isUploading}
-              className="hidden"
-            />
-          </label>
-        </div>
+              <RefreshCwIcon
+                className={`size-4 ${isLoading ? "animate-spin" : ""}`}
+              />
+            </HeaderAction>
+          </div>
+        </TooltipProvider>
       </div>
 
-      {value && (
-        <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2.5">
-          <img
-            src={value}
-            alt={resolvedLabel}
-            className="h-14 w-14 rounded-md border object-cover"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium">{t("SELECTED_IMAGE")}</p>
-            <p className="truncate text-xs text-muted-foreground" dir="ltr">
-              {value}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">
-            {t("BUCKET_IMAGES", { bucket })}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={isLocked}
+          className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground transition enabled:cursor-pointer enabled:hover:border-foreground/30 enabled:hover:text-primary disabled:opacity-50 ${
+            isEmpty ? "col-span-full min-h-32" : "aspect-square"
+          } ${isDragging ? "border-primary bg-primary/5 text-primary" : ""}`}
+        >
+          {busy === "upload" ? (
+            <Loader2Icon className="size-5 animate-spin" />
+          ) : (
+            <PlusIcon className="size-5" />
+          )}
+          <span>
+            {busy === "upload"
+              ? t("UPLOADING")
+              : (uploadLabel ?? t("UPLOAD_AND_CROP"))}
           </span>
-          <button
-            type="button"
-            onClick={() => void refreshImages()}
-            disabled={isLoadingList}
-            className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            {isLoadingList ? t("REFRESHING") : t("REFRESH")}
-          </button>
-        </div>
+          {isEmpty && busy !== "upload" && (
+            <span className="text-[11px] opacity-80">{t("DROP_HINT")}</span>
+          )}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFile}
+          className="hidden"
+        />
 
-        {isLoadingList && images.length === 0 ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
-            {t("LOADING_IMAGES")}
-          </p>
-        ) : images.length === 0 ? (
-          <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
-            {resolvedEmptyGalleryText}
-          </p>
-        ) : (
-          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-            {images.map((item) => {
-              const isSelected = value === item.url
-              const isDeleting = deletingPaths.includes(item.path)
+        {externalValue && renderTile(externalValue, t("SELECTED_IMAGE"))}
+        {images.map((item) => renderTile(item.url, item.name, item.path))}
 
-              return (
-                <div
-                  key={item.path}
-                  className={`group relative overflow-hidden rounded-lg border p-1 transition ${
-                    isSelected
-                      ? "border-primary ring-2 ring-primary/30"
-                      : "hover:border-foreground/40"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onChange(isSelected ? null : item.url)}
-                    className="block aspect-square w-full overflow-hidden rounded-md bg-muted"
-                  >
-                    <img
-                      src={item.url}
-                      alt={item.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteImage(item)}
-                    disabled={isDeleting}
-                    aria-label={`${resolvedDeleteLabel} ${item.name}`}
-                    className="hover:text-destructive-foreground mt-1 w-full rounded bg-destructive/10 py-1 text-[11px] font-medium text-destructive hover:bg-destructive disabled:opacity-50"
-                  >
-                    {isDeleting ? t("DELETING") : resolvedDeleteLabel}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
+        {isLoading &&
+          images.length === 0 &&
+          [0, 1, 2].map((key) => (
+            <div
+              key={key}
+              className="aspect-square animate-pulse rounded-lg bg-muted"
+            />
+          ))}
       </div>
 
       <ImageCropDialog
-        open={cropOpen}
-        imageSrc={pendingSrc}
+        open={cropSrc !== null}
+        imageSrc={cropSrc}
         title={t("CROP_DIALOG_TITLE")}
         confirmLabel={t("CROP_CONFIRM")}
         cancelLabel={t("CROP_CANCEL")}
@@ -324,9 +494,35 @@ export function BucketImagePicker({
           fileNamePrefix: prefix,
           ...cropOptions,
         }}
-        onCancel={handleCancelCrop}
-        onConfirm={handleConfirmCrop}
+        onCancel={() => setCropSrc(null)}
+        onConfirm={handleUpload}
       />
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{deleteLabel ?? t("DELETE")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("CONFIRM_DELETE", { count: deleteTargets.length })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">
+              {t("CROP_CANCEL")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              type="button"
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => {
+                setConfirmOpen(false)
+                void handleDelete()
+              }}
+            >
+              {deleteLabel ?? t("DELETE")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

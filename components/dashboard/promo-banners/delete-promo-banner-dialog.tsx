@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
@@ -31,6 +32,7 @@ interface DeletePromoBannerDialogProps {
 
 interface DeletePromoBannerFormValues {
   confirmTitle: string
+  deleteImage: boolean
 }
 
 export function DeletePromoBannerDialog({
@@ -39,31 +41,38 @@ export function DeletePromoBannerDialog({
   onOpenChange,
   onDeleted,
 }: DeletePromoBannerDialogProps) {
-  const t = useTranslations("PromoBannersManagement")
   const errorT = useTranslations("ActionErrors")
+  const t = useTranslations("PromoBannersManagement")
   const [isPending, startTransition] = React.useTransition()
   const form = useForm<DeletePromoBannerFormValues>({
-    defaultValues: { confirmTitle: "" },
+    defaultValues: { confirmTitle: "", deleteImage: true },
     mode: "onChange",
   })
+
+  const hasBannerImage = Boolean(banner?.image_url?.trim())
 
   const handleOpenChange = (nextOpen: boolean): void => {
     if (isPending) return
     onOpenChange(nextOpen)
-    if (!nextOpen) form.reset()
+    if (!nextOpen) form.reset({ confirmTitle: "", deleteImage: true })
   }
 
   const handleDelete = (): void => {
     if (!banner || !form.formState.isValid) return
 
+    const shouldDeleteImage = hasBannerImage && form.getValues("deleteImage")
+
     startTransition(async () => {
-      const result = await deletePromoBanner({ id: banner.id })
+      const result = await deletePromoBanner({
+        id: banner.id,
+        deleteImage: shouldDeleteImage,
+      })
       if (!result.success) {
         toast.error(errorT(getActionErrorKey(result.error)))
         return
       }
 
-      form.reset()
+      form.reset({ confirmTitle: "", deleteImage: true })
       onOpenChange(false)
       onDeleted(banner)
       toast.success(t("DELETE_SUCCESS"))
@@ -95,41 +104,70 @@ export function DeletePromoBannerDialog({
               . {t("DELETE_DIALOG_WARNING")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <Controller
-            name="confirmTitle"
-            control={form.control}
-            rules={{
-              required: t("BANNER_TITLE_CONFIRMATION_REQUIRED"),
-              validate: (value: string) =>
-                value === banner.title ||
-                t("BANNER_TITLE_CONFIRMATION_MISMATCH"),
-            }}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel
-                  htmlFor="confirm-promo-banner-title"
-                  className="text-xs text-muted-foreground"
-                >
-                  {t("TYPE_BANNER_TITLE_TO_CONFIRM")}{" "}
-                  <span className="font-semibold text-foreground select-all">
-                    {banner.title}
-                  </span>
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="confirm-promo-banner-title"
-                  disabled={isPending}
-                  placeholder={t("CONFIRM_BANNER_TITLE_PLACEHOLDER")}
-                  autoComplete="off"
-                  className="h-9 text-xs"
-                  aria-invalid={fieldState.invalid}
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
+
+          <div className="space-y-3.5">
+            <Controller
+              name="confirmTitle"
+              control={form.control}
+              rules={{
+                required: t("BANNER_TITLE_CONFIRMATION_REQUIRED"),
+                validate: (value: string) =>
+                  value === banner.title ||
+                  t("BANNER_TITLE_CONFIRMATION_MISMATCH"),
+              }}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel
+                    htmlFor="confirm-promo-banner-title"
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("TYPE_BANNER_TITLE_TO_CONFIRM")}{" "}
+                    <span className="font-semibold text-foreground select-all">
+                      {banner.title}
+                    </span>
+                  </FieldLabel>
+                  <Input
+                    {...field}
+                    id="confirm-promo-banner-title"
+                    disabled={isPending}
+                    placeholder={t("CONFIRM_BANNER_TITLE_PLACEHOLDER")}
+                    autoComplete="off"
+                    className="h-9 text-xs"
+                    aria-invalid={fieldState.invalid}
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
+
+            {hasBannerImage && (
+              <Controller
+                name="deleteImage"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="delete-promo-banner-image"
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 py-2.5 text-xs"
+                    >
+                      <Checkbox
+                        id="delete-promo-banner-image"
+                        checked={field.value}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                        disabled={isPending}
+                      />
+                      <span>{t("DELETE_IMAGE_CHECKBOX")}</span>
+                    </FieldLabel>
+                  </Field>
                 )}
-              </Field>
+              />
             )}
-          />
+          </div>
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending} className="h-9 text-xs">
               {t("CANCEL_BUTTON")}

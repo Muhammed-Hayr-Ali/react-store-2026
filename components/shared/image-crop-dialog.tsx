@@ -3,10 +3,26 @@
 /**
  * @file components/shared/image-crop-dialog.tsx
  * @role Reusable client-side image cropper modal producing an optimized WebP file.
+ *       Drag (or use the arrow keys) to move the image, and the slider to zoom.
  */
 
 import { useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import {
+  Loader2Icon,
+  RotateCcwIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   cropImageToWebp,
   type CropImageOptions,
@@ -30,6 +46,16 @@ interface ImageCropDialogContentProps
   imageSrc: string
 }
 
+const MIN_ZOOM = 1
+const MAX_ZOOM = 3
+/** Largest side of the crop frame on screen, in pixels. */
+const FRAME_SIZE = 240
+/** Width of the virtual frame all positions are calculated in. */
+const BOX_WIDTH = 1000
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value))
+
 function ImageCropDialogContent({
   imageSrc,
   title,
@@ -43,66 +69,96 @@ function ImageCropDialogContent({
   const t = useTranslations("ImageCropDialog")
 
   const resolvedTitle = title ?? t("TITLE")
-  const resolvedConfirmLabel = confirmLabel ?? t("CONFIRM")
-  const resolvedCancelLabel = cancelLabel ?? t("CANCEL")
-  const resolvedProcessingLabel = processingLabel ?? t("PROCESSING")
 
-  const imageRef = useRef<HTMLImageElement | null>(null)
-  const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 })
-  const [zoom, setZoom] = useState(1)
-  const [offsetX, setOffsetX] = useState(0)
-  const [offsetY, setOffsetY] = useState(0)
+  const [natural, setNatural] = useState({ width: 0, height: 0 })
+  const [view, setView] = useState({ zoom: MIN_ZOOM, x: 0, y: 0 })
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const lastPoint = useRef<{ x: number; y: number } | null>(null)
 
   const aspectRatio =
     cropOptions?.width && cropOptions?.height
       ? cropOptions.width / cropOptions.height
       : 1
+  const boxHeight = BOX_WIDTH / aspectRatio
 
-  const boxWidth = 280
-  const boxHeight = Math.max(
-    140,
-    Math.min(320, Math.round(boxWidth / aspectRatio))
-  )
+  const isReady = natural.width > 0 && natural.height > 0
+  // The same numbers drive the preview and the exported crop.
+  const scale = isReady
+    ? Math.max(BOX_WIDTH / natural.width, boxHeight / natural.height) * view.zoom
+    : 0
+  const width = natural.width * scale
+  const height = natural.height * scale
+  const left = (BOX_WIDTH - width) / 2 + view.x
+  const top = (boxHeight - height) / 2 + view.y
+
+  /** Moves the image without ever leaving an empty area inside the frame. */
+  const move = (dx: number, dy: number) => {
+    const maxX = Math.max(0, (width - BOX_WIDTH) / 2)
+    const maxY = Math.max(0, (height - boxHeight) / 2)
+    setView((prev) => ({
+      ...prev,
+      x: clamp(prev.x + dx, -maxX, maxX),
+      y: clamp(prev.y + dy, -maxY, maxY),
+    }))
+  }
+
+  const zoomTo = (next: number) => {
+    if (!isReady) return
+    setView((prev) => {
+      const zoom = clamp(next, MIN_ZOOM, MAX_ZOOM)
+      const ratio = zoom / prev.zoom
+      const nextScale = (scale / view.zoom) * zoom
+      const maxX = Math.max(0, (natural.width * nextScale - BOX_WIDTH) / 2)
+      const maxY = Math.max(0, (natural.height * nextScale - boxHeight) / 2)
+      return {
+        zoom,
+        x: clamp(prev.x * ratio, -maxX, maxX),
+        y: clamp(prev.y * ratio, -maxY, maxY),
+      }
+    })
+  }
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!lastPoint.current || isSubmitting) return
+    const unit = BOX_WIDTH / event.currentTarget.clientWidth
+    move(
+      (event.clientX - lastPoint.current.x) * unit,
+      (event.clientY - lastPoint.current.y) * unit
+    )
+    lastPoint.current = { x: event.clientX, y: event.clientY }
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const step = BOX_WIDTH / 50
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    const delta = moves[event.key]
+    if (!delta || isSubmitting) return
+    event.preventDefault()
+    move(...delta)
+  }
 
   const handleConfirm = async () => {
-    if (naturalSize.width <= 0 || naturalSize.height <= 0 || isSubmitting) {
-      return
+    if (!isReady || isSubmitting) return
+
+    const crop: PixelCropArea = {
+      x: Math.max(0, -left / scale),
+      y: Math.max(0, -top / scale),
+      width: BOX_WIDTH / scale,
+      height: boxHeight / scale,
     }
 
+    setIsSubmitting(true)
     try {
-      setIsSubmitting(true)
-
-      const baseScale = Math.max(
-        boxWidth / naturalSize.width,
-        boxHeight / naturalSize.height
-      )
-      const effectiveScale = baseScale * zoom
-
-      const renderedWidth = naturalSize.width * effectiveScale
-      const renderedHeight = naturalSize.height * effectiveScale
-
-      const imageLeft = (boxWidth - renderedWidth) / 2 + offsetX
-      const imageTop = (boxHeight - renderedHeight) / 2 + offsetY
-
-      const rawX = (0 - imageLeft) / effectiveScale
-      const rawY = (0 - imageTop) / effectiveScale
-      const rawWidth = boxWidth / effectiveScale
-      const rawHeight = boxHeight / effectiveScale
-
-      const crop: PixelCropArea = {
-        x: Math.max(0, Math.min(naturalSize.width - 1, rawX)),
-        y: Math.max(0, Math.min(naturalSize.height - 1, rawY)),
-        width: Math.max(1, Math.min(naturalSize.width, rawWidth)),
-        height: Math.max(1, Math.min(naturalSize.height, rawHeight)),
-      }
-
       const file = await cropImageToWebp(imageSrc, crop, {
         maxSize: 256,
         quality: 0.82,
         ...cropOptions,
       })
-
       await onConfirm(file)
     } finally {
       setIsSubmitting(false)
@@ -110,119 +166,152 @@ function ImageCropDialogContent({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={resolvedTitle}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+    // A portaled Dialog escapes a parent dialog, whose CSS transform would
+    // otherwise trap a `fixed` overlay inside it.
+    <Dialog
+      open
+      onOpenChange={(nextOpen: boolean) => {
+        if (!nextOpen && !isSubmitting) onCancel()
+      }}
     >
-      <div className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-lg">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">{resolvedTitle}</h3>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            aria-label={resolvedCancelLabel}
-            className="text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            ✕
-          </button>
-        </div>
+      <DialogContent
+        onInteractOutside={(event) => event.preventDefault()}
+        className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm flex-col gap-0 overflow-hidden p-0 sm:max-w-sm"
+      >
+        <DialogHeader className="shrink-0 border-b border-border/60 px-5 py-4 pe-12 text-start">
+          <DialogTitle className="text-sm font-semibold">
+            {resolvedTitle}
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            {t("HINT")}
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="flex justify-center">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-5">
           <div
-            style={{ width: `${boxWidth}px`, height: `${boxHeight}px` }}
-            className="relative overflow-hidden rounded-lg border bg-muted"
+            dir="ltr"
+            tabIndex={0}
+            role="group"
+            aria-label={t("HINT")}
+            onKeyDown={handleKeyDown}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId)
+              lastPoint.current = { x: event.clientX, y: event.clientY }
+            }}
+            onPointerMove={handlePointerMove}
+            onPointerUp={() => (lastPoint.current = null)}
+            onPointerCancel={() => (lastPoint.current = null)}
+            style={{
+              aspectRatio,
+              maxWidth: Math.min(FRAME_SIZE, FRAME_SIZE * aspectRatio),
+            }}
+            className="relative mx-auto w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
           >
+            {/* Absolutely positioned, so the image can never resize the dialog. */}
             <img
-              ref={imageRef}
               src={imageSrc}
-              alt={resolvedTitle}
-              onLoad={(e) => {
-                setNaturalSize({
-                  width: e.currentTarget.naturalWidth,
-                  height: e.currentTarget.naturalHeight,
+              alt=""
+              draggable={false}
+              onLoad={(event) =>
+                setNatural({
+                  width: event.currentTarget.naturalWidth,
+                  height: event.currentTarget.naturalHeight,
                 })
-              }}
+              }
               style={{
-                transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})`,
-                transformOrigin: "center center",
+                width: `${(width / BOX_WIDTH) * 100}%`,
+                height: `${(height / boxHeight) * 100}%`,
+                left: `${(left / BOX_WIDTH) * 100}%`,
+                top: `${(top / boxHeight) * 100}%`,
               }}
-              className="h-full w-full object-contain select-none transition-transform duration-75"
+              className="pointer-events-none absolute max-w-none"
             />
-          </div>
-        </div>
 
-        <div className="space-y-3 text-sm">
-          <label className="block space-y-1">
-            <span className="text-xs text-muted-foreground">
-              {t("ZOOM", { value: zoom.toFixed(1) })}
-            </span>
+            {isReady ? (
+              // Rule-of-thirds guides.
+              <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
+                {Array.from({ length: 9 }, (_, index) => (
+                  <span key={index} className="border border-white/30" />
+                ))}
+              </div>
+            ) : (
+              <Loader2Icon className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground" />
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0"
+              onClick={() => zoomTo(view.zoom - 0.2)}
+              disabled={isSubmitting || view.zoom <= MIN_ZOOM}
+              aria-label={t("ZOOM_OUT")}
+            >
+              <ZoomOutIcon className="size-4" />
+            </Button>
             <input
               type="range"
-              min={1}
-              max={3}
-              step={0.1}
-              value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
-              className="w-full"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={0.01}
+              value={view.zoom}
+              onChange={(event) => zoomTo(Number(event.target.value))}
+              disabled={isSubmitting}
+              aria-label={t("ZOOM", { value: view.zoom.toFixed(1) })}
+              className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
             />
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-xs text-muted-foreground">
-                {t("OFFSET_X", { value: offsetX })}
-              </span>
-              <input
-                type="range"
-                min={-120}
-                max={120}
-                step={2}
-                value={offsetX}
-                onChange={(e) => setOffsetX(Number(e.target.value))}
-                className="w-full"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-muted-foreground">
-                {t("OFFSET_Y", { value: offsetY })}
-              </span>
-              <input
-                type="range"
-                min={-120}
-                max={120}
-                step={2}
-                value={offsetY}
-                onChange={(e) => setOffsetY(Number(e.target.value))}
-                className="w-full"
-              />
-            </label>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0"
+              onClick={() => zoomTo(view.zoom + 0.2)}
+              disabled={isSubmitting || view.zoom >= MAX_ZOOM}
+              aria-label={t("ZOOM_IN")}
+            >
+              <ZoomInIcon className="size-4" />
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
+        <DialogFooter className="m-0 shrink-0 flex-row items-center justify-end gap-2 border-t border-border/60 px-5 py-3.5 sm:justify-end">
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            className="me-auto gap-1.5"
+            onClick={() => setView({ zoom: MIN_ZOOM, x: 0, y: 0 })}
+            disabled={isSubmitting}
+          >
+            <RotateCcwIcon className="size-3.5" />
+            {t("RESET")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="rounded-lg border px-4 py-2 text-sm hover:bg-muted disabled:opacity-50"
           >
-            {resolvedCancelLabel}
-          </button>
-          <button
+            {cancelLabel ?? t("CANCEL")}
+          </Button>
+          <Button
             type="button"
-            onClick={handleConfirm}
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void handleConfirm()}
+            disabled={!isReady || isSubmitting}
           >
-            {isSubmitting ? resolvedProcessingLabel : resolvedConfirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+            {isSubmitting && <Loader2Icon className="size-3.5 animate-spin" />}
+            {isSubmitting
+              ? (processingLabel ?? t("PROCESSING"))
+              : (confirmLabel ?? t("CONFIRM"))}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

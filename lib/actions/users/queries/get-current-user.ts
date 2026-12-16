@@ -40,11 +40,6 @@ export const getCurrentUser = cache(
       const { data, error } = await supabase.rpc("get_current_user")
 
       if (error) {
-        console.error("[get-current-user] database query failed", {
-          code: error.code,
-          message: error.message,
-        })
-
         return {
           success: false,
           error: "GET_CURRENT_USER_ERROR",
@@ -57,10 +52,6 @@ export const getCurrentUser = cache(
 
       const currentUser = currentUserSchema.safeParse(data)
       if (!currentUser.success) {
-        console.error(
-          "getCurrentUser schema validation failed:",
-          currentUser.error.flatten()
-        )
         return {
           success: false,
           error: "GET_CURRENT_USER_ERROR",
@@ -71,8 +62,7 @@ export const getCurrentUser = cache(
       }
 
       return { success: true, data: currentUser.data }
-    } catch (error) {
-      console.error("Unexpected error fetching current user:", error)
+    } catch {
       return {
         success: false,
         error: "UNEXPECTED_ERROR",

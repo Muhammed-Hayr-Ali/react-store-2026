@@ -1,7 +1,7 @@
 /**
  * @file lib/actions/brands/mutations/delete-brand.ts
- * @role Deletes a brand.
- * @inputs input: BrandIdInput
+ * @role Deletes a brand with optional orphan image cleanup from the brands storage bucket.
+ * @inputs input: BrandIdInput & optional deleteImage?: boolean
  * @outputs Promise<ApiResult<null>>
  */
 "use server"
@@ -13,12 +13,51 @@ import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
- import { getValidationDetails } from "../../validation"
+import { getValidationDetails } from "../../validation"
 import { brandIdSchema, type BrandIdInput } from "../schemas"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
+const BRANDS_BUCKET = "brands"
+
+function extractBucketObjectPath(
+  imageUrl: string | null | undefined,
+  bucketName: string
+): string | null {
+  const trimmed = (imageUrl ?? "").trim()
+  if (!trimmed) return null
+
+  const markers = [
+    `/storage/v1/object/public/${bucketName}/`,
+    `/storage/v1/object/sign/${bucketName}/`,
+    `/storage/v1/object/authenticated/${bucketName}/`,
+  ]
+
+  for (const marker of markers) {
+    const markerIndex = trimmed.indexOf(marker)
+    if (markerIndex !== -1) {
+      const rawPath = trimmed
+        .slice(markerIndex + marker.length)
+        .split("?")[0]
+        ?.split("#")[0]
+      const decoded = rawPath ? decodeURIComponent(rawPath).trim() : ""
+      return decoded || null
+    }
+  }
+
+  if (
+    !trimmed.startsWith("http://") &&
+    !trimmed.startsWith("https://") &&
+    !trimmed.startsWith("/")
+  ) {
+    const cleanPath = trimmed.split("?")[0]?.split("#")[0]?.trim()
+    return cleanPath || null
+  }
+
+  return null
+}
+
 export async function deleteBrand(
-  input: BrandIdInput
+  input: BrandIdInput & { deleteImage?: boolean }
 ): Promise<ApiResult<null>> {
   const validation = brandIdSchema.safeParse(input)
   if (!validation.success) {
@@ -32,7 +71,27 @@ export async function deleteBrand(
   const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
   if (denied) return denied
 
+  const shouldDeleteImage = Boolean(input.deleteImage)
   const supabase = await createServerClient()
+
+  const { data: existingBrand, error: fetchError } = await supabase
+    .from("brands")
+    .select("id, image_url")
+    .eq("id", validation.data.id)
+    .maybeSingle()
+
+  if (fetchError) {
+    console.error("[deleteBrand] Database fetch failed", {
+      code: fetchError.code,
+      message: fetchError.message,
+    })
+    return { success: false, error: "DELETE_BRAND_ERROR" }
+  }
+
+  if (!existingBrand) {
+    return { success: false, error: "BRAND_NOT_FOUND" }
+  }
+
   const { data, error } = await supabase
     .from("brands")
     .delete()
@@ -52,9 +111,37 @@ export async function deleteBrand(
     return { success: false, error: "BRAND_NOT_FOUND" }
   }
 
+  if (shouldDeleteImage && existingBrand.image_url) {
+    const objectPath = extractBucketObjectPath(
+      existingBrand.image_url,
+      BRANDS_BUCKET
+    )
+
+    if (objectPath) {
+      const { data: sharedBrands } = await supabase
+        .from("brands")
+        .select("id")
+        .eq("image_url", existingBrand.image_url)
+        .limit(1)
+
+      const isStillUsed = Boolean(sharedBrands && sharedBrands.length > 0)
+      if (!isStillUsed) {
+        const { error: removeStorageError } = await supabase.storage
+          .from(BRANDS_BUCKET)
+          .remove([objectPath])
+
+        if (removeStorageError) {
+          console.error(
+            "[deleteBrand] Failed to delete brand image from storage",
+            removeStorageError
+          )
+        }
+      }
+    }
+  }
 
   revalidateTag(CACHE_TAG.BRANDS, { expire: 0 })
   revalidatePath("/", "layout")
-  
+
   return { success: true, data: null }
 }
