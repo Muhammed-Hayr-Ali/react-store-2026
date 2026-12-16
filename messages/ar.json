@@ -247,7 +247,9 @@
     "INVALID_DELIVERY_TOKEN": "رابط أو رمز تأكيد التسليم غير صالح.",
     "INVALID_BACKUP_CODE": "رمز التحقق البديل غير صحيح.",
     "ORDER_ALREADY_DELIVERED": "تم تأكيد تسليم هذا الطلب مسبقاً.",
-    "ORDER_NOT_SHIPPED": "لا يمكن تنفيذ هذه العملية إلا عندما يكون الطلب في حالة خرج للتوصيل."
+    "ORDER_NOT_SHIPPED": "لا يمكن تنفيذ هذه العملية إلا عندما يكون الطلب في حالة خرج للتوصيل.",
+    "FORBIDDEN": "ليس لديك صلاحية للوصول إلى هذا المورد أو تنفيذ هذا الإجراء.",
+    "INVALID_ORDER_ID": "معرّف الطلب غير صالح."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -741,7 +743,8 @@
     "WISHLIST_ITEMS": "المفضلة",
     "RECENT_ACTIVITIES": "آخر طلباتي",
     "NO_USER_ORDERS_YET": "لم تقم بأي طلب بعد.",
-    "BUY_RATE_SERIES_LABEL": "سعر الشراء"
+    "BUY_RATE_SERIES_LABEL": "سعر الشراء",
+    "LAST_UPDATED_LABEL": "آخر تحديث"
   },
   "DashboardSidebar": {
     "STORE": "المتجر",
@@ -2652,7 +2655,11 @@
   },
   "OrdersManagement": {
     "PAGE_TITLE": "إدارة الطلبات",
-    "PAGE_SUBTITLE": "مراجعة طلبات العملاء، التحقق من إيصالات شام كاش، وتحديث حالات التوصيل.",
+    "PAGE_SUBTITLE": "مراجعة طلبات العملاء، التحقق من الدفع، وتحديث حالات التوصيل.",
+    "TOTAL_ORDERS_LEGEND": "جميع الطلبات المسجلة في المتجر",
+    "STATUS_LEGEND_PENDING": "طلبات بانتظار المراجعة أو تأكيد الدفع",
+    "STATUS_LEGEND_ACTIVE": "طلبات مؤكدة أو قيد التجهيز أو الشحن",
+    "STATUS_LEGEND_DELIVERED": "طلبات تم تسليمها للعملاء بنجاح",
     "SEARCH_PLACEHOLDER": "ابحث برقم الطلب، اسم العميل، رقم الهاتف، أو المدينة...",
     "FILTER_ALL": "الكل",
     "FILTER_PENDING": "بانتظار التأكيد",

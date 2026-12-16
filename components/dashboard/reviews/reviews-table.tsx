@@ -2,7 +2,17 @@
 
 /**
  * @file components/dashboard/reviews/reviews-table.tsx
- * @description Displays and manages searchable, filterable product review records.
+ * @role Client data table for moderating and filtering customer product reviews in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Displays customer reviews in a responsive TanStack Table v8 data grid with instant search
+ *   by reviewer name or review content and moderation status filtering ("all", "approved", "pending")
+ *   using rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
+ * - Supports interactive column sorting on reviewer, rating, approval status, and creation date,
+ *   alongside column visibility toggles and mobile-aware default column hiding and pagination sizing.
+ * - Supports row-click status moderation via `ReviewStatusSheet`, row action menus, and deletion
+ *   via `DeleteReviewDialog`, updating local state directly while keeping `useEffect` strictly to
+ *   viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -10,12 +20,18 @@ import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
+  type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -26,6 +42,7 @@ import {
   FilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  RotateCcwIcon,
   SearchIcon,
   StarIcon,
   Trash2Icon,
@@ -67,8 +84,34 @@ import { DeleteReviewDialog } from "./delete-review-dialog"
 import { ReviewStatusSheet } from "./review-status-sheet"
 
 type ReviewFilter = "all" | "approved" | "pending"
-// جعلنا جميع الأعمدة غير الأساسية قابلة للإخفاء على الموبايل
 const HIDEABLE_COLUMNS = ["rating", "content", "status", "created_at"]
+
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<ReviewWithUser, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
 
 interface ReviewsTableProps {
   initialReviews: ReviewWithUser[]
@@ -85,7 +128,10 @@ function ReviewRowActions({ review, onEdit, onDelete }: ReviewRowActionsProps) {
   const t = useTranslations("ReviewsManagement")
 
   return (
-    <div className="flex justify-end">
+    <div
+      className="flex justify-end"
+      onClick={(event) => event.stopPropagation()}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -128,11 +174,11 @@ export function ReviewsTable({
   const [reviews, setReviews] = React.useState<ReviewWithUser[]>(initialReviews)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<ReviewFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
 
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
-      // إذا كان الموبايل مفعل افتراضياً، نخفي جميع أعمدة القائمة ما عدا العميل والإجراءات
       HIDEABLE_COLUMNS.forEach((column) => {
         initial[column] = !initialIsMobile
       })
@@ -151,10 +197,6 @@ export function ReviewsTable({
     React.useState<ReviewWithUser | null>(null)
 
   React.useEffect(() => {
-    setReviews(initialReviews)
-  }, [initialReviews])
-
-  React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
       HIDEABLE_COLUMNS.forEach((column) => {
@@ -169,9 +211,10 @@ export function ReviewsTable({
     }))
   }, [isMobile])
 
-  const approvedCount = reviews.filter(
-    (review) => review.is_approved === true
-  ).length
+  const approvedCount = React.useMemo(
+    () => reviews.filter((review) => review.is_approved === true).length,
+    [reviews]
+  )
   const pendingCount = reviews.length - approvedCount
 
   const filteredReviews = React.useMemo(() => {
@@ -192,6 +235,19 @@ export function ReviewsTable({
         .some((value) => value!.toLocaleLowerCase().includes(query))
     })
   }, [reviews, filter, search])
+
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [])
+
+  const openEditReview = React.useCallback((review: ReviewWithUser) => {
+    setEditingReview(review)
+    setStatusDialogOpen(true)
+  }, [])
 
   const handleSaved = (savedReview: ReviewWithUser) => {
     setReviews((current) =>
@@ -214,8 +270,10 @@ export function ReviewsTable({
         accessorFn: (review) =>
           review.user?.first_name
             ? `${review.user.first_name} ${review.user.last_name || ""}`.trim()
-            : null,
-        header: t("COLUMN_USER"),
+            : t("ANONYMOUS"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_USER")} />
+        ),
         enableHiding: false,
         cell: ({ row }) => {
           const review = row.original
@@ -253,7 +311,9 @@ export function ReviewsTable({
       {
         id: "rating",
         accessorFn: (review) => review.rating,
-        header: t("COLUMN_RATING"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_RATING")} />
+        ),
         cell: ({ row }) => (
           <div className="flex items-center gap-1 text-amber-500">
             <StarIcon className="size-3.5 fill-current" />
@@ -280,14 +340,16 @@ export function ReviewsTable({
       },
       {
         id: "status",
-        accessorFn: (review) => review.is_approved === true,
-        header: t("COLUMN_STATUS"),
+        accessorFn: (review) => (review.is_approved === true ? 1 : 0),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const isApproved = row.original.is_approved === true
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                 isApproved
                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                   : "border-amber-500/30 text-amber-600 dark:text-amber-400"
@@ -308,7 +370,9 @@ export function ReviewsTable({
       {
         id: "created_at",
         accessorFn: (review) => review.created_at,
-        header: t("COLUMN_DATE"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_DATE")} />
+        ),
         cell: ({ row }) => {
           const date = new Date(row.original.created_at)
           return (
@@ -330,26 +394,25 @@ export function ReviewsTable({
         cell: ({ row }) => (
           <ReviewRowActions
             review={row.original}
-            onEdit={(item) => {
-              setEditingReview(item)
-              setStatusDialogOpen(true)
-            }}
+            onEdit={openEditReview}
             onDelete={setDeletingReview}
           />
         ),
       },
     ],
-    [locale, t]
+    [locale, t, openEditReview]
   )
 
   const table = useReactTable({
     data: filteredReviews,
     columns,
-    state: { columnVisibility, pagination },
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
     getRowId: (review) => review.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
 
@@ -388,7 +451,7 @@ export function ReviewsTable({
                 setSearch("")
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
@@ -396,107 +459,122 @@ export function ReviewsTable({
           )}
         </div>
 
-        <div className="shrink-0 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("FILTER_BUTTON")}
+                >
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36 text-xs">
+                {(["all", "approved", "pending"] as const).map((value) => (
+                  <DropdownMenuItem
+                    key={value}
+                    onClick={() => selectFilter(value)}
+                    className="flex cursor-pointer items-center justify-between"
+                  >
+                    <span>
+                      {value === "all"
+                        ? t("FILTER_ALL")
+                        : value === "approved"
+                          ? t("FILTER_APPROVED")
+                          : t("FILTER_PENDING")}{" "}
+                    </span>
+                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      {value === "all"
+                        ? reviews.length
+                        : value === "approved"
+                          ? approvedCount
+                          : pendingCount}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {(["all", "approved", "pending"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => selectFilter(value)}
+                aria-pressed={filter === value}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === value
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {value === "all"
+                  ? t("FILTER_ALL")
+                  : value === "approved"
+                    ? t("FILTER_APPROVED")
+                    : t("FILTER_PENDING")}
+
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+                >
+                  {value === "all"
+                    ? reviews.length
+                    : value === "approved"
+                      ? approvedCount
+                      : pendingCount}
+                </Badge>
+              </button>
+            ))}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
-                aria-label={t("FILTER_BUTTON")}
+                className="size-8 shrink-0"
+                title={t("TOGGLE_COLUMNS")}
               >
-                <FilterIcon className="size-3.5" />
+                <Columns3Icon className="size-3.5" />
+                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36 text-xs">
-              {(["all", "approved", "pending"] as const).map((value) => (
-                <DropdownMenuItem
-                  key={value}
-                  onClick={() => selectFilter(value)}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>
-                    {value === "all"
-                      ? t("FILTER_ALL")
-                      : value === "approved"
-                        ? t("FILTER_APPROVED")
-                        : t("FILTER_PENDING")}{" "}
-                  </span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {value === "all"
-                      ? reviews.length
-                      : value === "approved"
-                        ? approvedCount
-                        : pendingCount}
-                  </Badge>
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-
-        <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:flex">
-          {(["all", "approved", "pending"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => selectFilter(value)}
-              aria-pressed={filter === value}
-              className={`inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
-                filter === value
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {value === "all"
-                ? t("FILTER_ALL")
-                : value === "approved"
-                  ? t("FILTER_APPROVED")
-                  : t("FILTER_PENDING")}
-
-              <Badge
-                variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
-              >
-                {value === "all"
-                  ? reviews.length
-                  : value === "approved"
-                    ? approvedCount
-                    : pendingCount}
-              </Badge>
-            </button>
-          ))}
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 shrink-0"
-              title={t("TOGGLE_COLUMNS")}
-            >
-              <Columns3Icon className="size-3.5" />
-              <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40 text-xs">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(visible) =>
-                    column.toggleVisibility(Boolean(visible))
-                  }
-                >
-                  {columnLabels[column.id] ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -526,7 +604,8 @@ export function ReviewsTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() => openEditReview(row.original)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">

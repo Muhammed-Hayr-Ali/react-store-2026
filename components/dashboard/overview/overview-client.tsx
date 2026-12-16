@@ -69,13 +69,13 @@ interface OverviewClientProps {
   locale: string
 }
 
-const ORDER_STATUS_DOT_STYLES: Record<string, string> = {
+const ORDER_STATUS_DOT: Record<OrderStatus, string> = {
   pending: "bg-amber-500 ring-amber-500/20",
-  confirmed: "bg-sky-500 ring-sky-500/20",
-  processing: "bg-indigo-500 ring-indigo-500/20",
-  shipped: "bg-violet-500 ring-violet-500/20",
+  confirmed: "bg-blue-500 ring-blue-500/20",
+  processing: "bg-purple-500 ring-purple-500/20",
+  shipped: "bg-indigo-500 ring-indigo-500/20",
   delivered: "bg-emerald-500 ring-emerald-500/20",
-  cancelled: "bg-rose-500 ring-rose-500/20",
+  cancelled: "bg-red-500 ring-red-500/20",
 }
 
 const LEGEND_ORDER_STATUSES = [
@@ -445,12 +445,27 @@ function ExchangeRate30DaysCard({
   locale: string
 }) {
   const t = useTranslations("DashboardPage")
+  const format = useFormatter()
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
-  const [statusMessage, setStatusMessage] = React.useState<{
-    type: "success" | "error"
-    text: string
-  } | null>(null)
+
+  const initialLastUpdated = React.useMemo(() => {
+    const latestPoint = points.length > 0 ? points[points.length - 1] : null
+    if (!latestPoint?.date) return null
+    const parsed = new Date(latestPoint.date)
+    if (Number.isNaN(parsed.getTime())) return latestPoint.label || null
+    return format.dateTime(parsed, {
+      dateStyle: "short",
+      timeStyle: "short",
+    })
+  }, [points, format])
+
+  const [manualLastUpdated, setManualLastUpdated] = React.useState<
+    string | null
+  >(null)
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
+
+  const displayedLastUpdated = manualLastUpdated ?? initialLastUpdated
 
   const chartConfig = React.useMemo<ChartConfig>(
     () => ({
@@ -471,7 +486,7 @@ function ExchangeRate30DaysCard({
   )
 
   const handleManualRefresh = () => {
-    setStatusMessage(null)
+    setErrorMessage(null)
     startTransition(async () => {
       const res = await refreshExchangeRate({
         currencyCode: "USD",
@@ -480,17 +495,22 @@ function ExchangeRate30DaysCard({
       })
 
       if (!res.ok) {
-        setStatusMessage({
-          type: "error",
-          text: res.error || t("EXCHANGE_RATE_REFRESH_ERROR"),
-        })
+        setErrorMessage(res.error || t("EXCHANGE_RATE_REFRESH_ERROR"))
         return
       }
 
-      setStatusMessage({
-        type: "success",
-        text: `${res.store_rate.toLocaleString(locale)} SYP`,
-      })
+      const refreshedDate =
+        "updated_at" in res && res.updated_at
+          ? new Date(String(res.updated_at))
+          : new Date()
+      const formattedTime = Number.isNaN(refreshedDate.getTime())
+        ? format.dateTime(new Date(), { dateStyle: "short", timeStyle: "short" })
+        : format.dateTime(refreshedDate, {
+            dateStyle: "short",
+            timeStyle: "short",
+          })
+
+      setManualLastUpdated(formattedTime)
       router.refresh()
     })
   }
@@ -501,26 +521,48 @@ function ExchangeRate30DaysCard({
 
   return (
     <div className="flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1.5">
-          <span className="text-xs font-medium text-muted-foreground">
-            {t("APPROVED_EXCHANGE_RATE_TITLE")}
-          </span>
+      <div className="space-y-1.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("APPROVED_EXCHANGE_RATE_TITLE")}
+            </span>
 
-          <div className="flex items-baseline gap-2 tabular-nums">
-            <bdi className="text-xl font-bold text-foreground">
-              {displayStoreRate > 0
-                ? displayStoreRate.toLocaleString(locale)
-                : "—"}
-            </bdi>
-            {displayStoreRate > 0 && (
-              <span className="text-xs font-medium text-muted-foreground">
-                {t("EXCHANGE_RATE_UNIT_SUFFIX")}
-              </span>
-            )}
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <bdi className="text-xl font-bold text-foreground">
+                {displayStoreRate > 0
+                  ? displayStoreRate.toLocaleString(locale)
+                  : "—"}
+              </bdi>
+              {displayStoreRate > 0 && (
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("EXCHANGE_RATE_UNIT_SUFFIX")}
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground tabular-nums">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleManualRefresh}
+            disabled={isPending}
+            className="h-7 gap-1.5 px-2.5 text-xs"
+          >
+            <RefreshCwIcon
+              className={`size-3.5 ${isPending ? "animate-spin" : ""}`}
+            />
+            <span>
+              {isPending
+                ? t("EXCHANGE_RATE_REFRESHING")
+                : t("EXCHANGE_RATE_REFRESH_BTN")}
+            </span>
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <span
                 className="size-2 rounded-full"
@@ -548,36 +590,19 @@ function ExchangeRate30DaysCard({
             </span>
           </div>
 
-          {statusMessage && (
-            <p
-              className={`text-[11px] ${
-                statusMessage.type === "success"
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-destructive"
-              }`}
-            >
-              {statusMessage.text}
-            </p>
+          {displayedLastUpdated && (
+            <span className="text-muted-foreground">
+              {t("LAST_UPDATED_LABEL")}:{" "}
+              <bdi className="font-medium text-foreground">
+                {displayedLastUpdated}
+              </bdi>
+            </span>
           )}
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleManualRefresh}
-          disabled={isPending}
-          className="h-7 gap-1.5 px-2.5 text-xs"
-        >
-          <RefreshCwIcon
-            className={`size-3.5 ${isPending ? "animate-spin" : ""}`}
-          />
-          <span>
-            {isPending
-              ? t("EXCHANGE_RATE_REFRESHING")
-              : t("EXCHANGE_RATE_REFRESH_BTN")}
-          </span>
-        </Button>
+        {errorMessage && (
+          <p className="text-[11px] text-destructive">{errorMessage}</p>
+        )}
       </div>
 
       {points.length > 0 ? (
@@ -792,12 +817,10 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                       </thead>
                       <tbody className="divide-y divide-border/50">
                         {adminStats.recentStoreOrders.map((order) => {
+                          const statusKey = order.status as OrderStatus
                           const statusLabel = tOrders(
-                            `STATUS_${order.status.toUpperCase()}`
+                            `STATUS_${statusKey.toUpperCase()}`
                           )
-                          const dotClass =
-                            ORDER_STATUS_DOT_STYLES[order.status] ??
-                            "bg-muted-foreground ring-muted-foreground/20"
 
                           return (
                             <tr
@@ -841,20 +864,19 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                               </td>
 
                               <td className="px-2 py-2.5 text-center whitespace-nowrap md:text-start">
-                                {/* دائرة ملونة على الجوال */}
                                 <span
                                   title={statusLabel}
                                   aria-label={statusLabel}
-                                  className={`inline-block size-2.5 rounded-full ring-4 md:hidden ${dotClass}`}
+                                  className={`inline-block size-2.5 rounded-full ring-4 md:hidden ${
+                                    ORDER_STATUS_DOT[statusKey] ??
+                                    "bg-muted-foreground ring-muted-foreground/20"
+                                  }`}
                                 />
 
-                                {/* شارة نصية على الشاشات المتوسطة والكبيرة */}
                                 <Badge
                                   variant="outline"
                                   className={`hidden rounded-full px-2 py-0.5 text-[10px] font-medium md:inline-flex ${
-                                    ORDER_STATUS_STYLES[
-                                      order.status as OrderStatus
-                                    ] ?? ""
+                                    ORDER_STATUS_STYLES[statusKey] ?? ""
                                   }`}
                                 >
                                   {statusLabel}
@@ -883,7 +905,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                       >
                         <span
                           aria-hidden="true"
-                          className={`size-2 rounded-full ring-2 ${ORDER_STATUS_DOT_STYLES[statusKey]}`}
+                          className={`size-2 rounded-full ring-2 ${ORDER_STATUS_DOT[statusKey]}`}
                         />
                         <span>
                           {tOrders(`STATUS_${statusKey.toUpperCase()}`)}

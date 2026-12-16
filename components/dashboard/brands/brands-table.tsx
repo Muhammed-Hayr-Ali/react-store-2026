@@ -2,7 +2,17 @@
 
 /**
  * @file components/dashboard/brands/brands-table.tsx
- * @description Displays and manages searchable, filterable brand records.
+ * @role Client data table for managing store brands in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Displays brand records in a responsive TanStack Table v8 data grid with instant search by name/slug
+ *   and status filtering ("all", "active", "inactive") using pill/rounded-full desktop tabs and a
+ *   mobile filter dropdown, plus a quick filter reset action when filters are active.
+ * - Supports interactive column sorting on brand name, sort order, and status, alongside configurable
+ *   column visibility and mobile-aware default column hiding and pagination sizing.
+ * - Integrates row-click editing, row action menus, creation via `BrandFormSheet`, and removal via
+ *   `DeleteBrandDialog`, updating local state immediately while keeping `useEffect` strictly to
+ *   viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -10,12 +20,18 @@ import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
+  type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -27,13 +43,13 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   SearchIcon,
   TagsIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
 
-import { Can } from "@/components/shared/can"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -62,6 +78,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -70,6 +87,38 @@ import { DeleteBrandDialog } from "./delete-brand-dialog"
 
 type BrandFilter = "all" | "active" | "inactive"
 const HIDEABLE_COLUMNS = ["sort_order", "status"]
+
+function SortableHeader({
+  column,
+  label,
+  align = "start",
+}: {
+  column: Column<BrandRecord, unknown>
+  label: string
+  align?: "start" | "end"
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className={cn(
+        "inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+        align === "end" && "ms-auto flex-row-reverse"
+      )}
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
 
 interface BrandsTableProps {
   initialBrands: BrandRecord[]
@@ -87,7 +136,10 @@ function BrandRowActions({ brand, onEdit, onDelete }: BrandRowActionsProps) {
   const t = useTranslations("BrandsManagement")
 
   return (
-    <div className="flex justify-end">
+    <div
+      className="flex justify-end"
+      onClick={(event) => event.stopPropagation()}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -131,6 +183,7 @@ export function BrandsTable({
   const [brands, setBrands] = React.useState<BrandRecord[]>(initialBrands)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<BrandFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -152,10 +205,6 @@ export function BrandsTable({
   )
 
   React.useEffect(() => {
-    setBrands(initialBrands)
-  }, [initialBrands])
-
-  React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
       HIDEABLE_COLUMNS.forEach((column) => {
@@ -170,7 +219,10 @@ export function BrandsTable({
     }))
   }, [isMobile])
 
-  const activeCount = brands.filter((brand) => brand.is_active === true).length
+  const activeCount = React.useMemo(
+    () => brands.filter((brand) => brand.is_active === true).length,
+    [brands]
+  )
   const inactiveCount = brands.length - activeCount
 
   const tableData = React.useMemo(() => {
@@ -187,13 +239,20 @@ export function BrandsTable({
         .some((value) => value!.toLocaleLowerCase().includes(query))
     })
 
-    // ترتيب العلامات التجارية حسب sort_order ثم أبجدياً
     return filtered.sort(
       (left, right) =>
         (left.sort_order ?? 0) - (right.sort_order ?? 0) ||
         left.name.localeCompare(right.name)
     )
   }, [brands, filter, search])
+
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [])
 
   const handleSaved = (savedBrand: BrandRecord) => {
     setBrands((current) => {
@@ -212,12 +271,20 @@ export function BrandsTable({
     )
   }
 
+  const openEditBrand = React.useCallback((brand: BrandRecord) => {
+    setEditingBrand(brand)
+    setFormOpen(true)
+  }, [])
+
   const columns = React.useMemo<ColumnDef<BrandRecord>[]>(
     () => [
       {
         id: "name",
-        accessorFn: (brand) => brand.name,
-        header: t("COLUMN_BRAND"),
+        accessorFn: (brand) =>
+          locale === "ar" ? brand.name_ar || brand.name : brand.name,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_BRAND")} />
+        ),
         enableHiding: false,
         cell: ({ row }) => {
           const brand = row.original
@@ -255,7 +322,9 @@ export function BrandsTable({
       {
         id: "sort_order",
         accessorFn: (brand) => brand.sort_order ?? 0,
-        header: t("COLUMN_SORT_ORDER"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_SORT_ORDER")} />
+        ),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground tabular-nums">
             {row.original.sort_order ?? 0}
@@ -264,14 +333,16 @@ export function BrandsTable({
       },
       {
         id: "status",
-        accessorFn: (brand) => brand.is_active === true,
-        header: t("COLUMN_STATUS"),
+        accessorFn: (brand) => (brand.is_active === true ? 1 : 0),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const isActive = row.original.is_active === true
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                 isActive
                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                   : "border-amber-500/30 text-amber-600 dark:text-amber-400"
@@ -297,26 +368,25 @@ export function BrandsTable({
         cell: ({ row }) => (
           <BrandRowActions
             brand={row.original}
-            onEdit={(item) => {
-              setEditingBrand(item)
-              setFormOpen(true)
-            }}
+            onEdit={openEditBrand}
             onDelete={setDeletingBrand}
           />
         ),
       },
     ],
-    [locale, t]
+    [locale, t, openEditBrand]
   )
 
   const table = useReactTable({
     data: tableData,
     columns,
-    state: { columnVisibility, pagination },
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
     getRowId: (brand) => brand.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
 
@@ -357,7 +427,7 @@ export function BrandsTable({
                 setSearch("")
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
@@ -365,138 +435,156 @@ export function BrandsTable({
           )}
         </div>
 
-        <div className="shrink-0 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("FILTER_BUTTON")}
+                >
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36 text-xs">
+                {(["all", "active", "inactive"] as const).map((value) => (
+                  <DropdownMenuItem
+                    key={value}
+                    onClick={() => selectFilter(value)}
+                    className="flex cursor-pointer items-center justify-between"
+                  >
+                    <span>
+                      {value === "all"
+                        ? t("FILTER_ALL")
+                        : value === "active"
+                          ? t("FILTER_ACTIVE")
+                          : t("FILTER_INACTIVE")}
+                    </span>
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
+                      {value === "all"
+                        ? brands.length
+                        : value === "active"
+                          ? activeCount
+                          : inactiveCount}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {(["all", "active", "inactive"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => selectFilter(value)}
+                aria-pressed={filter === value}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === value
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {value === "all"
+                  ? t("FILTER_ALL")
+                  : value === "active"
+                    ? t("FILTER_ACTIVE")
+                    : t("FILTER_INACTIVE")}
+
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+                >
+                  {value === "all"
+                    ? brands.length
+                    : value === "active"
+                      ? activeCount
+                      : inactiveCount}
+                </Badge>
+              </button>
+            ))}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
-                aria-label={t("FILTER_BUTTON")}
+                className="size-8 shrink-0"
+                title={t("TOGGLE_COLUMNS")}
               >
-                <FilterIcon className="size-3.5" />
+                <Columns3Icon className="size-3.5" />
+                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36 text-xs">
-              {(["all", "active", "inactive"] as const).map((value) => (
-                <DropdownMenuItem
-                  key={value}
-                  onClick={() => selectFilter(value)}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>
-                    {value === "all"
-                      ? t("FILTER_ALL")
-                      : value === "active"
-                        ? t("FILTER_ACTIVE")
-                        : t("FILTER_INACTIVE")}
-                  </span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {value === "all"
-                      ? brands.length
-                      : value === "active"
-                        ? activeCount
-                        : inactiveCount}
-                  </Badge>
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
 
-        <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:flex">
-          {(["all", "active", "inactive"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => selectFilter(value)}
-              aria-pressed={filter === value}
-              className={`inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
-                filter === value
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {value === "all"
-                ? t("FILTER_ALL")
-                : value === "active"
-                  ? t("FILTER_ACTIVE")
-                  : t("FILTER_INACTIVE")}
-
-              <Badge
-                variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+          <BrandFormSheet
+            open={formOpen}
+            brand={editingBrand}
+            brandImages={brandImages}
+            trigger={
+              <Button
+                type="button"
+                onClick={prepareCreateForm}
+                size="sm"
+                className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
+                title={t("CREATE_BRAND")}
               >
-                {value === "all"
-                  ? brands.length
-                  : value === "active"
-                    ? activeCount
-                    : inactiveCount}
-              </Badge>
-            </button>
-          ))}
+                <PlusIcon className="size-3.5" />
+                <span className="sr-only sm:not-sr-only">
+                  {t("CREATE_BRAND")}
+                </span>
+              </Button>
+            }
+            onOpenChange={setFormOpen}
+            onSaved={handleSaved}
+          />
+
+          <DeleteBrandDialog
+            brand={deletingBrand}
+            open={Boolean(deletingBrand)}
+            onOpenChange={(open) => {
+              if (!open) setDeletingBrand(null)
+            }}
+            onDeleted={handleDeleted}
+          />
         </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 shrink-0"
-              title={t("TOGGLE_COLUMNS")}
-            >
-              <Columns3Icon className="size-3.5" />
-              <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40 text-xs">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(visible) =>
-                    column.toggleVisibility(Boolean(visible))
-                  }
-                >
-                  {columnLabels[column.id] ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <BrandFormSheet
-          open={formOpen}
-          brand={editingBrand}
-          brandImages={brandImages}
-          trigger={
-            <Button
-              type="button"
-              onClick={prepareCreateForm}
-              size="sm"
-              className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
-              title={t("CREATE_BRAND")}
-            >
-              <PlusIcon className="size-3.5" />
-              <span className="sr-only sm:not-sr-only">
-                {t("CREATE_BRAND")}
-              </span>
-            </Button>
-          }
-          onOpenChange={setFormOpen}
-          onSaved={handleSaved}
-        />
-
-        <DeleteBrandDialog
-          brand={deletingBrand}
-          open={Boolean(deletingBrand)}
-          onOpenChange={(open) => {
-            if (!open) setDeletingBrand(null)
-          }}
-          onDeleted={handleDeleted}
-        />
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -526,7 +614,8 @@ export function BrandsTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() => openEditBrand(row.original)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">

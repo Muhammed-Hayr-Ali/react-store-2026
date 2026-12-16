@@ -1,5 +1,20 @@
 "use client"
 
+/**
+ * @file components/dashboard/newsletter_subscribers/newsletter-subscribers-table.tsx
+ * @role Client management table for newsletter subscribers and campaign email dispatch in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Filters subscribers by status ("all", "active", "unsubscribed") and search query (email or
+ *   unsubscribe reason), providing pill/rounded-full desktop filter tabs, a mobile filter dropdown,
+ *   a quick filter reset action when filters are active, and responsive column visibility and page sizing.
+ * - Manages multi-select batching up to `NEWSLETTER_EMAIL_BATCH_LIMIT` across active subscribers,
+ *   opens the email composer dialog (`composeOpen`) for bulk or single-subscriber sends, and handles
+ *   partial failures or recipient state changes cleanly with localized feedback.
+ * - Supports toggling subscription status, deleting subscribers via `DeleteSubscriberDialog`, and
+ *   paginating through filtered results while keeping `useEffect` strictly to viewport breakpoint updates.
+ */
+
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
@@ -11,6 +26,7 @@ import {
   FilterIcon,
   MailIcon,
   MoreHorizontalIcon,
+  RotateCcwIcon,
   SearchIcon,
   Trash2Icon,
   UserCheckIcon,
@@ -128,9 +144,11 @@ export function NewsletterSubscribersTable({
       mediaQuery.removeEventListener("change", handleBreakpointChange)
   }, [])
 
-  const activeCount = subscribers.filter(
-    (subscriber) => subscriber.status === "active"
-  ).length
+  const activeCount = React.useMemo(
+    () =>
+      subscribers.filter((subscriber) => subscriber.status === "active").length,
+    [subscribers]
+  )
   const unsubscribedCount = subscribers.length - activeCount
 
   const filteredSubscribers = React.useMemo(() => {
@@ -147,6 +165,14 @@ export function NewsletterSubscribersTable({
       return matchesStatus && matchesQuery
     })
   }, [query, statusFilter, subscribers])
+
+  const hasActiveFilters = statusFilter !== "all" || Boolean(query.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setStatusFilter("all")
+    setQuery("")
+    setPageIndex(0)
+  }, [])
 
   const pageCount = Math.max(
     1,
@@ -351,6 +377,19 @@ export function NewsletterSubscribersTable({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("ALL")}</span>
+            </Button>
+          )}
+
           <div className="sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -394,7 +433,7 @@ export function NewsletterSubscribersTable({
             </DropdownMenu>
           </div>
 
-          <div className="hidden h-8 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:inline-flex">
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             {(["all", "active", "unsubscribed"] as const).map((filter) => {
               const filterLabel = t(filter.toUpperCase())
               return (
@@ -405,7 +444,7 @@ export function NewsletterSubscribersTable({
                     setStatusFilter(filter)
                     setPageIndex(0)
                   }}
-                  className={`inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                     statusFilter === filter
                       ? "bg-muted font-semibold text-foreground shadow-xs"
                       : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -414,7 +453,7 @@ export function NewsletterSubscribersTable({
                   {filterLabel}
                   <Badge
                     variant="secondary"
-                    className="ms-1.5 px-1.5 py-0 text-[10px]"
+                    className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
                   >
                     {filter === "all"
                       ? subscribers.length
@@ -574,7 +613,7 @@ export function NewsletterSubscribersTable({
                           <div className="flex justify-center">
                             <Badge
                               variant="outline"
-                              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+                              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                                 isActive
                                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                                   : "border-muted-foreground/30 text-muted-foreground"

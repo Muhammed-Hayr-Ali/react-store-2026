@@ -16,11 +16,15 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnFiltersState,
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -30,6 +34,7 @@ import {
   FilterIcon,
   PackageIcon,
   ReceiptIcon,
+  RotateCcwIcon,
   SearchIcon,
   XIcon,
 } from "lucide-react"
@@ -41,6 +46,7 @@ import type {
 } from "@/lib/actions/orders"
 import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
 import { Badge } from "@/components/ui/badge"
@@ -80,6 +86,38 @@ const HIDEABLE_COLUMNS = [
   "created_at",
 ]
 
+function SortableHeader({
+  column,
+  label,
+  align = "start",
+}: {
+  column: Column<OrderWithItems, unknown>
+  label: string
+  align?: "start" | "end"
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className={cn(
+        "inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+        align === "end" && "ms-auto flex-row-reverse"
+      )}
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
 interface OrdersTableProps {
   data: OrderWithItems[]
   initialIsMobile?: boolean
@@ -94,6 +132,7 @@ export function OrdersTable({
   const format = useFormatter()
   const isMobile = useIsMobile()
   const router = useRouter()
+  const [isRefreshing, startRefreshTransition] = React.useTransition()
 
   const [statusOverrides, setStatusOverrides] = React.useState<
     Record<string, { status: OrderStatus; payment_status: PaymentStatus }>
@@ -125,7 +164,9 @@ export function OrdersTable({
           payment_status: nextPaymentStatus,
         },
       }))
-      router.refresh()
+      startRefreshTransition(() => {
+        router.refresh()
+      })
     },
     [router]
   )
@@ -171,6 +212,13 @@ export function OrdersTable({
       )
     })
   }, [data, currentTab, searchQuery])
+
+  const hasActiveFilters = currentTab !== "all" || Boolean(searchQuery.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setCurrentTab("all")
+    setSearchQuery("")
+  }, [])
 
   const pendingCount = React.useMemo(
     () => data.filter((o) => o.status === "pending").length,
@@ -239,7 +287,10 @@ export function OrdersTable({
               <div className="flex min-w-0 flex-col">
                 <button
                   type="button"
-                  onClick={() => handleOpenOrderReview(order.id)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleOpenOrderReview(order.id)
+                  }}
                   dir="ltr"
                   className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
                 >
@@ -314,7 +365,9 @@ export function OrdersTable({
         id: "status",
         accessorKey: "status",
         enableHiding: false,
-        header: t("COLUMN_STATUS"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const status = row.original.status
           return (
@@ -331,7 +384,9 @@ export function OrdersTable({
         id: "total_amount",
         accessorKey: "total_amount",
         enableHiding: true,
-        header: t("COLUMN_TOTAL"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_TOTAL")} />
+        ),
         cell: ({ row }) => (
           <bdi className="text-xs font-semibold text-foreground tabular-nums">
             {formatOrderAmount(
@@ -346,7 +401,9 @@ export function OrdersTable({
         id: "created_at",
         accessorKey: "created_at",
         enableHiding: true,
-        header: t("COLUMN_DATE"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_DATE")} />
+        ),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground tabular-nums">
             {format.dateTime(new Date(row.original.created_at), {
@@ -366,7 +423,10 @@ export function OrdersTable({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => handleOpenOrderReview(row.original.id)}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleOpenOrderReview(row.original.id)
+              }}
               aria-label={t("REVIEW_ORDER_ACTION")}
               className="h-7 gap-1.5 px-2.5 text-xs font-medium"
             >
@@ -441,6 +501,22 @@ export function OrdersTable({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetFilters()
+                table.setPageIndex(0)
+              }}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
           <div className="block sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -478,7 +554,7 @@ export function OrdersTable({
             </DropdownMenu>
           </div>
 
-          <div className="hidden h-8 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:inline-flex">
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             {(
               [
                 ["all", t("FILTER_ALL"), data.length],
@@ -494,7 +570,7 @@ export function OrdersTable({
                   setCurrentTab(key)
                   table.setPageIndex(0)
                 }}
-                className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                   currentTab === key
                     ? "bg-muted font-semibold text-foreground shadow-xs"
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -503,7 +579,7 @@ export function OrdersTable({
                 {label}
                 <Badge
                   variant="secondary"
-                  className="ms-1.5 px-1.5 py-0 text-[10px]"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
                 >
                   {count}
                 </Badge>
@@ -541,7 +617,12 @@ export function OrdersTable({
         </div>
       </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div
+        className={cn(
+          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+          isRefreshing && "opacity-70"
+        )}
+      >
         <div className="overflow-x-auto">
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
@@ -569,7 +650,8 @@ export function OrdersTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() => handleOpenOrderReview(row.original.id)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">

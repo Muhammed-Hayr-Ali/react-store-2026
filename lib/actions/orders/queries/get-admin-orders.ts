@@ -2,14 +2,18 @@
 
 /**
  * @file lib/actions/orders/queries/get-admin-orders.ts
- * @role Fetches all store orders with their items for the admin dashboard.
+ * @role Fetches all store orders with their items and viewport detection for the admin orders page.
+ * @inputs None (no parameters).
+ * @outputs Promise<ApiResult<AdminOrdersPageData>>
  */
+
+import { headers } from "next/headers"
 
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
+import type { ApiResult } from "@/lib/actions/types/utils"
 import type {
-  OrderActionResult,
   OrderItemRow,
   OrderRow,
   OrderWithItems,
@@ -19,8 +23,13 @@ interface AdminOrderQueryRow extends OrderRow {
   order_items: OrderItemRow[]
 }
 
+export interface AdminOrdersPageData {
+  orders: OrderWithItems[]
+  isMobile: boolean
+}
+
 export async function getAdminOrders(): Promise<
-  OrderActionResult<OrderWithItems[]>
+  ApiResult<AdminOrdersPageData>
 > {
   try {
     const denied = await requirePermission([
@@ -28,7 +37,12 @@ export async function getAdminOrders(): Promise<
       PERMISSIONS.READ_ORDERS,
       PERMISSIONS.MANAGE_ORDERS,
     ])
-    if (denied) return denied
+    if (denied) {
+      return {
+        success: false,
+        error: "error" in denied ? denied.error : "FORBIDDEN",
+      }
+    }
 
     const supabase = await createServerClient()
     const { data, error } = await supabase
@@ -49,8 +63,23 @@ export async function getAdminOrders(): Promise<
       }
     })
 
-    return { success: true, data: orders }
+    const headersList = await headers()
+    const userAgent = headersList.get("user-agent") || ""
+    const isMobile =
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+        userAgent
+      )
+
+    return {
+      success: true,
+      data: {
+        orders,
+        isMobile,
+      },
+    }
   } catch {
     return { success: false, error: "UNEXPECTED_ERROR" }
   }
 }
+
+

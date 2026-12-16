@@ -2,7 +2,18 @@
 
 /**
  * @file components/dashboard/categories/categories-table.tsx
- * @description Displays and manages searchable, filterable category records.
+ * @role Client data table for managing hierarchical product categories in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Builds and renders a hierarchical category tree (`categoryTree` and `categoryDepthById`)
+ *   preserving parent-child nesting with visual indentation while filtering by search query
+ *   (name, Arabic name, slug) and status ("all", "active", "inactive").
+ * - Provides pill/rounded-full desktop filter tabs, a mobile filter dropdown, a quick filter
+ *   reset button when filters are active, sortable column headers, column visibility toggles,
+ *   and mobile-aware default column hiding and pagination sizing.
+ * - Supports creating categories via `CategoryFormSheet`, editing via row click or row actions,
+ *   and deleting via `DeleteCategoryDialog` (detaching child categories safely in local state),
+ *   keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -10,12 +21,18 @@ import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
+  type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -28,6 +45,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   SearchIcon,
   TagsIcon,
   Trash2Icon,
@@ -71,6 +89,33 @@ import { DeleteCategoryDialog } from "./delete-category-dialog"
 type CategoryFilter = "all" | "active" | "inactive"
 const HIDEABLE_COLUMNS = ["sort_order", "status"]
 
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<Category, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
 interface CategoriesTableProps {
   initialCategories: Category[]
   categoryImages: string[]
@@ -91,7 +136,10 @@ function CategoryRowActions({
   const t = useTranslations("CategoriesManagement")
 
   return (
-    <div className="flex justify-end">
+    <div
+      className="flex justify-end"
+      onClick={(event) => event.stopPropagation()}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -136,6 +184,7 @@ export function CategoriesTable({
     React.useState<Category[]>(initialCategories)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<CategoryFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -156,10 +205,6 @@ export function CategoriesTable({
     React.useState<Category | null>(null)
 
   React.useEffect(() => {
-    setCategories(initialCategories)
-  }, [initialCategories])
-
-  React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
       HIDEABLE_COLUMNS.forEach((column) => {
@@ -174,9 +219,10 @@ export function CategoriesTable({
     }))
   }, [isMobile])
 
-  const activeCount = categories.filter(
-    (category) => category.is_active === true
-  ).length
+  const activeCount = React.useMemo(
+    () => categories.filter((category) => category.is_active === true).length,
+    [categories]
+  )
   const inactiveCount = categories.length - activeCount
 
   const filteredCategories = React.useMemo(() => {
@@ -252,6 +298,19 @@ export function CategoriesTable({
     [categoryTree]
   )
 
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [])
+
+  const openEditCategory = React.useCallback((category: Category) => {
+    setEditingCategory(category)
+    setFormOpen(true)
+  }, [])
+
   const handleSaved = (savedCategory: Category) => {
     setCategories((current) => {
       const exists = current.some(
@@ -279,8 +338,11 @@ export function CategoriesTable({
     () => [
       {
         id: "name",
-        accessorFn: (category) => category.name,
-        header: t("COLUMN_CATEGORY"),
+        accessorFn: (category) =>
+          locale === "ar" ? category.name_ar || category.name : category.name,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_CATEGORY")} />
+        ),
         enableHiding: false,
         cell: ({ row }) => {
           const category = row.original
@@ -330,7 +392,9 @@ export function CategoriesTable({
       {
         id: "sort_order",
         accessorFn: (category) => category.sort_order ?? 0,
-        header: t("COLUMN_SORT_ORDER"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_SORT_ORDER")} />
+        ),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground tabular-nums">
             {row.original.sort_order ?? 0}
@@ -339,14 +403,16 @@ export function CategoriesTable({
       },
       {
         id: "status",
-        accessorFn: (category) => category.is_active === true,
-        header: t("COLUMN_STATUS"),
+        accessorFn: (category) => (category.is_active === true ? 1 : 0),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const isActive = row.original.is_active === true
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                 isActive
                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                   : "border-amber-500/30 text-amber-600 dark:text-amber-400"
@@ -372,26 +438,25 @@ export function CategoriesTable({
         cell: ({ row }) => (
           <CategoryRowActions
             category={row.original}
-            onEdit={(item) => {
-              setEditingCategory(item)
-              setFormOpen(true)
-            }}
+            onEdit={openEditCategory}
             onDelete={setDeletingCategory}
           />
         ),
       },
     ],
-    [categoryDepthById, locale, t]
+    [categoryDepthById, locale, t, openEditCategory]
   )
 
   const table = useReactTable({
     data: tableData,
     columns,
-    state: { columnVisibility, pagination },
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
     getRowId: (category) => category.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
 
@@ -432,7 +497,7 @@ export function CategoriesTable({
                 setSearch("")
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
@@ -440,139 +505,154 @@ export function CategoriesTable({
           )}
         </div>
 
-        <div className="shrink-0 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("FILTER_BUTTON")}
+                >
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36 text-xs">
+                {(["all", "active", "inactive"] as const).map((value) => (
+                  <DropdownMenuItem
+                    key={value}
+                    onClick={() => selectFilter(value)}
+                    className="flex cursor-pointer items-center justify-between"
+                  >
+                    <span>
+                      {value === "all"
+                        ? t("FILTER_ALL")
+                        : value === "active"
+                          ? t("FILTER_ACTIVE")
+                          : t("FILTER_INACTIVE")}
+                    </span>
+                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      {value === "all"
+                        ? categories.length
+                        : value === "active"
+                          ? activeCount
+                          : inactiveCount}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {(["all", "active", "inactive"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => selectFilter(value)}
+                aria-pressed={filter === value}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === value
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {value === "all"
+                  ? t("FILTER_ALL")
+                  : value === "active"
+                    ? t("FILTER_ACTIVE")
+                    : t("FILTER_INACTIVE")}
+
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+                >
+                  {value === "all"
+                    ? categories.length
+                    : value === "active"
+                      ? activeCount
+                      : inactiveCount}
+                </Badge>
+              </button>
+            ))}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
-                aria-label={t("FILTER_BUTTON")}
+                className="size-8 shrink-0"
+                title={t("TOGGLE_COLUMNS")}
               >
-                <FilterIcon className="size-3.5" />
+                <Columns3Icon className="size-3.5" />
+                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36 text-xs">
-              {(["all", "active", "inactive"] as const).map((value) => (
-                <DropdownMenuItem
-                  key={value}
-                  onClick={() => selectFilter(value)}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>
-                    {value === "all"
-                      ? t("FILTER_ALL")
-                      : value === "active"
-                        ? t("FILTER_ACTIVE")
-                        : t("FILTER_INACTIVE")}
-                  </span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {value === "all"
-                      ? categories.length
-                      : value === "active"
-                        ? activeCount
-                        : inactiveCount}
-                  </Badge>
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
 
-        <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:flex">
-          {(["all", "active", "inactive"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => selectFilter(value)}
-              aria-pressed={filter === value}
-              className={`inline-flex h-full items-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
-                filter === value
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {value === "all"
-                ? t("FILTER_ALL")
-                : value === "active"
-                  ? t("FILTER_ACTIVE")
-                  : t("FILTER_INACTIVE")}
-
-              <Badge
-                variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+          <CategoryFormSheet
+            open={formOpen}
+            category={editingCategory}
+            categories={categories}
+            categoryImages={categoryImages}
+            trigger={
+              <Button
+                type="button"
+                onClick={prepareCreateForm}
+                size="sm"
+                className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
+                title={t("CREATE_CATEGORY")}
               >
-                {value === "all"
-                  ? categories.length
-                  : value === "active"
-                    ? activeCount
-                    : inactiveCount}
-              </Badge>
-            </button>
-          ))}
+                <PlusIcon className="size-3.5" />
+                <span className="sr-only sm:not-sr-only">
+                  {t("CREATE_CATEGORY")}
+                </span>
+              </Button>
+            }
+            onOpenChange={setFormOpen}
+            onSaved={handleSaved}
+          />
+
+          <DeleteCategoryDialog
+            category={deletingCategory}
+            open={Boolean(deletingCategory)}
+            onOpenChange={(open) => {
+              if (!open) setDeletingCategory(null)
+            }}
+            onDeleted={handleDeleted}
+          />
         </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 shrink-0"
-              title={t("TOGGLE_COLUMNS")}
-            >
-              <Columns3Icon className="size-3.5" />
-              <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40 text-xs">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(visible) =>
-                    column.toggleVisibility(Boolean(visible))
-                  }
-                >
-                  {columnLabels[column.id] ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <CategoryFormSheet
-          open={formOpen}
-          category={editingCategory}
-          categories={categories}
-          categoryImages={categoryImages}
-          trigger={
-            <Button
-              type="button"
-              onClick={prepareCreateForm}
-              size="sm"
-              className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
-              title={t("CREATE_CATEGORY")}
-            >
-              <PlusIcon className="size-3.5" />
-              <span className="sr-only sm:not-sr-only">
-                {t("CREATE_CATEGORY")}
-              </span>
-            </Button>
-          }
-          onOpenChange={setFormOpen}
-          onSaved={handleSaved}
-        />
-
-        <DeleteCategoryDialog
-          category={deletingCategory}
-          open={Boolean(deletingCategory)}
-          onOpenChange={(open) => {
-            if (!open) setDeletingCategory(null)
-          }}
-          onDeleted={handleDeleted}
-        />
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -602,7 +682,8 @@ export function CategoriesTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() => openEditCategory(row.original)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">

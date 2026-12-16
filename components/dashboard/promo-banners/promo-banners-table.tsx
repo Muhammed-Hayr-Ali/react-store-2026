@@ -1,16 +1,39 @@
 "use client"
 
+/**
+ * @file components/dashboard/promo-banners/promo-banners-table.tsx
+ * @role Client data table for managing promotional banners, schedules, and display statuses in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Evaluates each banner's effective status ("active", "scheduled", "expired", "inactive")
+ *   against the current timestamp (`now`) and filters records by status and search query
+ *   (titles in English/Arabic, badges, CTA labels, or links).
+ * - Renders pill/rounded-full desktop filter tabs with status counts, a mobile filter dropdown,
+ *   a quick filter reset action when filters are active, sortable column headers, column visibility
+ *   toggles, and mobile-aware default column hiding and pagination sizing.
+ * - Supports creating banners via `PromoBannerFormSheet`, editing via row click or row actions,
+ *   toggling active status via `togglePromoBannerStatus` inside `useTransition`, and deleting
+ *   via `DeletePromoBannerDialog`, keeping `useEffect` strictly to periodic time updates and
+ *   viewport breakpoint synchronization.
+ */
+
 import * as React from "react"
 import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
+  type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   CalendarClockIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -24,6 +47,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   SearchIcon,
   ToggleLeftIcon,
   ToggleRightIcon,
@@ -61,6 +85,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import {
@@ -78,6 +103,33 @@ type PromoBannerFilter = "all" | "active" | "scheduled" | "expired" | "inactive"
 type PromoBannerStatus = Exclude<PromoBannerFilter, "all">
 
 const HIDEABLE_COLUMNS = ["priority", "schedule", "status", "cta"]
+
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<AdminPromoBannerSummary, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
 
 interface PromoBannersTableProps {
   initialBanners: AdminPromoBannerSummary[]
@@ -115,7 +167,10 @@ function PromoBannerRowActions({
 
   return (
     <Can permission={PERMISSIONS.MANAGE_PROMO_BANNERS}>
-      <div className="flex justify-end">
+      <div
+        className="flex justify-end"
+        onClick={(event) => event.stopPropagation()}
+      >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -190,9 +245,10 @@ export function PromoBannersTable({
   const isMobile = useIsMobile()
   const [banners, setBanners] =
     React.useState<AdminPromoBannerSummary[]>(initialBanners)
-  const [now, setNow] = React.useState<number>(0)
+  const [now, setNow] = React.useState<number>(() => Date.now())
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<PromoBannerFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -214,11 +270,6 @@ export function PromoBannersTable({
   const [isPending, startTransition] = React.useTransition()
 
   React.useEffect(() => {
-    setBanners(initialBanners)
-  }, [initialBanners])
-
-  React.useEffect(() => {
-    setNow(Date.now())
     const intervalId = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(intervalId)
   }, [])
@@ -238,25 +289,28 @@ export function PromoBannersTable({
     }))
   }, [isMobile])
 
-  const counts = {
-    all: banners.length,
-    active: banners.filter(
-      (banner: AdminPromoBannerSummary) =>
-        getPromoBannerStatus(banner, now) === "active"
-    ).length,
-    scheduled: banners.filter(
-      (banner: AdminPromoBannerSummary) =>
-        getPromoBannerStatus(banner, now) === "scheduled"
-    ).length,
-    expired: banners.filter(
-      (banner: AdminPromoBannerSummary) =>
-        getPromoBannerStatus(banner, now) === "expired"
-    ).length,
-    inactive: banners.filter(
-      (banner: AdminPromoBannerSummary) =>
-        getPromoBannerStatus(banner, now) === "inactive"
-    ).length,
-  }
+  const counts = React.useMemo(
+    () => ({
+      all: banners.length,
+      active: banners.filter(
+        (banner: AdminPromoBannerSummary) =>
+          getPromoBannerStatus(banner, now) === "active"
+      ).length,
+      scheduled: banners.filter(
+        (banner: AdminPromoBannerSummary) =>
+          getPromoBannerStatus(banner, now) === "scheduled"
+      ).length,
+      expired: banners.filter(
+        (banner: AdminPromoBannerSummary) =>
+          getPromoBannerStatus(banner, now) === "expired"
+      ).length,
+      inactive: banners.filter(
+        (banner: AdminPromoBannerSummary) =>
+          getPromoBannerStatus(banner, now) === "inactive"
+      ).length,
+    }),
+    [banners, now]
+  )
 
   const tableData = React.useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
@@ -279,6 +333,19 @@ export function PromoBannersTable({
         )
     })
   }, [banners, filter, now, search])
+
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [])
+
+  const openEditBanner = React.useCallback((banner: AdminPromoBannerSummary) => {
+    setEditingBanner(banner)
+    setFormOpen(true)
+  }, [])
 
   const handleSaved = (savedBanner: PromoBanner): void => {
     setBanners((current: AdminPromoBannerSummary[]) => {
@@ -342,8 +409,11 @@ export function PromoBannersTable({
     () => [
       {
         id: "banner",
-        accessorFn: (banner: AdminPromoBannerSummary) => banner.title,
-        header: t("COLUMN_BANNER"),
+        accessorFn: (banner: AdminPromoBannerSummary) =>
+          locale === "ar" ? banner.title_ar || banner.title : banner.title,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_BANNER")} />
+        ),
         enableHiding: false,
         cell: ({ row }) => {
           const banner = row.original
@@ -399,7 +469,9 @@ export function PromoBannersTable({
       {
         id: "priority",
         accessorFn: (banner: AdminPromoBannerSummary) => banner.priority,
-        header: t("COLUMN_PRIORITY"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_PRIORITY")} />
+        ),
         cell: ({ row }) => (
           <Badge
             variant="secondary"
@@ -425,7 +497,9 @@ export function PromoBannersTable({
         id: "status",
         accessorFn: (banner: AdminPromoBannerSummary) =>
           getPromoBannerStatus(banner, now),
-        header: t("COLUMN_STATUS"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const status = getPromoBannerStatus(row.original, now)
           const isActive = status === "active"
@@ -433,7 +507,7 @@ export function PromoBannersTable({
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                 isActive
                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                   : isInactive
@@ -489,10 +563,7 @@ export function PromoBannersTable({
         cell: ({ row }) => (
           <PromoBannerRowActions
             banner={row.original}
-            onEdit={(item: AdminPromoBannerSummary) => {
-              setEditingBanner(item)
-              setFormOpen(true)
-            }}
+            onEdit={openEditBanner}
             onDelete={(item: AdminPromoBannerSummary) =>
               setDeletingBanner(item)
             }
@@ -501,17 +572,19 @@ export function PromoBannersTable({
         ),
       },
     ],
-    [handleToggle, locale, now, t]
+    [handleToggle, locale, now, t, openEditBanner]
   )
 
   const table = useReactTable({
     data: tableData,
     columns,
-    state: { columnVisibility, pagination },
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
     getRowId: (banner: AdminPromoBannerSummary) => banner.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
 
@@ -556,7 +629,7 @@ export function PromoBannersTable({
                 setSearch("")
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
@@ -564,114 +637,134 @@ export function PromoBannersTable({
           )}
         </div>
 
-        <div className="shrink-0 sm:hidden">
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("FILTER_BUTTON")}
+                >
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40 text-xs">
+                {filters.map((value: PromoBannerFilter) => (
+                  <DropdownMenuItem
+                    key={value}
+                    onClick={() => selectFilter(value)}
+                    className="flex cursor-pointer items-center justify-between"
+                  >
+                    <span>{t(`FILTER_${value.toUpperCase()}`)}</span>
+                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      {counts[value]}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {filters.map((value: PromoBannerFilter) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => selectFilter(value)}
+                aria-pressed={filter === value}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === value
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {t(`FILTER_${value.toUpperCase()}`)}
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+                >
+                  {counts[value]}
+                </Badge>
+              </button>
+            ))}
+          </div>
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="size-8"
-                aria-label={t("FILTER_BUTTON")}
+                className="size-8 shrink-0"
+                title={t("TOGGLE_COLUMNS")}
               >
-                <FilterIcon className="size-3.5" />
+                <Columns3Icon className="size-3.5" />
+                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {filters.map((value: PromoBannerFilter) => (
-                <DropdownMenuItem
-                  key={value}
-                  onClick={() => selectFilter(value)}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t(`FILTER_${value.toUpperCase()}`)}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {counts[value]}
-                  </Badge>
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuContent align="end" className="w-44 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible: boolean) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
 
-        <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:flex">
-          {filters.map((value: PromoBannerFilter) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => selectFilter(value)}
-              aria-pressed={filter === value}
-              className={`inline-flex h-full items-center rounded-sm px-2 text-xs font-medium transition-colors ${
-                filter === value
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t(`FILTER_${value.toUpperCase()}`)}
-              <Badge
-                variant="secondary"
-                className="ms-1 px-1 py-0 text-[10px]"
-              >
-                {counts[value]}
-              </Badge>
-            </button>
-          ))}
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8 shrink-0"
-              title={t("TOGGLE_COLUMNS")}
-            >
-              <Columns3Icon className="size-3.5" />
-              <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44 text-xs">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(visible: boolean) =>
-                    column.toggleVisibility(Boolean(visible))
-                  }
+          <Can permission={PERMISSIONS.MANAGE_PROMO_BANNERS}>
+            <PromoBannerFormSheet
+              open={formOpen}
+              banner={editingBanner}
+              onOpenChange={setFormOpen}
+              onSaved={handleSaved}
+              trigger={
+                <Button
+                  type="button"
+                  onClick={() => setEditingBanner(null)}
+                  size="sm"
+                  className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
+                  title={t("CREATE_BANNER")}
                 >
-                  {columnLabels[column.id] ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <Can permission={PERMISSIONS.MANAGE_PROMO_BANNERS}>
-          <PromoBannerFormSheet
-            open={formOpen}
-            banner={editingBanner}
-            onOpenChange={setFormOpen}
-            onSaved={handleSaved}
-            trigger={
-              <Button
-                type="button"
-                onClick={() => setEditingBanner(null)}
-                size="sm"
-                className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
-                title={t("CREATE_BANNER")}
-              >
-                <PlusIcon className="size-3.5" />
-                <span className="sr-only sm:not-sr-only">
-                  {t("CREATE_BANNER")}
-                </span>
-              </Button>
-            }
-          />
-        </Can>
+                  <PlusIcon className="size-3.5" />
+                  <span className="sr-only sm:not-sr-only">
+                    {t("CREATE_BANNER")}
+                  </span>
+                </Button>
+              }
+            />
+          </Can>
+        </div>
       </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div
+        className={cn(
+          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+          isPending && "opacity-70"
+        )}
+      >
         <div className="overflow-x-auto">
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
@@ -698,7 +791,8 @@ export function PromoBannersTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() => openEditBanner(row.original)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">

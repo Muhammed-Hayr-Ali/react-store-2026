@@ -247,7 +247,9 @@
     "INVALID_DELIVERY_TOKEN": "The delivery confirmation link or token is invalid.",
     "INVALID_BACKUP_CODE": "The backup verification code is incorrect.",
     "ORDER_ALREADY_DELIVERED": "This order has already been marked as delivered.",
-    "ORDER_NOT_SHIPPED": "This action is only available when the order is out for delivery."
+    "ORDER_NOT_SHIPPED": "This action is only available when the order is out for delivery.",
+    "FORBIDDEN": "You do not have permission to access this resource or perform this action.",
+    "INVALID_ORDER_ID": "Invalid order ID."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -741,7 +743,8 @@
     "WISHLIST_ITEMS": "Wishlist",
     "RECENT_ACTIVITIES": "My Recent Orders",
     "NO_USER_ORDERS_YET": "You haven't placed any orders yet.",
-    "BUY_RATE_SERIES_LABEL": "Buy Rate"
+    "BUY_RATE_SERIES_LABEL": "Buy Rate",
+    "LAST_UPDATED_LABEL": "Last updated"
   },
   "DashboardSidebar": {
     "STORE": "Store",
@@ -2652,7 +2655,11 @@
   },
   "OrdersManagement": {
     "PAGE_TITLE": "Orders Management",
-    "PAGE_SUBTITLE": "Review customer orders, verify Sham Cash receipts, and update delivery statuses.",
+    "PAGE_SUBTITLE": "Reviewing customer orders, verifying payments, and updating delivery statuses.",
+    "TOTAL_ORDERS_LEGEND": "All orders recorded in the store",
+    "STATUS_LEGEND_PENDING": "Orders awaiting review or payment confirmation",
+    "STATUS_LEGEND_ACTIVE": "Confirmed, processing, or shipped orders",
+    "STATUS_LEGEND_DELIVERED": "Orders successfully delivered to customers",
     "SEARCH_PLACEHOLDER": "Search by order number, customer name, phone, or city...",
     "FILTER_ALL": "All",
     "FILTER_PENDING": "Pending",

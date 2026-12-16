@@ -2,9 +2,18 @@
 
 /**
  * @file components/dashboard/staff-access/staff-access-table.tsx
- * @description Standard TanStack Table v8 implementation for staff authorization & RBAC access.
- * Fully compliant with React 19, strict VisibilityState, role assignment dialogs,
-  */
+ * @role Client data table for managing staff authorization and RBAC role assignments in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Renders staff accounts in a responsive TanStack Table v8 grid with instant search by name,
+ *   email, or assigned role and filtering by assignment status ("all", "assigned", "unassigned")
+ *   via rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
+ * - Supports interactive column sorting on user identity and assigned role count, alongside column
+ *   visibility toggles and mobile-aware default column hiding and pagination sizing.
+ * - Supports assigning roles through `AssignRoleDialog`, revoking roles inline via `removeRoleFromUser`
+ *   with per-role loading tracking (`revokingMap`) and localized feedback, while keeping `useEffect`
+ *   strictly to viewport breakpoint synchronization.
+ */
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
@@ -18,12 +27,17 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnFiltersState,
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   UserCheckIcon,
+  RotateCcwIcon,
   XIcon,
   ShieldIcon,
   SearchIcon,
@@ -74,6 +88,33 @@ import { removeRoleFromUser } from "@/lib/actions/staff-access/mutations/remove-
 
 const HIDEABLE_COLUMNS = ["roles"]
 
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<UserWithRoles, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
 interface StaffAccessTableProps {
   initialUsers: UserWithRoles[]
   availableRoles: StaffAccessRole[]
@@ -99,11 +140,6 @@ export function StaffAccessTable({
   const [revokingMap, setRevokingMap] = React.useState<Record<string, boolean>>(
     {}
   )
-
-  // Sync local staff rows when the parent supplies updated data.
-  React.useEffect(() => {
-    setUsers(initialUsers)
-  }, [initialUsers])
 
   // Remove a role from a user and update the local row after success.
   const handleRevokeRole = React.useCallback(
@@ -141,7 +177,7 @@ export function StaffAccessTable({
         })
       }
     },
-    [t, t]
+    [t, translateActionError]
   )
 
   // Filter staff by role assignment status and search text.
@@ -165,6 +201,13 @@ export function StaffAccessTable({
       return fullName.includes(query) || email.includes(query) || rolesMatch
     })
   }, [users, currentTab, searchQuery])
+
+  const hasActiveFilters = currentTab !== "all" || Boolean(searchQuery.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setCurrentTab("all")
+    setSearchQuery("")
+  }, [])
 
   // Count staff with and without assigned roles.
   const assignedCount = React.useMemo(
@@ -221,7 +264,9 @@ export function StaffAccessTable({
         accessorFn: (row) =>
           [row.first_name, row.last_name].filter(Boolean).join(" ") ||
           t("ANONYMOUS_USER"),
-        header: t("COLUMN_USER"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_USER")} />
+        ),
         enableHiding: false,
         cell: ({ row }) => {
           const fullName = [row.original.first_name, row.original.last_name]
@@ -260,8 +305,10 @@ export function StaffAccessTable({
       // 2. Assigned Roles Badges (Hideable)
       {
         id: "roles",
-        accessorKey: "roles",
-        header: t("COLUMN_ROLES"),
+        accessorFn: (row) => row.roles?.length || 0,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_ROLES")} />
+        ),
         enableHiding: true,
         cell: ({ row }) => {
           const userRoles = row.original.roles || []
@@ -276,33 +323,28 @@ export function StaffAccessTable({
                     <Badge
                       key={role.id}
                       variant="secondary"
-                      className="gap-1 py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
+                      className="gap-1 rounded-full py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
                     >
                       <ShieldIcon className="size-3 text-primary opacity-70" />
                       <span>{role.name}</span>
-                         <button
-                          type="button"
-                          disabled={isRevoking}
-                          onClick={() =>
-                            handleRevokeRole(
-                              row.original.id,
-                              role.id,
-                              role.name
-                            )
-                          }
-                          className="ms-0.5 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          title={t("REMOVE_ROLE_TITLE", { role: role.name })}
-                        >
-                          <XIcon className="size-3" />
-                        </button>
-                      
+                      <button
+                        type="button"
+                        disabled={isRevoking}
+                        onClick={() =>
+                          handleRevokeRole(row.original.id, role.id, role.name)
+                        }
+                        className="ms-0.5 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title={t("REMOVE_ROLE_TITLE", { role: role.name })}
+                      >
+                        <XIcon className="size-3" />
+                      </button>
                     </Badge>
                   )
                 })
               ) : (
                 <Badge
                   variant="secondary"
-                      className="gap-1 py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
+                  className="gap-1 rounded-full py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
                 >
                   <span>{t("NO_ROLES_ASSIGNED")}</span>
                 </Badge>
@@ -397,6 +439,22 @@ export function StaffAccessTable({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetFilters()
+                table.setPageIndex(0)
+              }}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
           {/* Mobile Filter Tabs */}
           <div className="block sm:hidden">
             <DropdownMenu>
@@ -453,14 +511,14 @@ export function StaffAccessTable({
           </div>
 
           {/* Desktop Filter Pills */}
-          <div className="hidden h-8 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:inline-flex">
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             <button
               type="button"
               onClick={() => {
                 setCurrentTab("all")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "all"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -469,7 +527,7 @@ export function StaffAccessTable({
               {t("FILTER_ALL")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {users.length}
               </Badge>
@@ -481,7 +539,7 @@ export function StaffAccessTable({
                 setCurrentTab("assigned")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "assigned"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -490,7 +548,7 @@ export function StaffAccessTable({
               {t("FILTER_ASSIGNED")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {assignedCount}
               </Badge>
@@ -502,7 +560,7 @@ export function StaffAccessTable({
                 setCurrentTab("unassigned")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "unassigned"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -511,7 +569,7 @@ export function StaffAccessTable({
               {t("FILTER_UNASSIGNED")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {unassignedCount}
               </Badge>
@@ -701,4 +759,3 @@ export function StaffAccessTable({
     </div>
   )
 }
-

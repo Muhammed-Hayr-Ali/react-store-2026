@@ -2,8 +2,18 @@
 
 /**
  * @file components/dashboard/product/products-table.tsx
- * @description Standard TanStack Table v8 data table for admin product catalog management.
- * Fully compliant with React 19, strict VisibilityState, uncontrolled delete dialogs,
+ * @role Client data table for managing store products, inventory stock, and expiration alerts in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Renders product catalog records in a responsive TanStack Table v8 grid with instant search
+ *   (name, category, brand, slug) and status filtering ("all", "active", "low-stock") via
+ *   pill/rounded-full desktop tabs, a mobile filter dropdown, and a quick filter reset action
+ *   when filters are active.
+ * - Supports interactive column sorting on product name, category, brand, stock, price range, and
+ *   active status, alongside column visibility toggles and mobile-aware column hiding and pagination.
+ * - Provides row-click editing and row actions for viewing in store, editing, duplicating, copying
+ *   store links, and deleting via `DeleteProductDialog`, with `useTransition` feedback during
+ *   `router.refresh()` and `useEffect` strictly reserved for viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -19,12 +29,16 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnFiltersState,
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
 import { toast } from "sonner"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   InfinityIcon,
@@ -39,6 +53,7 @@ import {
   PencilIcon,
   CopyIcon,
   LinkIcon,
+  RotateCcwIcon,
   SearchIcon,
   XIcon,
   FilterIcon,
@@ -74,7 +89,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
- import { useIsMobile } from "@/hooks/use-mobile"
+import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { AdminProductSummary } from "@/lib/actions/products/types"
 import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
@@ -89,6 +105,33 @@ const HIDEABLE_COLUMNS = [
   "is_active",
 ]
 
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<AdminProductSummary, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
 interface ProductsTableProps {
   data: AdminProductSummary[]
   initialIsMobile?: boolean
@@ -102,6 +145,7 @@ export function ProductsTable({
   const locale = useLocale()
   const isMobile = useIsMobile()
   const router = useRouter()
+  const [isRefreshing, startRefreshTransition] = React.useTransition()
 
   const [data, setData] = React.useState<AdminProductSummary[]>(
     () => initialData
@@ -110,11 +154,6 @@ export function ProductsTable({
     "all" | "active" | "low-stock"
   >("all")
   const [searchQuery, setSearchQuery] = React.useState("")
-
-  // مزامنة حالة البيانات عند تحديث props الصفحة
-  React.useEffect(() => {
-    setData(initialData)
-  }, [initialData])
 
   const filteredData = React.useMemo(() => {
     return data.filter((item) => {
@@ -137,6 +176,13 @@ export function ProductsTable({
     })
   }, [data, currentTab, searchQuery])
 
+  const hasActiveFilters = currentTab !== "all" || Boolean(searchQuery.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setCurrentTab("all")
+    setSearchQuery("")
+  }, [])
+
   const activeCount = React.useMemo(
     () => data.filter((item) => item.is_active).length,
     [data]
@@ -146,7 +192,6 @@ export function ProductsTable({
     [data]
   )
 
-  // ضبط عزل الأعمدة للجوال وفق VisibilityState المعياري
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initialVisibility: VisibilityState = {}
@@ -181,15 +226,15 @@ export function ProductsTable({
     }))
   }, [isMobile])
 
-  // بناء الأعمدة عبر TanStack Table v8 المعياري
   const columns = React.useMemo<ColumnDef<AdminProductSummary>[]>(
     () => [
-      // 1. First Column: Identifier & Slug (Pinned Visible)
       {
         id: "name",
         accessorKey: "name",
         enableHiding: false,
-        header: t("COLUMN_PRODUCT"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_PRODUCT")} />
+        ),
         cell: ({ row }) => {
           const product = row.original
           return (
@@ -198,13 +243,13 @@ export function ProductsTable({
                 <PackageIcon className="size-3.5 text-primary" />
               </div>
               <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
-               
-                  <Link
-                    href={`/dashboard/products/${product.slug}/edit`}
-                    className="truncate text-sm font-normal text-foreground transition-colors hover:text-primary hover:underline"
-                  >
-                    {product.name}
-                  </Link>
+                <Link
+                  href={`/dashboard/products/${product.slug}/edit`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="truncate text-sm font-normal text-foreground transition-colors hover:text-primary hover:underline"
+                >
+                  {product.name}
+                </Link>
                 <span className="truncate font-mono text-[11px] text-muted-foreground">
                   /{product.slug}
                 </span>
@@ -213,12 +258,13 @@ export function ProductsTable({
           )
         },
       },
-      // 2. Category Name Badge (Hideable)
       {
         id: "category_name",
         accessorKey: "category_name",
         enableHiding: true,
-        header: t("COLUMN_CATEGORY"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_CATEGORY")} />
+        ),
         cell: ({ row }) => (
           <Badge
             variant="outline"
@@ -228,19 +274,19 @@ export function ProductsTable({
           </Badge>
         ),
       },
-      // 3. Brand Name (Hideable)
       {
         id: "brand_name",
         accessorKey: "brand_name",
         enableHiding: true,
-        header: t("COLUMN_BRAND"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_BRAND")} />
+        ),
         cell: ({ row }) => (
           <span className="text-xs font-normal text-foreground">
             {row.original.brand_name || "—"}
           </span>
         ),
       },
-      // 4. Nearest Expiration Date (Hideable)
       {
         id: "nearest_expiration_date",
         accessorKey: "nearest_expiration_date",
@@ -298,12 +344,15 @@ export function ProductsTable({
           )
         },
       },
-      // 5. Total Stock Quantity (Hideable)
       {
         id: "total_stock",
         accessorKey: "total_stock",
         enableHiding: true,
-        header: () => <div className="text-center">{t("COLUMN_STOCK")}</div>,
+        header: ({ column }) => (
+          <div className="flex justify-center">
+            <SortableHeader column={column} label={t("COLUMN_STOCK")} />
+          </div>
+        ),
         cell: ({ row }) => {
           const stock = row.original.total_stock
           const isLow = row.original.is_low_stock
@@ -322,11 +371,13 @@ export function ProductsTable({
           )
         },
       },
-      // 6. Price Range in Dollars (Hideable)
       {
         id: "price_range",
+        accessorFn: (row) => row.min_price,
         enableHiding: true,
-        header: t("COLUMN_PRICE_RANGE"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_PRICE_RANGE")} />
+        ),
         cell: ({ row }) => {
           const min = (row.original.min_price / 100).toFixed(2)
           const max = (row.original.max_price / 100).toFixed(2)
@@ -346,18 +397,19 @@ export function ProductsTable({
           )
         },
       },
-      // 7. Active Status Badge (Hideable)
       {
         id: "is_active",
-        accessorKey: "is_active",
+        accessorFn: (row) => (row.is_active ? 1 : 0),
         enableHiding: true,
-        header: t("COLUMN_STATUS"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) => {
           const isActive = row.original.is_active
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate px-1.5 py-0.5 text-xs leading-tight font-normal ${
+              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
                 isActive
                   ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                   : "border-amber-500/30 text-amber-600 dark:text-amber-400"
@@ -375,13 +427,15 @@ export function ProductsTable({
           )
         },
       },
-      // 8. Last Column: Actions Dropdown (Pinned Visible)
       {
         id: "actions",
         header: () => null,
         enableHiding: false,
         cell: ({ row }) => (
-          <div className="flex items-center justify-end">
+          <div
+            className="flex items-center justify-end"
+            onClick={(e) => e.stopPropagation()}
+          >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -405,33 +459,35 @@ export function ProductsTable({
                   </Link>
                 </DropdownMenuItem>
 
-                  <DropdownMenuItem asChild>
-                    <Link
-                      href={`/dashboard/products/${row.original.slug}/edit`}
-                      className="flex cursor-pointer items-center"
-                    >
-                      <PencilIcon className="me-2 size-3.5" />
-                      {t("EDIT_PRODUCT")}
-                    </Link>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem
-                    className="cursor-pointer"
-                    onClick={() => {
-                      toast.promise(duplicateProduct(row.original.id), {
-                        loading: t("DUPLICATING_PRODUCT"),
-                        success: (res) => {
-                          if (!res.success) throw new Error(res.error)
-                          router.refresh()
-                          return t("PRODUCT_DUPLICATED_SUCCESS")
-                        },
-                        error: t("FAILED_TO_DUPLICATE"),
-                      })
-                    }}
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/dashboard/products/${row.original.slug}/edit`}
+                    className="flex cursor-pointer items-center"
                   >
-                    <CopyIcon className="me-2 size-3.5" />
-                    {t("DUPLICATE_PRODUCT")}
-                  </DropdownMenuItem>
+                    <PencilIcon className="me-2 size-3.5" />
+                    {t("EDIT_PRODUCT")}
+                  </Link>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => {
+                    toast.promise(duplicateProduct(row.original.id), {
+                      loading: t("DUPLICATING_PRODUCT"),
+                      success: (res) => {
+                        if (!res.success) throw new Error(res.error)
+                        startRefreshTransition(() => {
+                          router.refresh()
+                        })
+                        return t("PRODUCT_DUPLICATED_SUCCESS")
+                      },
+                      error: t("FAILED_TO_DUPLICATE"),
+                    })
+                  }}
+                >
+                  <CopyIcon className="me-2 size-3.5" />
+                  {t("DUPLICATE_PRODUCT")}
+                </DropdownMenuItem>
 
                 <DropdownMenuItem
                   className="cursor-pointer"
@@ -446,26 +502,27 @@ export function ProductsTable({
                   {t("COPY_STORE_LINK")}
                 </DropdownMenuItem>
 
-                  <DropdownMenuSeparator />
-                  {/* Uncontrolled DeleteProductDialog Trigger */}
-                  <DeleteProductDialog
-                    productId={row.original.id}
-                    productName={row.original.name}
-                    onDeleted={(deletedId) => {
-                      setData((prev) =>
-                        prev.filter((item) => item.id !== deletedId)
-                      )
+                <DropdownMenuSeparator />
+                <DeleteProductDialog
+                  productId={row.original.id}
+                  productName={row.original.name}
+                  onDeleted={(deletedId) => {
+                    setData((prev) =>
+                      prev.filter((item) => item.id !== deletedId)
+                    )
+                    startRefreshTransition(() => {
                       router.refresh()
-                    }}
+                    })
+                  }}
+                >
+                  <DropdownMenuItem
+                    onSelect={(e) => e.preventDefault()}
+                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
-                    <DropdownMenuItem
-                      onSelect={(e) => e.preventDefault()}
-                      className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    >
-                      <Trash2Icon className="me-2 size-3.5" />
-                      <span>{t("DELETE_PRODUCT")}</span>
-                    </DropdownMenuItem>
-                  </DeleteProductDialog>
+                    <Trash2Icon className="me-2 size-3.5" />
+                    <span>{t("DELETE_PRODUCT")}</span>
+                  </DropdownMenuItem>
+                </DeleteProductDialog>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -507,9 +564,7 @@ export function ProductsTable({
 
   return (
     <div className="flex w-full flex-col justify-start gap-4">
-      {/* Interactive Toolbar */}
       <div className="flex w-full items-center gap-2">
-        {/* Search Input */}
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -537,7 +592,22 @@ export function ProductsTable({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {/* Mobile Filter Tabs */}
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetFilters()
+                table.setPageIndex(0)
+              }}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
           <div className="block sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -592,15 +662,14 @@ export function ProductsTable({
             </DropdownMenu>
           </div>
 
-          {/* Desktop Filter Pills */}
-          <div className="hidden h-8 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:inline-flex">
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             <button
               type="button"
               onClick={() => {
                 setCurrentTab("all")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "all"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -609,7 +678,7 @@ export function ProductsTable({
               {t("FILTER_ALL")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {data.length}
               </Badge>
@@ -621,7 +690,7 @@ export function ProductsTable({
                 setCurrentTab("active")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "active"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -630,7 +699,7 @@ export function ProductsTable({
               {t("FILTER_ACTIVE")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {activeCount}
               </Badge>
@@ -642,7 +711,7 @@ export function ProductsTable({
                 setCurrentTab("low-stock")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "low-stock"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -651,14 +720,13 @@ export function ProductsTable({
               {t("FILTER_LOW_STOCK")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {lowStockCount}
               </Badge>
             </button>
           </div>
 
-          {/* Column Visibility Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -693,31 +761,34 @@ export function ProductsTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Dual Responsive CTA Button */}
-            <Link href="/dashboard/products/create">
-              <Button
-                variant="default"
-                size="icon"
-                className="size-8 sm:hidden"
-                title={t("ADD_PRODUCT")}
-              >
-                <PlusIcon className="size-3.5" />
-                <span className="sr-only">{t("ADD_PRODUCT")}</span>
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                className="hidden h-8 gap-1.5 px-3 text-xs sm:inline-flex"
-              >
-                <PlusIcon className="size-3.5" />
-                <span>{t("ADD_PRODUCT")}</span>
-              </Button>
-            </Link>
+          <Link href="/dashboard/products/create">
+            <Button
+              variant="default"
+              size="icon"
+              className="size-8 sm:hidden"
+              title={t("ADD_PRODUCT")}
+            >
+              <PlusIcon className="size-3.5" />
+              <span className="sr-only">{t("ADD_PRODUCT")}</span>
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              className="hidden h-8 gap-1.5 px-3 text-xs sm:inline-flex"
+            >
+              <PlusIcon className="size-3.5" />
+              <span>{t("ADD_PRODUCT")}</span>
+            </Button>
+          </Link>
         </div>
       </div>
 
-      {/* Table Shell */}
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div
+        className={cn(
+          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+          isRefreshing && "opacity-70"
+        )}
+      >
         <div className="overflow-x-auto">
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
@@ -745,7 +816,12 @@ export function ProductsTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() =>
+                      router.push(
+                        `/dashboard/products/${row.original.slug}/edit`
+                      )
+                    }
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">
@@ -772,7 +848,6 @@ export function ProductsTable({
         </div>
       </div>
 
-      {/* Standard Pagination Footer */}
       <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
@@ -864,5 +939,4 @@ export function ProductsTable({
   )
 }
 
-// Backward-compatibility alias
 export { ProductsTable as DataTable }

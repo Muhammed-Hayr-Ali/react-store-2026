@@ -2,12 +2,22 @@
 
 /**
  * @file components/dashboard/roles/roles-table.tsx
- * @description Standard TanStack Table v8 data table for RBAC roles management.
- * Fully compliant with React 19, strict VisibilityState, mobile column isolation,
+ * @role Client data table for managing RBAC roles and permission coverage in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Renders role records in a responsive TanStack Table v8 data grid with instant search by role
+ *   name or description and permission-coverage filtering ("all", "active", "empty") using
+ *   rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
+ * - Supports interactive column sorting on role name and permission count, alongside column
+ *   visibility toggles and mobile-aware default column hiding and pagination sizing.
+ * - Supports row-click navigation to role editing, row actions (`RoleRowActions`) with independent
+ *   `DeleteRoleDialog` handling and `stopPropagation`, and safe page-index adjustment on deletion,
+ *   while keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import {
   ColumnDef,
@@ -17,6 +27,7 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnFiltersState,
   type SortingState,
   type VisibilityState,
@@ -25,6 +36,7 @@ import {
   ShieldIcon,
   PencilIcon,
   LayersIcon,
+  RotateCcwIcon,
   SearchIcon,
   XIcon,
   Columns3Icon,
@@ -36,6 +48,9 @@ import {
   ChevronsRightIcon,
   FilterIcon,
   PlusIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  ArrowUpDownIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -74,6 +89,33 @@ import { DeleteRoleDialog } from "./delete-role-dialog"
 
 const HIDEABLE_COLUMNS = ["permissions"]
 
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<RoleRecord, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
 interface RoleRowActionsProps {
   role: RoleRecord
   onDeleted: (deletedId: string) => void
@@ -84,43 +126,45 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
   const t = useTranslations("RolesManagement")
 
   return (
-    <DeleteRoleDialog
-      roleId={role.id}
-      roleName={role.name}
-      onDeleted={onDeleted}
-    >
-      <div className="flex items-center justify-end">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
-            >
-              <MoreHorizontalIcon className="size-4" />
-              <span className="sr-only">{t("ACTIONS_LABEL")}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40 text-xs">
-            <DropdownMenuItem asChild>
-              <Link
-                href={`${APP_ROUTES.DASHBOARD.TEAM.ROLES}/${role.id}/edit`}
-                className="flex cursor-pointer items-center"
+    <div onClick={(e) => e.stopPropagation()}>
+      <DeleteRoleDialog
+        roleId={role.id}
+        roleName={role.name}
+        onDeleted={onDeleted}
+      >
+        <div className="flex items-center justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
               >
-                <PencilIcon className="me-2 size-3.5" />
-                {t("EDIT_ROLE")}
-              </Link>
-            </DropdownMenuItem>
-            <AlertDialogTrigger>
-              <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive">
-                <Trash2Icon className="me-2 size-3.5" />
-                {t("DELETE_ROLE")}
+                <MoreHorizontalIcon className="size-4" />
+                <span className="sr-only">{t("ACTIONS_LABEL")}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`${APP_ROUTES.DASHBOARD.TEAM.ROLES}/${role.id}/edit`}
+                  className="flex cursor-pointer items-center"
+                >
+                  <PencilIcon className="me-2 size-3.5" />
+                  {t("EDIT_ROLE")}
+                </Link>
               </DropdownMenuItem>
-            </AlertDialogTrigger>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </DeleteRoleDialog>
+              <AlertDialogTrigger>
+                <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive">
+                  <Trash2Icon className="me-2 size-3.5" />
+                  {t("DELETE_ROLE")}
+                </DropdownMenuItem>
+              </AlertDialogTrigger>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </DeleteRoleDialog>
+    </div>
   )
 }
 
@@ -134,9 +178,10 @@ export function RolesTable({
   initialRoles,
   initialIsMobile = false,
 }: RolesTableProps) {
-  // Resolve translations and the current responsive layout.
+  // Resolve translations, router, and the current responsive layout.
   const t = useTranslations("RolesManagement")
   const isMobile = useIsMobile()
+  const router = useRouter()
 
   // Track role data, search, and the selected role filter.
   const [data, setData] = React.useState<RoleRecord[]>(() => initialRoles)
@@ -144,11 +189,6 @@ export function RolesTable({
     "all" | "active" | "empty"
   >("all")
   const [searchQuery, setSearchQuery] = React.useState("")
-
-  // Refresh local rows when the parent supplies updated role data.
-  React.useEffect(() => {
-    setData(initialRoles)
-  }, [initialRoles])
 
   // Filter roles by permission coverage and search text.
   const filteredData = React.useMemo(() => {
@@ -165,6 +205,13 @@ export function RolesTable({
       )
     })
   }, [data, currentTab, searchQuery])
+
+  const hasActiveFilters = currentTab !== "all" || Boolean(searchQuery.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setCurrentTab("all")
+    setSearchQuery("")
+  }, [])
 
   // Count roles with and without assigned permissions.
   const activeCount = React.useMemo(
@@ -220,7 +267,9 @@ export function RolesTable({
         id: "name",
         accessorKey: "name",
         enableHiding: false,
-        header: t("COLUMN_ROLE"),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_ROLE")} />
+        ),
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
@@ -240,9 +289,12 @@ export function RolesTable({
       // 2. Permissions Count Badge (Hideable)
       {
         id: "permissions",
+        accessorFn: (row) => row.permissions?.length || 0,
         enableHiding: true,
-        header: () => (
-          <div className="text-center">{t("COLUMN_PERMISSIONS")}</div>
+        header: ({ column }) => (
+          <div className="flex justify-center">
+            <SortableHeader column={column} label={t("COLUMN_PERMISSIONS")} />
+          </div>
         ),
         cell: ({ row }) => {
           // Calculate the total number of permissions from the permission map.
@@ -252,7 +304,7 @@ export function RolesTable({
             <div className="flex justify-center">
               <Badge
                 variant="secondary"
-                className="truncate px-1.5 py-0.5 text-xs leading-tight font-normal text-muted-foreground"
+                className="truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal text-muted-foreground"
               >
                 <LayersIcon className="size-3 opacity-70" />
                 <span dir="ltr">
@@ -353,6 +405,22 @@ export function RolesTable({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                resetFilters()
+                table.setPageIndex(0)
+              }}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
           {/* Mobile Filter Tabs */}
           <div className="block sm:hidden">
             <DropdownMenu>
@@ -409,14 +477,14 @@ export function RolesTable({
           </div>
 
           {/* Desktop Filter Pills */}
-          <div className="hidden h-8 items-center overflow-hidden rounded-md border border-input bg-background p-0.5 sm:inline-flex">
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             <button
               type="button"
               onClick={() => {
                 setCurrentTab("all")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "all"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -425,7 +493,7 @@ export function RolesTable({
               {t("FILTER_ALL")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {data.length}
               </Badge>
@@ -437,7 +505,7 @@ export function RolesTable({
                 setCurrentTab("active")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "active"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -446,7 +514,7 @@ export function RolesTable({
               {t("FILTER_ACTIVE")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {activeCount}
               </Badge>
@@ -458,7 +526,7 @@ export function RolesTable({
                 setCurrentTab("empty")
                 table.setPageIndex(0)
               }}
-              className={`inline-flex h-full items-center justify-center rounded-sm px-2.5 text-xs font-medium transition-colors ${
+              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                 currentTab === "empty"
                   ? "bg-muted font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
@@ -467,7 +535,7 @@ export function RolesTable({
               {t("FILTER_EMPTY")}
               <Badge
                 variant="secondary"
-                className="ms-1.5 px-1.5 py-0 text-[10px]"
+                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
               >
                 {emptyCount}
               </Badge>
@@ -558,7 +626,12 @@ export function RolesTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    onClick={() =>
+                      router.push(
+                        `${APP_ROUTES.DASHBOARD.TEAM.ROLES}/${row.original.id}/edit`
+                      )
+                    }
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">
