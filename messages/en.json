@@ -249,7 +249,13 @@
     "ORDER_ALREADY_DELIVERED": "This order has already been marked as delivered.",
     "ORDER_NOT_SHIPPED": "This action is only available when the order is out for delivery.",
     "FORBIDDEN": "You do not have permission to access this resource or perform this action.",
-    "INVALID_ORDER_ID": "Invalid order ID."
+    "INVALID_ORDER_ID": "Invalid order ID.",
+    "LIST_BUCKET_IMAGES_ERROR": "Failed to load images from the storage bucket.",
+    "UPLOAD_BUCKET_IMAGE_ERROR": "Failed to upload the image to storage.",
+    "DELETE_BUCKET_IMAGES_ERROR": "Failed to delete the selected image(s) from storage.",
+    "IMAGE_FILE_REQUIRED": "Please select an image file first.",
+    "IMAGE_FILE_TOO_LARGE": "The image file exceeds the maximum allowed size.",
+    "INVALID_IMAGE_FILE_TYPE": "Unsupported image file format."
   },
   "StoreHeader": {
     "menuAriaLabel": "Menu",
@@ -2753,5 +2759,32 @@
     "COPY_REF_ARIA": "Copy transaction reference",
     "NEXT_STEP_BUTTON": "Next Step",
     "PREV_STEP_BUTTON": "Previous Step"
+  },
+  "ImageCropDialog": {
+    "TITLE": "Crop Image",
+    "CONFIRM": "Confirm Crop",
+    "CANCEL": "Cancel",
+    "PROCESSING": "Processing...",
+    "ZOOM": "Zoom ({value}x)",
+    "OFFSET_X": "Horizontal offset ({value}px)",
+    "OFFSET_Y": "Vertical offset ({value}px)"
+  },
+  "BucketImagePicker": {
+    "LABEL": "Item Image",
+    "UPLOAD_AND_CROP": "Upload & Crop",
+    "UPLOADING": "Uploading...",
+    "CLEAR_SELECTION": "Clear selection",
+    "SELECTED_IMAGE": "Currently selected image",
+    "BUCKET_IMAGES": "Available images in bucket ({bucket})",
+    "REFRESH": "Refresh",
+    "REFRESHING": "Refreshing...",
+    "LOADING_IMAGES": "Loading images...",
+    "EMPTY_GALLERY": "No images stored in this bucket yet.",
+    "DELETE": "Delete",
+    "DELETING": "Deleting...",
+    "CROP_DIALOG_TITLE": "Crop Image",
+    "CROP_CONFIRM": "Confirm Crop",
+    "CROP_CANCEL": "Cancel",
+    "CROP_PROCESSING": "Processing..."
   }
 }

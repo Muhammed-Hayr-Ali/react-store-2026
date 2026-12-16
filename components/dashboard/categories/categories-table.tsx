@@ -83,7 +83,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { Category } from "@/lib/actions/categories"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
-import { CategoryFormSheet } from "./category-form-sheet"
+import { CategoryFormSheet } from "./category-form"
 import { DeleteCategoryDialog } from "./delete-category-dialog"
 
 type CategoryFilter = "all" | "active" | "inactive"

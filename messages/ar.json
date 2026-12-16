@@ -249,7 +249,13 @@
     "ORDER_ALREADY_DELIVERED": "تم تأكيد تسليم هذا الطلب مسبقاً.",
     "ORDER_NOT_SHIPPED": "لا يمكن تنفيذ هذه العملية إلا عندما يكون الطلب في حالة خرج للتوصيل.",
     "FORBIDDEN": "ليس لديك صلاحية للوصول إلى هذا المورد أو تنفيذ هذا الإجراء.",
-    "INVALID_ORDER_ID": "معرّف الطلب غير صالح."
+    "INVALID_ORDER_ID": "معرّف الطلب غير صالح.",
+    "LIST_BUCKET_IMAGES_ERROR": "تعذّر جلب صور الدلو من التخزين.",
+    "UPLOAD_BUCKET_IMAGE_ERROR": "تعذّر رفع الصورة إلى التخزين.",
+    "DELETE_BUCKET_IMAGES_ERROR": "تعذّر حذف الصورة أو الصور من التخزين.",
+    "IMAGE_FILE_REQUIRED": "يرجى اختيار ملف صورة أولاً.",
+    "IMAGE_FILE_TOO_LARGE": "حجم ملف الصورة يتجاوز الحد المسموح.",
+    "INVALID_IMAGE_FILE_TYPE": "صيغة ملف الصورة غير مدعومة."
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -2753,5 +2759,32 @@
     "COPY_REF_ARIA": "نسخ رقم العملية",
     "NEXT_STEP_BUTTON": "الخطوة التالية",
     "PREV_STEP_BUTTON": "الخطوة السابقة"
+  },
+  "ImageCropDialog": {
+    "TITLE": "قص الصورة",
+    "CONFIRM": "تأكيد القص",
+    "CANCEL": "إلغاء",
+    "PROCESSING": "جاري المعالجة...",
+    "ZOOM": "التقريب ({value}x)",
+    "OFFSET_X": "إزاحة أفقية ({value}px)",
+    "OFFSET_Y": "إزاحة رأسية ({value}px)"
+  },
+  "BucketImagePicker": {
+    "LABEL": "صورة العنصر",
+    "UPLOAD_AND_CROP": "رفع وقص صورة",
+    "UPLOADING": "جاري الرفع...",
+    "CLEAR_SELECTION": "إلغاء التحديد",
+    "SELECTED_IMAGE": "الصورة المختارة حالياً",
+    "BUCKET_IMAGES": "صور متوفرة في الدلو ({bucket})",
+    "REFRESH": "تحديث",
+    "REFRESHING": "جاري التحديث...",
+    "LOADING_IMAGES": "جاري تحميل الصور...",
+    "EMPTY_GALLERY": "لا توجد صور محفوظة في هذا الدلو حالياً.",
+    "DELETE": "حذف",
+    "DELETING": "جاري الحذف...",
+    "CROP_DIALOG_TITLE": "قص الصورة",
+    "CROP_CONFIRM": "تأكيد القص",
+    "CROP_CANCEL": "إلغاء",
+    "CROP_PROCESSING": "جاري المعالجة..."
   }
 }

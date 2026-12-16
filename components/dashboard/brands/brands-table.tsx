@@ -82,7 +82,7 @@ import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 import type { BrandRecord } from "@/lib/actions/brands/types"
-import { BrandFormSheet } from "./brand-form-sheet"
+import { BrandFormSheet } from "./brand-form"
 import { DeleteBrandDialog } from "./delete-brand-dialog"
 
 type BrandFilter = "all" | "active" | "inactive"

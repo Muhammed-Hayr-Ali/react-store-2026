@@ -97,7 +97,7 @@ import { PERMISSIONS } from "@/lib/actions/role"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 
 import { DeletePromoBannerDialog } from "./delete-promo-banner-dialog"
-import { PromoBannerFormSheet } from "./promo-banner-form-sheet"
+import { PromoBannerFormSheet } from "./promo-banner-form"
 
 type PromoBannerFilter = "all" | "active" | "scheduled" | "expired" | "inactive"
 type PromoBannerStatus = Exclude<PromoBannerFilter, "all">

@@ -100,7 +100,6 @@ import type {
 } from "@/lib/actions/products/types"
 import { createProductSchema } from "@/lib/actions/products/schemas"
 import {
-  generateDeterministicProductSku,
   generateRandomSku,
 } from "@/lib/actions/products/sku"
 import {
@@ -113,9 +112,9 @@ import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 
-import { CategoryFormSheet } from "@/components/dashboard/categories/category-form-sheet"
+import { CategoryFormSheet } from "@/components/dashboard/categories/category-form"
 import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-category-dialog"
-import { BrandFormSheet } from "@/components/dashboard/brands/brand-form-sheet"
+import { BrandFormSheet } from "@/components/dashboard/brands/brand-form"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
@@ -2667,7 +2666,7 @@ function VariantAttributesManager({
             setSelectedKeyType(val)
           }}
         >
-          <SelectTrigger className="data-[size=default]:h-8 w-36 text-xs">
+          <SelectTrigger className="w-36 text-xs data-[size=default]:h-8">
             <SelectValue placeholder={t("SELECT_ATTRIBUTE")} />
           </SelectTrigger>
           <SelectContent>
