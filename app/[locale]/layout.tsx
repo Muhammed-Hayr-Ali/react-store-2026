@@ -1,4 +1,3 @@
-
 /**
  * @file app/[locale]/layout.tsx
  * @role Locale layout wrapping localized routes with global providers, themes, and server-fetched state.
@@ -28,6 +27,7 @@ import { WishlistProvider } from "@/lib/context/wishlist-context"
 import { CartProvider, type ActiveCartData } from "@/lib/context/cart-context"
 import { getWishlistProductIds } from "@/lib/actions/wishlists"
 import { getCart } from "@/lib/actions/cart"
+import { cn } from "cn"
 
 interface LocaleLayoutProps {
   children: React.ReactNode
@@ -52,9 +52,8 @@ export default async function LocaleLayout({
 
   const initialTheme =
     cookieStore.get(COOKIES_KEYS.APP_THEME)?.value || "system"
+  const isDark = initialTheme === "dark"
 
-  // 1. نجلب كل حالة المستخدم بالتوازي بدل تسلسل رحلات متعددة إلى Supabase
-  //    في كل طلب (كان التخطيط الجذري ينتظر 5 استعلامات بالتتابع).
   const [currentUserResult, exchangeRateResult, wishlistResult, cartResult] =
     await Promise.all([
       getCurrentUser(),
@@ -66,23 +65,24 @@ export default async function LocaleLayout({
   const currentUser = currentUserResult.success ? currentUserResult.data : null
   const permissions = currentUser?.permissions || []
 
-  // 2. سعر الصرف من قاعدة البيانات (USD → SYP بالوحدة الجديدة)
   const exchangeRateData = exchangeRateResult.success
     ? exchangeRateResult.data
     : null
 
   const savedCurrency = cookieStore.get(COOKIES_KEYS.CURRENCY)?.value || "USD"
 
-  // 3. معرفات قائمة الرغبات
   const wishlistIds = wishlistResult.success ? wishlistResult.data : []
 
-  // 4. الحالة الأولية للسلة
   const initialCart: ActiveCartData | null = cartResult.success
     ? (cartResult.data as ActiveCartData)
     : null
 
   return (
-    <div dir={dir} lang={locale} className="min-h-dvh overflow-x-clip">
+    <div
+      dir={dir}
+      lang={locale}
+      className={cn("min-h-dvh overflow-x-clip", isDark && "dark")}
+    >
       <ThemeProvider initialTheme={initialTheme}>
         <NextIntlClientProvider>
           <TooltipProvider>

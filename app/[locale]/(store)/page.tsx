@@ -32,21 +32,18 @@ export async function generateMetadata() {
 export default function HomePage() {
   return (
     <>
-    
       <Suspense fallback={null}>
         <PromoModal />
       </Suspense>
-      {/* 1. سلايدر المنتجات المميزة */}
+
       <Suspense fallback={<FeaturedHeroSliderSkeleton />}>
         <FeaturedHeroSlider />
       </Suspense>
 
-      {/* 2. شريط التصنيفات الرئيسية */}
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel />
       </Suspense>
 
-      {/* 3. أحدث المنتجات */}
       <Suspense fallback={<LatestProductsSkeleton showViewAll />}>
         <LatestProductsSection viewAllHref={APP_ROUTES.PRODUCTS} />
       </Suspense>

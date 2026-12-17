@@ -24,7 +24,6 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
         <StoreMfaAal2Guard />
       </Suspense>
 
-      {/* 1. رابط تخطي إلى المحتوى الرئيسي للوصولية */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:inset-s-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:outline-none"
@@ -32,10 +31,8 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
         Skip To Content
       </a>
 
-      {/* 2. الهيدر بدون أي overflow على الأب ليعمل backdrop-filter بحرية */}
       <StoreHeaderV2 />
 
-      {/* 3. المحتوى الرئيسي */}
       <main
         id="main-content"
         tabIndex={-1}
@@ -51,7 +48,6 @@ export default function StoreLayout({ children }: StoreLayoutProps) {
         </div>
       </main>
 
-      {/* 4. الفوتر */}
       <div className="overflow-x-clip">
         <StoreFooter />
       </div>

@@ -8,7 +8,11 @@ export default async function RootNotFoundPage() {
   const dir = locale === "ar" ? "rtl" : "ltr"
 
   return (
-    <div dir={dir} lang={locale} className="min-h-dvh bg-background text-foreground">
+    <div
+      dir={dir}
+      lang={locale}
+      className="min-h-dvh overflow-x-clip bg-background text-foreground"
+    >
       <NextIntlClientProvider locale={locale} messages={messages}>
         <NotFoundView />
       </NextIntlClientProvider>
