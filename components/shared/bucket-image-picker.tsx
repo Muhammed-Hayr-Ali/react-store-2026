@@ -2,8 +2,9 @@
 
 /**
  * @file components/shared/bucket-image-picker.tsx
- * @role Pick, upload (with crop), download and delete images of a Supabase
- *       Storage bucket (e.g. `brands`, `categories`, `promo-banners`).
+ * @role Simple folder browser + image picker for a Supabase Storage bucket
+ *       (e.g. `public`), supporting folder navigation, folder creation,
+ *       upload (with crop), drag-and-drop, multi-select, download, and delete.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -11,7 +12,11 @@ import { useTranslations } from "next-intl"
 import {
   CheckCheckIcon,
   CheckIcon,
+  ChevronRightIcon,
   DownloadIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  HomeIcon,
   ListXIcon,
   Loader2Icon,
   PlusIcon,
@@ -20,6 +25,7 @@ import {
   XIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Tooltip,
   TooltipContent,
@@ -36,21 +42,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { deleteBucketImages, uploadBucketImage } from "@/lib/actions/storage"
 import {
-  deleteBucketImages,
-  listBucketImages,
-  uploadBucketImage,
-  type BucketStorageImage,
-} from "@/lib/actions/storage"
+  manageStorageFolder,
+  type FolderEntry,
+} from "@/lib/actions/storage/folder-actions"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import type { CropImageOptions } from "@/lib/utils/image-optimizer"
 import { ImageCropDialog } from "@/components/shared/image-crop-dialog"
 
 export interface BucketImagePickerProps {
-  bucket: string
+  bucket?: string
   value?: string | null
   onChange: (imageUrl: string | null) => void
   prefix?: string
+  /** Initial folder path inside the bucket (e.g. "brands", "categories", ""). */
   folder?: string
   maxBytes?: number
   cropOptions?: CropImageOptions
@@ -60,6 +66,15 @@ export interface BucketImagePickerProps {
   /** @deprecated No empty-state text is rendered any more. */
   emptyGalleryText?: string
   onError?: (errorCode: string, translatedMessage: string) => void
+}
+
+function normalizePath(raw?: string | null): string {
+  if (!raw) return ""
+  return raw
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/\/{2,}/g, "/")
 }
 
 function getFileName(url: string, fallback: string): string {
@@ -81,7 +96,6 @@ async function downloadImage(url: string, fileName: string) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     link.href = URL.createObjectURL(await response.blob())
   } catch {
-    // Fetch failed (e.g. CORS): let the browser open the file itself.
     link.href = url
     link.target = "_blank"
     link.rel = "noopener noreferrer"
@@ -129,7 +143,7 @@ function HeaderAction({
 }
 
 export function BucketImagePicker({
-  bucket,
+  bucket = "public",
   value = null,
   onChange,
   prefix = "image",
@@ -144,45 +158,77 @@ export function BucketImagePicker({
   const t = useTranslations("BucketImagePicker")
   const translateActionError = useActionErrorTranslator()
 
-  const [images, setImages] = useState<BucketStorageImage[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [busy, setBusy] = useState<"upload" | "delete" | "download" | null>(
-    null
+  const [prevFolder, setPrevFolder] = useState(folder)
+  const [currentFolder, setCurrentFolder] = useState(() =>
+    normalizePath(folder)
   )
+  const [folders, setFolders] = useState<FolderEntry[]>([])
+  const [images, setImages] = useState<FolderEntry[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [busy, setBusy] = useState<
+    "upload" | "delete" | "download" | "createFolder" | null
+  >(null)
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const [marked, setMarked] = useState<string[]>([])
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [creatingFolder, setCreatingFolder] = useState(false)
+  const [newFolderName, setNewFolderName] = useState("")
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Kept in a ref so an inline `onError` does not trigger a refetch on every render.
+  // Sync when the initial `folder` prop changes from the parent (without useEffect)
+  if (prevFolder !== folder) {
+    setPrevFolder(folder)
+    setCurrentFolder(normalizePath(folder))
+    setMarked([])
+    setCreatingFolder(false)
+    setNewFolderName("")
+  }
+
   const reportRef = useRef<(code: string) => void>(() => {})
   useEffect(() => {
     reportRef.current = (code) => onError?.(code, translateActionError(code))
   })
 
-  // Ignores late responses after `bucket` / `folder` change.
   const requestRef = useRef(0)
 
-  const loadImages = useCallback(async () => {
+  const loadEntries = useCallback(async () => {
     const requestId = ++requestRef.current
     setIsLoading(true)
     try {
-      const result = await listBucketImages(bucket, folder)
+      const result = await manageStorageFolder({
+        action: "list",
+        bucket,
+        folder: currentFolder,
+      })
       if (requestId !== requestRef.current) return
       if (!result.success) {
         reportRef.current(result.error)
         return
       }
-      setImages(result.data)
+      if (result.data.action !== "list") return
+
+      const nextFolders: FolderEntry[] = []
+      const nextImages: FolderEntry[] = []
+
+      for (const item of result.data.items) {
+        if (item.kind === "folder") {
+          nextFolders.push(item)
+        } else if (item.publicUrl) {
+          nextImages.push(item)
+        }
+      }
+
+      setFolders(nextFolders)
+      setImages(nextImages)
     } finally {
       if (requestId === requestRef.current) setIsLoading(false)
     }
-  }, [bucket, folder])
+  }, [bucket, currentFolder])
 
   useEffect(() => {
-    void Promise.resolve().then(loadImages)
-  }, [loadImages])
+    void Promise.resolve().then(loadEntries)
+  }, [loadEntries])
 
   useEffect(() => {
     if (!cropSrc) return
@@ -190,26 +236,38 @@ export function BucketImagePicker({
   }, [cropSrc])
 
   const isLocked = isLoading || busy !== null
-  const selectedImage = images.find((item) => item.url === value)
-  // A value that is not part of this bucket listing still gets its own tile.
+  const selectedImage = images.find((item) => item.publicUrl === value)
   const externalValue = value && !selectedImage ? value : null
-  // While images are marked, clicking a tile marks it instead of picking it.
   const markedImages = images.filter((item) => marked.includes(item.path))
   const isMarking = markedImages.length > 0
   const allMarked = isMarking && markedImages.length === images.length
-  // With nothing to show, the upload area takes the full width.
-  const isEmpty = !isLoading && images.length === 0 && !externalValue
-  // What the header download / delete buttons act on.
+  const isEmpty =
+    !isLoading && folders.length === 0 && images.length === 0 && !externalValue
+
   const downloadTargets: { url: string; name?: string }[] = isMarking
-    ? markedImages
+    ? markedImages.map((item) => ({
+        url: item.publicUrl ?? "",
+        name: item.name,
+      }))
     : value
       ? [{ url: value }]
       : []
+
   const deleteTargets = isMarking
     ? markedImages
     : selectedImage
       ? [selectedImage]
       : []
+
+  const breadcrumbs = currentFolder ? currentFolder.split("/") : []
+
+  const navigateTo = (nextFolder: string) => {
+    if (nextFolder === currentFolder) return
+    setMarked([])
+    setCreatingFolder(false)
+    setNewFolderName("")
+    setCurrentFolder(nextFolder)
+  }
 
   const selectFile = (file?: File) => {
     if (!file) return
@@ -232,7 +290,6 @@ export function BucketImagePicker({
 
   const handleDragOver = (event: React.DragEvent) => {
     if (!event.dataTransfer.types.includes("Files")) return
-    // Always cancel, otherwise the browser opens the dropped file.
     event.preventDefault()
     event.dataTransfer.dropEffect = canDrop ? "copy" : "none"
     setIsDragging(canDrop)
@@ -258,7 +315,7 @@ export function BucketImagePicker({
       formData.set("bucket", bucket)
       formData.set("file", file)
       formData.set("prefix", prefix)
-      if (folder) formData.set("folder", folder)
+      if (currentFolder) formData.set("folder", currentFolder)
       if (maxBytes) formData.set("maxBytes", String(maxBytes))
 
       const result = await uploadBucketImage(formData)
@@ -267,12 +324,48 @@ export function BucketImagePicker({
         return
       }
 
+      const uploadedEntry: FolderEntry = {
+        name: result.data.name,
+        path: result.data.path,
+        kind: "file",
+        size: 0,
+        mimeType: file.type || "image/webp",
+        updatedAt: new Date().toISOString(),
+        publicUrl: result.data.url,
+      }
+
       setImages((prev) => [
-        result.data,
-        ...prev.filter((item) => item.path !== result.data.path),
+        uploadedEntry,
+        ...prev.filter((item) => item.path !== uploadedEntry.path),
       ])
       onChange(result.data.url)
       setCropSrc(null)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const handleCreateFolder = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    const cleanName = newFolderName.trim()
+    if (!cleanName) return
+
+    setBusy("createFolder")
+    try {
+      const result = await manageStorageFolder({
+        action: "create",
+        bucket,
+        folder: currentFolder,
+        newName: cleanName,
+      })
+      if (!result.success) {
+        reportRef.current(result.error)
+        return
+      }
+
+      setNewFolderName("")
+      setCreatingFolder(false)
+      await loadEntries()
     } finally {
       setBusy(null)
     }
@@ -282,7 +375,7 @@ export function BucketImagePicker({
     setBusy("download")
     try {
       for (const { url, name } of downloadTargets) {
-        await downloadImage(url, name || getFileName(url, prefix))
+        if (url) await downloadImage(url, name || getFileName(url, prefix))
       }
     } finally {
       setBusy(null)
@@ -291,7 +384,7 @@ export function BucketImagePicker({
 
   const handleDelete = async () => {
     const paths = deleteTargets.map((item) => item.path)
-    const removesValue = deleteTargets.some((item) => item.url === value)
+    const removesValue = deleteTargets.some((item) => item.publicUrl === value)
 
     setBusy("delete")
     try {
@@ -364,11 +457,20 @@ export function BucketImagePicker({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {/* Header & Actions */}
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <span className="text-xs">{label ?? t("LABEL")}</span>
+        <span className="text-xs font-medium">{label ?? t("LABEL")}</span>
 
         <TooltipProvider>
           <div className="flex items-center gap-1">
+            <HeaderAction
+              label="مجلد جديد"
+              onClick={() => setCreatingFolder((prev) => !prev)}
+              disabled={isLocked}
+            >
+              <FolderPlusIcon className="size-4" />
+            </HeaderAction>
+
             {images.length > 0 && (
               <HeaderAction
                 label={allMarked ? t("DESELECT_ALL") : t("SELECT_ALL")}
@@ -426,7 +528,7 @@ export function BucketImagePicker({
 
             <HeaderAction
               label={t("REFRESH")}
-              onClick={() => void loadImages()}
+              onClick={() => void loadEntries()}
               disabled={isLocked}
             >
               <RefreshCwIcon
@@ -437,6 +539,91 @@ export function BucketImagePicker({
         </TooltipProvider>
       </div>
 
+      {/* Breadcrumb Navigation */}
+      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-xs">
+        <button
+          type="button"
+          onClick={() => navigateTo("")}
+          disabled={isLocked || currentFolder === ""}
+          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition ${
+            currentFolder === ""
+              ? "font-medium text-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <HomeIcon className="size-3.5" />
+          <span>{bucket}</span>
+        </button>
+
+        {breadcrumbs.map((segment, index) => {
+          const targetPath = breadcrumbs.slice(0, index + 1).join("/")
+          const isLast = index === breadcrumbs.length - 1
+          return (
+            <div key={targetPath} className="flex items-center gap-1">
+              <ChevronRightIcon className="size-3 text-muted-foreground rtl:rotate-180" />
+              <button
+                type="button"
+                onClick={() => navigateTo(targetPath)}
+                disabled={isLocked || isLast}
+                className={`rounded px-1.5 py-0.5 transition ${
+                  isLast
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {segment}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Inline Create Folder Bar */}
+      {creatingFolder && (
+        <form
+          onSubmit={(e) => {
+            e.stopPropagation()
+            void handleCreateFolder(e)
+          }}
+          className="flex items-center gap-2 rounded-lg border border-border/70 bg-background p-2"
+        >
+          <Input
+            value={newFolderName}
+            onChange={(e) => setNewFolderName(e.target.value)}
+            placeholder="اسم المجلد الجديد (مثال: categories)"
+            disabled={busy === "createFolder"}
+            className="h-8 flex-1 text-xs"
+            autoFocus
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy === "createFolder" || !newFolderName.trim()}
+            className="h-8 text-xs"
+          >
+            {busy === "createFolder" ? (
+              <Loader2Icon className="size-3.5 animate-spin" />
+            ) : (
+              "إنشاء"
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => {
+              setCreatingFolder(false)
+              setNewFolderName("")
+            }}
+            disabled={busy === "createFolder"}
+          >
+            <XIcon className="size-4" />
+          </Button>
+        </form>
+      )}
+
+      {/* Grid: Upload + Folders + Images */}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         <button
           type="button"
@@ -468,10 +655,33 @@ export function BucketImagePicker({
           className="hidden"
         />
 
-        {externalValue && renderTile(externalValue, t("SELECTED_IMAGE"))}
-        {images.map((item) => renderTile(item.url, item.name, item.path))}
+        {/* Folders */}
+        {folders.map((dir) => (
+          <button
+            key={dir.path}
+            type="button"
+            onClick={() => navigateTo(dir.path)}
+            disabled={isLocked}
+            className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 p-2 text-center transition hover:border-foreground/30 hover:bg-muted/60 disabled:opacity-50"
+          >
+            <FolderIcon className="size-7 text-primary/80" />
+            <span className="w-full truncate text-[11px] font-medium">
+              {dir.name}
+            </span>
+          </button>
+        ))}
 
+        {/* External Value */}
+        {externalValue && renderTile(externalValue, t("SELECTED_IMAGE"))}
+
+        {/* Images */}
+        {images.map((item) =>
+          renderTile(item.publicUrl!, item.name, item.path)
+        )}
+
+        {/* Loading Skeletons */}
         {isLoading &&
+          folders.length === 0 &&
           images.length === 0 &&
           [0, 1, 2].map((key) => (
             <div

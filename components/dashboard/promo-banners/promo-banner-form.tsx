@@ -527,10 +527,10 @@ export function PromoBannerFormSheet({
         ))}
       </div>
 
-  
       <div className="w-full space-y-6">
         <BucketImagePicker
-          bucket="promo-banners"
+          bucket="public"
+          folder="promo-banners"
           value={values.image_url || null}
           onChange={handleImageChange}
           prefix={imagePrefix}

@@ -14,6 +14,8 @@ import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 const KEEP_FILE_NAME = ".keep"
+const KEEP_CONTENT_TYPE = "application/octet-stream"
+const KEEP_PAYLOAD = Buffer.from([0])
 const LIST_PAGE_SIZE = 100
 const REMOVE_BATCH_SIZE = 100
 
@@ -127,7 +129,9 @@ function getStorageClient() {
  * Recursively collects all file paths under `prefix` (excluding `.keep` unless `includeKeep` is true).
  */
 async function collectFilesRecursively(
-  storage: ReturnType<NonNullable<ReturnType<typeof getStorageClient>>["storage"]["from"]>,
+  storage: ReturnType<
+    NonNullable<ReturnType<typeof getStorageClient>>["storage"]["from"]
+  >,
   prefix: string,
   includeKeep = false
 ): Promise<{
@@ -188,7 +192,9 @@ async function collectFilesRecursively(
 }
 
 async function removePathsInBatches(
-  storage: ReturnType<NonNullable<ReturnType<typeof getStorageClient>>["storage"]["from"]>,
+  storage: ReturnType<
+    NonNullable<ReturnType<typeof getStorageClient>>["storage"]["from"]
+  >,
   paths: string[]
 ): Promise<number> {
   let deleted = 0
@@ -297,14 +303,19 @@ export async function manageStorageFolder(
 
         const targetFolderPath = joinStoragePath(folder, cleanNewName)
         const keepFilePath = `${targetFolderPath}/${KEEP_FILE_NAME}`
-        const keepBlob = new Blob([""], { type: "text/plain" })
 
-        const { error } = await storage.upload(keepFilePath, keepBlob, {
-          contentType: "text/plain",
+        const { error } = await storage.upload(keepFilePath, KEEP_PAYLOAD, {
+          contentType: KEEP_CONTENT_TYPE,
           upsert: true,
         })
 
         if (error) {
+          console.error("[manageStorageFolder:create] Upload failed:", {
+            bucket,
+            keepFilePath,
+            contentType: KEEP_CONTENT_TYPE,
+            error,
+          })
           return { success: false, error: "CREATE_FOLDER_ERROR" }
         }
 

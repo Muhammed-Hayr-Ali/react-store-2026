@@ -275,8 +275,7 @@ export function CategoryFormSheet({
     if (!isPending) onOpenChange(nextOpen)
   }
 
-  const imagePrefix =
-    values.slug?.trim() || values.name?.trim() || "category"
+  const imagePrefix = values.slug?.trim() || values.name?.trim() || "category"
 
   const formFieldsContent = (
     <FieldGroup className="space-y-4">
@@ -299,9 +298,7 @@ export function CategoryFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -324,9 +321,7 @@ export function CategoryFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -376,9 +371,7 @@ export function CategoryFormSheet({
                 className="min-h-18 resize-y text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -388,10 +381,7 @@ export function CategoryFormSheet({
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
-              <FieldLabel
-                htmlFor="category-description-ar"
-                className="text-xs"
-              >
+              <FieldLabel htmlFor="category-description-ar" className="text-xs">
                 {t("DESCRIPTION_AR_LABEL")}
               </FieldLabel>
               <Textarea
@@ -403,9 +393,7 @@ export function CategoryFormSheet({
                 className="min-h-18 resize-y text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -464,9 +452,7 @@ export function CategoryFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -495,7 +481,8 @@ export function CategoryFormSheet({
 
       <div className="w-full space-y-6">
         <BucketImagePicker
-          bucket="categories"
+          bucket="public"
+          folder="categories"
           value={values.image_url || null}
           onChange={handleImageChange}
           prefix={imagePrefix}

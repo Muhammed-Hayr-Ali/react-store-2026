@@ -270,9 +270,7 @@ export function BrandFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -295,9 +293,7 @@ export function BrandFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -347,9 +343,7 @@ export function BrandFormSheet({
                 className="min-h-18 resize-y text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -371,9 +365,7 @@ export function BrandFormSheet({
                 className="min-h-18 resize-y text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -398,9 +390,7 @@ export function BrandFormSheet({
                 className="h-9 text-xs"
                 aria-invalid={fieldState.invalid}
               />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -431,7 +421,8 @@ export function BrandFormSheet({
 
       <div className="w-full space-y-6">
         <BucketImagePicker
-          bucket="brands"
+          bucket="public"
+          folder="brands"
           value={values.image_url || null}
           onChange={handleImageChange}
           prefix={imagePrefix}
