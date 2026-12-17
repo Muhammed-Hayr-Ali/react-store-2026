@@ -77,7 +77,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased", plexArabic.variable)}
     >
-      <body className="min-h-dvh overflow-x-hidden bg-background text-foreground antialiased">
+      <body className="min-h-dvh overflow-x-clip bg-background text-foreground antialiased">
         {children}
         <Toaster />
         {/* <ScreenSizeIndicator /> */}

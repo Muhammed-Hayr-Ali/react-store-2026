@@ -1,3 +1,4 @@
+
 /**
  * @file app/[locale]/layout.tsx
  * @role Locale layout wrapping localized routes with global providers, themes, and server-fetched state.
@@ -81,7 +82,7 @@ export default async function LocaleLayout({
     : null
 
   return (
-    <div dir={dir} lang={locale} className="min-h-dvh overflow-x-hidden">
+    <div dir={dir} lang={locale} className="min-h-dvh overflow-x-clip">
       <ThemeProvider initialTheme={initialTheme}>
         <NextIntlClientProvider>
           <TooltipProvider>
