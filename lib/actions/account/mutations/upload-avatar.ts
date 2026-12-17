@@ -1,6 +1,6 @@
 /**
  * @file lib/actions/account/mutations/upload-avatar.ts
- * @role Uploads a profile avatar to Supabase storage and updates the user's profile.
+ * @role Uploads a profile avatar directly into the avatar storage bucket root and updates the user's profile.
  * @inputs formData: FormData
  * @outputs Promise<ApiResult<UploadedAvatarResult>>
  */
@@ -20,6 +20,17 @@ import {
   getAvatarFileExtension,
   type UploadedAvatarResult,
 } from "../types"
+
+function getUserAvatarPrefix(userId: string): string {
+  return `avatar_${userId}_`
+}
+
+function isOwnedAvatarPath(path: string, userId: string): boolean {
+  const cleanPath = path.replace(/^\/+/, "")
+  if (cleanPath.includes("/")) return false
+  const prefix = getUserAvatarPrefix(userId)
+  return cleanPath.startsWith(prefix) || cleanPath === `avatar_${userId}`
+}
 
 export async function uploadAvatar(
   formData: FormData
@@ -61,29 +72,44 @@ export async function uploadAvatar(
   }
 
   const adminSupabase = createAdminClient()
-  const userPrefix = `${user.id}/`
   const pathsToRemove = new Set<string>()
 
-  const directOldPath = extractAvatarStoragePath(currentAvatarUrl)
-  if (directOldPath && directOldPath.startsWith(userPrefix)) {
-    pathsToRemove.add(directOldPath)
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("avatar")
+    .eq("id", user.id)
+    .maybeSingle()
+
+  const candidateUrls = [profileRow?.avatar, currentAvatarUrl]
+  for (const url of candidateUrls) {
+    const oldPath = extractAvatarStoragePath(url)
+    if (oldPath && isOwnedAvatarPath(oldPath, user.id)) {
+      pathsToRemove.add(oldPath)
+    }
   }
 
-  const { data: userFiles, error: listError } = await adminSupabase.storage
+  const { data: bucketFiles, error: listError } = await adminSupabase.storage
     .from(AVATAR_BUCKET)
-    .list(user.id)
+    .list(undefined, {
+      limit: 100,
+      search: getUserAvatarPrefix(user.id),
+    })
 
   if (listError) {
-    console.error("[uploadAvatar] Failed to list user avatar folder", {
+    console.error("[uploadAvatar] Failed to list user avatars in bucket", {
       message: listError.message,
     })
-  } else if (userFiles && userFiles.length > 0) {
-    for (const item of userFiles) {
-      if (item.name && !item.name.endsWith("/")) {
-        pathsToRemove.add(`${user.id}/${item.name}`)
+  } else if (bucketFiles && bucketFiles.length > 0) {
+    for (const item of bucketFiles) {
+      if (item.name && isOwnedAvatarPath(item.name, user.id)) {
+        pathsToRemove.add(item.name)
       }
     }
   }
+
+  const ext = getAvatarFileExtension(file)
+  const nextPath = `${getUserAvatarPrefix(user.id)}${Date.now()}.${ext}`
+  pathsToRemove.delete(nextPath)
 
   if (pathsToRemove.size > 0) {
     const targets = Array.from(pathsToRemove)
@@ -98,9 +124,6 @@ export async function uploadAvatar(
       })
     }
   }
-
-  const ext = getAvatarFileExtension(file)
-  const nextPath = `${user.id}/avatar_${Date.now()}.${ext}`
 
   const { error: uploadError } = await adminSupabase.storage
     .from(AVATAR_BUCKET)

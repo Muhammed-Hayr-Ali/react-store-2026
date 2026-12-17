@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/actions/users"
 import { notFound, redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { NavUser } from "@/components/dashboard/nav-user"
 
 export default async function DashboardLayout({
   children,
@@ -52,18 +53,20 @@ export default async function DashboardLayout({
       <AppSidebar side={side} />
 
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
-       <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background px-4">
           <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger className="-ms-1 hidden size-7 md:inline-flex" />
-            <div
-              aria-hidden="true"
-              className="mx-1.5 hidden h-4 w-px shrink-0 bg-border md:block"
-            />
-
+            <SidebarTrigger className="hidden md:inline-flex" />
             <DashboardBreadcrumb />
           </div>
+
+          <div className="ms-auto hidden items-center md:flex">
+            <NavUser />
+          </div>
         </header>
-        <div className="min-w-0 flex-1 px-4 pt-4 pb-28 md:px-6 md:py-6">{children}</div>
+
+        <div className="min-w-0 flex-1 px-4 pt-4 pb-28 md:px-6 md:py-6">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

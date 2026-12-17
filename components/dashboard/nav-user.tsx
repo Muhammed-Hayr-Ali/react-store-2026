@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import {
-  ChevronsUpDown,
+  ChevronDownIcon,
   LogOutIcon,
   PackageCheckIcon,
   StoreIcon,
@@ -25,17 +25,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar"
 import { Can } from "@/components/shared/can"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
+import { useSidebar } from "../ui/sidebar"
 
-function SidebarInlinePreferences() {
+function HeaderInlinePreferences() {
   const t = useTranslations("Navigation.preferences")
   const { optimisticLocale, isPending: langPending, handleLanguageChange } =
     useLanguagePreference()
@@ -60,7 +55,6 @@ function SidebarInlinePreferences() {
 
   return (
     <div className="space-y-2 py-1">
-      {/* اللغة */}
       <div
         role="group"
         aria-label={t(PREFERENCES_CONFIG.language.name)}
@@ -84,7 +78,6 @@ function SidebarInlinePreferences() {
         })}
       </div>
 
-      {/* المظهر */}
       <div
         role="group"
         aria-label={t(PREFERENCES_CONFIG.appearance.name)}
@@ -119,11 +112,14 @@ function SidebarInlinePreferences() {
 export function NavUser() {
   const t = useTranslations("StoreHeader")
   const { user } = useUser()
-  const { isMobile } = useSidebar()
   const locale = useLocale()
   const isRtl = locale === "ar"
   const dir: "rtl" | "ltr" = isRtl ? "rtl" : "ltr"
   const [open, setOpen] = React.useState(false)
+
+  const { isMobile, state } = useSidebar()
+  const isCollapsed = state === "collapsed" && !isMobile
+
 
   if (!user) return null
 
@@ -133,107 +129,110 @@ export function NavUser() {
     "size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <SidebarMenuButton size="lg" className="gap-3">
-              <Avatar className="size-9 shrink-0 rounded-full group-data-[collapsible=icon]:size-8">
-                <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />
-                <AvatarFallback className="rounded-full text-xs font-medium">
-                  {user.initials}
-                </AvatarFallback>
-              </Avatar>
+    <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex h-10 items-center gap-2.5 rounded-xl px-2 text-start transition-colors hover:bg-muted/50"
+        >
+          <Avatar className="size-8 shrink-0 rounded-full">
+            <AvatarImage
+              src={user.avatar}
+              alt={user.name}
+              className="object-cover"
+            />
+            <AvatarFallback className="rounded-full text-xs font-medium">
+              {user.initials}
+            </AvatarFallback>
+          </Avatar>
 
-              <div className="flex min-w-0 flex-1 flex-col justify-center text-start group-data-[collapsible=icon]:hidden">
-                <p
-                  className="w-full truncate text-xs leading-tight font-semibold text-foreground"
-                  title={user.name}
-                >
-                  {user.name}
-                </p>
+        { !isCollapsed && <> <div className="hidden min-w-0 flex-col justify-center sm:flex">
+            <p
+              className="max-w-36 truncate text-xs leading-tight font-semibold text-foreground"
+              title={user.name}
+            >
+              {user.name}
+            </p>
+       
+          </div>
 
-                <p
-                  dir={dir}
-                  className="mt-0.5 w-full truncate font-mono text-[11px] leading-tight text-muted-foreground"
-                >
-                  <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
-                </p>
-              </div>
-              <ChevronsUpDown className="ms-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden" />
-            </SidebarMenuButton>
-          </PopoverTrigger>
+          <ChevronDownIcon
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-200",
+              open && "rotate-180"
+            )}
+          /></>}
+        </button>
+      </PopoverTrigger>
 
-          <PopoverContent
-            dir={dir}
-            side={isMobile ? "top" : isRtl ? "left" : "right"}
-            align="end"
-            sideOffset={8}
-            className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
+      <PopoverContent
+        dir={dir}
+        side="bottom"
+        align="end"
+        sideOffset={8}
+        className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
+      >
+        <div className="space-y-1">
+          <div className="px-2.5 py-1.5">
+            <p className="truncate text-xs font-medium text-foreground">
+              {user.name}
+            </p>
+            <p
+              dir={dir}
+              className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground"
+            >
+              <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
+            </p>
+          </div>
+
+          <div className="my-1 border-t border-border/60" />
+
+          <Link
+            href={APP_ROUTES.HOME}
+            onClick={() => setOpen(false)}
+            className={itemClass}
           >
-            <div className="space-y-1">
-              <div className="px-2.5 py-1.5">
-                <p className="truncate text-xs font-medium text-foreground">
-                  {user.name}
-                </p>
-                <p
-                  dir={dir}
-                  className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground"
-                >
-                  <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
-                </p>
-              </div>
+            <StoreIcon className={iconClass} />
+            <span>{t("store")}</span>
+          </Link>
 
-              <div className="my-1 border-t border-border/60" />
+          <Link
+            href={APP_ROUTES.ACCOUNT}
+            onClick={() => setOpen(false)}
+            className={itemClass}
+          >
+            <UserIcon className={iconClass} />
+            <span>{t("profile")}</span>
+          </Link>
 
-              <Link
-                href={APP_ROUTES.HOME}
-                onClick={() => setOpen(false)}
-                className={itemClass}
-              >
-                <StoreIcon className={iconClass} />
-                <span>{t("store")}</span>
-              </Link>
+          <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
+            <Link
+              href="/delivery/confirm"
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <PackageCheckIcon className={iconClass} />
+              <span>{t("deliveryConfirm")}</span>
+            </Link>
+          </Can>
 
-              <Link
-                href={APP_ROUTES.ACCOUNT}
-                onClick={() => setOpen(false)}
-                className={itemClass}
-              >
-                <UserIcon className={iconClass} />
-                <span>{t("profile")}</span>
-              </Link>
+          <div className="my-1 border-t border-border/60" />
 
-              <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
-                <Link
-                  href="/delivery/confirm"
-                  onClick={() => setOpen(false)}
-                  className={itemClass}
-                >
-                  <PackageCheckIcon className={iconClass} />
-                  <span>{t("deliveryConfirm")}</span>
-                </Link>
-              </Can>
+          <HeaderInlinePreferences />
 
-              <div className="my-1 border-t border-border/60" />
+          <div className="my-1 border-t border-border/60" />
 
-              <SidebarInlinePreferences />
-
-              <div className="my-1 border-t border-border/60" />
-
-              <LogoutAlertDialog onSuccess={() => setOpen(false)}>
-                <button
-                  type="button"
-                  className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
-                >
-                  <LogOutIcon className="size-3.5" />
-                  <span>{t("log_out")}</span>
-                </button>
-              </LogoutAlertDialog>
-            </div>
-          </PopoverContent>
-        </Popover>
-      </SidebarMenuItem>
-    </SidebarMenu>
+          <LogoutAlertDialog onSuccess={() => setOpen(false)}>
+            <button
+              type="button"
+              className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+            >
+              <LogOutIcon className="size-3.5" />
+              <span>{t("log_out")}</span>
+            </button>
+          </LogoutAlertDialog>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

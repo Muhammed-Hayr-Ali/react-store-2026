@@ -1,9 +1,7 @@
 import {
   LayoutDashboard,
   Users,
-  UserCog,
   type LucideIcon,
-  StoreIcon,
   Tags,
   Mail,
   PackageIcon,
@@ -11,6 +9,9 @@ import {
   Award,
   Megaphone,
   ShoppingBagIcon,
+  FolderKanban,
+  ShieldCheck,
+  KeyRound,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -103,6 +104,14 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       requiredPermission: PERMISSIONS.VIEW_PRODUCTS_DASHBOARD,
     },
     {
+      key: "media-management",
+      section: "CATALOG",
+      label: "MEDIA_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.MEDIA,
+      icon: FolderKanban,
+      requiredPermission: PERMISSIONS.VIEW_MEDIA_DASHBOARD,
+    },
+    {
       key: "reviews-management",
       section: "SALES",
       label: "REVIEWS_MANAGEMENT",
@@ -128,24 +137,20 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       requiredPermission: PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
     },
     {
-      key: "team-management",
+      key: "roles-and-permissions",
       section: "ADMIN",
-      label: "TEAM_MANAGEMENT",
-      url: "#",
-      icon: UserCog,
+      label: "ROLES_AND_PERMISSIONS",
+      url: APP_ROUTES.DASHBOARD.TEAM.ROLES,
+      icon: ShieldCheck,
       requiredPermission: PERMISSIONS.VIEW_ROLES_DASHBOARD,
-      items: [
-        {
-          key: "roles-and-permissions",
-          label: "ROLES_AND_PERMISSIONS",
-          url: APP_ROUTES.DASHBOARD.TEAM.ROLES,
-        },
-        {
-          key: "staff-access",
-          label: "STAFF_ACCESS",
-          url: APP_ROUTES.DASHBOARD.TEAM.STAFF_ACCESS,
-        },
-      ],
+    },
+    {
+      key: "staff-access",
+      section: "ADMIN",
+      label: "STAFF_ACCESS",
+      url: APP_ROUTES.DASHBOARD.TEAM.STAFF_ACCESS,
+      icon: KeyRound,
+      requiredPermission: PERMISSIONS.VIEW_ROLES_DASHBOARD,
     },
   ],
 }

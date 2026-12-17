@@ -467,5 +467,44 @@ export const PERMISSION_GROUPS = [
     ],
   },
 
+// ==========================================
+  // 11. Media Management
+  // ==========================================
+  {
+    id: "media_group",
+    label: "media_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_MEDIA_DASHBOARD,
+        label: "view_media_dashboard",
+        description: "view_media_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_MEDIA,
+        label: "read_media",
+        description: "read_media_desc",
+      },
+      {
+        key: PERMISSIONS.CREATE_MEDIA,
+        label: "create_media",
+        description: "create_media_desc",
+      },
+      {
+        key: PERMISSIONS.UPDATE_MEDIA,
+        label: "update_media",
+        description: "update_media_desc",
+      },
+      {
+        key: PERMISSIONS.DELETE_MEDIA,
+        label: "delete_media",
+        description: "delete_media_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_MEDIA,
+        label: "manage_media",
+        description: "manage_media_desc",
+      },
+    ],
+  },
   
 ] as const satisfies PermissionGroup[]

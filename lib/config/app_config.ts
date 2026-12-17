@@ -1,4 +1,5 @@
 export const APP_NAME = "Marketna"
+export const APP_VERSION = "v13.5.0"
 
 export const APP_CONFIG = {
   NAME: APP_NAME,

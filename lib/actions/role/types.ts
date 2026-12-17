@@ -6,8 +6,6 @@
  */
 import type { Json, Tables } from "@/lib/database/supabase/database.types"
 
-
-
 export const PERMISSIONS = {
   VIEW_DASHBOARD: "view_dashboard",
 
@@ -91,15 +89,20 @@ export const PERMISSIONS = {
   DELETE_ROLE: "delete_role",
   MANAGE_ROLES: "manage_roles",
 
-// --- 10. Orders Management ---
+  // --- 10. Orders Management ---
   VIEW_ORDERS_DASHBOARD: "view_orders_dashboard",
   READ_ORDERS: "read_orders",
   UPDATE_ORDER: "update_order",
   DELETE_ORDER: "delete_order",
   MANAGE_ORDERS: "manage_orders",
 
-  
-
+  // --- 11. Media Management ---
+  VIEW_MEDIA_DASHBOARD: "view_media_dashboard",
+  READ_MEDIA: "read_media",
+  CREATE_MEDIA: "create_media",
+  UPDATE_MEDIA: "update_media",
+  DELETE_MEDIA: "delete_media",
+  MANAGE_MEDIA: "manage_media",
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -132,5 +135,3 @@ export function toRoleRecord(role: Tables<"roles">): RoleRecord | null {
   const permissions = normalizeRolePermissions(role.permissions)
   return permissions ? { ...role, permissions } : null
 }
-
-

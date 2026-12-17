@@ -47,6 +47,7 @@ export const APP_ROUTES = {
     BRANDS: "/dashboard/brands",
     PROMO_BANNERS: "/dashboard/promo-banners",
     PRODUCTS: "/dashboard/products",
+    MEDIA: "/dashboard/media",
     REVIEWS: "/dashboard/reviews",
     USERS: "/dashboard/users",
     NEWSLETTER_SUBSCRIBERS: "/dashboard/newsletter-subscribers",
