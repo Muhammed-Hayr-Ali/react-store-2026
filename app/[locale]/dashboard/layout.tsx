@@ -20,7 +20,7 @@ export default async function DashboardLayout({
   children: React.ReactNode
 }>) {
   const locale = await getLocale()
-  const isRtl = locale === "ar"
+  const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
   const side = isRtl ? "right" : "left"
   const dir = isRtl ? "rtl" : "ltr"
 

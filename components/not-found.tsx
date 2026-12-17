@@ -38,8 +38,9 @@ export default function NotFound() {
           glitchMode={false}
           glitchInterval={2000}
           glitchDuration={200}
+          fontSize={150}
         >
-          404
+        404
         </FuzzyText>
 
         {/* Clean, Apple-style Heading */}
@@ -56,7 +57,7 @@ export default function NotFound() {
           <Button
             asChild
             size="sm"
-            className="h-10 w-full rounded-full px-6 text-xs font-medium shadow-none transition-transform active:scale-95 sm:w-auto"
+            className="h-10 rounded-full px-6 text-xs font-medium shadow-none transition-transform active:scale-95 sm:w-auto"
           >
             <Link href={APP_ROUTES.HOME}>
               <span>{t("BACK_TO_HOME")}</span>
