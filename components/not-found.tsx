@@ -9,8 +9,8 @@ import * as React from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import GlitchText from "./GlitchText"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import FuzzyText from "./FuzzyText"
 
 export default function NotFound() {
   const t = useTranslations("NotFound")
@@ -20,22 +20,27 @@ export default function NotFound() {
       <div className="flex w-full max-w-sm flex-col items-center text-center">
         {/* Subtle, refined typographic code */}
 
-        <GlitchText
-          mode="noise"
-          trigger="always"
-          speed={1}
-          intensity={0.5}
-          burstDuration={0.6}
-          offset={10}
-          skew={0}
-          flicker={false}
-          fontWeight={900}
-          enableShadows
-          shadowColors={["#ff0000", "#00ffff"]}
-          className="cursor-default [&_*]:cursor-default"
+        <FuzzyText
+          colorSplit={0}
+          trigger="hover"
+          direction="horizontal"
+          baseIntensity={0.2}
+          hoverIntensity={0.5}
+          fuzzRange={30}
+          sliceSize={1}
+          fps={60}
+          transitionDuration={0}
+          intro
+          introDuration={1400}
+          letterSpacing={0}
+          enableHover
+          clickEffect={false}
+          glitchMode={false}
+          glitchInterval={2000}
+          glitchDuration={200}
         >
           404
-        </GlitchText>
+        </FuzzyText>
 
         {/* Clean, Apple-style Heading */}
         <h1 className="mt-5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
