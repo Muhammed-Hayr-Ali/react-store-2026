@@ -4,12 +4,14 @@ import * as React from "react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  LayoutGrid,
+  ChevronLeft,
+  ChevronRight,
+  LanguagesIcon,
   LogOut,
   PackageCheckIcon,
   StoreIcon,
+  SunMoonIcon,
   UserIcon,
-  X,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -21,28 +23,22 @@ import {
   useThemePreference,
 } from "@/lib/hooks/use-store-preferences"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useSidebar } from "@/components/ui/sidebar"
 import { LogoutAlertDialog } from "../shared/logout-alert"
 import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
+import {
+  MobileMenu,
+  MobileMenuBody,
+  MobileMenuFooter,
+  MobileMenuHeader,
+} from "@/components/ui/mobile-menu"
 import { SIDEBAR_SECTIONS } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
-// Preferred bottom-bar destinations; missing permissions are backfilled.
-const PRIMARY_KEYS = [
-  "overview",
-  "orders-management",
-  "products-management",
-  "users-management",
-]
+const ROW_LINK_CLASS =
+  "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted"
 
-const TAB_CLASS =
-  "flex min-w-0 flex-1 flex-col items-center gap-1 py-1.5 text-[11px] font-medium"
-
-const TILE_CLASS =
-  "flex min-h-22 flex-col items-center justify-center gap-2 rounded-2xl border bg-muted/40 p-2 text-center text-xs leading-snug font-medium transition-transform active:scale-95"
-
-function MobilePreferencesSection() {
+function MobilePreferencesCompact() {
   const tPrefs = useTranslations("Navigation.preferences")
   const {
     optimisticLocale,
@@ -58,50 +54,58 @@ function MobilePreferencesSection() {
 
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
   const trackClass =
-    "flex h-10 w-full items-center rounded-2xl border bg-muted/40 p-1"
+    "inline-flex h-8 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
 
   const getOptionClass = (selected: boolean) =>
     cn(
-      "h-8 flex-1 rounded-xl px-2.5 text-xs font-medium transition-all duration-200",
+      "h-7 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
       selected
-        ? "bg-background text-foreground shadow-xs"
+        ? "bg-background text-foreground shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
 
   return (
-    <section className="space-y-2">
-      {/* اللغة */}
-      <div
-        role="group"
-        aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
-        className={trackClass}
-      >
-        {PREFERENCES_CONFIG.language.options.map((opt) => {
-          const selected = optimisticLocale === opt.value
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              lang={opt.value}
-              disabled={langPending}
-              aria-pressed={selected}
-              onClick={() => handleLanguageChange(opt.value)}
-              className={getOptionClass(selected)}
-            >
-              {opt.label}
-            </button>
-          )
-        })}
+    <div className="space-y-1.5 rounded-2xl bg-muted/35 p-2.5">
+      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+        <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-foreground">
+          <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{tPrefs(PREFERENCES_CONFIG.language.name)}</span>
+        </div>
+        <div
+          role="group"
+          aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
+          className={trackClass}
+        >
+          {PREFERENCES_CONFIG.language.options.map((opt) => {
+            const selected = optimisticLocale === opt.value
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                lang={opt.value}
+                disabled={langPending}
+                aria-pressed={selected}
+                onClick={() => handleLanguageChange(opt.value)}
+                className={getOptionClass(selected)}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      {/* المظهر */}
-      <div
-        role="group"
-        aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
-        className={trackClass}
-      >
-        {PREFERENCES_CONFIG.appearance.options.map(
-          ({ value, key, icon: Icon }) => {
+      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+        <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-foreground">
+          <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">{tPrefs(PREFERENCES_CONFIG.appearance.name)}</span>
+        </div>
+        <div
+          role="group"
+          aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
+          className={trackClass}
+        >
+          {PREFERENCES_CONFIG.appearance.options.map(({ value, key }) => {
             const selected = activeTheme === value
             return (
               <button
@@ -110,26 +114,23 @@ function MobilePreferencesSection() {
                 disabled={themePending}
                 aria-pressed={selected}
                 onClick={() => handleThemeChange(value)}
-                className={cn(
-                  "inline-flex items-center justify-center gap-1.5",
-                  getOptionClass(selected)
-                )}
+                className={getOptionClass(selected)}
               >
-                {Icon && <Icon aria-hidden="true" className="size-3.5" />}
-                <span>{tPrefs(key)}</span>
+                {tPrefs(key)}
               </button>
             )
-          }
-        )}
+          })}
+        </div>
       </div>
-    </section>
+    </div>
   )
 }
 
 export function MobileNav() {
   const tHeader = useTranslations("StoreHeader")
   const t = useTranslations("DashboardSidebar")
-  const dir = useLocale() === "ar" ? "rtl" : "ltr"
+  const isRtl = useLocale() === "ar"
+  const dir = isRtl ? "rtl" : "ltr"
   const { user, permissions } = useUser()
   const { openMobile, setOpenMobile } = useSidebar()
   const { items, isActivePath } = useNavItems(permissions)
@@ -141,130 +142,68 @@ export function MobileNav() {
     permissions.includes(PERMISSIONS.UPDATE_ORDER) ||
     permissions.includes(PERMISSIONS.MANAGE_ORDERS)
 
-  const links = items.filter((item) => !item.items)
-  const tabs = [
-    ...links.filter((item) => PRIMARY_KEYS.includes(item.key)),
-    ...links.filter(
-      (item) => !PRIMARY_KEYS.includes(item.key) && item.key !== "store"
-    ),
-  ].slice(0, 4)
-
-  const moreActive = openMobile || !tabs.some((tab) => isActivePath(tab.url))
-
   const close = () => setOpenMobile(false)
+  const Chevron = isRtl ? ChevronLeft : ChevronRight
 
   return (
     <>
-      <nav
-        dir={dir}
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex rounded-2xl border bg-background/90 p-1 shadow-lg backdrop-blur-md md:hidden"
+      <MobileMenu
+        isOpen={openMobile}
+        onOpenChange={setOpenMobile}
+        className="top-14 md:hidden"
       >
-        {tabs.map((tab) => {
-          const Icon = tab.icon
-          const active = !openMobile && isActivePath(tab.url)
-
-          return (
-            <Link
-              key={tab.key}
-              href={tab.url}
-              onClick={close}
-              aria-current={active ? "page" : undefined}
-              className={`${TAB_CLASS} ${active ? "text-primary" : "text-muted-foreground"}`}
-            >
-              <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary text-primary-foreground" : ""}`}
-              >
-                <Icon className="size-4.5" />
-              </span>
-              <span className="max-w-full truncate">
-                {t(tab.shortLabel ?? tab.label)}
-              </span>
-            </Link>
-          )
-        })}
-
-        <button
-          type="button"
-          onClick={() => setOpenMobile(true)}
-          aria-expanded={openMobile}
-          className={`${TAB_CLASS} ${moreActive ? "text-primary" : "text-muted-foreground"}`}
-        >
-          <span
-            className={`flex h-7 w-12 items-center justify-center rounded-full ${moreActive ? "bg-primary text-primary-foreground" : ""}`}
-          >
-            <LayoutGrid className="size-4.5" />
-          </span>
-          <span>{t("MORE")}</span>
-        </button>
-      </nav>
-
-      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-        <SheetContent
-          side="bottom"
-          dir={dir}
-          aria-describedby={undefined}
-          className="max-h-[85svh] gap-0 rounded-t-3xl p-0 md:hidden [&>button]:hidden"
-        >
-          <SheetTitle className="sr-only">{t("MORE")}</SheetTitle>
-          <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
-
-          <div className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
-            <Avatar className="size-11">
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback>{user.name?.charAt(0)}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1 text-start">
-              <p className="truncate text-sm font-semibold">{user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={close}
-              aria-label={t("CLOSE_SIDEBAR")}
-              className="flex size-10 items-center justify-center rounded-full bg-muted"
-            >
-              <X className="size-5" />
-            </button>
+        <MobileMenuHeader showCloseButton={false} className="pe-4">
+          <Avatar className="size-10 shrink-0 after:border-0 after:content-none">
+            <AvatarImage src={user.avatar} alt={user.name} />
+            <AvatarFallback>{user.name?.charAt(0)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1 text-start">
+            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {user.email}
+            </p>
           </div>
+        </MobileMenuHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <MobileMenuBody dir={dir} className="px-3.5">
+          <div className="space-y-4">
             {SIDEBAR_SECTIONS.map((section) => {
-              // Sub-pages are shown as tiles too, so nothing needs expanding.
-              const tiles = items
+              const rows = items
                 .filter((item) => item.section === section)
                 .flatMap((item) =>
                   item.items
                     ? item.items.map((sub) => ({ ...sub, icon: item.icon }))
                     : [item]
                 )
-              if (tiles.length === 0) return null
+              if (rows.length === 0) return null
 
               return (
-                <section key={section}>
-                  <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
+                <section key={section} className="space-y-1">
+                  <h3 className="px-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
                     {t(`SECTION_${section}`)}
                   </h3>
-                  <div className="grid grid-cols-3 gap-2">
-                    {tiles.map((tile) => {
-                      const Icon = tile.icon
-                      const active = isActivePath(tile.url)
+                  <div className="space-y-0.5">
+                    {rows.map((row) => {
+                      const Icon = row.icon
+                      const active = isActivePath(row.url)
 
                       return (
                         <Link
-                          key={tile.key}
-                          href={tile.url}
+                          key={row.key}
+                          href={row.url}
                           onClick={close}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            TILE_CLASS,
+                            ROW_LINK_CLASS,
                             active &&
-                              "border-primary bg-primary text-primary-foreground"
+                              "bg-primary/10 font-semibold text-primary hover:bg-primary/15 hover:text-primary"
                           )}
                         >
-                          <Icon className="size-5" />
-                          <span>{t(tile.label)}</span>
+                          <Icon className="size-4 shrink-0" />
+                          <span className="min-w-0 flex-1 truncate">
+                            {t(row.label)}
+                          </span>
+                          <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
                         </Link>
                       )
                     })}
@@ -273,60 +212,66 @@ export function MobileNav() {
               )
             })}
 
-            {/* قسم الحساب والروابط السريعة بنفس شبكة البلاطات */}
-            <section>
-              <h3 className="mb-2 text-xs font-semibold text-muted-foreground">
-                {tHeader("accountMenu")}
-              </h3>
-              <div className="grid grid-cols-3 gap-2">
+            <div className="border-t pt-3">
+              <div className="space-y-0.5">
                 <Link
                   href={APP_ROUTES.HOME}
                   onClick={close}
-                  className={TILE_CLASS}
+                  className={ROW_LINK_CLASS}
                 >
-                  <StoreIcon className="size-5" />
-                  <span>{tHeader("store")}</span>
+                  <StoreIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {tHeader("store")}
+                  </span>
+                  <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
                 </Link>
 
                 <Link
                   href={APP_ROUTES.ACCOUNT}
                   onClick={close}
-                  className={TILE_CLASS}
+                  className={ROW_LINK_CLASS}
                 >
-                  <UserIcon className="size-5" />
-                  <span>{tHeader("profile")}</span>
+                  <UserIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {tHeader("profile")}
+                  </span>
+                  <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
                 </Link>
 
                 {canConfirmDelivery && (
                   <Link
                     href="/delivery/confirm"
                     onClick={close}
-                    className={TILE_CLASS}
+                    className={ROW_LINK_CLASS}
                   >
-                    <PackageCheckIcon className="size-5" />
-                    <span>{tHeader("deliveryConfirm")}</span>
+                    <PackageCheckIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">
+                      {tHeader("deliveryConfirm")}
+                    </span>
+                    <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
                   </Link>
                 )}
               </div>
-            </section>
-
-            {/* مبدلات اللغة والمظهر بنفس حواف وخلفية البلاطات */}
-            <MobilePreferencesSection />
-
-            <button
-              type="button"
-              onClick={() => {
-                close()
-                setConfirmLogout(true)
-              }}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-destructive/10 text-sm font-semibold text-destructive"
-            >
-              <LogOut className="size-4" />
-              {t("NAV_LOG_OUT")}
-            </button>
+            </div>
           </div>
-        </SheetContent>
-      </Sheet>
+        </MobileMenuBody>
+
+        <MobileMenuFooter dir={dir} className="space-y-3">
+          <MobilePreferencesCompact />
+
+          <button
+            type="button"
+            onClick={() => {
+              close()
+              setConfirmLogout(true)
+            }}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-destructive/10 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/15"
+          >
+            <LogOut className="size-4" />
+            {t("NAV_LOG_OUT")}
+          </button>
+        </MobileMenuFooter>
+      </MobileMenu>
 
       <LogoutAlertDialog
         open={confirmLogout}

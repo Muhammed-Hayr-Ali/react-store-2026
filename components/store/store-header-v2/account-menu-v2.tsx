@@ -10,11 +10,14 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  CoinsIcon,
   HeartIcon,
+  LanguagesIcon,
   LayoutDashboard,
   LogOutIcon,
   PackageCheckIcon,
   ShoppingBagIcon,
+  SunMoonIcon,
   UserIcon,
 } from "lucide-react"
 
@@ -54,8 +57,11 @@ const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
 
 function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const t = useTranslations("Navigation.preferences")
-  const { optimisticLocale, isPending: langPending, handleLanguageChange } =
-    useLanguagePreference()
+  const {
+    optimisticLocale,
+    isPending: langPending,
+    handleLanguageChange,
+  } = useLanguagePreference()
   const {
     currentCurrency,
     isMounted: currMounted,
@@ -74,28 +80,50 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     : SUPPORTED_CURRENCIES.SYP.code
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
+  const rowClass = cn(
+    "flex items-center justify-between gap-2 px-1",
+    isMobile ? "py-1.5" : "py-1"
+  )
+  const labelWrapClass = cn(
+    "flex min-w-0 items-center gap-2 font-medium text-foreground",
+    isMobile ? "text-sm" : "text-xs"
+  )
   const trackClass = cn(
-    "items-center rounded-full bg-zinc-200/75 p-1 dark:bg-zinc-800/85",
-    isMobile ? "h-10" : "h-8.5"
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-zinc-200/75 p-0.5 dark:bg-zinc-800/85",
+    isMobile ? "h-8" : "h-7"
   )
 
   const getOptionClass = (selected: boolean) =>
     cn(
-      "flex-1 rounded-full px-2.5 font-medium transition-all duration-200",
-      isMobile ? "h-8 text-xs" : "h-6.5 text-[11px]",
+      "shrink-0 rounded-full font-medium transition-all duration-200",
+      isMobile ? "h-7 px-2.5 text-xs" : "h-6 px-2 text-[10.5px]",
       selected
-        ? "bg-white text-foreground shadow-xs dark:bg-zinc-950"
+        ? "bg-white text-foreground shadow-2xs dark:bg-zinc-950"
         : "text-muted-foreground hover:text-foreground"
     )
 
+  const currencies = SUPPORTED_CURRENCIES
+    ? Object.values(SUPPORTED_CURRENCIES)
+    : []
+
   return (
-    <div className={cn("py-1", isMobile ? "space-y-2.5" : "space-y-2")}>
-      {/* اللغة والعملة */}
-      <div className="grid grid-cols-2 gap-2">
+    <div className={cn("py-0.5", isMobile ? "space-y-1.5" : "space-y-1")}>
+      {/* اللغة */}
+      <div className={rowClass}>
+        <div className={labelWrapClass}>
+          <LanguagesIcon
+            className={cn(
+              "shrink-0 text-muted-foreground",
+              isMobile ? "size-4" : "size-3.5"
+            )}
+          />
+          <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
+        </div>
+
         <div
           role="group"
           aria-label={t(PREFERENCES_CONFIG.language.name)}
-          className={cn("inline-flex", trackClass)}
+          className={trackClass}
         >
           {PREFERENCES_CONFIG.language.options.map((opt) => {
             const selected = optimisticLocale === opt.value
@@ -114,61 +142,86 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
             )
           })}
         </div>
+      </div>
+
+      {/* المظهر */}
+      <div className={rowClass}>
+        <div className={labelWrapClass}>
+          <SunMoonIcon
+            className={cn(
+              "shrink-0 text-muted-foreground",
+              isMobile ? "size-4" : "size-3.5"
+            )}
+          />
+          <span className="truncate">
+            {t(PREFERENCES_CONFIG.appearance.name)}
+          </span>
+        </div>
 
         <div
           role="group"
-          aria-label={t(PREFERENCES_CONFIG.currency.name)}
-          className={cn("inline-flex", trackClass)}
+          aria-label={t(PREFERENCES_CONFIG.appearance.name)}
+          className={trackClass}
         >
-          {Object.values(SUPPORTED_CURRENCIES).map((curr) => {
-            const selected = activeCurrency === curr.code
+          {PREFERENCES_CONFIG.appearance.options.map(({ value, key }) => {
+            const selected = activeTheme === value
             return (
               <button
-                key={curr.code}
+                key={value}
                 type="button"
-                disabled={currPending}
+                disabled={themePending}
                 aria-pressed={selected}
-                onClick={() => handleCurrencyChange(curr.code)}
-                className={getOptionClass(selected)}
+                onClick={() => handleThemeChange(value)}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1",
+                  getOptionClass(selected)
+                )}
               >
-                {curr.symbol}
+                <span>{t(key)}</span>
               </button>
             )
           })}
         </div>
       </div>
 
-      {/* المظهر */}
-      <div
-        role="group"
-        aria-label={t(PREFERENCES_CONFIG.appearance.name)}
-        className={cn("flex w-full", trackClass)}
-      >
-        {PREFERENCES_CONFIG.appearance.options.map(({ value, key, icon: Icon }) => {
-          const selected = activeTheme === value
-          return (
-            <button
-              key={value}
-              type="button"
-              disabled={themePending}
-              aria-pressed={selected}
-              onClick={() => handleThemeChange(value)}
+      {/* العملة إن وجدت */}
+      {currencies.length > 0 && (
+        <div className={rowClass}>
+          <div className={labelWrapClass}>
+            <CoinsIcon
               className={cn(
-                "inline-flex items-center justify-center gap-1.5",
-                getOptionClass(selected)
+                "shrink-0 text-muted-foreground",
+                isMobile ? "size-4" : "size-3.5"
               )}
-            >
-              {Icon && (
-                <Icon
-                  aria-hidden="true"
-                  className={isMobile ? "size-3.5" : "size-3"}
-                />
-              )}
-              <span>{t(key)}</span>
-            </button>
-          )
-        })}
-      </div>
+            />
+            <span className="truncate">
+              {t(PREFERENCES_CONFIG.currency.name)}
+            </span>
+          </div>
+
+          <div
+            role="group"
+            aria-label={t(PREFERENCES_CONFIG.currency.name)}
+            className={trackClass}
+          >
+            {currencies.map((curr) => {
+              const selected = activeCurrency === curr.code
+              return (
+                <button
+                  key={curr.code}
+                  type="button"
+                  disabled={currPending}
+                  aria-pressed={selected}
+                  onClick={() => handleCurrencyChange(curr.code)}
+                  className={getOptionClass(selected)}
+                >
+                  {curr.symbol}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -305,7 +358,11 @@ export function AccountMenuV2() {
       )}
     >
       <Avatar className="size-9">
-        <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />
+        <AvatarImage
+          src={user.avatar}
+          alt={user.name}
+          className="object-cover"
+        />
         <AvatarFallback className="bg-muted text-xs font-medium text-foreground">
           {user.initials}
         </AvatarFallback>

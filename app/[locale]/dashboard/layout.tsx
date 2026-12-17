@@ -6,13 +6,13 @@ import {
   SidebarInset,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { Separator } from "@/components/ui/separator"
 import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
 import { getCurrentUser } from "@/lib/actions/users"
 import { notFound, redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { NavUser } from "@/components/dashboard/nav-user"
+import { MobileMenuTrigger } from "@/components/dashboard/mobile-menu-trigger"
 
 export default async function DashboardLayout({
   children,
@@ -30,7 +30,6 @@ export default async function DashboardLayout({
   }
 
   // بوابة اللوحة: يكفي أن يملك المستخدم أي صلاحية عرض لإحدى وحدات اللوحة
-  // (كانت البوابة مرتبطة بـ view_wishlists_dashboard وهي صلاحية غير مستخدمة).
   const permission = await hasPermission([
     PERMISSIONS.VIEW_DASHBOARD,
     PERMISSIONS.VIEW_CATEGORIES_DASHBOARD,
@@ -49,7 +48,6 @@ export default async function DashboardLayout({
 
   return (
     <SidebarProvider>
-      {/* الـ AppSidebar يعالج جلب بياناته وصلاحياته ذاتياً على السيرفر */}
       <AppSidebar side={side} />
 
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
@@ -59,12 +57,15 @@ export default async function DashboardLayout({
             <DashboardBreadcrumb />
           </div>
 
-          <div className="ms-auto hidden items-center md:flex">
-            <NavUser />
+          <div className="ms-auto flex items-center">
+            <div className="hidden md:flex">
+              <NavUser />
+            </div>
+            <MobileMenuTrigger />
           </div>
         </header>
 
-        <div className="min-w-0 flex-1 px-4 pt-4 pb-28 md:px-6 md:py-6">
+        <div className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
           {children}
         </div>
       </SidebarInset>

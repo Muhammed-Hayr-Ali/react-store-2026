@@ -1,10 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, LanguagesIcon, SunMoonIcon } from "lucide-react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 
+import { cn } from "@/lib/utils"
 import {
   Collapsible,
   CollapsibleContent,
@@ -15,7 +16,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -27,6 +27,11 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import {
+  useLanguagePreference,
+  useThemePreference,
+} from "@/lib/hooks/use-store-preferences"
+import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
 import { SIDEBAR_SECTIONS, type SidebarItem } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
@@ -44,6 +49,104 @@ interface NavMainProps {
   onNavigate?: () => void
 }
 
+function MobilePreferencesGroup() {
+  const tPrefs = useTranslations("Navigation.preferences")
+  const {
+    optimisticLocale,
+    isPending: langPending,
+    handleLanguageChange,
+  } = useLanguagePreference()
+  const {
+    theme,
+    isMounted: themeMounted,
+    isPending: themePending,
+    handleThemeChange,
+  } = useThemePreference()
+
+  const activeTheme = themeMounted ? (theme ?? "system") : "system"
+  const trackClass =
+    "inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
+
+  const getOptionClass = (selected: boolean) =>
+    cn(
+      "h-6 shrink-0 rounded-full px-2 text-[11px] font-medium transition-colors",
+      selected
+        ? "bg-background text-foreground shadow-2xs"
+        : "text-muted-foreground hover:text-foreground"
+    )
+
+  return (
+    <SidebarGroup className="px-2 pt-2 pb-4 md:hidden">
+      <div aria-hidden className="mx-2 mb-2 h-px bg-border/60" />
+
+      <div className="space-y-1 px-1">
+        {/* صف اللغة */}
+        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5 text-sm text-sidebar-foreground/80">
+            <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">
+              {tPrefs(PREFERENCES_CONFIG.language.name)}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
+            className={trackClass}
+          >
+            {PREFERENCES_CONFIG.language.options.map((opt) => {
+              const selected = optimisticLocale === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  lang={opt.value}
+                  disabled={langPending}
+                  aria-pressed={selected}
+                  onClick={() => handleLanguageChange(opt.value)}
+                  className={getOptionClass(selected)}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* صف المظهر */}
+        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+          <div className="flex min-w-0 items-center gap-2.5 text-sm text-sidebar-foreground/80">
+            <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">
+              {tPrefs(PREFERENCES_CONFIG.appearance.name)}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
+            className={trackClass}
+          >
+            {PREFERENCES_CONFIG.appearance.options.map(({ value, key }) => {
+              const selected = activeTheme === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={themePending}
+                  aria-pressed={selected}
+                  onClick={() => handleThemeChange(value)}
+                  className={getOptionClass(selected)}
+                >
+                  {tPrefs(key)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </SidebarGroup>
+  )
+}
+
 export function NavMain({
   permissions = [],
   query = "",
@@ -52,7 +155,7 @@ export function NavMain({
   // Resolve the sidebar state, labels, and the entries this user may see.
   const t = useTranslations("DashboardSidebar")
   const locale = useLocale()
-  const { state } = useSidebar()
+  const { state, isMobile } = useSidebar()
   const isCollapsed = state === "collapsed"
   const { items, isActivePath } = useNavItems(permissions)
 
@@ -137,6 +240,8 @@ export function NavMain({
           <SidebarMenu className="gap-0.5">{items.map(renderItem)}</SidebarMenu>
         </SidebarGroup>
       ))}
+
+      {isMobile && <MobilePreferencesGroup />}
     </nav>
   )
 }
@@ -220,7 +325,7 @@ function NavGroup({
             side={endSide}
             align="start"
             sideOffset={8}
-            className="!block w-52 !gap-0 rounded-xl !p-1"
+            className="block! w-52 gap-0! rounded-xl p-1!"
           >
             <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground select-none">
               {label}
