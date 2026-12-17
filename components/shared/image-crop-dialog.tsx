@@ -2,7 +2,7 @@
 
 /**
  * @file components/shared/image-crop-dialog.tsx
- * @role Reusable client-side image cropper modal producing an optimized WebP file.
+ * @role Reusable client-side 1:1 square image cropper modal producing an optimized WebP file.
  *       Drag (or use the arrow keys) to move the image, and the slider to zoom.
  */
 
@@ -36,7 +36,7 @@ export interface ImageCropDialogProps {
   confirmLabel?: string
   cancelLabel?: string
   processingLabel?: string
-  cropOptions?: CropImageOptions
+  cropOptions?: Omit<CropImageOptions, "width" | "height">
   onCancel: () => void
   onConfirm: (croppedFile: File) => void | Promise<void>
 }
@@ -48,10 +48,10 @@ interface ImageCropDialogContentProps
 
 const MIN_ZOOM = 1
 const MAX_ZOOM = 3
-/** Largest side of the crop frame on screen, in pixels. */
+/** Size of the 1:1 crop frame on screen, in pixels. */
 const FRAME_SIZE = 240
-/** Width of the virtual frame all positions are calculated in. */
-const BOX_WIDTH = 1000
+/** Width and height of the virtual 1:1 frame all positions are calculated in. */
+const BOX_SIZE = 1000
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
@@ -75,26 +75,20 @@ function ImageCropDialogContent({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const lastPoint = useRef<{ x: number; y: number } | null>(null)
 
-  const aspectRatio =
-    cropOptions?.width && cropOptions?.height
-      ? cropOptions.width / cropOptions.height
-      : 1
-  const boxHeight = BOX_WIDTH / aspectRatio
-
   const isReady = natural.width > 0 && natural.height > 0
-  // The same numbers drive the preview and the exported crop.
+  // The same numbers drive the preview and the exported 1:1 crop.
   const scale = isReady
-    ? Math.max(BOX_WIDTH / natural.width, boxHeight / natural.height) * view.zoom
+    ? Math.max(BOX_SIZE / natural.width, BOX_SIZE / natural.height) * view.zoom
     : 0
   const width = natural.width * scale
   const height = natural.height * scale
-  const left = (BOX_WIDTH - width) / 2 + view.x
-  const top = (boxHeight - height) / 2 + view.y
+  const left = (BOX_SIZE - width) / 2 + view.x
+  const top = (BOX_SIZE - height) / 2 + view.y
 
-  /** Moves the image without ever leaving an empty area inside the frame. */
+  /** Moves the image without ever leaving an empty area inside the 1:1 frame. */
   const move = (dx: number, dy: number) => {
-    const maxX = Math.max(0, (width - BOX_WIDTH) / 2)
-    const maxY = Math.max(0, (height - boxHeight) / 2)
+    const maxX = Math.max(0, (width - BOX_SIZE) / 2)
+    const maxY = Math.max(0, (height - BOX_SIZE) / 2)
     setView((prev) => ({
       ...prev,
       x: clamp(prev.x + dx, -maxX, maxX),
@@ -108,8 +102,8 @@ function ImageCropDialogContent({
       const zoom = clamp(next, MIN_ZOOM, MAX_ZOOM)
       const ratio = zoom / prev.zoom
       const nextScale = (scale / view.zoom) * zoom
-      const maxX = Math.max(0, (natural.width * nextScale - BOX_WIDTH) / 2)
-      const maxY = Math.max(0, (natural.height * nextScale - boxHeight) / 2)
+      const maxX = Math.max(0, (natural.width * nextScale - BOX_SIZE) / 2)
+      const maxY = Math.max(0, (natural.height * nextScale - BOX_SIZE) / 2)
       return {
         zoom,
         x: clamp(prev.x * ratio, -maxX, maxX),
@@ -120,7 +114,7 @@ function ImageCropDialogContent({
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!lastPoint.current || isSubmitting) return
-    const unit = BOX_WIDTH / event.currentTarget.clientWidth
+    const unit = BOX_SIZE / event.currentTarget.clientWidth
     move(
       (event.clientX - lastPoint.current.x) * unit,
       (event.clientY - lastPoint.current.y) * unit
@@ -129,7 +123,7 @@ function ImageCropDialogContent({
   }
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
-    const step = BOX_WIDTH / 50
+    const step = BOX_SIZE / 50
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
@@ -145,11 +139,12 @@ function ImageCropDialogContent({
   const handleConfirm = async () => {
     if (!isReady || isSubmitting) return
 
+    const side = BOX_SIZE / scale
     const crop: PixelCropArea = {
       x: Math.max(0, -left / scale),
       y: Math.max(0, -top / scale),
-      width: BOX_WIDTH / scale,
-      height: boxHeight / scale,
+      width: side,
+      height: side,
     }
 
     setIsSubmitting(true)
@@ -158,6 +153,8 @@ function ImageCropDialogContent({
         maxSize: 256,
         quality: 0.82,
         ...cropOptions,
+        width: cropOptions?.maxSize ?? 256,
+        height: cropOptions?.maxSize ?? 256,
       })
       await onConfirm(file)
     } finally {
@@ -166,8 +163,6 @@ function ImageCropDialogContent({
   }
 
   return (
-    // A portaled Dialog escapes a parent dialog, whose CSS transform would
-    // otherwise trap a `fixed` overlay inside it.
     <Dialog
       open
       onOpenChange={(nextOpen: boolean) => {
@@ -202,12 +197,11 @@ function ImageCropDialogContent({
             onPointerUp={() => (lastPoint.current = null)}
             onPointerCancel={() => (lastPoint.current = null)}
             style={{
-              aspectRatio,
-              maxWidth: Math.min(FRAME_SIZE, FRAME_SIZE * aspectRatio),
+              aspectRatio: "1 / 1",
+              maxWidth: FRAME_SIZE,
             }}
-            className="relative mx-auto w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
+            className="relative mx-auto aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
           >
-            {/* Absolutely positioned, so the image can never resize the dialog. */}
             <img
               src={imageSrc}
               alt=""
@@ -219,16 +213,15 @@ function ImageCropDialogContent({
                 })
               }
               style={{
-                width: `${(width / BOX_WIDTH) * 100}%`,
-                height: `${(height / boxHeight) * 100}%`,
-                left: `${(left / BOX_WIDTH) * 100}%`,
-                top: `${(top / boxHeight) * 100}%`,
+                width: `${(width / BOX_SIZE) * 100}%`,
+                height: `${(height / BOX_SIZE) * 100}%`,
+                left: `${(left / BOX_SIZE) * 100}%`,
+                top: `${(top / BOX_SIZE) * 100}%`,
               }}
               className="pointer-events-none absolute max-w-none"
             />
 
             {isReady ? (
-              // Rule-of-thirds guides.
               <div className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3">
                 {Array.from({ length: 9 }, (_, index) => (
                   <span key={index} className="border border-white/30" />

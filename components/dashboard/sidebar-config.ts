@@ -12,11 +12,13 @@ import {
   FolderKanban,
   ShieldCheck,
   KeyRound,
+  StoreIcon,
+  UserIcon,
+  PackageCheckIcon,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 
-// Define the shape of a dashboard navigation entry and its nested links.
 export interface SidebarItem {
   key: string
   label: string
@@ -30,11 +32,17 @@ export interface SidebarItem {
     requiredPermission?: AppPermission
   }[]
   section: SidebarSection
-  // Compact label for the mobile bottom bar.
   shortLabel?: string
 }
 
-// Section headings, rendered in this order.
+export interface UserMenuItem {
+  key: string
+  label: string
+  url: string
+  icon: LucideIcon
+  requiredPermissions?: AppPermission[]
+}
+
 export const SIDEBAR_SECTIONS = [
   "GENERAL",
   "SALES",
@@ -45,12 +53,11 @@ export const SIDEBAR_SECTIONS = [
 
 export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number]
 
-// Group the sidebar's primary navigation entries.
 interface SidebarConfig {
   MAV_MAIN: SidebarItem[]
+  NAV_USER: UserMenuItem[]
 }
 
-// Configure the dashboard links and their access requirements.
 export const SIDEBAR_CONFIG: SidebarConfig = {
   MAV_MAIN: [
     {
@@ -151,6 +158,31 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       url: APP_ROUTES.DASHBOARD.TEAM.STAFF_ACCESS,
       icon: KeyRound,
       requiredPermission: PERMISSIONS.VIEW_ROLES_DASHBOARD,
+    },
+  ],
+
+  NAV_USER: [
+    {
+      key: "store",
+      label: "store",
+      url: APP_ROUTES.HOME,
+      icon: StoreIcon,
+    },
+    {
+      key: "profile",
+      label: "profile",
+      url: APP_ROUTES.ACCOUNT,
+      icon: UserIcon,
+    },
+    {
+      key: "delivery-confirm",
+      label: "deliveryConfirm",
+      url: "/delivery/confirm",
+      icon: PackageCheckIcon,
+      requiredPermissions: [
+        PERMISSIONS.UPDATE_ORDER,
+        PERMISSIONS.MANAGE_ORDERS,
+      ],
     },
   ],
 }

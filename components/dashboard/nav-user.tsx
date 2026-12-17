@@ -1,20 +1,11 @@
 "use client"
 
 import * as React from "react"
-import {
-  LanguagesIcon,
-  LogOutIcon,
-  PackageCheckIcon,
-  StoreIcon,
-  SunMoonIcon,
-  UserIcon,
-} from "lucide-react"
+import { LanguagesIcon, LogOutIcon, SunMoonIcon } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
-import { APP_ROUTES } from "@/lib/config/app-routes"
-import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import {
   useLanguagePreference,
@@ -29,6 +20,7 @@ import {
 import { Can } from "@/components/shared/can"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
+import { SIDEBAR_CONFIG } from "./sidebar-config"
 
 function getRoleBadgeStyle(role?: string | null): string {
   switch (role?.toLowerCase()) {
@@ -62,26 +54,25 @@ function HeaderInlinePreferences() {
   } = useThemePreference()
 
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
-  const rowClass = "flex items-center justify-between gap-2 px-1 py-1"
+  const rowClass = "flex h-9 items-center justify-between gap-2 px-2.5"
   const labelWrapClass =
-    "flex min-w-0 items-center gap-2 text-xs font-medium text-foreground"
+    "flex min-w-0 items-center gap-2.5 text-sm font-normal text-foreground/85"
   const trackClass =
-    "inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-zinc-200/75 p-0.5 dark:bg-zinc-800/85"
+    "inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
 
   const getOptionClass = (selected: boolean) =>
     cn(
-      "h-6 shrink-0 rounded-full px-2 text-[10.5px] font-medium transition-all duration-200",
+      "h-6 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
       selected
-        ? "bg-white text-foreground shadow-2xs dark:bg-zinc-950"
+        ? "bg-background text-foreground shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
 
   return (
-    <div className="space-y-1 py-0.5">
-      {/* اللغة */}
+    <div className="space-y-0.5 py-0.5">
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <LanguagesIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">
             {t(PREFERENCES_CONFIG.language.name)}
           </span>
@@ -111,11 +102,12 @@ function HeaderInlinePreferences() {
         </div>
       </div>
 
-      {/* المظهر */}
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <SunMoonIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span>{t(PREFERENCES_CONFIG.appearance.name)}</span>
+          <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate">
+            {t(PREFERENCES_CONFIG.appearance.name)}
+          </span>
         </div>
 
         <div
@@ -158,34 +150,34 @@ export function NavUser() {
   if (!user) return null
 
   const itemClass =
-    "group flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary"
+    "group flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm font-normal text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground"
   const iconClass =
-    "size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
+    "size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-     <button
-  type="button"
-  aria-label={user.name}
-  className={cn(
-    "group relative flex size-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-linear-to-br from-sky-400 via-blue-500 to-indigo-600 p-[2px] ring-0 ring-zinc-400/0 transition-[box-shadow,ring-color] duration-500 ease-in-out",
-    "hover:ring-4 hover:ring-zinc-400/25 dark:hover:ring-zinc-500/25",
-    "focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
-    open && "ring-4 ring-zinc-400/30 dark:ring-zinc-500/30"
-  )}
->
-  <Avatar className="size-full rounded-full border-2 border-background bg-background after:border-0 after:content-none">
-    <AvatarImage
-      src={user.avatar}
-      alt={user.name}
-      className="object-cover"
-    />
-    <AvatarFallback className="rounded-full bg-muted text-xs font-semibold text-foreground">
-      {user.initials}
-    </AvatarFallback>
-  </Avatar>
-</button>
+        <button
+          type="button"
+          aria-label={user.name}
+          className={cn(
+            "group relative flex size-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-linear-to-br from-sky-400 via-blue-500 to-indigo-600 p-[2px] ring-0 ring-zinc-400/0 transition-[box-shadow,ring-color] duration-500 ease-in-out",
+            "hover:ring-4 hover:ring-zinc-400/25 dark:hover:ring-zinc-500/25",
+            "focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+            open && "ring-4 ring-zinc-400/30 dark:ring-zinc-500/30"
+          )}
+        >
+          <Avatar className="size-full rounded-full border-2 border-background bg-background after:border-0 after:content-none">
+            <AvatarImage
+              src={user.avatar}
+              alt={user.name}
+              className="object-cover"
+            />
+            <AvatarFallback className="rounded-full bg-muted text-xs font-medium text-foreground">
+              {user.initials}
+            </AvatarFallback>
+          </Avatar>
+        </button>
       </PopoverTrigger>
 
       <PopoverContent
@@ -193,29 +185,29 @@ export function NavUser() {
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
+        className="w-68 rounded-2xl border-border/70 bg-background p-2 shadow-xl"
       >
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <Avatar className="size-9 shrink-0 rounded-full">
+          <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+            <Avatar className="size-9 shrink-0 rounded-full after:border-0 after:content-none">
               <AvatarImage
                 src={user.avatar}
                 alt={user.name}
                 className="object-cover"
               />
-              <AvatarFallback className="rounded-full text-xs font-medium">
+              <AvatarFallback className="rounded-full bg-muted text-xs font-medium text-foreground">
                 {user.initials}
               </AvatarFallback>
             </Avatar>
 
             <div className="min-w-0 flex-1 text-start">
-              <p className="truncate text-xs font-semibold text-foreground">
+              <p className="truncate text-sm font-medium text-foreground">
                 {user.name}
               </p>
               {user.username && (
                 <p
                   dir={dir}
-                  className="mt-0.5 truncate text-start font-mono text-[11px] text-muted-foreground"
+                  className="mt-0.5 truncate text-start font-mono text-xs font-normal text-muted-foreground"
                 >
                   <bdi>{user.username}</bdi>
                 </p>
@@ -225,7 +217,7 @@ export function NavUser() {
             {user.role && (
               <span
                 className={cn(
-                  "ms-auto shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] leading-none font-medium tracking-wide capitalize",
+                  "ms-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium tracking-wide capitalize",
                   getRoleBadgeStyle(user.role)
                 )}
               >
@@ -236,36 +228,28 @@ export function NavUser() {
 
           <div className="my-1 border-t border-border/60" />
 
-          <Link
-            href={APP_ROUTES.HOME}
-            onClick={() => setOpen(false)}
-            className={itemClass}
-          >
-            <StoreIcon className={iconClass} />
-            <span>{t("store")}</span>
-          </Link>
+          {SIDEBAR_CONFIG.NAV_USER.map((item) => {
+            const Icon = item.icon
+            const link = (
+              <Link
+                key={item.key}
+                href={item.url}
+                onClick={() => setOpen(false)}
+                className={itemClass}
+              >
+                <Icon className={iconClass} />
+                <span>{t(item.label)}</span>
+              </Link>
+            )
 
-          <Link
-            href={APP_ROUTES.ACCOUNT}
-            onClick={() => setOpen(false)}
-            className={itemClass}
-          >
-            <UserIcon className={iconClass} />
-            <span>{t("profile")}</span>
-          </Link>
-
-          <Can
-            permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}
-          >
-            <Link
-              href="/delivery/confirm"
-              onClick={() => setOpen(false)}
-              className={itemClass}
-            >
-              <PackageCheckIcon className={iconClass} />
-              <span>{t("deliveryConfirm")}</span>
-            </Link>
-          </Can>
+            return item.requiredPermissions ? (
+              <Can key={item.key} permission={item.requiredPermissions}>
+                {link}
+              </Can>
+            ) : (
+              link
+            )
+          })}
 
           <div className="my-1 border-t border-border/60" />
 
@@ -276,9 +260,9 @@ export function NavUser() {
           <LogoutAlertDialog onSuccess={() => setOpen(false)}>
             <button
               type="button"
-              className="flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
             >
-              <LogOutIcon className="size-3.5" />
+              <LogOutIcon className="size-4 shrink-0 text-destructive" />
               <span>{t("log_out")}</span>
             </button>
           </LogoutAlertDialog>

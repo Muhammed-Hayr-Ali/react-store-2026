@@ -10,7 +10,7 @@ import { notFound } from "next/navigation"
 import localFont from "next/font/local"
 import { NextIntlClientProvider, hasLocale } from "next-intl"
 
-import "../globals.css"
+import "./globals.css"
 import { routing } from "@/i18n/routing"
 import { cn } from "@/lib/utils"
 
@@ -36,37 +36,37 @@ import type { AppLocale } from "@/i18n/routing"
 const plexArabic = localFont({
   src: [
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Thin.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Thin.ttf",
       weight: "100",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-ExtraLight.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-ExtraLight.ttf",
       weight: "200",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Light.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Light.ttf",
       weight: "300",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Regular.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Regular.ttf",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Medium.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Medium.ttf",
       weight: "500",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-SemiBold.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-SemiBold.ttf",
       weight: "600",
       style: "normal",
     },
     {
-      path: "../../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Bold.ttf",
+      path: "./../public/fonts/ibm-plex-sans-arabic/IBMPlexSansArabic-Bold.ttf",
       weight: "700",
       style: "normal",
     },
@@ -99,10 +99,6 @@ export default async function RootLayout({
   const { locale } = await params
   const typedLocale = locale as AppLocale
   const cookieStore = await cookies()
-
-  if (!hasLocale(routing.locales, locale)) {
-    notFound()
-  }
 
   const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
   const dir = isRtl ? "rtl" : "ltr"

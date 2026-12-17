@@ -8,15 +8,10 @@ import {
   ChevronRight,
   LanguagesIcon,
   LogOut,
-  PackageCheckIcon,
-  StoreIcon,
   SunMoonIcon,
-  UserIcon,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { APP_ROUTES } from "@/lib/config/app-routes"
-import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import {
   useLanguagePreference,
@@ -32,13 +27,107 @@ import {
   MobileMenuFooter,
   MobileMenuHeader,
 } from "@/components/ui/mobile-menu"
-import { SIDEBAR_SECTIONS } from "./sidebar-config"
+import { SIDEBAR_CONFIG, SIDEBAR_SECTIONS } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
-const ROW_LINK_CLASS =
-  "flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/60 active:bg-muted"
+const ROW_CLASS =
+  "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-normal text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground active:bg-muted"
+const ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
+const CHEVRON_CLASS = "size-4 shrink-0 text-muted-foreground/60"
 
-function MobilePreferencesCompact() {
+interface PreferenceOption {
+  value: string
+  label: string
+  lang?: string
+}
+
+function PreferenceSegmentedRow({
+  icon: Icon,
+  label,
+  options,
+  value,
+  disabled,
+  onSelect,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  options: readonly PreferenceOption[]
+  value: string
+  disabled?: boolean
+  onSelect: (val: string) => void
+}) {
+  return (
+    <div className="flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-sm font-normal text-foreground/85">
+      <div className="flex min-w-0 items-center gap-3">
+        <Icon className={ICON_CLASS} />
+        <span className="truncate leading-none">{label}</span>
+      </div>
+
+      <div
+        role="group"
+        aria-label={label}
+        className="inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-muted p-0.5 leading-none"
+      >
+        {options.map((opt) => {
+          const selected = value === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              lang={opt.lang}
+              disabled={disabled}
+              aria-pressed={selected}
+              onClick={() => onSelect(opt.value)}
+              className={cn(
+                "inline-flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium leading-none transition-colors",
+                selected
+                  ? "bg-background text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function MenuLinkRow({
+  href,
+  icon: Icon,
+  label,
+  chevron: Chevron,
+  active = false,
+  onClick,
+}: {
+  href: string
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  chevron: React.ComponentType<{ className?: string }>
+  active?: boolean
+  onClick: () => void
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        ROW_CLASS,
+        active &&
+          "bg-primary/10 font-medium text-primary hover:bg-primary/15 hover:text-primary"
+      )}
+    >
+      <Icon className={cn(ICON_CLASS, active && "text-primary")} />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <Chevron className={CHEVRON_CLASS} />
+    </Link>
+  )
+}
+
+function MobileUserPreferences() {
   const tPrefs = useTranslations("Navigation.preferences")
   const {
     optimisticLocale,
@@ -53,75 +142,39 @@ function MobilePreferencesCompact() {
   } = useThemePreference()
 
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
-  const trackClass =
-    "inline-flex h-8 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
 
-  const getOptionClass = (selected: boolean) =>
-    cn(
-      "h-7 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
-      selected
-        ? "bg-background text-foreground shadow-2xs"
-        : "text-muted-foreground hover:text-foreground"
-    )
+  const languageOptions: PreferenceOption[] =
+    PREFERENCES_CONFIG.language.options.map((opt) => ({
+      value: opt.value,
+      label: opt.label,
+      lang: opt.value,
+    }))
+
+  const appearanceOptions: PreferenceOption[] =
+    PREFERENCES_CONFIG.appearance.options.map((opt) => ({
+      value: opt.value,
+      label: tPrefs(opt.key),
+    }))
 
   return (
-    <div className="space-y-1.5 rounded-2xl bg-muted/35 p-2.5">
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-foreground">
-          <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{tPrefs(PREFERENCES_CONFIG.language.name)}</span>
-        </div>
-        <div
-          role="group"
-          aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
-          className={trackClass}
-        >
-          {PREFERENCES_CONFIG.language.options.map((opt) => {
-            const selected = optimisticLocale === opt.value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                lang={opt.value}
-                disabled={langPending}
-                aria-pressed={selected}
-                onClick={() => handleLanguageChange(opt.value)}
-                className={getOptionClass(selected)}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+    <div className="mt-1 space-y-0.5 border-t border-border/60 pt-1.5">
+      <PreferenceSegmentedRow
+        icon={LanguagesIcon}
+        label={tPrefs(PREFERENCES_CONFIG.language.name)}
+        options={languageOptions}
+        value={optimisticLocale}
+        disabled={langPending}
+        onSelect={handleLanguageChange}
+      />
 
-      <div className="flex items-center justify-between gap-2 px-1 py-0.5">
-        <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium text-foreground">
-          <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">{tPrefs(PREFERENCES_CONFIG.appearance.name)}</span>
-        </div>
-        <div
-          role="group"
-          aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
-          className={trackClass}
-        >
-          {PREFERENCES_CONFIG.appearance.options.map(({ value, key }) => {
-            const selected = activeTheme === value
-            return (
-              <button
-                key={value}
-                type="button"
-                disabled={themePending}
-                aria-pressed={selected}
-                onClick={() => handleThemeChange(value)}
-                className={getOptionClass(selected)}
-              >
-                {tPrefs(key)}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <PreferenceSegmentedRow
+        icon={SunMoonIcon}
+        label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
+        options={appearanceOptions}
+        value={activeTheme}
+        disabled={themePending}
+        onSelect={handleThemeChange}
+      />
     </div>
   )
 }
@@ -130,7 +183,7 @@ export function MobileNav() {
   const tHeader = useTranslations("StoreHeader")
   const t = useTranslations("DashboardSidebar")
   const isRtl = useLocale() === "ar"
-  const dir = isRtl ? "rtl" : "ltr"
+  const dir: "rtl" | "ltr" = isRtl ? "rtl" : "ltr"
   const { user, permissions } = useUser()
   const { openMobile, setOpenMobile } = useSidebar()
   const { items, isActivePath } = useNavItems(permissions)
@@ -138,9 +191,12 @@ export function MobileNav() {
 
   if (!user) return null
 
-  const canConfirmDelivery =
-    permissions.includes(PERMISSIONS.UPDATE_ORDER) ||
-    permissions.includes(PERMISSIONS.MANAGE_ORDERS)
+  const sourceItems = items.length > 0 ? items : SIDEBAR_CONFIG.MAV_MAIN
+  const userItems = SIDEBAR_CONFIG.NAV_USER.filter(
+    (item) =>
+      !item.requiredPermissions ||
+      item.requiredPermissions.some((p) => permissions.includes(p))
+  )
 
   const close = () => setOpenMobile(false)
   const Chevron = isRtl ? ChevronLeft : ChevronRight
@@ -155,120 +211,76 @@ export function MobileNav() {
         <MobileMenuHeader showCloseButton={false} className="pe-4">
           <Avatar className="size-10 shrink-0 after:border-0 after:content-none">
             <AvatarImage src={user.avatar} alt={user.name} />
-            <AvatarFallback>{user.name?.charAt(0)}</AvatarFallback>
+            <AvatarFallback className="text-xs font-medium text-foreground">
+              {user.name?.charAt(0)}
+            </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 text-start">
-            <p className="truncate text-sm font-semibold">{user.name}</p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-sm font-medium text-foreground">
+              {user.name}
+            </p>
+            <p className="truncate text-xs font-normal text-muted-foreground">
               {user.email}
             </p>
           </div>
         </MobileMenuHeader>
 
-        <MobileMenuBody dir={dir} className="px-3.5">
-          <div className="space-y-4">
+        <MobileMenuBody dir={dir} className="px-2">
+          <div className="space-y-2 py-1">
             {SIDEBAR_SECTIONS.map((section) => {
-              const rows = items
-                .filter((item) => item.section === section)
-                .flatMap((item) =>
-                  item.items
-                    ? item.items.map((sub) => ({ ...sub, icon: item.icon }))
-                    : [item]
-                )
-              if (rows.length === 0) return null
+              const sectionItems = sourceItems.filter(
+                (item) => item.section === section
+              )
+              if (sectionItems.length === 0) return null
 
               return (
-                <section key={section} className="space-y-1">
-                  <h3 className="px-3 text-[11px] font-semibold tracking-wide text-muted-foreground">
+                <div key={section} className="space-y-0.5">
+                  <p className="px-3 py-1 text-xs font-medium text-muted-foreground">
                     {t(`SECTION_${section}`)}
-                  </h3>
-                  <div className="space-y-0.5">
-                    {rows.map((row) => {
-                      const Icon = row.icon
-                      const active = isActivePath(row.url)
-
-                      return (
-                        <Link
-                          key={row.key}
-                          href={row.url}
-                          onClick={close}
-                          aria-current={active ? "page" : undefined}
-                          className={cn(
-                            ROW_LINK_CLASS,
-                            active &&
-                              "bg-primary/10 font-semibold text-primary hover:bg-primary/15 hover:text-primary"
-                          )}
-                        >
-                          <Icon className="size-4 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">
-                            {t(row.label)}
-                          </span>
-                          <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
-                        </Link>
-                      )
-                    })}
-                  </div>
-                </section>
+                  </p>
+                  {sectionItems.map((item) => (
+                    <MenuLinkRow
+                      key={item.key}
+                      href={item.url}
+                      icon={item.icon}
+                      label={t(item.label)}
+                      chevron={Chevron}
+                      active={isActivePath(item.url)}
+                      onClick={close}
+                    />
+                  ))}
+                </div>
               )
             })}
+          </div>
 
-            <div className="border-t pt-3">
-              <div className="space-y-0.5">
-                <Link
-                  href={APP_ROUTES.HOME}
-                  onClick={close}
-                  className={ROW_LINK_CLASS}
-                >
-                  <StoreIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {tHeader("store")}
-                  </span>
-                  <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
-                </Link>
+          <div className="mx-1.5 mt-1.5 space-y-0.5 border-t border-border/60 pt-1.5">
+            {userItems.map((item) => (
+              <MenuLinkRow
+                key={item.key}
+                href={item.url}
+                icon={item.icon}
+                label={tHeader(item.label)}
+                chevron={Chevron}
+                onClick={close}
+              />
+            ))}
 
-                <Link
-                  href={APP_ROUTES.ACCOUNT}
-                  onClick={close}
-                  className={ROW_LINK_CLASS}
-                >
-                  <UserIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {tHeader("profile")}
-                  </span>
-                  <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
-                </Link>
-
-                {canConfirmDelivery && (
-                  <Link
-                    href="/delivery/confirm"
-                    onClick={close}
-                    className={ROW_LINK_CLASS}
-                  >
-                    <PackageCheckIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {tHeader("deliveryConfirm")}
-                    </span>
-                    <Chevron className="size-4 shrink-0 text-muted-foreground/60" />
-                  </Link>
-                )}
-              </div>
-            </div>
+            <MobileUserPreferences />
           </div>
         </MobileMenuBody>
 
-        <MobileMenuFooter dir={dir} className="space-y-3">
-          <MobilePreferencesCompact />
-
+        <MobileMenuFooter dir={dir}>
           <button
             type="button"
             onClick={() => {
               close()
               setConfirmLogout(true)
             }}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-destructive/10 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/15"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-destructive/10 text-sm font-medium text-destructive transition-colors hover:bg-destructive/15"
           >
-            <LogOut className="size-4" />
-            {t("NAV_LOG_OUT")}
+            <LogOut className="size-4 shrink-0 text-destructive" />
+            <span>{t("NAV_LOG_OUT")}</span>
           </button>
         </MobileMenuFooter>
       </MobileMenu>

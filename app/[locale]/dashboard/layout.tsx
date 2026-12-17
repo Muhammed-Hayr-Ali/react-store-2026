@@ -20,7 +20,9 @@ export default async function DashboardLayout({
   children: React.ReactNode
 }>) {
   const locale = await getLocale()
-  const side = locale === "ar" ? "right" : "left"
+  const isRtl = locale === "ar"
+  const side = isRtl ? "right" : "left"
+  const dir = isRtl ? "rtl" : "ltr"
 
   const currentUserResult = await getCurrentUser()
   const currentUser = currentUserResult.success ? currentUserResult.data : null
@@ -51,17 +53,22 @@ export default async function DashboardLayout({
       <AppSidebar side={side} />
 
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background px-4">
+        <header
+          dir={dir}
+          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background px-4"
+        >
           <div className="flex min-w-0 items-center gap-2">
+            <MobileMenuTrigger />
+            <div
+              aria-hidden
+              className="h-4 w-px shrink-0 bg-border/70 md:hidden"
+            />
             <SidebarTrigger className="hidden md:inline-flex" />
             <DashboardBreadcrumb />
           </div>
 
-          <div className="ms-auto flex items-center">
-            <div className="hidden md:flex">
-              <NavUser />
-            </div>
-            <MobileMenuTrigger />
+          <div className="ms-auto hidden items-center md:flex">
+            <NavUser />
           </div>
         </header>
 

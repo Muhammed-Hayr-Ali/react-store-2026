@@ -10,6 +10,7 @@ import { getTranslations } from "next-intl/server"
 import { getDeliveryOrderByToken } from "@/lib/actions/orders"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { DeliveryConfirmClient } from "@/components/store/delivery/delivery-confirm-client"
+import { notFound } from "next/navigation"
 
 interface DeliveryConfirmPageProps {
   searchParams: Promise<{ token?: string }>
@@ -18,7 +19,6 @@ interface DeliveryConfirmPageProps {
 export default async function DeliveryConfirmPage({
   searchParams,
 }: DeliveryConfirmPageProps) {
-  const tErrors = await getTranslations("ActionErrors")
   const { token } = await searchParams
 
   // 1. عند الدخول من زر قائمة الحساب بدون ?token -> يظهر حقل إدخال الرمز اليدوي
@@ -30,13 +30,7 @@ export default async function DeliveryConfirmPage({
   const result = await getDeliveryOrderByToken(token)
 
   if (!result.success) {
-    return (
-      <div className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center px-4 text-center">
-        <p className="text-sm font-semibold text-destructive">
-          {tErrors(getActionErrorKey(result.error))}
-        </p>
-      </div>
-    )
+    return notFound()
   }
 
   return <DeliveryConfirmClient token={token} initialOrder={result.data} />

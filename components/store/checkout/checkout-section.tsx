@@ -372,13 +372,12 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
               ) : (
                 <motion.div
                   key="saved-addresses-list"
-                  initial={{ opacity: 0, height: 0, y: 6 }}
-                  animate={{ opacity: 1, height: "auto", y: 0 }}
-                  exit={{ opacity: 0, height: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
                   transition={addressPanelTransition}
-                  className="overflow-hidden"
                 >
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="mt-4 grid grid-cols-1 gap-3 p-0.5 sm:grid-cols-2">
                     {localAddresses.map((addr) => {
                       const isSelected = selectedAddress?.id === addr.id
                       const line = [
@@ -399,7 +398,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                             setCurrentStep(3)
                           }}
                           className={cn(
-                            "flex flex-col justify-between rounded-xl border p-3.5 text-start transition-all",
+                            "flex w-full flex-col justify-between rounded-xl border p-3.5 text-start transition-all",
                             isSelected
                               ? "border-primary bg-primary/[0.03] ring-1 ring-primary/30"
                               : "border-border/70 bg-background hover:border-border"

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ChevronRight, LanguagesIcon, SunMoonIcon } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -27,19 +27,14 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import {
-  useLanguagePreference,
-  useThemePreference,
-} from "@/lib/hooks/use-store-preferences"
-import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
 import { SIDEBAR_SECTIONS, type SidebarItem } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
 
-// Soft tinted pill on the active page.
 const ITEM_CLASS = [
-  "h-9 gap-3 rounded-lg text-start text-sm text-sidebar-foreground/75 transition-colors",
-  "[&>svg]:size-[18px]",
-  "data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary",
+  "h-10 gap-3 rounded-lg px-3 text-start text-sm font-normal text-foreground/85 transition-colors",
+  "hover:bg-muted/60 hover:text-foreground",
+  "[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
+  "data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary",
   "data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary",
 ].join(" ")
 
@@ -49,117 +44,17 @@ interface NavMainProps {
   onNavigate?: () => void
 }
 
-function MobilePreferencesGroup() {
-  const tPrefs = useTranslations("Navigation.preferences")
-  const {
-    optimisticLocale,
-    isPending: langPending,
-    handleLanguageChange,
-  } = useLanguagePreference()
-  const {
-    theme,
-    isMounted: themeMounted,
-    isPending: themePending,
-    handleThemeChange,
-  } = useThemePreference()
-
-  const activeTheme = themeMounted ? (theme ?? "system") : "system"
-  const trackClass =
-    "inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
-
-  const getOptionClass = (selected: boolean) =>
-    cn(
-      "h-6 shrink-0 rounded-full px-2 text-[11px] font-medium transition-colors",
-      selected
-        ? "bg-background text-foreground shadow-2xs"
-        : "text-muted-foreground hover:text-foreground"
-    )
-
-  return (
-    <SidebarGroup className="px-2 pt-2 pb-4 md:hidden">
-      <div aria-hidden className="mx-2 mb-2 h-px bg-border/60" />
-
-      <div className="space-y-1 px-1">
-        {/* صف اللغة */}
-        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
-          <div className="flex min-w-0 items-center gap-2.5 text-sm text-sidebar-foreground/80">
-            <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">
-              {tPrefs(PREFERENCES_CONFIG.language.name)}
-            </span>
-          </div>
-          <div
-            role="group"
-            aria-label={tPrefs(PREFERENCES_CONFIG.language.name)}
-            className={trackClass}
-          >
-            {PREFERENCES_CONFIG.language.options.map((opt) => {
-              const selected = optimisticLocale === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  lang={opt.value}
-                  disabled={langPending}
-                  aria-pressed={selected}
-                  onClick={() => handleLanguageChange(opt.value)}
-                  className={getOptionClass(selected)}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* صف المظهر */}
-        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
-          <div className="flex min-w-0 items-center gap-2.5 text-sm text-sidebar-foreground/80">
-            <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">
-              {tPrefs(PREFERENCES_CONFIG.appearance.name)}
-            </span>
-          </div>
-          <div
-            role="group"
-            aria-label={tPrefs(PREFERENCES_CONFIG.appearance.name)}
-            className={trackClass}
-          >
-            {PREFERENCES_CONFIG.appearance.options.map(({ value, key }) => {
-              const selected = activeTheme === value
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={themePending}
-                  aria-pressed={selected}
-                  onClick={() => handleThemeChange(value)}
-                  className={getOptionClass(selected)}
-                >
-                  {tPrefs(key)}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </div>
-    </SidebarGroup>
-  )
-}
-
 export function NavMain({
   permissions = [],
   query = "",
   onNavigate,
 }: NavMainProps) {
-  // Resolve the sidebar state, labels, and the entries this user may see.
   const t = useTranslations("DashboardSidebar")
   const locale = useLocale()
-  const { state, isMobile } = useSidebar()
+  const { state } = useSidebar()
   const isCollapsed = state === "collapsed"
   const { items, isActivePath } = useNavItems(permissions)
 
-  // Search matches page names, including sub-pages.
   const needle = query.trim().toLocaleLowerCase(locale)
   const matches = (label: string) =>
     t(label).toLocaleLowerCase(locale).includes(needle)
@@ -213,7 +108,6 @@ export function NavMain({
     )
   }
 
-  // Drop sections the current user has no entries in.
   const sections = SIDEBAR_SECTIONS.map((section) => ({
     section,
     items: filteredItems.filter((item) => item.section === section),
@@ -222,26 +116,23 @@ export function NavMain({
   return (
     <nav className="py-2">
       {sections.length === 0 && (
-        <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="px-4 py-6 text-center text-sm font-normal text-muted-foreground">
           {t("NO_RESULTS")}
         </p>
       )}
       {sections.map(({ section, items }, index) => (
         <SidebarGroup key={section} className="px-2 py-1">
-          {/* Labels are hidden in icon mode, so a short rule divides sections. */}
           {isCollapsed && index > 0 && (
             <div aria-hidden className="mx-auto mb-2 h-px w-5 bg-border" />
           )}
           {!isCollapsed && (
-            <SidebarGroupLabel className="h-7 px-3 text-[11px] font-semibold text-muted-foreground/80">
+            <SidebarGroupLabel className="h-7 px-3 text-xs font-medium text-muted-foreground">
               {t(`SECTION_${section}`)}
             </SidebarGroupLabel>
           )}
           <SidebarMenu className="gap-0.5">{items.map(renderItem)}</SidebarMenu>
         </SidebarGroup>
       ))}
-
-      {isMobile && <MobilePreferencesGroup />}
     </nav>
   )
 }
@@ -269,7 +160,6 @@ function NavGroup({
     item.items?.some((sub) => isActivePath(sub.url))
   )
 
-  // Open the group whenever navigation lands on one of its children.
   const [open, setOpen] = React.useState(hasActiveChild)
   const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [wasActive, setWasActive] = React.useState(hasActiveChild)
@@ -280,18 +170,15 @@ function NavGroup({
 
   const contentRef = React.useRef<HTMLDivElement>(null)
 
-  // On first render, make sure the current sub-page is not below the fold.
   React.useEffect(() => {
     if (!hasActiveChild || isCollapsed) return
     const timer = window.setTimeout(() => {
       contentRef.current?.scrollIntoView({ block: "nearest" })
     }, 250)
     return () => window.clearTimeout(timer)
-    // Runs on mount and when leaving icon mode; later opens are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCollapsed])
 
-  // Scroll the newly revealed links into view so none stay below the fold.
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
     if (next) {
@@ -304,7 +191,6 @@ function NavGroup({
     }
   }
 
-  // The inline sub-menu is hidden in icon mode, so use a flyout popover instead.
   if (isCollapsed) {
     return (
       <SidebarMenuItem>
@@ -327,7 +213,7 @@ function NavGroup({
             sideOffset={8}
             className="block! w-52 gap-0! rounded-xl p-1!"
           >
-            <div className="px-2 py-1 text-[11px] font-medium text-muted-foreground select-none">
+            <div className="px-2 py-1 text-xs font-medium text-muted-foreground select-none">
               {label}
             </div>
             <div aria-hidden className="my-1 h-px w-full bg-border" />
@@ -340,11 +226,12 @@ function NavGroup({
                     setPopoverOpen(false)
                     onLinkClick()
                   }}
-                  className={`flex w-full items-center rounded-lg px-2 py-1.5 text-sm leading-tight transition-colors hover:bg-accent hover:text-accent-foreground ${
+                  className={cn(
+                    "flex w-full items-center rounded-lg px-2 py-1.5 text-sm leading-tight transition-colors hover:bg-muted/60 hover:text-foreground",
                     isActivePath(sub.url)
-                      ? "bg-accent font-medium text-accent-foreground"
-                      : "text-foreground"
-                  }`}
+                      ? "bg-primary/10 font-medium text-primary"
+                      : "font-normal text-foreground/85"
+                  )}
                 >
                   {t(sub.label)}
                 </Link>
@@ -371,7 +258,7 @@ function NavGroup({
           >
             {IconComponent && <IconComponent />}
             <span>{label}</span>
-            <ChevronRight className="ms-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 rtl:rotate-180 rtl:group-data-[state=open]/collapsible:rotate-90" />
+            <ChevronRight className="ms-auto size-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 rtl:rotate-180 rtl:group-data-[state=open]/collapsible:rotate-90" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
         <CollapsibleContent ref={contentRef}>
@@ -381,7 +268,7 @@ function NavGroup({
                 <SidebarMenuSubButton
                   asChild
                   isActive={isActivePath(sub.url)}
-                  className="h-9 rounded-lg px-2 text-sm data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary md:h-8"
+                  className="h-9 rounded-lg px-2 text-sm font-normal text-foreground/85 hover:bg-muted/60 hover:text-foreground data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary md:h-8"
                 >
                   <Link href={sub.url} onClick={onLinkClick}>
                     <span>{t(sub.label)}</span>
