@@ -8,17 +8,14 @@ import type { Database } from "@/lib/database/supabase/database.types"
 
 export type UserStatus = "active" | "suspended" | "banned"
 
-type RawFunctionReturns =
-  Database["public"]["Functions"] extends Record<
-    "get_admin_users_list",
-    { Returns: infer R }
-  >
-    ? R
-    : never
+export type UserProfileRow = Database["public"]["Tables"]["profiles"]["Row"]
 
-type AdminUserRow = RawFunctionReturns extends readonly (infer T)[]
+type RawAdminUsersListReturns =
+  Database["public"]["Functions"]["get_admin_users_list"]["Returns"]
+
+type AdminUserRpcRow = RawAdminUsersListReturns extends readonly (infer T)[]
   ? T
-  : RawFunctionReturns extends (infer T)[]
+  : RawAdminUsersListReturns extends (infer T)[]
     ? T
     : {
         id: string
@@ -27,7 +24,7 @@ type AdminUserRow = RawFunctionReturns extends readonly (infer T)[]
       }
 
 export type AdminUserSummary = Omit<
-  AdminUserRow,
+  AdminUserRpcRow,
   | "first_name"
   | "last_name"
   | "email"
@@ -45,9 +42,13 @@ export type AdminUserSummary = Omit<
   email: string | null
   phone: string | null
   avatar: string | null
+  gender?: string | null
   status: UserStatus
   ban_reason: string | null
   banned_at: string | null
+  email_verified?: boolean | null
+  phone_verified?: boolean | null
+  updated_at?: string | null
 }
 
 export function isUserStatus(value: string): value is UserStatus {

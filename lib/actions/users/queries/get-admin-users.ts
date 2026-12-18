@@ -7,11 +7,21 @@
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
+import { requirePermission } from "@/lib/actions/role/guards"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
 import { getAdminUsersSchema, type GetAdminUsersInput } from "../schemas"
 import { isUserStatus, type AdminUserSummary } from "../types"
+
+function fail(
+  error: ActionErrorKey,
+  fieldErrors?: Record<string, string[]>
+): ApiResult<AdminUserSummary[]> {
+  return fieldErrors ? { success: false, error, fieldErrors } : { success: false, error }
+}
 
 /**
  * تجلب قائمة المستخدمين الإدارية مع مرشحات البحث والحالة.
@@ -19,22 +29,22 @@ import { isUserStatus, type AdminUserSummary } from "../types"
 export async function getAdminUsers(
   input?: GetAdminUsersInput
 ): Promise<ApiResult<AdminUserSummary[]>> {
- 
+  const denied = await requirePermission(PERMISSIONS.MANAGE_USERS)
+  if (denied) return denied
+
   const validation = getAdminUsersSchema.safeParse(input ?? {})
   if (!validation.success) {
-    return {
-      success: false,
-      error: "VALIDATION_ERROR",
-      fieldErrors: getValidationDetails(validation.error),
-    }
+    return fail("VALIDATION_ERROR", getValidationDetails(validation.error))
   }
+
+  const { search, status } = validation.data
 
   try {
     const supabase = await createServerClient()
 
     const { data, error } = await supabase.rpc("get_admin_users_list", {
-      p_search: validation.data.search || undefined,
-      p_status: validation.data.status || undefined,
+      p_search: search || undefined,
+      p_status: status || undefined,
     })
 
     if (error) {
@@ -50,37 +60,39 @@ export async function getAdminUsers(
         message: error.message,
       })
 
-      return {
-        success: false,
-        error: "GET_USERS_ERROR",
-      }
+      return fail("GET_USERS_ERROR")
     }
 
     const users: AdminUserSummary[] = []
-    for (const user of data ?? []) {
-      if (!isUserStatus(user.status)) {
+    for (const row of data ?? []) {
+      if (!isUserStatus(row.status)) {
         console.error("get_admin_users_list returned an invalid status:", {
-          status: user.status,
+          status: row.status,
         })
 
-        return {
-          success: false,
-          error: "GET_USERS_ERROR",
-          fieldErrors: {
-            database: [`Unexpected account status "${user.status}".`],
-          },
-        }
+        return fail("GET_USERS_ERROR", {
+          database: [`Unexpected account status "${row.status}".`],
+        })
       }
 
-      users.push({ ...user, status: user.status })
+      users.push({
+        id: row.id,
+        email: row.email ?? null,
+        first_name: row.first_name ?? null,
+        last_name: row.last_name ?? null,
+        phone: row.phone ?? null,
+        avatar: row.avatar ?? null,
+        status: row.status,
+        ban_reason: row.ban_reason ?? null,
+        banned_at: row.banned_at ?? null,
+        created_at: row.created_at,
+        roles: row.roles ?? [],
+      })
     }
 
     return { success: true, data: users }
   } catch (error) {
     console.error("[getAdminUsers] Unexpected error", error)
-    return {
-      success: false,
-      error: "UNEXPECTED_ERROR",
-    }
+    return fail("UNEXPECTED_ERROR")
   }
 }

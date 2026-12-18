@@ -60,7 +60,7 @@ import {
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { useIsMobile } from "@/hooks/use-mobile"
 
-interface CategoryFormSheetProps {
+interface CategoryFormProps {
   open: boolean
   category: Category | null
   categories: Category[]
@@ -111,14 +111,14 @@ function makeFormState(category: Category | null): CategoryFormState {
   }
 }
 
-export function CategoryFormSheet({
+export function CategoryForm({
   open,
   category,
   categories,
   onOpenChange,
   onSaved,
   trigger,
-}: CategoryFormSheetProps) {
+}: CategoryFormProps) {
   const isMobile = useIsMobile()
   const t = useTranslations("CategoriesManagement")
   const translateActionError = useActionErrorTranslator()

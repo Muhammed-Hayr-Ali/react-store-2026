@@ -3,22 +3,11 @@
 /**
  * @file components/dashboard/users/users-table.tsx
  * @role Client data table for managing user accounts, statuses, and roles in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Renders user account records in a responsive TanStack Table v8 grid with instant search by
- *   full name, email, or phone number and status filtering ("all", "active", "suspended", "banned")
- *   using rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
- * - Supports interactive column sorting on user identity, assigned role count, moderation status,
- *   and join date, alongside column visibility toggles and mobile-aware column hiding and pagination.
- * - Integrates account creation (`CreateUserSheet`), editing (`EditUserDialog`), moderation status
- *   changes (`UserStatusDialog`), email copying, and account deletion (`DeleteUserDialog`), while
- *   keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
 
-// Table configuration, types, and rendering utilities.
 import {
   ColumnDef,
   flexRender,
@@ -33,7 +22,6 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table"
 
-// Icons and notifications used by the table.
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -60,7 +48,6 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-// Shared UI components.
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -92,15 +79,13 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useIsMobile } from "@/hooks/use-mobile"
 
-// User types and account management dialogs.
 import type { AdminUserSummary, UserStatus } from "@/lib/actions/users/types"
 import { UserStatusDialog } from "./user-status-dialog"
 import { DeleteUserDialog } from "./delete-user-dialog"
-import { CreateUserSheet } from "./create-user-sheet"
+import { CreateUser } from "./create-user"
 import { EditUserDialog } from "./edit-user-dialog"
 
-// Columns that can be hidden from the table settings.
-const HIDEABLE_COLUMNS = ["phone", "roles", "status", "created_at"]
+const HIDEABLE_COLUMNS = ["phone", "gender", "roles", "status", "created_at"]
 
 function SortableHeader({
   column,
@@ -129,7 +114,6 @@ function SortableHeader({
   )
 }
 
-// Initial data and options accepted by the table.
 interface UsersTableProps {
   data: AdminUserSummary[]
   initialIsMobile?: boolean
@@ -139,16 +123,13 @@ export function UsersTable({
   data: initialData,
   initialIsMobile = false,
 }: UsersTableProps) {
-  // Translations and mobile viewport state.
   const t = useTranslations("UsersManagement")
   const isMobile = useIsMobile()
 
-  // User data, search query, and selected status tab.
   const [data, setData] = React.useState<AdminUserSummary[]>(() => initialData)
   const [currentTab, setCurrentTab] = React.useState<"all" | UserStatus>("all")
   const [searchQuery, setSearchQuery] = React.useState("")
 
-  // Filter users by status and search query.
   const filteredData = React.useMemo(() => {
     return data.filter((item) => {
       const matchesTab = currentTab === "all" || item.status === currentTab
@@ -163,11 +144,13 @@ export function UsersTable({
         .toLowerCase()
       const email = (item.email || "").toLowerCase()
       const phone = (item.phone || "").toLowerCase()
+      const gender = (item.gender || "").toLowerCase()
 
       return (
         fullName.includes(query) ||
         email.includes(query) ||
-        phone.includes(query)
+        phone.includes(query) ||
+        gender.includes(query)
       )
     })
   }, [data, currentTab, searchQuery])
@@ -179,7 +162,6 @@ export function UsersTable({
     setSearchQuery("")
   }, [])
 
-  // Count active and banned users for the filter badges.
   const activeCount = React.useMemo(
     () => data.filter((item) => item.status === "active").length,
     [data]
@@ -189,7 +171,6 @@ export function UsersTable({
     [data]
   )
 
-  // Column visibility, sorting, filtering, and pagination state.
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -208,7 +189,6 @@ export function UsersTable({
     pageSize: initialIsMobile ? 20 : 10,
   })
 
-  // Adjust visible columns and page size when the viewport changes.
   React.useEffect(() => {
     setColumnVisibility((prev) => {
       const nextVisibility: VisibilityState = { ...prev }
@@ -225,10 +205,8 @@ export function UsersTable({
     }))
   }, [isMobile])
 
-  // Define columns, cell content, and user management actions.
   const columns = React.useMemo<ColumnDef<AdminUserSummary>[]>(
     () => [
-      // 1. First Column: User Identity (Pinned Visible)
       {
         id: "user",
         accessorFn: (row) =>
@@ -265,14 +243,13 @@ export function UsersTable({
                   {fullName || t("ANONYMOUS_USER")}
                 </span>
                 <span className="truncate font-mono text-[11px] text-muted-foreground">
-                  /{row.original.email}
+                  {row.original.email || "—"}
                 </span>
               </div>
             </div>
           )
         },
       },
-      // 2. Phone Number (Hideable)
       {
         id: "phone",
         accessorKey: "phone",
@@ -284,7 +261,24 @@ export function UsersTable({
           </span>
         ),
       },
-      // 3. Assigned Roles (Hideable)
+      {
+        id: "gender",
+        accessorKey: "gender",
+        header: t("GENDER_LABEL"),
+        enableHiding: true,
+        cell: ({ row }) => {
+          const gender = row.original.gender
+          const label =
+            gender === "male"
+              ? t("GENDER_MALE")
+              : gender === "female"
+                ? t("GENDER_FEMALE")
+                : gender === "other"
+                  ? t("GENDER_OTHER")
+                  : gender || "—"
+          return <span className="text-xs text-muted-foreground">{label}</span>
+        },
+      },
       {
         id: "roles",
         accessorFn: (row) =>
@@ -322,7 +316,6 @@ export function UsersTable({
           )
         },
       },
-      // 4. Moderation Status Badge (Hideable)
       {
         id: "status",
         accessorKey: "status",
@@ -369,7 +362,6 @@ export function UsersTable({
           )
         },
       },
-      // 5. Account Joined Date (Hideable)
       {
         id: "created_at",
         accessorKey: "created_at",
@@ -386,7 +378,6 @@ export function UsersTable({
           )
         },
       },
-      // 6. Last Column: Actions Dropdown (Pinned Visible)
       {
         id: "actions",
         enableHiding: false,
@@ -427,7 +418,7 @@ export function UsersTable({
 
                   <EditUserDialog
                     user={row.original}
-                    onSuccess={(updatedUser) => {
+                    onSuccess={(updatedUser: AdminUserSummary) => {
                       setData((prev) =>
                         prev.map((u) =>
                           u.id === updatedUser.id ? updatedUser : u
@@ -446,7 +437,11 @@ export function UsersTable({
 
                   <UserStatusDialog
                     user={row.original}
-                    onSuccess={(userId, newStatus, banReason) => {
+                    onSuccess={(
+                      userId: string,
+                      newStatus: UserStatus,
+                      banReason?: string
+                    ) => {
                       setData((prev) =>
                         prev.map((u) =>
                           u.id === userId
@@ -454,6 +449,10 @@ export function UsersTable({
                                 ...u,
                                 status: newStatus,
                                 ban_reason: banReason || null,
+                                banned_at:
+                                  newStatus === "banned"
+                                    ? new Date().toISOString()
+                                    : null,
                               }
                             : u
                         )
@@ -473,7 +472,7 @@ export function UsersTable({
                   <DeleteUserDialog
                     userId={row.original.id}
                     userName={userDisplayName}
-                    onDeleted={(deletedId) => {
+                    onDeleted={(deletedId: string) => {
                       setData((prev) => prev.filter((u) => u.id !== deletedId))
                     }}
                   >
@@ -495,7 +494,6 @@ export function UsersTable({
     [t]
   )
 
-  // Create the table instance and connect it to state and handlers.
   const table = useReactTable({
     data: filteredData,
     columns,
@@ -511,19 +509,17 @@ export function UsersTable({
     getPaginationRowModel: getPaginationRowModel(),
   })
 
-  // Column labels shown in the visibility menu.
   const columnLabelsMap: Record<string, string> = {
     user: t("COLUMN_USER"),
     phone: t("COLUMN_PHONE"),
+    gender: t("GENDER_LABEL"),
     roles: t("COLUMN_ROLES"),
     status: t("COLUMN_STATUS"),
     created_at: t("COLUMN_JOINED"),
   }
 
-  // Render search, filters, column settings, and user creation controls.
   return (
     <div className="flex w-full flex-col justify-start gap-4">
-      {/* Search, filtering, column settings, and user creation controls */}
       <div className="flex w-full items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -568,7 +564,6 @@ export function UsersTable({
             </Button>
           )}
 
-          {/* Filter menu on small screens */}
           <div className="block sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -623,7 +618,6 @@ export function UsersTable({
             </DropdownMenu>
           </div>
 
-          {/* Filter buttons on larger screens */}
           <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             <button
               type="button"
@@ -689,7 +683,6 @@ export function UsersTable({
             </button>
           </div>
 
-          {/* Column visibility menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -723,9 +716,8 @@ export function UsersTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Responsive user creation buttons */}
-          <CreateUserSheet
-            onSuccess={(newUser) => {
+          <CreateUser
+            onSuccess={(newUser: AdminUserSummary) => {
               setData((prev) => [newUser, ...prev])
             }}
           >
@@ -738,10 +730,10 @@ export function UsersTable({
               <PlusIcon className="size-3.5" />
               <span className="sr-only">{t("CREATE_USER_BUTTON")}</span>
             </Button>
-          </CreateUserSheet>
+          </CreateUser>
 
-          <CreateUserSheet
-            onSuccess={(newUser) => {
+          <CreateUser
+            onSuccess={(newUser: AdminUserSummary) => {
               setData((prev) => [newUser, ...prev])
             }}
           >
@@ -753,11 +745,10 @@ export function UsersTable({
               <PlusIcon className="size-3.5" />
               <span>{t("CREATE_USER_BUTTON")}</span>
             </Button>
-          </CreateUserSheet>
+          </CreateUser>
         </div>
       </div>
 
-      {/* Table structure, column headers, and user rows */}
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <Table className="w-full">
@@ -813,9 +804,7 @@ export function UsersTable({
         </div>
       </div>
 
-      {/* Standard pagination footer */}
       <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
-        {/* Page size selector and page counter */}
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="rows-per-page"
@@ -852,7 +841,6 @@ export function UsersTable({
           </span>
         </div>
 
-        {/* Page navigation buttons */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
             variant="outline"

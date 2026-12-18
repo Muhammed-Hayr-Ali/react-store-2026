@@ -4,8 +4,11 @@
  * @inputs None (no parameters).
  * @outputs Promise<ApiResult<UsersPageData>>
  */
+"use server"
+
 import { headers } from "next/headers"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { getActionErrorKey, type ActionErrorKey } from "@/lib/actions/error-keys"
 import { getAdminUsers } from "./get-admin-users"
 import type { AdminUserSummary } from "../types"
 
@@ -14,42 +17,56 @@ export interface UsersPageData {
   summary: {
     total: number
     active: number
+    suspended: number
     banned: number
   }
   isMobile: boolean
 }
 
+function fail(
+  error: ActionErrorKey,
+  fieldErrors?: Record<string, string[]>
+): ApiResult<UsersPageData> {
+  return fieldErrors ? { success: false, error, fieldErrors } : { success: false, error }
+}
+
 export async function getUsersPageData(): Promise<ApiResult<UsersPageData>> {
-  const result = await getAdminUsers()
+  try {
+    const result = await getAdminUsers()
 
-  if (!result.success) {
-    return {
-      success: false,
-      error: result.error,
-      fieldErrors: result.fieldErrors,
+    if (!result.success) {
+      return fail(getActionErrorKey(result.error), result.fieldErrors)
     }
-  }
 
-  const users = result.data
+    const users = result.data
 
-  // حساب الملخص بشكل آمن
-  const total = users.length
-  const active = users.filter((user) => user.status === "active").length
-  const banned = users.filter((user) => user.status !== "active").length
+    const total = users.length
+    const active = users.filter((user) => user.status === "active").length
+    const suspended = users.filter((user) => user.status === "suspended").length
+    const banned = users.filter((user) => user.status === "banned").length
 
-  const headersList = await headers()
-  const userAgent = headersList.get("user-agent") || ""
-  const isMobile =
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-      userAgent
-    )
+    let userAgent = ""
+    try {
+      const headersList = await headers()
+      userAgent = headersList.get("user-agent") || ""
+    } catch {
+      userAgent = ""
+    }
 
-  return {
-    success: true,
-    data: {
-      users,
-      summary: { total, active, banned },
-      isMobile,
-    },
+    const isMobile =
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+        userAgent
+      )
+
+    return {
+      success: true,
+      data: {
+        users,
+        summary: { total, active, suspended, banned },
+        isMobile,
+      },
+    }
+  } catch {
+    return fail("UNEXPECTED_ERROR")
   }
 }

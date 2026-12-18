@@ -11,7 +11,7 @@
  * - Provides pill/rounded-full desktop filter tabs, a mobile filter dropdown, a quick filter
  *   reset button when filters are active, sortable column headers, column visibility toggles,
  *   and mobile-aware default column hiding and pagination sizing.
- * - Supports creating categories via `CategoryFormSheet`, editing via row click or row actions,
+ * - Supports creating categories via `CategoryForm`, editing via row click or row actions,
  *   and deleting via `DeleteCategoryDialog` (detaching child categories safely in local state),
  *   keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
@@ -83,7 +83,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { Category } from "@/lib/actions/categories"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
-import { CategoryFormSheet } from "./category-form"
+import { CategoryForm } from "./category-form"
 import { DeleteCategoryDialog } from "./delete-category-dialog"
 
 type CategoryFilter = "all" | "active" | "inactive"
@@ -357,7 +357,7 @@ export function CategoriesTable({
               {depth > 0 && (
                 <CornerDownRightIcon
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground"
+                  className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-y-180"
                 />
               )}
               <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
@@ -621,7 +621,7 @@ export function CategoriesTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <CategoryFormSheet
+          <CategoryForm
             open={formOpen}
             category={editingCategory}
             categories={categories}

@@ -7,7 +7,6 @@ import {
   CheckCheckIcon,
   CheckIcon,
   ChevronRightIcon,
-  CornerLeftUpIcon,
   CopyIcon,
   DownloadIcon,
   FileIcon,
@@ -135,6 +134,7 @@ async function downloadFile(url: string, fileName: string) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     link.href = URL.createObjectURL(await response.blob())
   } catch {
+    // Fetch failed (e.g. CORS): let the browser open the file itself.
     link.href = url
     link.target = "_blank"
     link.rel = "noopener noreferrer"
@@ -570,18 +570,7 @@ export function MediaManager({
                 </div>
               </>
             ) : (
-              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-                <HeaderAction
-                  label={t("UP_FOLDER")}
-                  onClick={() =>
-                    openLocation(bucket, breadcrumbs.slice(0, -1).join("/"))
-                  }
-                  disabled={!folder || busy !== null}
-                  className="size-7"
-                >
-                  <CornerLeftUpIcon className="size-3.5 rtl:-scale-x-100" />
-                </HeaderAction>
-
+              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-0.5">
                 <button
                   type="button"
                   onClick={() => openLocation(bucket, "")}
@@ -623,7 +612,10 @@ export function MediaManager({
           </div>
 
           {/* شبكة العناصر: بطاقة الرفع + المجلدات + الملفات */}
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6" aria-busy={isLoading}>
+          <div
+            className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+            aria-busy={isLoading}
+          >
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}

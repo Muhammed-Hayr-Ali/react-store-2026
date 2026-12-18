@@ -22,6 +22,16 @@ export type FormattedUser = {
   email: string
   /** البريد بصيغة `@name`. نص فارغ إذا لم يوجد بريد. */
   username: string
+  /** رقم الهاتف إن وجد. */
+  phone: string
+  /** الجنس إن وجد. */
+  gender: string | null
+  /** حالة الحساب إن وجدت. */
+  status: string | null
+  /** حالة توثيق البريد الإلكتروني. */
+  emailVerified: boolean
+  /** حالة توثيق رقم الهاتف. */
+  phoneVerified: boolean
   /** مسار الصورة الشخصية أو الصورة الافتراضية. */
   avatar: string
   /** دور المستخدم. */
@@ -52,13 +62,14 @@ const NO_PERMISSIONS: string[] = []
 const DEFAULT_AVATAR = "/images/user.png"
 
 function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/)
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return "U"
   // Array.from حتى لا تنقسم الرموز المكونة من وحدتين مثل الإيموجي
   const letters =
     words.length > 1
-      ? words.slice(0, 2).map((word) => Array.from(word)[0])
+      ? words.slice(0, 2).map((word) => Array.from(word)[0] ?? "")
       : Array.from(words[0] ?? "").slice(0, 2)
-  return letters.join("").toUpperCase()
+  return letters.join("").toUpperCase() || "U"
 }
 
 /**
@@ -120,7 +131,7 @@ export function UserProvider({
   const user = React.useMemo<FormattedUser | null>(() => {
     if (!rawUser) return null
 
-    const email = rawUser.email ?? ""
+    const email = rawUser.email?.trim() ?? ""
     const emailName = email.split("@")[0] ?? ""
     const name =
       [rawUser.first_name, rawUser.last_name]
@@ -136,7 +147,12 @@ export function UserProvider({
       initials: getInitials(name),
       email,
       username: emailName ? `@${emailName}` : "",
-      avatar: rawUser.avatar || "",
+      phone: rawUser.phone?.trim() ?? "",
+      gender: rawUser.gender ?? null,
+      status: rawUser.status ?? null,
+      emailVerified: Boolean(rawUser.email_verified),
+      phoneVerified: Boolean(rawUser.phone_verified),
+      avatar: rawUser.avatar?.trim() || DEFAULT_AVATAR,
       role: rawUser.role,
     }
   }, [rawUser])
@@ -157,7 +173,7 @@ export function UserProvider({
 /**
  * المستخدم الحالي وصلاحياته.
  *
- * - `user`: بيانات العرض (`name`, `initials`, `email`, `username`, `avatar`, `role`).
+ * - `user`: بيانات العرض (`name`, `initials`, `email`, `username`, `phone`, `gender`, `status`, `avatar`, `role`).
  * - `rawUser`: البيانات الخام من قاعدة البيانات.
  * - `permissions`: قائمة الصلاحيات.
  * - `hasPermission`: فحص صلاحية (للواجهة فقط).

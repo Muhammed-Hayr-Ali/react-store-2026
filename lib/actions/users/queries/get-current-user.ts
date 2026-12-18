@@ -10,6 +10,7 @@ import { cache } from "react"
 import { z } from "zod"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 const currentUserSchema = z.object({
@@ -19,7 +20,7 @@ const currentUserSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   avatar: z.string().nullable(),
-  gender: z.enum(["male", "female", "other"]).nullable(),
+  gender: z.string().nullable(),
   status: z.string().nullable(),
   email_verified: z.boolean().nullable(),
   phone_verified: z.boolean().nullable(),
@@ -31,6 +32,13 @@ const currentUserSchema = z.object({
 
 export type CurrentUser = z.infer<typeof currentUserSchema>
 
+function fail(
+  error: ActionErrorKey,
+  fieldErrors?: Record<string, string[]>
+): ApiResult<CurrentUser | null> {
+  return fieldErrors ? { success: false, error, fieldErrors } : { success: false, error }
+}
+
 /** ترجع ملف المستخدم الحالي وصلاحياته مرة واحدة ضمن الطلب نفسه. */
 export const getCurrentUser = cache(
   async (): Promise<ApiResult<CurrentUser | null>> => {
@@ -40,33 +48,23 @@ export const getCurrentUser = cache(
       const { data, error } = await supabase.rpc("get_current_user")
 
       if (error) {
-        return {
-          success: false,
-          error: "GET_CURRENT_USER_ERROR",
-        }
+        return fail("GET_CURRENT_USER_ERROR")
       }
 
-      if (data === null) {
+      if (data === null || typeof data !== "object" || Array.isArray(data)) {
         return { success: true, data: null }
       }
 
       const currentUser = currentUserSchema.safeParse(data)
       if (!currentUser.success) {
-        return {
-          success: false,
-          error: "GET_CURRENT_USER_ERROR",
-          fieldErrors: {
-            database: ["The current-user function returned invalid data."],
-          },
-        }
+        return fail("GET_CURRENT_USER_ERROR", {
+          database: ["The current-user function returned invalid data."],
+        })
       }
 
       return { success: true, data: currentUser.data }
     } catch {
-      return {
-        success: false,
-        error: "UNEXPECTED_ERROR",
-      }
+      return fail("UNEXPECTED_ERROR")
     }
   }
 )

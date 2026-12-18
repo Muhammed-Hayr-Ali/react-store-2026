@@ -42,14 +42,12 @@ export function DeleteUserDialog({
   children,
   onDeleted,
 }: DeleteUserDialogProps) {
-  // Resolve translations and track dialog, confirmation, and pending states.
   const t = useTranslations("UsersManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
   const [isOpen, setIsOpen] = React.useState(false)
   const [confirmName, setConfirmName] = React.useState("")
 
-  // Delete the user after the entered name matches the account name.
   const handleDelete = () => {
     if (confirmName !== userName) return
 
@@ -74,10 +72,8 @@ export function DeleteUserDialog({
     })
   }
 
-  // Enable deletion only when the confirmation name matches.
   const isConfirmValid = confirmName === userName
 
-  // Render the confirmation dialog and name-verification form.
   return (
     <AlertDialog
       open={isOpen}
@@ -85,26 +81,24 @@ export function DeleteUserDialog({
         if (open || !isPending) {
           setIsOpen(open)
           if (!open) {
-            // Clear the confirmation field after the closing animation.
             setTimeout(() => setConfirmName(""), 200)
           }
         }
       }}
     >
-      <AlertDialogTrigger>{
-          children ?? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-xs text-destructive hover:bg-destructive/10"
-            >
-              <Trash2Icon className="size-3.5" />
-              <span>{t("DELETE_ACCOUNT")}</span>
-            </Button>
-          )
-        }</AlertDialogTrigger>
-      
+      <AlertDialogTrigger asChild>
+        {children ?? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 text-xs text-destructive hover:bg-destructive/10"
+          >
+            <Trash2Icon className="size-3.5" />
+            <span>{t("DELETE_ACCOUNT")}</span>
+          </Button>
+        )}
+      </AlertDialogTrigger>
 
       <AlertDialogContent
         onEscapeKeyDown={(e) => {
@@ -124,7 +118,6 @@ export function DeleteUserDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        {/* Account-name confirmation field */}
         <div className="min-h-0 overflow-y-auto">
           <div className="space-y-2 py-2">
             <Label
@@ -173,4 +166,3 @@ export function DeleteUserDialog({
     </AlertDialog>
   )
 }
-

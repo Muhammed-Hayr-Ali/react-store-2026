@@ -9,6 +9,8 @@
 import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
+import type { Database } from "@/lib/database/supabase/database.types"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
@@ -19,6 +21,15 @@ import {
   updateUserStatusSchema,
   type UpdateUserStatusFormValues,
 } from "../schemas"
+
+type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"]
+
+function fail(
+  error: ActionErrorKey,
+  fieldErrors?: Record<string, string[]>
+): ApiResult<null> {
+  return fieldErrors ? { success: false, error, fieldErrors } : { success: false, error }
+}
 
 export async function updateUserStatus(
   input: UpdateUserStatusFormValues
@@ -31,11 +42,7 @@ export async function updateUserStatus(
 
   const validation = updateUserStatusSchema.safeParse(input)
   if (!validation.success) {
-    return {
-      success: false,
-      error: "VALIDATION_ERROR",
-      fieldErrors: getValidationDetails(validation.error),
-    }
+    return fail("VALIDATION_ERROR", getValidationDetails(validation.error))
   }
 
   const { userId, status, banReason } = validation.data
@@ -43,14 +50,15 @@ export async function updateUserStatus(
   try {
     const supabase = await createServerClient()
     const isBanned = status === "banned"
+    const nowIso = new Date().toISOString()
 
-    const updatePayload = {
+    const updatePayload: ProfileUpdate = {
       status,
       ban_reason: isBanned
         ? banReason?.trim() || "Administrative action"
         : null,
-      banned_at: isBanned ? new Date().toISOString() : null,
-      updated_at: new Date().toISOString(),
+      banned_at: isBanned ? nowIso : null,
+      updated_at: nowIso,
     }
 
     const { data, error } = await supabase
@@ -65,17 +73,17 @@ export async function updateUserStatus(
         code: error.code,
         message: error.message,
       })
-      return { success: false, error: "UPDATE_STATUS_ERROR" }
+      return fail("UPDATE_STATUS_ERROR")
     }
 
     if (!data) {
-      return { success: false, error: "INVALID_USER_ID" }
+      return fail("INVALID_USER_ID")
     }
 
     revalidatePath("/", "layout")
     revalidatePath(APP_ROUTES.DASHBOARD.USERS)
     return { success: true, data: null }
   } catch {
-    return { success: false, error: "UNEXPECTED_ERROR" }
+    return fail("UNEXPECTED_ERROR")
   }
 }

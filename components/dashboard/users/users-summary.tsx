@@ -69,7 +69,6 @@ export function UsersSummary({
             <UserCheckIcon className="size-3.5 sm:size-4" />
           </span>
         </div>
-        {/* دليل الألوان للحالة النشطة */}
         <div className="mt-3 flex items-center gap-3 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-emerald-500" />
@@ -97,7 +96,6 @@ export function UsersSummary({
             <UserXIcon className="size-3.5 sm:size-4" />
           </span>
         </div>
-        {/* دليل الألوان لحالة الحظر */}
         <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <span className="size-2 rounded-full bg-destructive" />
           <span>{t("STATUS_LEGEND_BANNED")}</span>

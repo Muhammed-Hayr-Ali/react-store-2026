@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname, useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -39,7 +39,6 @@ export default function DashboardBreadcrumb() {
   const params = useParams()
   const locale = (params?.locale as string) || "en"
   const isRtl = locale === "ar"
-  const SeparatorIcon = isRtl ? ChevronLeft : ChevronRight
 
   const items = React.useMemo(() => {
     const rawSegments = pathname
@@ -102,7 +101,7 @@ export default function DashboardBreadcrumb() {
                       : "hidden shrink-0 items-center md:flex"
                   }
                 >
-                  <SeparatorIcon className="size-3.5" />
+                  <ChevronRight className="size-3.5 rtl:-scale-100"  />
                 </BreadcrumbSeparator>
               )}
               <BreadcrumbItem

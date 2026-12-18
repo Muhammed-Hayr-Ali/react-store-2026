@@ -51,7 +51,6 @@ export function UserStatusDialog({
   children,
   onSuccess,
 }: UserStatusDialogProps) {
-  // Track the selected account status, ban reason, and dialog state.
   const t = useTranslations("UsersManagement")
   const translateActionError = useActionErrorTranslator()
   const [status, setStatus] = React.useState<UserStatus>(user.status)
@@ -59,7 +58,6 @@ export function UserStatusDialog({
   const [isPending, startTransition] = React.useTransition()
   const [isOpen, setIsOpen] = React.useState(false)
 
-  // Save the selected status and notify the parent when the update succeeds.
   const handleUpdate = () => {
     startTransition(async () => {
       try {
@@ -91,14 +89,12 @@ export function UserStatusDialog({
     user.email ||
     t("ANONYMOUS_USER")
 
-  // Render the status editor and show a reason field for banned accounts.
   return (
     <AlertDialog
       open={isOpen}
       onOpenChange={(open) => {
         if (open || !isPending) {
           setIsOpen(open)
-          // Refresh the form values whenever the dialog opens.
           if (open) {
             setStatus(user.status)
             setBanReason(user.ban_reason || "")
@@ -106,7 +102,7 @@ export function UserStatusDialog({
         }
       }}
     >
-      <AlertDialogTrigger>
+      <AlertDialogTrigger asChild>
         {children ?? (
           <Button
             type="button"

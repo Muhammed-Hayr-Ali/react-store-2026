@@ -441,7 +441,7 @@ export function BucketImagePicker({
         </button>
 
         {isActive && (
-          <span className="pointer-events-none absolute end-1.5 bottom-1.5 rounded-full bg-primary p-0.5 text-primary-foreground">
+          <span className="pointer-events-none absolute inset-e-1.5 bottom-1.5 rounded-full bg-primary p-0.5 text-primary-foreground">
             <CheckIcon className="size-3" />
           </span>
         )}

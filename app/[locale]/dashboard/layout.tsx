@@ -7,18 +7,29 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
+import { CalculatorDialog } from "@/components/shared/calculator"
+import { CalendarPopover } from "@/components/shared/calendar"
 import { getCurrentUser } from "@/lib/actions/users"
 import { notFound, redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { NavUser } from "@/components/dashboard/nav-user"
 import { MobileMenuTrigger } from "@/components/dashboard/mobile-menu-trigger"
+import { QuickNotePopover } from "@/components/shared/quick-note"
+
+interface DashboardLayoutProps {
+  children: React.ReactNode
+  showCalculator?: boolean
+  showCalendar?: boolean
+  showQuickNote?: boolean
+}
 
 export default async function DashboardLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+  showCalculator = true,
+  showCalendar = true,
+  showQuickNote = true,
+}: Readonly<DashboardLayoutProps>) {
   const locale = await getLocale()
   const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
   const side = isRtl ? "right" : "left"
@@ -34,14 +45,18 @@ export default async function DashboardLayout({
   // بوابة اللوحة: يكفي أن يملك المستخدم أي صلاحية عرض لإحدى وحدات اللوحة
   const permission = await hasPermission([
     PERMISSIONS.VIEW_DASHBOARD,
-    PERMISSIONS.VIEW_CATEGORIES_DASHBOARD,
     PERMISSIONS.VIEW_BRANDS_DASHBOARD,
+    PERMISSIONS.VIEW_CATEGORIES_DASHBOARD,
     PERMISSIONS.VIEW_PROMO_BANNERS_DASHBOARD,
     PERMISSIONS.VIEW_PRODUCTS_DASHBOARD,
+    PERMISSIONS.VIEW_WISHLISTS_DASHBOARD,
+    PERMISSIONS.VIEW_CARTS_DASHBOARD,
+    PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
     PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
     PERMISSIONS.VIEW_USERS_DASHBOARD,
-    PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
     PERMISSIONS.VIEW_ROLES_DASHBOARD,
+    PERMISSIONS.VIEW_ORDERS_DASHBOARD,
+    PERMISSIONS.VIEW_MEDIA_DASHBOARD,
   ])
 
   if (!permission) {
@@ -67,7 +82,25 @@ export default async function DashboardLayout({
             <DashboardBreadcrumb />
           </div>
 
-          <div className="ms-auto hidden items-center md:flex">
+          <div className="ms-auto hidden items-center gap-4 md:flex">
+            {showQuickNote && (
+              <>
+                <QuickNotePopover />
+                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+              </>
+            )}{" "}
+            {showCalendar && (
+              <>
+                <CalendarPopover />
+                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+              </>
+            )}
+            {showCalculator && (
+              <>
+                <CalculatorDialog />
+                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+              </>
+            )}
             <NavUser />
           </div>
         </header>
