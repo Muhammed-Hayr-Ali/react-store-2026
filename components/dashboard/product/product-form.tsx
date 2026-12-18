@@ -1035,7 +1035,6 @@ export default function ProductForm({
                 open={categoryModal.type === "create"}
                 category={null}
                 categories={categoriesList}
-                categoryImages={[]}
                 onOpenChange={(open) =>
                   setCategoryModal(
                     open
@@ -1070,7 +1069,6 @@ export default function ProductForm({
                     }
                     category={selectedCategoryObject}
                     categories={categoriesList}
-                    categoryImages={[]}
                     onOpenChange={(open) =>
                       setCategoryModal(
                         open
@@ -1183,7 +1181,6 @@ export default function ProductForm({
               <BrandFormSheet
                 open={brandModal.type === "create"}
                 brand={null}
-                brandImages={[]}
                 onOpenChange={(open) =>
                   setBrandModal(
                     open
@@ -1221,7 +1218,6 @@ export default function ProductForm({
                       brandModal.data?.id === selectedBrandObject.id
                     }
                     brand={selectedBrandObject}
-                    brandImages={[]}
                     onOpenChange={(open) =>
                       setBrandModal(
                         open
@@ -2329,7 +2325,9 @@ function VariantCard({
                   onChange={(e) => {
                     const input = e.target
                     const caret = input.selectionStart
-                    const sku = input.value.replace(/\s/g, "-").toUpperCase()
+                    const sku = input.value
+                      .replace(/\s/g, "-")
+                      .toUpperCase()
                     field.onChange(sku)
                     window.requestAnimationFrame(() =>
                       input.setSelectionRange(caret, caret)
