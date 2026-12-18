@@ -109,7 +109,10 @@ export function CartProvider({
     (
       action: () => Promise<ApiResult<boolean>>,
       errorKey: CartErrorKey,
-      successKey?: "ITEM_ADDED"
+      options?: {
+        successKey?: "ITEM_ADDED"
+        refreshServer?: boolean
+      }
     ) =>
       new Promise<ApiResult<boolean>>((resolve) => {
         startTransition(async () => {
@@ -123,9 +126,13 @@ export function CartProvider({
           }
 
           if (result.success) {
-            await refreshCart()
-            router.refresh()
-            if (successKey) toast.success(t(successKey))
+            if (options?.successKey) toast.success(t(options.successKey))
+            resolve(result)
+
+            void refreshCart()
+            if (options?.refreshServer) {
+              router.refresh()
+            }
           } else {
             toast.error(
               t(
@@ -134,9 +141,8 @@ export function CartProvider({
                   : errorKey
               )
             )
+            resolve(result)
           }
-
-          resolve(result)
         })
       }),
     [refreshCart, router, t]
@@ -152,7 +158,7 @@ export function CartProvider({
             quantity: input.quantity,
           }),
         "ADD_ERROR",
-        "ITEM_ADDED"
+        { successKey: "ITEM_ADDED", refreshServer: false }
       ),
     [runCartAction]
   )
@@ -161,14 +167,17 @@ export function CartProvider({
     (itemId: string, quantity: number) =>
       runCartAction(
         () => updateCartItem({ item_id: itemId, quantity }),
-        "UPDATE_ERROR"
+        "UPDATE_ERROR",
+        { refreshServer: false }
       ),
     [runCartAction]
   )
 
   const removeItem = React.useCallback(
     (itemId: string) =>
-      runCartAction(() => removeCartItem({ item_id: itemId }), "REMOVE_ERROR"),
+      runCartAction(() => removeCartItem({ item_id: itemId }), "REMOVE_ERROR", {
+        refreshServer: false,
+      }),
     [runCartAction]
   )
 

@@ -32,11 +32,12 @@ export async function addToCart(
   const { product_id, variant_id, quantity: qty } = validation.data
   const supabase = await createClient()
 
-  const resolved = await resolveValidVariant(
-    supabase,
-    product_id,
-    variant_id
-  )
+  // تشغيل التحقق من المنتج/المتغير وجلب الجلسة بالتوازي لتقليل زمن الانتظار
+  const [resolved, authResult] = await Promise.all([
+    resolveValidVariant(supabase, product_id, variant_id),
+    supabase.auth.getUser(),
+  ])
+
   if (!resolved) {
     return { success: false, error: "PRODUCT_OR_VARIANT_UNAVAILABLE" }
   }
@@ -49,10 +50,9 @@ export async function addToCart(
     return { success: false, error: "OUT_OF_STOCK" }
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = authResult.data.user
 
+  // غير المسجّل: إضافة مباشرة إلى الكوكي
   if (!user) {
     const current = await getGuestCartFromCookie()
     const idx = current.findIndex(
@@ -83,11 +83,20 @@ export async function addToCart(
     return { success: true, data: true }
   }
 
-  const { data: existingCart } = await supabase
+  // المسجّل: جلب أو إنشاء السلة بأقل عدد ممكن من الاستعلامات
+  const { data: existingCart, error: cartErr } = await supabase
     .from("carts")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle()
+
+  if (cartErr) {
+    console.error("[add-to-cart] Failed to load the cart", {
+      code: cartErr.code,
+      message: cartErr.message,
+    })
+    return { success: false, error: "CART_CREATE_ERROR" }
+  }
 
   let cartId = existingCart?.id
 
@@ -108,7 +117,6 @@ export async function addToCart(
     cartId = created.id
   }
 
-  const nowIso = new Date().toISOString()
   const existingItemQuery = supabase
     .from("cart_items")
     .select("id, quantity")
@@ -125,7 +133,7 @@ export async function addToCart(
     const nextQty = Math.min(existingItem.quantity + qty, maxStock)
     const { error: updErr } = await supabase
       .from("cart_items")
-      .update({ quantity: nextQty, updated_at: nowIso })
+      .update({ quantity: nextQty })
       .eq("id", existingItem.id)
       .eq("cart_id", cartId)
 
@@ -142,8 +150,6 @@ export async function addToCart(
       product_id: product_id,
       variant_id: resolved.variantId,
       quantity: Math.min(qty, maxStock),
-      created_at: nowIso,
-      updated_at: nowIso,
     })
 
     if (insErr) {
@@ -155,7 +161,6 @@ export async function addToCart(
     }
   }
 
-  await supabase.from("carts").update({ updated_at: nowIso }).eq("id", cartId)
   revalidatePath("/", "layout")
   return { success: true, data: true }
 }

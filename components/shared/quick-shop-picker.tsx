@@ -228,6 +228,12 @@ export function QuickShopPicker({
   const maxStock = getMaxQuantity(sellable)
   const safeQuantity = Math.min(quantity, maxStock)
 
+  const unitPrice = selectedVariant?.price ?? product.price ?? null
+  const subtotalLabel =
+    unitPrice != null && !isOutOfStock
+      ? formatPrice(unitPrice * safeQuantity)
+      : null
+
   const handleOpenChange = React.useCallback((nextOpen: boolean) => {
     setOpen(nextOpen)
     onOpenChangeRef.current?.(nextOpen)
@@ -264,20 +270,34 @@ export function QuickShopPicker({
   return (
     <BottomSheet open={open} onOpenChange={handleOpenChange}>
       <BottomSheetTrigger asChild>{children}</BottomSheetTrigger>
-      <BottomSheetContent dir={isRtl ? "rtl" : "ltr"} ariaLabel={productName}>
-        <BottomSheetHeader className="pb-1">
+      <BottomSheetContent
+        dir={isRtl ? "rtl" : "ltr"}
+        ariaLabel={productName}
+        className="overflow-hidden"
+      >
+        <BottomSheetHeader className="gap-1.5 pb-2">
           <BottomSheetDescription className="text-xs font-medium text-primary">
             {heading}
           </BottomSheetDescription>
-          <BottomSheetTitle dir="auto" className="line-clamp-1 font-bold">
-            {productName}
-          </BottomSheetTitle>
+          <div className="flex items-baseline justify-between gap-3">
+            <BottomSheetTitle
+              dir="auto"
+              className="line-clamp-1 text-base font-bold"
+            >
+              {productName}
+            </BottomSheetTitle>
+            {subtotalLabel && (
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                <bdi>{subtotalLabel}</bdi>
+              </span>
+            )}
+          </div>
         </BottomSheetHeader>
 
-        <BottomSheetBody className="px-0 py-1.5">
+        <BottomSheetBody className="px-0 py-1">
           {isSimple ? (
-            <div className="px-4">
-              <div className="flex w-full items-center gap-3 rounded-2xl border border-primary bg-primary/5 p-3 text-start ring-1 ring-primary">
+            <div className="px-4 py-1">
+              <div className="flex w-full items-center gap-3.5 rounded-2xl border border-primary/80 bg-primary/5 p-3.5 text-start ring-1 ring-primary/30">
                 {product.default_image_url && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -285,12 +305,12 @@ export function QuickShopPicker({
                     alt={productName}
                     loading="lazy"
                     decoding="async"
-                    className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
+                    className="size-14 shrink-0 rounded-xl bg-background object-contain p-1.5 ring-1 ring-border/50"
                   />
                 )}
 
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="truncate text-sm font-semibold text-foreground">
                     <bdi>{productName}</bdi>
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -300,7 +320,7 @@ export function QuickShopPicker({
 
                 <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
                   {product.price != null && (
-                    <bdi className="text-sm font-semibold text-foreground tabular-nums">
+                    <bdi className="text-sm font-bold text-foreground tabular-nums">
                       {formatPrice(product.price)}
                     </bdi>
                   )}
@@ -312,8 +332,8 @@ export function QuickShopPicker({
                 </div>
 
                 {!isOutOfStock && (
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <CheckIcon className="size-3" />
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                    <CheckIcon className="size-3.5" />
                   </span>
                 )}
               </div>
@@ -329,7 +349,7 @@ export function QuickShopPicker({
                   SCROLL_AREA
                 )}
               >
-                <div className="w-full min-w-0 space-y-2 px-3.5 pt-2 pb-1 sm:px-4">
+                <div className="w-full min-w-0 space-y-2.5 px-4 pt-1.5 pb-2">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
                     const selected = variant.id === selectedVariant?.id
@@ -364,11 +384,11 @@ export function QuickShopPicker({
                         aria-label={accessibleLabel}
                         title={accessibleLabel}
                         className={cn(
-                          "flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
+                          "flex w-full min-w-0 items-center gap-3.5 overflow-hidden rounded-2xl border p-3 text-start transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed motion-reduce:transition-none",
                           selected && !out
-                            ? "border-primary bg-primary/5 ring-1 ring-primary"
-                            : "border-border hover:border-foreground/30",
-                          out && "opacity-40"
+                            ? "border-primary/80 bg-primary/5 ring-1 ring-primary/30"
+                            : "border-border/80 bg-background/60 hover:border-foreground/30 hover:bg-muted/30",
+                          out && "opacity-45"
                         )}
                       >
                         {thumb && (
@@ -378,7 +398,7 @@ export function QuickShopPicker({
                             alt={`${productName} — ${title}`}
                             loading="lazy"
                             decoding="async"
-                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1"
+                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1 ring-1 ring-border/40"
                           />
                         )}
 
@@ -433,50 +453,60 @@ export function QuickShopPicker({
           )}
         </BottomSheetBody>
 
-        <BottomSheetFooter className="border-t border-border/60 pt-2.5">
-          <div className="flex w-full items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1 h-9">
+        <BottomSheetFooter className="border-t border-border/60 bg-transparent pt-3">
+          <div className="flex w-full items-center gap-2.5">
+            {/* عدّاد الكمية بنفس ارتفاع وحواف زر السلة */}
+            <div
+              role="group"
+              aria-label={t("CHOOSE_QUANTITY")}
+              className="inline-flex h-11 shrink-0 items-center rounded-xl border border-border bg-muted/40 p-1"
+            >
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                disabled={isOutOfStock || safeQuantity <= 1 || isPending}
-                onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
-                aria-label={t("DECREASE_QUANTITY")}
+                size="icon"
+                disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
+                onClick={() =>
+                  setQuantity(Math.min(maxStock, safeQuantity + 1))
+                }
+                aria-label={t("INCREASE_QUANTITY")}
+                className="size-9 rounded-lg text-foreground hover:bg-background active:scale-95"
               >
-                <MinusIcon />
+                <PlusIcon className="size-4" />
               </Button>
 
-              <span className="min-w-8 text-center text-sm font-semibold tabular-nums">
+              <span className="min-w-8 px-1.5 text-center text-sm font-semibold tabular-nums">
                 {safeQuantity}
               </span>
 
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
-                onClick={() =>
-                  setQuantity(Math.min(maxStock, safeQuantity + 1))
-                }
-                aria-label={t("INCREASE_QUANTITY")}
+                size="icon"
+                disabled={isOutOfStock || safeQuantity <= 1 || isPending}
+                onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
+                aria-label={t("DECREASE_QUANTITY")}
+                className="size-9 rounded-lg text-foreground hover:bg-background active:scale-95"
               >
-                <PlusIcon />
+                <MinusIcon className="size-4" />
               </Button>
             </div>
 
+            {/* زر الإضافة إلى السلة */}
             <Button
               type="button"
               disabled={isOutOfStock || isPending}
               onClick={handleAdd}
-              className="h-9 flex-1"
+              className="h-11 flex-1 gap-2 rounded-xl text-sm font-semibold shadow-sm active:scale-[0.99]"
             >
               {isPending ? (
-                <Loader2Icon className="animate-spin" />
+                <Loader2Icon className="size-4 animate-spin" />
               ) : (
                 <CartIcon className="size-4.5 text-white" />
               )}
-              <span>{isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}</span>
+              <span className="truncate">
+                {isOutOfStock ? t("UNAVAILABLE") : t("ADD_TO_CART")}
+              </span>
             </Button>
           </div>
         </BottomSheetFooter>

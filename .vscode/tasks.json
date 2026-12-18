@@ -13,6 +13,17 @@
       "problemMatcher": []
     },
     {
+      "label": "Next.js: Mail Server",
+      "type": "shell",
+      "command": "npm run mail",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Next.js: Production Build",
       "type": "shell",
       "command": "npm run build",

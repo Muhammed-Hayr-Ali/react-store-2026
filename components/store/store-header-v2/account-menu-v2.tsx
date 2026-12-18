@@ -10,6 +10,7 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ChevronLeftIcon,
   CoinsIcon,
   HeartIcon,
   LanguagesIcon,
@@ -81,24 +82,28 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   const rowClass = cn(
-    "flex items-center justify-between gap-2 px-1",
-    isMobile ? "py-1.5" : "py-1"
+    "flex items-center justify-between gap-3 rounded-xl px-2",
+    isMobile ? "min-h-11 py-1.5" : "min-h-9 py-1"
   )
   const labelWrapClass = cn(
-    "flex min-w-0 items-center gap-2 font-medium text-foreground",
-    isMobile ? "text-sm" : "text-xs"
+    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/90",
+    isMobile ? "text-[14px]" : "text-[12.5px]"
+  )
+  const iconClass = cn(
+    "shrink-0 text-muted-foreground",
+    isMobile ? "size-[18px]" : "size-4"
   )
   const trackClass = cn(
-    "inline-flex w-fit shrink-0 items-center rounded-full bg-zinc-200/75 p-0.5 dark:bg-zinc-800/85",
-    isMobile ? "h-8" : "h-7"
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/80 p-0.5 ring-1 ring-border/50",
+    isMobile ? "h-8.5" : "h-7.5"
   )
 
   const getOptionClass = (selected: boolean) =>
     cn(
       "shrink-0 rounded-full font-medium transition-all duration-200",
-      isMobile ? "h-7 px-2.5 text-xs" : "h-6 px-2 text-[10.5px]",
+      isMobile ? "h-7.5 px-3 text-xs" : "h-6.5 px-2.5 text-[11px]",
       selected
-        ? "bg-white text-foreground shadow-2xs dark:bg-zinc-950"
+        ? "bg-foreground text-background shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
 
@@ -107,16 +112,16 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     : []
 
   return (
-    <div className={cn("py-0.5", isMobile ? "space-y-1.5" : "space-y-1")}>
+    <div
+      className={cn(
+        "rounded-2xl bg-muted/40 p-1.5",
+        isMobile ? "space-y-1" : "space-y-0.5"
+      )}
+    >
       {/* اللغة */}
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <LanguagesIcon
-            className={cn(
-              "shrink-0 text-muted-foreground",
-              isMobile ? "size-4" : "size-3.5"
-            )}
-          />
+          <LanguagesIcon className={iconClass} />
           <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
         </div>
 
@@ -147,12 +152,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
       {/* المظهر */}
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <SunMoonIcon
-            className={cn(
-              "shrink-0 text-muted-foreground",
-              isMobile ? "size-4" : "size-3.5"
-            )}
-          />
+          <SunMoonIcon className={iconClass} />
           <span className="truncate">
             {t(PREFERENCES_CONFIG.appearance.name)}
           </span>
@@ -188,12 +188,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
       {currencies.length > 0 && (
         <div className={rowClass}>
           <div className={labelWrapClass}>
-            <CoinsIcon
-              className={cn(
-                "shrink-0 text-muted-foreground",
-                isMobile ? "size-4" : "size-3.5"
-              )}
-            />
+            <CoinsIcon className={iconClass} />
             <span className="truncate">
               {t(PREFERENCES_CONFIG.currency.name)}
             </span>
@@ -240,110 +235,151 @@ export function AccountMenuV2() {
   const dir: "rtl" | "ltr" = RTL_LOCALES.has(baseLocale) ? "rtl" : "ltr"
 
   const itemClass = cn(
-    "group flex w-full items-center rounded-xl text-start font-normal text-foreground transition-colors hover:bg-muted/60 hover:text-primary",
+    "group flex w-full items-center justify-between rounded-xl text-start font-medium text-foreground transition-colors hover:bg-muted/70 active:bg-muted",
     isMobile
-      ? "min-h-11 gap-3 px-3 py-2.5 text-sm font-medium"
-      : "min-h-9 gap-2.5 px-2.5 py-1.5 text-xs"
+      ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+      : "min-h-10 px-3 py-2 text-[13px]"
   )
 
+  const itemLeadingClass = cn("flex min-w-0 items-center", isMobile ? "gap-3.5" : "gap-3")
+
   const iconClass = cn(
-    "text-muted-foreground transition-colors group-hover:text-primary",
+    "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
+    isMobile ? "size-[18px]" : "size-4"
+  )
+
+  const chevronClass = cn(
+    "shrink-0 text-muted-foreground/45 transition-transform duration-200 group-hover:text-muted-foreground ltr:rotate-180",
     isMobile ? "size-4" : "size-3.5"
   )
 
   const menuBody = (
-    <div className={cn(isMobile ? "space-y-1.5" : "space-y-1")}>
-      <div className={cn(isMobile ? "px-3 py-2" : "px-2.5 py-1.5")}>
-        <p
-          className={cn(
-            "truncate font-medium text-foreground",
-            isMobile ? "text-sm" : "text-xs"
-          )}
-        >
-          {user.name}
-        </p>
-        <p
-          dir={dir}
-          className={cn(
-            "mt-0.5 truncate font-mono text-muted-foreground",
-            isMobile ? "text-xs" : "text-[11px]"
-          )}
-        >
-          <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
-        </p>
+    <div className={cn(isMobile ? "space-y-2.5" : "space-y-2")}>
+      {/* بطاقة هوية المستخدم */}
+      <div
+        className={cn(
+          "flex items-center gap-3 rounded-2xl bg-muted/45",
+          isMobile ? "px-3.5 py-3" : "px-3 py-2.5"
+        )}
+      >
+        <Avatar className={cn("shrink-0", isMobile ? "size-11" : "size-9")}>
+          <AvatarImage
+            src={user.avatar}
+            alt={user.name}
+            className="object-cover"
+          />
+          <AvatarFallback className="bg-background text-xs font-semibold text-foreground ring-1 ring-border/60">
+            {user.initials}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "truncate font-semibold text-foreground",
+              isMobile ? "text-[15px]" : "text-[13px]"
+            )}
+          >
+            {user.name}
+          </p>
+          <p
+            dir={dir}
+            className={cn(
+              "mt-0.5 truncate font-mono text-muted-foreground",
+              isMobile ? "text-xs" : "text-[11px]"
+            )}
+          >
+            <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
+          </p>
+        </div>
       </div>
 
-      <div className="my-1 border-t border-border/60" />
-
-      <Link
-        href={APP_ROUTES.ACCOUNT}
-        onClick={() => setOpen(false)}
-        className={itemClass}
-      >
-        <UserIcon className={iconClass} />
-        <span>{t("profile")}</span>
-      </Link>
-
-      <Link
-        href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}
-        onClick={() => setOpen(false)}
-        className={itemClass}
-      >
-        <ShoppingBagIcon className={iconClass} />
-        <span>{t("orders")}</span>
-      </Link>
-
-      <Link
-        href={APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS}
-        onClick={() => setOpen(false)}
-        className={itemClass}
-      >
-        <HeartIcon className={iconClass} />
-        <span>{t("wishlist")}</span>
-      </Link>
-
-      <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
+      {/* روابط الحساب */}
+      <nav className="space-y-0.5">
         <Link
-          href="/delivery/confirm"
+          href={APP_ROUTES.ACCOUNT}
           onClick={() => setOpen(false)}
           className={itemClass}
         >
-          <PackageCheckIcon className={iconClass} />
-          <span>{t("deliveryConfirm")}</span>
+          <span className={itemLeadingClass}>
+            <UserIcon className={iconClass} />
+            <span className="truncate">{t("profile")}</span>
+          </span>
+          <ChevronLeftIcon className={chevronClass} />
         </Link>
-      </Can>
 
-      <Can permission={PERMISSIONS.VIEW_DASHBOARD}>
         <Link
-          href={APP_ROUTES.DASHBOARD.OVERVIEW}
+          href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}
           onClick={() => setOpen(false)}
           className={itemClass}
         >
-          <LayoutDashboard className={iconClass} />
-          <span>{t("dashboard")}</span>
+          <span className={itemLeadingClass}>
+            <ShoppingBagIcon className={iconClass} />
+            <span className="truncate">{t("orders")}</span>
+          </span>
+          <ChevronLeftIcon className={chevronClass} />
         </Link>
-      </Can>
 
-      <div className="my-1 border-t border-border/60" />
+        <Link
+          href={APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS}
+          onClick={() => setOpen(false)}
+          className={itemClass}
+        >
+          <span className={itemLeadingClass}>
+            <HeartIcon className={iconClass} />
+            <span className="truncate">{t("wishlist")}</span>
+          </span>
+          <ChevronLeftIcon className={chevronClass} />
+        </Link>
 
+        <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
+          <Link
+            href="/delivery/confirm"
+            onClick={() => setOpen(false)}
+            className={itemClass}
+          >
+            <span className={itemLeadingClass}>
+              <PackageCheckIcon className={iconClass} />
+              <span className="truncate">{t("deliveryConfirm")}</span>
+            </span>
+            <ChevronLeftIcon className={chevronClass} />
+          </Link>
+        </Can>
+
+        <Can permission={PERMISSIONS.VIEW_DASHBOARD}>
+          <Link
+            href={APP_ROUTES.DASHBOARD.OVERVIEW}
+            onClick={() => setOpen(false)}
+            className={itemClass}
+          >
+            <span className={itemLeadingClass}>
+              <LayoutDashboard className={iconClass} />
+              <span className="truncate">{t("dashboard")}</span>
+            </span>
+            <ChevronLeftIcon className={chevronClass} />
+          </Link>
+        </Can>
+      </nav>
+
+      {/* مبدلات التفضيلات */}
       <InlinePreferences isMobile={isMobile} />
 
-      <div className="my-1 border-t border-border/60" />
-
-      <LogoutAlertDialog onSuccess={() => setOpen(false)}>
-        <button
-          type="button"
-          className={cn(
-            "flex w-full items-center rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10",
-            isMobile
-              ? "min-h-11 gap-3 px-3 py-2.5 text-sm"
-              : "min-h-9 gap-2.5 px-2.5 py-1.5 text-xs"
-          )}
-        >
-          <LogOutIcon className={isMobile ? "size-4" : "size-3.5"} />
-          <span>{t("log_out")}</span>
-        </button>
-      </LogoutAlertDialog>
+      {/* تسجيل الخروج */}
+      <div className="pt-0.5">
+        <LogoutAlertDialog onSuccess={() => setOpen(false)}>
+          <button
+            type="button"
+            className={cn(
+              "flex w-full items-center rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+              isMobile
+                ? "min-h-12 gap-3.5 px-3.5 py-2.5 text-[15px]"
+                : "min-h-10 gap-3 px-3 py-2 text-[13px]"
+            )}
+          >
+            <LogOutIcon className={cn("shrink-0", isMobile ? "size-[18px]" : "size-4")} />
+            <span>{t("log_out")}</span>
+          </button>
+        </LogoutAlertDialog>
+      </div>
     </div>
   )
 
@@ -353,7 +389,7 @@ export function AccountMenuV2() {
       aria-label={t("accountMenu")}
       title={user.name}
       className={cn(
-        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-500 ease-in-out outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
       )}
     >
@@ -375,12 +411,12 @@ export function AccountMenuV2() {
       <BottomSheet open={open} onOpenChange={setOpen}>
         <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
         <BottomSheetContent dir={dir} ariaLabel={t("accountMenu")}>
-          <BottomSheetHeader>
-            <BottomSheetTitle className="text-base font-medium">
+          <BottomSheetHeader className="pb-1">
+            <BottomSheetTitle className="text-base font-semibold">
               {t("accountMenu")}
             </BottomSheetTitle>
           </BottomSheetHeader>
-          <BottomSheetBody className="px-3.5 py-3.5">{menuBody}</BottomSheetBody>
+          <BottomSheetBody className="px-3.5 pt-2 pb-4">{menuBody}</BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
     )
@@ -393,7 +429,7 @@ export function AccountMenuV2() {
         dir={dir}
         align="end"
         sideOffset={8}
-        className="w-64 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
+        className="w-72 rounded-2xl border-border/70 bg-background p-3 shadow-xl"
       >
         {menuBody}
       </PopoverContent>
