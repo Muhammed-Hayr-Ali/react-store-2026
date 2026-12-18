@@ -6,6 +6,11 @@ import type {
   SyncExchangeRateResult,
 } from "./types"
 
+type ExchangeRateInsert =
+  Database["public"]["Tables"]["exchange_rates"]["Insert"]
+
+const FETCH_TIMEOUT_MS = 10_000
+
 export async function syncExchangeRate(
   rawInput: SyncExchangeRateInput = {}
 ): Promise<SyncExchangeRateResult> {
@@ -20,12 +25,17 @@ export async function syncExchangeRate(
 
   const { currencyCode, city, unit } = parsedInput.data
 
+  const apiUrl = process.env.EXCHANGE_RATE_API_URL?.trim()
+  const apiKey = process.env.SP_TODAY_API_KEY?.trim()
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+
   const missingEnv = [
-    !process.env.EXCHANGE_RATE_API_URL && "EXCHANGE_RATE_API_URL",
-    !process.env.SP_TODAY_API_KEY && "SP_TODAY_API_KEY",
-    !process.env.NEXT_PUBLIC_SUPABASE_URL && "NEXT_PUBLIC_SUPABASE_URL",
-    !process.env.SUPABASE_SERVICE_ROLE_KEY && "SUPABASE_SERVICE_ROLE_KEY",
-  ].filter(Boolean) as string[]
+    !apiUrl && "EXCHANGE_RATE_API_URL",
+    !apiKey && "SP_TODAY_API_KEY",
+    !supabaseUrl && "NEXT_PUBLIC_SUPABASE_URL",
+    !serviceRoleKey && "SUPABASE_SERVICE_ROLE_KEY",
+  ].filter((name): name is string => Boolean(name))
 
   if (missingEnv.length > 0) {
     console.error(
@@ -40,22 +50,28 @@ export async function syncExchangeRate(
     }
   }
 
-  const apiUrl = process.env.EXCHANGE_RATE_API_URL!
-  const apiKey = process.env.SP_TODAY_API_KEY!
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-
-  const url = new URL(apiUrl)
+  const url = new URL(apiUrl!)
   if (!url.searchParams.has("unit")) {
     url.searchParams.set("unit", unit)
   }
 
-  const res = await fetch(url.toString(), {
-    headers: {
-      "X-API-Key": apiKey,
-    },
-    cache: "no-store",
-  })
+  let res: Response
+  try {
+    res = await fetch(url.toString(), {
+      headers: {
+        "X-API-Key": apiKey!,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+  } catch (error) {
+    console.error("[syncExchangeRate] Upstream fetch failed:", error)
+    return {
+      ok: false,
+      status: 502,
+      error: "Failed to reach exchange rate API",
+    }
+  }
 
   if (!res.ok) {
     return {
@@ -65,31 +81,71 @@ export async function syncExchangeRate(
     }
   }
 
-  const payload = await res.json()
+  let payload: unknown
+  try {
+    payload = await res.json()
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      error: "Invalid JSON response from exchange rate API",
+    }
+  }
+
+  const recordPayload =
+    payload && typeof payload === "object"
+      ? (payload as Record<string, unknown>)
+      : null
+  const dataObj =
+    recordPayload?.data && typeof recordPayload.data === "object"
+      ? (recordPayload.data as Record<string, unknown>)
+      : null
+  const currencyObj =
+    (dataObj?.currency && typeof dataObj.currency === "object"
+      ? (dataObj.currency as Record<string, unknown>)
+      : null) ??
+    (recordPayload?.currency && typeof recordPayload.currency === "object"
+      ? (recordPayload.currency as Record<string, unknown>)
+      : null)
+
+  const cityKey = city.toLowerCase()
+  const citiesMap =
+    (currencyObj?.cities && typeof currencyObj.cities === "object"
+      ? (currencyObj.cities as Record<string, unknown>)
+      : null) ??
+    (dataObj?.cities && typeof dataObj.cities === "object"
+      ? (dataObj.cities as Record<string, unknown>)
+      : null)
 
   const cityFromMap =
-    payload?.data?.currency?.cities?.[city] ??
-    payload?.data?.cities?.[city] ??
-    payload?.currency?.cities?.[city]
+    citiesMap && citiesMap[cityKey] && typeof citiesMap[cityKey] === "object"
+      ? (citiesMap[cityKey] as Record<string, unknown>)
+      : null
 
   const ratesList = Array.isArray(payload)
     ? payload
-    : Array.isArray(payload?.data)
-      ? payload.data
+    : Array.isArray(dataObj)
+      ? dataObj
       : []
 
-  const cityFromList = ratesList.find((item: Record<string, unknown>) =>
-    String(item?.city ?? item?.governorate ?? item?.region ?? "")
-      .toLowerCase()
-      .includes(city)
-  )
+  const cityFromList =
+    ratesList.find((item): item is Record<string, unknown> => {
+      if (!item || typeof item !== "object") return false
+      const row = item as Record<string, unknown>
+      const label = String(row.city ?? row.governorate ?? row.region ?? "")
+        .trim()
+        .toLowerCase()
+      return label.includes(cityKey)
+    }) ?? null
 
   const targetRate = cityFromMap ?? cityFromList
 
-  const buyRate = Number(targetRate?.buy ?? targetRate?.buy_rate ?? 0)
-  const sellRate = Number(targetRate?.sell ?? targetRate?.sell_rate ?? 0)
+  const rawBuy = Number(targetRate?.buy ?? targetRate?.buy_rate ?? 0)
+  const rawSell = Number(targetRate?.sell ?? targetRate?.sell_rate ?? 0)
+  const buyRate = Number.isFinite(rawBuy) ? rawBuy : 0
+  const sellRate = Number.isFinite(rawSell) ? rawSell : 0
 
-  if (!buyRate && !sellRate) {
+  if (buyRate <= 0 && sellRate <= 0) {
     return {
       ok: false,
       status: 422,
@@ -98,10 +154,10 @@ export async function syncExchangeRate(
   }
 
   const rawUpdatedAt =
-    payload?.data?.currency?.updated_at ??
-    payload?.data?.updated_at ??
+    currencyObj?.updated_at ??
+    dataObj?.updated_at ??
     targetRate?.updated_at ??
-    payload?.updated_at
+    recordPayload?.updated_at
 
   const parsedDate =
     typeof rawUpdatedAt === "string" || typeof rawUpdatedAt === "number"
@@ -113,24 +169,25 @@ export async function syncExchangeRate(
       ? parsedDate.toISOString()
       : null
 
-  const effectiveRate = sellRate || buyRate
+  const effectiveRate = sellRate > 0 ? sellRate : buyRate
   const storeRate = Math.ceil(effectiveRate)
 
-  const supabase = createClient<Database>(supabaseUrl, serviceRoleKey, {
+  const supabase = createClient<Database>(supabaseUrl!, serviceRoleKey!, {
     auth: { persistSession: false },
   })
 
+  const insertRow: ExchangeRateInsert = {
+    currency_code: currencyCode,
+    city,
+    unit,
+    raw_buy: buyRate,
+    raw_sell: sellRate,
+    source_updated_at: sourceUpdatedAt,
+  }
+
   const { data: insertedRow, error: insertError } = await supabase
     .from("exchange_rates")
-    .insert({
-      currency_code: currencyCode,
-      city,
-      unit,
-      raw_buy: buyRate,
-      raw_sell: sellRate,
-      store_rate: storeRate,
-      source_updated_at: sourceUpdatedAt,
-    })
+    .insert(insertRow)
     .select("id, store_rate")
     .single()
 

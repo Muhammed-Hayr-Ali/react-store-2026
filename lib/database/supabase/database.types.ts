@@ -1026,6 +1026,10 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: Json
       }
+      restore_marketna_backup: {
+        Args: { p_bundle: Json; p_mode?: string }
+        Returns: Json
+      }
       seed_50_non_featured_products_ar: {
         Args: Record<PropertyKey, never>
         Returns: number
