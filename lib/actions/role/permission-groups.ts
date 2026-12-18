@@ -432,7 +432,7 @@ export const PERMISSION_GROUPS = [
     ],
   },
 
- // ==========================================
+  // ==========================================
   // 10. Orders Management
   // ==========================================
   {
@@ -467,7 +467,7 @@ export const PERMISSION_GROUPS = [
     ],
   },
 
-// ==========================================
+  // ==========================================
   // 11. Media Management
   // ==========================================
   {
@@ -506,5 +506,34 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
-  
+
+  // ==========================================
+  // 12. Backup & Restore Management
+  // ==========================================
+  {
+    id: "backups_group",
+    label: "backups_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_BACKUPS_DASHBOARD,
+        label: "view_backups_dashboard",
+        description: "view_backups_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.EXPORT_BACKUP,
+        label: "export_backup",
+        description: "export_backup_desc",
+      },
+      {
+        key: PERMISSIONS.RESTORE_BACKUP,
+        label: "restore_backup",
+        description: "restore_backup_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_BACKUPS,
+        label: "manage_backups",
+        description: "manage_backups_desc",
+      },
+    ],
+  },
 ] as const satisfies PermissionGroup[]

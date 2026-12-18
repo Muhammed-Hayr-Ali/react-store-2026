@@ -1,0 +1,598 @@
+"use client"
+
+import * as React from "react"
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type Column,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table"
+import { useTranslations } from "next-intl"
+import { toast } from "sonner"
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  Columns3Icon,
+  DownloadIcon,
+  FilterIcon,
+  RotateCcwIcon,
+  SearchIcon,
+  TableIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { useIsMobile } from "@/hooks/use-mobile"
+import type { BackupBundle, BackupTableName } from "@/lib/backup/schema"
+import {
+  BackupRestoreDialog,
+  type BackupPreviewPayload,
+} from "./backup-restore-dialog"
+import { RestoreConfirmDialog } from "./restore-confirm-dialog"
+
+export interface BackupTableRow {
+  table: BackupTableName
+  group: "auth" | "catalog" | "sales"
+  sortOrder: number
+  rowsInBundle: number
+  metaCount: number
+  countMismatch: boolean
+  status: "ready" | "previewed" | "restored"
+}
+
+type GroupFilter = "all" | "auth" | "catalog" | "sales"
+const HIDEABLE_COLUMNS = ["group", "rowsInBundle", "status"]
+
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<BackupTableRow, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
+
+export function BackupsTable({
+  initialRows,
+}: {
+  initialRows: BackupTableRow[]
+}) {
+  const t = useTranslations("BackupsManagement")
+  const isMobile = useIsMobile()
+
+  const [rows, setRows] = React.useState<BackupTableRow[]>(initialRows)
+  const [search, setSearch] = React.useState("")
+  const [filter, setFilter] = React.useState<GroupFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [columnVisibility, setColumnVisibility] =
+    React.useState<VisibilityState>({})
+  const [pagination, setPagination] = React.useState({
+    pageIndex: 0,
+    pageSize: 15,
+  })
+
+  const [isExporting, setIsExporting] = React.useState(false)
+  const [restoreOpen, setRestoreOpen] = React.useState(false)
+  const [confirmOpen, setConfirmOpen] = React.useState(false)
+  const [restoreMode, setRestoreMode] = React.useState<"upsert" | "replace">(
+    "upsert"
+  )
+  const [loadedBundle, setLoadedBundle] = React.useState<BackupBundle | null>(
+    null
+  )
+
+  React.useEffect(() => {
+    setColumnVisibility((current) => {
+      const next: VisibilityState = { ...current }
+      HIDEABLE_COLUMNS.forEach((col) => {
+        next[col] = !isMobile
+      })
+      return next
+    })
+  }, [isMobile])
+
+  const filteredRows = React.useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return rows.filter((row) => {
+      if (filter !== "all" && row.group !== filter) return false
+      if (!query) return true
+      return row.table.toLowerCase().includes(query)
+    })
+  }, [rows, filter, search])
+
+  const handleExport = async () => {
+    setIsExporting(true)
+    try {
+      const response = await fetch("/api/v1/backup/export", {
+        method: "GET",
+        cache: "no-store",
+      })
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}))
+        throw new Error(err.error || "EXPORT_FAILED")
+      }
+
+      const blob = await response.blob()
+      const disposition = response.headers.get("Content-Disposition") ?? ""
+      const filename =
+        /filename="([^"]+)"/.exec(disposition)?.[1] ?? "marketna-backup.json"
+
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      toast.success(t("EXPORT_SUCCESS"))
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : t("EXPORT_ERROR")
+      )
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const handleBundlePreviewed = (
+    bundle: BackupBundle,
+    preview: BackupPreviewPayload
+  ) => {
+    setLoadedBundle(bundle)
+    const map = new Map(preview.tables.map((item) => [item.table, item]))
+    setRows((current) =>
+      current.map((row) => {
+        const item = map.get(row.table)
+        if (!item) return row
+        return {
+          ...row,
+          rowsInBundle: item.rows_in_bundle,
+          metaCount: item.meta_count,
+          countMismatch: item.count_mismatch,
+          status: "previewed",
+        }
+      })
+    )
+  }
+
+  const handleRestored = () => {
+    setRows((current) =>
+      current.map((row) =>
+        row.status === "previewed" ? { ...row, status: "restored" } : row
+      )
+    )
+  }
+
+  const columns = React.useMemo<ColumnDef<BackupTableRow>[]>(
+    () => [
+      {
+        id: "table",
+        accessorFn: (row) => row.table,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_TABLE")} />
+        ),
+        enableHiding: false,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
+              <TableIcon className="size-3.5 text-primary" />
+            </span>
+            <div className="flex flex-col">
+              <span className="font-mono text-xs font-medium text-foreground">
+                {row.original.table}
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                #{row.original.sortOrder}
+              </span>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: "group",
+        accessorFn: (row) => row.group,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_GROUP")} />
+        ),
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground capitalize">
+            {t(`GROUP_${row.original.group.toUpperCase()}`)}
+          </span>
+        ),
+      },
+      {
+        id: "rowsInBundle",
+        accessorFn: (row) => row.rowsInBundle,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_ROWS")} />
+        ),
+        cell: ({ row }) => {
+          const { rowsInBundle, metaCount, status } = row.original
+          return (
+            <div className="flex flex-col">
+              <span className="text-xs font-medium tabular-nums text-foreground">
+                {rowsInBundle}
+              </span>
+              {status !== "ready" && (
+                <span className="text-[10px] tabular-nums text-muted-foreground">
+                  meta: {metaCount}
+                </span>
+              )}
+            </div>
+          )
+        },
+      },
+      {
+        id: "status",
+        accessorFn: (row) => row.status,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
+        cell: ({ row }) => {
+          const { status, countMismatch } = row.original
+          const isOk = !countMismatch && status !== "previewed"
+          return (
+            <Badge
+              variant="outline"
+              className={`gap-1 rounded-full px-2 py-0.5 text-xs font-normal ${
+                countMismatch
+                  ? "border-amber-500/30 text-amber-600 dark:text-amber-400"
+                  : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {countMismatch ? (
+                <CircleAlertIcon className="size-3 fill-amber-500 text-background" />
+              ) : (
+                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+              )}
+              <span>
+                {countMismatch
+                  ? t("STATUS_MISMATCH")
+                  : isOk
+                    ? t(`STATUS_${status.toUpperCase()}`)
+                    : t("STATUS_PREVIEWED")}
+              </span>
+            </Badge>
+          )
+        },
+      },
+    ],
+    [t]
+  )
+
+  const table = useReactTable({
+    data: filteredRows,
+    columns,
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    onPaginationChange: setPagination,
+    getRowId: (row) => row.table,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  })
+
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-nowrap items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPagination((p) => ({ ...p, pageIndex: 0 }))
+            }}
+            placeholder={t("SEARCH_PLACEHOLDER")}
+            className="h-8 w-full ps-8 pe-8 text-xs"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFilter("all")
+                setSearch("")
+              }}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 sm:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="size-8">
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36 text-xs">
+                {(["all", "catalog", "sales", "auth"] as const).map((g) => (
+                  <DropdownMenuItem key={g} onClick={() => setFilter(g)}>
+                    {t(`FILTER_${g.toUpperCase()}`)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {(["all", "catalog", "sales", "auth"] as const).map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setFilter(g)}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === g
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {t(`FILTER_${g.toUpperCase()}`)}
+              </button>
+            ))}
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="size-8 shrink-0">
+                <Columns3Icon className="size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((col) => col.getCanHide())
+                .map((col) => (
+                  <DropdownMenuCheckboxItem
+                    key={col.id}
+                    checked={col.getIsVisible()}
+                    onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
+                  >
+                    {col.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={isExporting}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <DownloadIcon className="size-3.5" />
+            <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
+          </Button>
+
+          <BackupRestoreDialog
+            open={restoreOpen}
+            onOpenChange={setRestoreOpen}
+            mode={restoreMode}
+            onModeChange={setRestoreMode}
+            onBundlePreviewed={handleBundlePreviewed}
+            onRequestConfirmRestore={() => setConfirmOpen(true)}
+            trigger={
+              <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
+                <UploadIcon className="size-3.5" />
+                <span className="hidden sm:inline">{t("RESTORE_BUTTON")}</span>
+              </Button>
+            }
+          />
+        </div>
+      </div>
+
+      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="overflow-x-auto">
+          <Table className="w-full">
+            <TableHeader className="bg-muted/40">
+              {table.getHeaderGroups().map((hg) => (
+                <TableRow key={hg.id}>
+                  {hg.headers.map((header) => (
+                    <TableHead
+                      key={header.id}
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="transition-colors hover:bg-muted/20"
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="py-2.5">
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-28 text-center text-xs text-muted-foreground"
+                  >
+                    {t("NO_TABLES_MATCH")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Label htmlFor="backup-rows-per-page" className="max-sm:sr-only">
+            {t("ROWS_PER_PAGE")}
+          </Label>
+          <Select
+            value={`${table.getState().pagination.pageSize}`}
+            onValueChange={(value) => table.setPageSize(Number(value))}
+          >
+            <SelectTrigger
+              id="backup-rows-per-page"
+              className="h-8 w-18 text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent side="top">
+              <SelectGroup>
+                {[10, 15, 20, 30].map((size) => (
+                  <SelectItem key={size} value={`${size}`} className="text-xs">
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <span>
+            {t("PAGE_COUNTER", {
+              page: table.getState().pagination.pageIndex + 1,
+              total: table.getPageCount() || 1,
+            })}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon"
+            className="hidden size-8 sm:flex"
+            onClick={() => table.setPageIndex(0)}
+            disabled={!table.getCanPreviousPage()}
+          >
+            <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            <ChevronLeftIcon className="size-4 rtl:rotate-180" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            <ChevronRightIcon className="size-4 rtl:rotate-180" />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="hidden size-8 sm:flex"
+            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            disabled={!table.getCanNextPage()}
+          >
+            <ChevronsRightIcon className="size-4 rtl:rotate-180" />
+          </Button>
+        </div>
+      </div>
+
+      <RestoreConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        bundle={loadedBundle}
+        mode={restoreMode}
+        onRestored={handleRestored}
+      />
+    </div>
+  )
+}

@@ -24,8 +24,17 @@ type ResolvedProductAssistantReferences = {
   brand: BrandRecord | null
 }
 
+/** Arabic-aware: ignores diacritics, tatweel and alef/yaa/taa-marbuta spelling variants. */
 function normalizeName(name: string): string {
-  return name.trim().toLowerCase()
+  return name
+    .normalize("NFKC")
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
 }
 
 function createSlugBase(name: string): string {
@@ -81,7 +90,9 @@ export async function resolveProductAssistantReferences(
   let brand: BrandRecord | null = null
 
   if (categoryName) {
-    const { data, error } = await supabase.from("categories").select("*")
+    const { data, error } = await supabase
+      .from("categories")
+      .select("id,parent_id,name,name_ar")
     if (error) {
       console.error("[resolveProductAssistantReferences] Category lookup failed", {
         code: error.code,
@@ -90,7 +101,7 @@ export async function resolveProductAssistantReferences(
       return { success: false, error: "CREATE_CATEGORY_ERROR" }
     }
 
-    category =
+    const categoryMatch =
       data.find(
         (item) =>
           // Same level only: a root category must not reuse a child of the same name.
@@ -98,6 +109,22 @@ export async function resolveProductAssistantReferences(
           (normalizeName(item.name) === normalizeName(categoryName) ||
             normalizeName(item.name_ar ?? "") === normalizeName(categoryName))
       ) ?? null
+
+    if (categoryMatch) {
+      const { data: full, error: fullError } = await supabase
+        .from("categories")
+        .select("*")
+        .eq("id", categoryMatch.id)
+        .single()
+      if (fullError || !full) {
+        console.error("[resolveProductAssistantReferences] Category load failed", {
+          code: fullError?.code,
+          message: fullError?.message,
+        })
+        return { success: false, error: "CREATE_CATEGORY_ERROR" }
+      }
+      category = full
+    }
 
     if (!category) {
       if (categoryParentId && !data.some((item) => item.id === categoryParentId)) {
@@ -110,8 +137,15 @@ export async function resolveProductAssistantReferences(
       if (categoryPermission) return categoryPermission
 
       const baseSlug = createSlugBase(categoryName)
+      const { data: slugRows } = await supabase
+        .from("categories")
+        .select("slug")
+        .like("slug", `${baseSlug}%`)
+        .limit(200)
+      const takenSlugs = new Set((slugRows ?? []).map((row) => row.slug))
       let result: Awaited<ReturnType<typeof createCategory>> | null = null
       for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (takenSlugs.has(createSlugCandidate(baseSlug, attempt))) continue
         const slug = createSlugCandidate(baseSlug, attempt)
         result = await createCategory({
           name: categoryName,
@@ -144,7 +178,9 @@ export async function resolveProductAssistantReferences(
   }
 
   if (brandName) {
-    const { data, error } = await supabase.from("brands").select("*")
+    const { data, error } = await supabase
+      .from("brands")
+      .select("id,name,name_ar")
     if (error) {
       console.error("[resolveProductAssistantReferences] Brand lookup failed", {
         code: error.code,
@@ -153,20 +189,43 @@ export async function resolveProductAssistantReferences(
       return { success: false, error: "CREATE_BRAND_ERROR" }
     }
 
-    brand =
+    const brandMatch =
       data.find(
         (item) =>
           normalizeName(item.name) === normalizeName(brandName) ||
           normalizeName(item.name_ar ?? "") === normalizeName(brandName)
       ) ?? null
 
+    if (brandMatch) {
+      const { data: full, error: fullError } = await supabase
+        .from("brands")
+        .select("*")
+        .eq("id", brandMatch.id)
+        .single()
+      if (fullError || !full) {
+        console.error("[resolveProductAssistantReferences] Brand load failed", {
+          code: fullError?.code,
+          message: fullError?.message,
+        })
+        return { success: false, error: "CREATE_BRAND_ERROR" }
+      }
+      brand = full
+    }
+
     if (!brand) {
       const brandPermission = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
       if (brandPermission) return brandPermission
 
       const baseSlug = createSlugBase(brandName)
+      const { data: slugRows } = await supabase
+        .from("brands")
+        .select("slug")
+        .like("slug", `${baseSlug}%`)
+        .limit(200)
+      const takenSlugs = new Set((slugRows ?? []).map((row) => row.slug))
       let result: Awaited<ReturnType<typeof createBrand>> | null = null
       for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (takenSlugs.has(createSlugCandidate(baseSlug, attempt))) continue
         const slug = createSlugCandidate(baseSlug, attempt)
         result = await createBrand({
           name: brandName,

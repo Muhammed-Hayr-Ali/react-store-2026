@@ -15,6 +15,7 @@ import {
   StoreIcon,
   UserIcon,
   PackageCheckIcon,
+  DatabaseBackup,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -158,6 +159,15 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       url: APP_ROUTES.DASHBOARD.TEAM.STAFF_ACCESS,
       icon: KeyRound,
       requiredPermission: PERMISSIONS.VIEW_ROLES_DASHBOARD,
+    },
+
+    {
+      key: "backups-management",
+      section: "ADMIN",
+      label: "BACKUPS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.BACKUPS,
+      icon: DatabaseBackup,
+      requiredPermission: PERMISSIONS.VIEW_BACKUPS_DASHBOARD,
     },
   ],
 

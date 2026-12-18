@@ -56,5 +56,6 @@ export const APP_ROUTES = {
       CREATE_ROLES: "/dashboard/team/roles/create",
       STAFF_ACCESS: "/dashboard/team/staff-access",
     },
+    BACKUPS: "/dashboard/backups",
   },
 } as const

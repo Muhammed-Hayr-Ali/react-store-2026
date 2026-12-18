@@ -1,0 +1,74 @@
+import { NextRequest, NextResponse } from "next/server"
+import { z } from "zod"
+import { PERMISSIONS } from "@/lib/actions/role/types"
+import { verifyBackupBundle } from "@/lib/backup/schema"
+import {
+  authorizeBackupRequest,
+  BACKUP_CONFIRM_PHRASE,
+  BACKUP_MAX_PAYLOAD_BYTES,
+  createBackupAdminClient,
+} from "@/lib/backup/server"
+
+const restoreRequestSchema = z.object({
+  confirm: z.literal(BACKUP_CONFIRM_PHRASE),
+  mode: z.enum(["upsert", "replace"]).default("upsert"),
+  bundle: z.unknown(),
+})
+
+export async function POST(request: NextRequest) {
+  const auth = await authorizeBackupRequest(PERMISSIONS.RESTORE_BACKUP)
+  if (!auth.ok) return auth.response
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0")
+  if (contentLength > BACKUP_MAX_PAYLOAD_BYTES) {
+    return NextResponse.json({ error: "PAYLOAD_TOO_LARGE" }, { status: 413 })
+  }
+
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 })
+  }
+
+  const parsedRequest = restoreRequestSchema.safeParse(body)
+  if (!parsedRequest.success) {
+    return NextResponse.json(
+      { error: "CONFIRMATION_REQUIRED", expected: BACKUP_CONFIRM_PHRASE },
+      { status: 400 }
+    )
+  }
+
+  const verified = await verifyBackupBundle(parsedRequest.data.bundle)
+  if (!verified.ok) {
+    return NextResponse.json({ error: verified.error }, { status: 422 })
+  }
+
+  try {
+    const admin = createBackupAdminClient()
+    const { data, error } = await admin.rpc("restore_marketna_backup", {
+      p_bundle: verified.bundle,
+      p_mode: parsedRequest.data.mode,
+    })
+
+    if (error) {
+      console.error("[backup-restore] RPC failed", error)
+      return NextResponse.json(
+        { error: "BACKUP_RESTORE_FAILED", detail: error.message },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json({
+      ok: true,
+      restored_by: auth.userId,
+      result: data,
+    })
+  } catch (error) {
+    console.error("[backup-restore]", error)
+    return NextResponse.json(
+      { error: "BACKUP_RESTORE_FAILED" },
+      { status: 500 }
+    )
+  }
+}

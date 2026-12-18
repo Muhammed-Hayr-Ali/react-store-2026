@@ -138,6 +138,38 @@ function resolveNumberedCategoryReply(
   return categories[index] ?? null
 }
 
+/** Sends "1. name" lines instead of id objects: far fewer prompt tokens. */
+function toNumberedLines(items: readonly { name: string }[]): string {
+  return items
+    .slice(0, MAX_REFERENCE_ITEMS)
+    .map((item, idx) => `${idx + 1}. ${item.name}`)
+    .join("\n")
+}
+
+/** Maps list numbers returned by the model back to real ids (UUIDs pass through). */
+function resolveReferenceNumbers(
+  raw: unknown,
+  categories: readonly { id: string }[],
+  brands: readonly { id: string }[]
+): unknown {
+  if (!raw || typeof raw !== "object") return raw
+  const row = { ...(raw as Record<string, unknown>) }
+  const pick = (value: unknown, list: readonly { id: string }[]) => {
+    const text =
+      typeof value === "number"
+        ? String(value)
+        : typeof value === "string"
+          ? value.trim()
+          : ""
+    if (!/^\d{1,3}$/.test(text)) return value
+    return list[Number(text) - 1]?.id ?? null
+  }
+  row.category_id = pick(row.category_id, categories)
+  row.brand_id = pick(row.brand_id, brands)
+  row.new_category_parent_id = pick(row.new_category_parent_id, categories)
+  return row
+}
+
 function buildProductAssistantPrompts(
   message: string,
   locale: "ar" | "en",
@@ -154,10 +186,8 @@ function buildProductAssistantPrompts(
   const compactHistory = history.slice(-PROMPT_HISTORY_LIMIT)
 
   const numberedCategories = includeCategories
-    ? categories
-        .slice(0, MAX_REFERENCE_ITEMS)
-        .map((c, idx) => ({ num: idx + 1, id: c.id, name: c.name }))
-    : []
+    ? toNumberedLines(categories)
+    : ""
 
   const system = [
     "You extract structured product draft fields into a single JSON object. Return ONLY valid JSON without markdown or prose.",
@@ -165,9 +195,9 @@ function buildProductAssistantPrompts(
     "Variant keys: key, name, attributes, sku, barcode, image_url, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
     `Rules:
 - store_rate=${storeRate}. Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts; unknown=null.
-- CATEGORY AUTO-INFERENCE: Always keep next_step='continue'. As soon as the product name is known and category_id is null, infer and select the best matching category_id from the numbered categories list based on the product name (preferring the most specific subcategory). Once category_id is set, do NOT ask about categories again unless the user explicitly asks to change it.
-- NUMBERED CATEGORY FALLBACK: ONLY if no category in the list reasonably matches the product name, leave category_id=null and include a numbered list of the categories (e.g., "1. ...\\n2. ...") in assistant_reply asking the user to reply with the category number. If the user replies with a number to that list, map it to the matching category's exact id.
-- Match brand_id strictly from brands list (or set new_brand_name if unmatched).
+- CATEGORY AUTO-INFERENCE: Always keep next_step='continue'. As soon as the product name is known and category_id is null, infer and select the best matching category from the numbered categories list (category_id = that item's NUMBER, an integer) based on the product name (preferring the most specific subcategory). Once category_id is set, do NOT ask about categories again unless the user explicitly asks to change it.
+- NUMBERED CATEGORY FALLBACK: ONLY if no category in the list reasonably matches the product name, leave category_id=null and include a numbered list of the categories (e.g., "1. ...\\n2. ...") in assistant_reply asking the user to reply with the category number. If the user replies with a number to that list, set category_id to that number.
+- Match brand strictly from the numbered brands list: brand_id = that item's NUMBER (or set new_brand_name if unmatched). category_id/brand_id already present in the draft are UUIDs: keep them unchanged unless changing.
 - Evaluate math and store_rate expressions (e.g. "10/2"->5, "50 قسمة store_rate"->round(50/store_rate,2)).
 - In create mode, once name is known, draft one concise description (single 'description' field) and mention briefly that it can be edited; never overwrite existing description unless asked.
 - Propose slug, meta_title (<=70, product name ONLY without site/store name or '|'), meta_description (<=160) from known facts only.
@@ -182,9 +212,7 @@ ${variantsLocked ? "- variants_locked=true: set variants=null." : ""}`,
     ...(includeCategories ? { categories: numberedCategories } : {}),
     ...(includeBrands
       ? {
-          brands: brands
-            .slice(0, MAX_REFERENCE_ITEMS)
-            .map(({ id, name }) => ({ id, name })),
+          brands: toNumberedLines(brands),
         }
       : {}),
     history: compactHistory,
@@ -199,7 +227,83 @@ type ProductAssistantSupabaseClient = Awaited<
   ReturnType<typeof createServerClient>
 >
 
+function firstFree(
+  base: string,
+  taken: ReadonlySet<string>,
+  max: number
+): string {
+  if (!taken.has(base)) return base
+  for (let n = 2; n < 1000; n += 1) {
+    const suffix = `-${n}`
+    const candidate = `${base.slice(0, max - suffix.length).replace(/-+$/g, "")}${suffix}`
+    if (!taken.has(candidate)) return candidate
+  }
+  return base
+}
+
+/** products.sku and products.slug are UNIQUE: pick free values before the user saves. */
+async function ensureUniqueProductCodes(
+  supabase: ProductAssistantSupabaseClient,
+  draft: ProductAssistantDraft,
+  previous: Partial<ProductAssistantDraft> | null
+): Promise<void> {
+  const sku = draft.sku && draft.sku !== previous?.sku ? draft.sku : null
+  const slug = draft.slug && draft.slug !== previous?.slug ? draft.slug : null
+  if (!sku && !slug) return
+
+  const [skuResult, slugResult] = await Promise.all([
+    sku
+      ? supabase.from("products").select("sku").like("sku", `${sku}%`).limit(100)
+      : null,
+    slug
+      ? supabase
+          .from("products")
+          .select("slug")
+          .like("slug", `${slug}%`)
+          .limit(100)
+      : null,
+  ])
+
+  if (sku && skuResult && !skuResult.error) {
+    const taken = new Set(
+      (skuResult.data ?? []).flatMap((row) => (row.sku ? [row.sku] : []))
+    )
+    draft.sku = firstFree(sku, taken, 100)
+  }
+  if (slug && slugResult && !slugResult.error) {
+    const taken = new Set(
+      (slugResult.data ?? []).flatMap((row) => (row.slug ? [row.slug] : []))
+    )
+    draft.slug = firstFree(slug, taken, 200)
+  }
+}
+
+const STORE_CONTEXT_TTL_MS = 60_000
+const storeContextCache = new Map<
+  "ar" | "en",
+  { expiresAt: number; data: ProductAssistantStoreContext }
+>()
+
+/** Rate, categories and brands change rarely: reuse them for a minute per instance. */
 async function loadProductAssistantStoreContext(
+  supabase: ProductAssistantSupabaseClient,
+  locale: "ar" | "en"
+): Promise<ApiResult<ProductAssistantStoreContext>> {
+  const hit = storeContextCache.get(locale)
+  if (hit && hit.expiresAt > Date.now()) {
+    return { success: true, data: hit.data }
+  }
+  const result = await fetchProductAssistantStoreContext(supabase, locale)
+  if (result.success) {
+    storeContextCache.set(locale, {
+      expiresAt: Date.now() + STORE_CONTEXT_TTL_MS,
+      data: result.data,
+    })
+  }
+  return result
+}
+
+async function fetchProductAssistantStoreContext(
   supabase: ProductAssistantSupabaseClient,
   locale: "ar" | "en"
 ): Promise<ApiResult<ProductAssistantStoreContext>> {
@@ -503,7 +607,7 @@ function buildGroqRequest(
     },
     body: {
       model: credentials.model,
-      temperature: 0.35,
+      temperature: 0.2,
       response_format: { type: "json_object" },
       max_tokens: PRODUCT_ASSISTANT_MAX_OUTPUT_TOKENS,
       messages: [
@@ -767,7 +871,13 @@ export async function parseProductAssistantDraft(
 
     if (!attemptSucceeded) continue
 
-    const parsed = productAssistantDraftSchema.safeParse(rawDraft)
+    const parsed = productAssistantDraftSchema.safeParse(
+      resolveReferenceNumbers(
+        rawDraft,
+        storeContext.categories,
+        storeContext.brands
+      )
+    )
     if (!parsed.success) {
       hadUnusableModelOutput = true
       console.error("[parseProductAssistantDraft] Draft failed validation", {
@@ -791,6 +901,10 @@ export async function parseProductAssistantDraft(
     })
 
     draft.next_step = "continue"
+
+    if (mode === "create") {
+      await ensureUniqueProductCodes(supabase, draft, currentDraft)
+    }
 
     const explicitlyRequestedDescription =
       explicitlyRequestsDescription(normalizedMessage)

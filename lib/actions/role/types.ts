@@ -103,6 +103,12 @@ export const PERMISSIONS = {
   UPDATE_MEDIA: "update_media",
   DELETE_MEDIA: "delete_media",
   MANAGE_MEDIA: "manage_media",
+
+  // --- 12. Backup & Restore Management ---
+  VIEW_BACKUPS_DASHBOARD: "view_backups_dashboard",
+  EXPORT_BACKUP: "export_backup",
+  RESTORE_BACKUP: "restore_backup",
+  MANAGE_BACKUPS: "manage_backups",
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
