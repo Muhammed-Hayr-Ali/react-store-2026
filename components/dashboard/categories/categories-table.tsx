@@ -118,7 +118,7 @@ function SortableHeader({
 
 interface CategoriesTableProps {
   initialCategories: Category[]
-  categoryImages: string[]
+  categoryImages?: string[]
   initialIsMobile?: boolean
 }
 
@@ -174,7 +174,6 @@ function CategoryRowActions({
 
 export function CategoriesTable({
   initialCategories,
-  categoryImages,
   initialIsMobile = false,
 }: CategoriesTableProps) {
   const locale = useLocale()
@@ -625,7 +624,6 @@ export function CategoriesTable({
             open={formOpen}
             category={editingCategory}
             categories={categories}
-            categoryImages={categoryImages}
             trigger={
               <Button
                 type="button"
