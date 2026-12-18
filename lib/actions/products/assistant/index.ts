@@ -1,8 +1,6 @@
 export { parseProductAssistantDraft } from "./parse-draft"
 export {
   resolveProductAssistantReferences,
-  normalizeAssistantName,
-  createAssistantSlugBase,
 } from "./resolve-references"
 export * from "./draft-helpers"
 export * from "./schemas"
