@@ -952,6 +952,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_to_user_cart: {
+        Args: {
+          p_max_stock: number
+          p_product_id: string
+          p_quantity: number
+          p_variant_id?: string
+        }
+        Returns: string
+      }
       apply_table_rls: {
         Args: {
           p_has_user_id?: boolean
@@ -1025,6 +1034,14 @@ export type Database = {
       seed_supermarket_categories: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      sync_cart_indexes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          action: string
+          index_name: string
+          table_name: string
+        }[]
       }
       upsert_exchange_rate: {
         Args: {

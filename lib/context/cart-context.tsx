@@ -24,40 +24,15 @@ export type ActiveCartData = Extract<
 >["data"]
 
 interface CartContextType {
-  /** السلة الحالية مع عناصرها، أو `null` إذا لم تتوفر. */
   cart: ActiveCartData | null
-  /**
-   * يضيف متغير منتج إلى السلة، ويعرض إشعار النجاح أو الفشل، ثم يحدث السلة.
-   *
-   * @param input - `product_id` و`variant_id` و`quantity`.
-   * @returns نتيجة العملية. **لا يرمي خطأ**؛ افحص `success`.
-   */
   addItem: (input: AddToCartInput) => Promise<ApiResult<boolean>>
-  /**
-   * يحدد الكمية الجديدة لعنصر في السلة (قيمة نهائية وليست مقدار الزيادة)، ثم يحدث السلة.
-   * يعرض إشعاراً عند الفشل.
-   * لأزرار `+` و`−` استخدم `useDebouncedCartQuantity` لتقليل الطلبات.
-   *
-   * @param itemId - معرف عنصر السلة (`cart_items.id` أو معرّف عنصر الزائر).
-   * @param quantity - الكمية الجديدة.
-   * @returns نتيجة العملية، وتصل بعد تحديث السلة. **لا يرمي خطأ**.
-   */
   updateItemQuantity: (
     itemId: string,
     quantity: number
   ) => Promise<ApiResult<boolean>>
-  /**
-   * يحذف عنصراً من السلة ثم يحدثها. يعرض إشعاراً عند الفشل.
-   *
-   * @param itemId - معرف عنصر السلة (`cart_items.id` أو معرّف عنصر الزائر).
-   * @returns نتيجة العملية. **لا يرمي خطأ**.
-   */
   removeItem: (itemId: string) => Promise<ApiResult<boolean>>
-  /** يعيد جلب بيانات السلة الحالية من الخادم لتحديث الواجهة فوراً. */
   refreshCart: () => Promise<void>
-  /** `true` ما دامت إحدى عمليات السلة قيد التنفيذ. */
   isPending: boolean
-  /** مجموع كميات كل العناصر (وليس عدد الأسطر). مناسب لشارة السلة. */
   totalItemsCount: number
 }
 
@@ -65,11 +40,8 @@ type CartErrorKey = "ADD_ERROR" | "UPDATE_ERROR" | "REMOVE_ERROR"
 
 const CartContext = React.createContext<CartContextType | undefined>(undefined)
 
-/**
- * يوفر بيانات السلة وعملياتها لكل المكونات الفرعية.
- * تتم مزامنة السلة تلقائياً عند وصول `initialCart` جديدة من الخادم
- * (بعد تسجيل الدخول أو الخروج و`router.refresh()`).
- */
+const REFRESH_DEBOUNCE_MS = 180
+
 export function CartProvider({
   initialCart,
   children,
@@ -82,28 +54,118 @@ export function CartProvider({
   const [cart, setCart] = React.useState<ActiveCartData | null>(initialCart)
   const [isPending, startTransition] = React.useTransition()
 
-  // دون هذه المزامنة تبقى سلة المستخدم السابق ظاهرة بعد تسجيل الخروج
+  // مزامنة السلة عند تغيّر الجلسة/الخادم (مثل تسجيل الدخول أو الخروج)
   const [prevInitialCart, setPrevInitialCart] = React.useState(initialCart)
   if (prevInitialCart !== initialCart) {
     setPrevInitialCart(initialCart)
     setCart(initialCart)
   }
 
-  // رقم متسلسل حتى لا يكتب رد قديم فوق رد أحدث
   const refreshIdRef = React.useRef(0)
+  const inFlightRefreshRef = React.useRef<Promise<void> | null>(null)
+  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  )
+
+  const executeRefresh = React.useCallback(async () => {
+    if (inFlightRefreshRef.current) {
+      return inFlightRefreshRef.current
+    }
+
+    const refreshId = ++refreshIdRef.current
+    const promise = (async () => {
+      try {
+        const result = await getCart()
+        if (result.success && refreshId === refreshIdRef.current) {
+          setCart(result.data as ActiveCartData)
+        }
+      } catch (error) {
+        console.error("[cart] refresh failed", error)
+      } finally {
+        inFlightRefreshRef.current = null
+      }
+    })()
+
+    inFlightRefreshRef.current = promise
+    return promise
+  }, [])
 
   const refreshCart = React.useCallback(async () => {
-    const refreshId = ++refreshIdRef.current
-    try {
-      const result = await getCart()
-      if (result.success && refreshId === refreshIdRef.current) {
-        setCart(result.data as ActiveCartData)
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+    await executeRefresh()
+  }, [executeRefresh])
+
+  const scheduleBackgroundRefresh = React.useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null
+      void executeRefresh()
+    }, REFRESH_DEBOUNCE_MS)
+  }, [executeRefresh])
+
+  React.useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
       }
-    } catch (error) {
-      // العملية نفسها نجحت؛ فشل التحديث لا يحولها إلى فشل
-      console.error("[cart] refresh failed", error)
     }
   }, [])
+
+  const applyOptimisticAdd = React.useCallback(
+    (input: AddToCartInput) => {
+      const qty = Math.max(1, input.quantity)
+      setCart((prev) => {
+        if (!prev) return prev
+        const targetVariantId = input.variant_id ?? null
+        const idx = prev.items.findIndex(
+          (item) =>
+            item.product_id === input.product_id &&
+            (item.variant_id ?? null) === targetVariantId
+        )
+
+        if (idx === -1) {
+          return {
+            ...prev,
+            total_quantity: prev.total_quantity + qty,
+          }
+        }
+
+        const nextItems = prev.items.map((item, i) => {
+          if (i !== idx) return item
+          const nextQty = item.track_inventory
+            ? Math.min(item.quantity + qty, Math.max(0, item.stock_quantity))
+            : item.quantity + qty
+          return {
+            ...item,
+            quantity: nextQty,
+            line_total: item.price * nextQty,
+          }
+        })
+
+        const totalQuantity = nextItems.reduce(
+          (sum, item) => sum + item.quantity,
+          0
+        )
+        const subtotal = nextItems.reduce(
+          (sum, item) => sum + item.line_total,
+          0
+        )
+
+        return {
+          ...prev,
+          items: nextItems,
+          total_quantity: totalQuantity,
+          subtotal,
+        }
+      })
+    },
+    []
+  )
 
   const runCartAction = React.useCallback(
     (
@@ -112,6 +174,7 @@ export function CartProvider({
       options?: {
         successKey?: "ITEM_ADDED"
         refreshServer?: boolean
+        optimisticUpdate?: () => void
       }
     ) =>
       new Promise<ApiResult<boolean>>((resolve) => {
@@ -120,16 +183,16 @@ export function CartProvider({
           try {
             result = await action()
           } catch (error) {
-            // دون catch لا ينتهي الوعد أبداً عند انقطاع الاتصال
             console.error("[cart]", error)
             result = { success: false, error: "UNEXPECTED_ERROR" }
           }
 
           if (result.success) {
+            options?.optimisticUpdate?.()
             if (options?.successKey) toast.success(t(options.successKey))
             resolve(result)
 
-            void refreshCart()
+            scheduleBackgroundRefresh()
             if (options?.refreshServer) {
               router.refresh()
             }
@@ -145,7 +208,7 @@ export function CartProvider({
           }
         })
       }),
-    [refreshCart, router, t]
+    [router, scheduleBackgroundRefresh, t]
   )
 
   const addItem = React.useCallback(
@@ -158,9 +221,13 @@ export function CartProvider({
             quantity: input.quantity,
           }),
         "ADD_ERROR",
-        { successKey: "ITEM_ADDED", refreshServer: false }
+        {
+          successKey: "ITEM_ADDED",
+          refreshServer: false,
+          optimisticUpdate: () => applyOptimisticAdd(input),
+        }
       ),
-    [runCartAction]
+    [applyOptimisticAdd, runCartAction]
   )
 
   const updateItemQuantity = React.useCallback(
@@ -211,22 +278,6 @@ export function CartProvider({
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
-/**
- * سلة التسوق وعملياتها.
- *
- * - `cart` / `totalItemsCount`: محتوى السلة ومجموع الكميات.
- * - `addItem`: إضافة منتج.
- * - `updateItemQuantity`: تعديل كمية عنصر.
- * - `removeItem`: حذف عنصر.
- * - `refreshCart`: إعادة جلب بيانات السلة من الخادم.
- * - `isPending`: هل توجد عملية جارية.
- *
- * @example
- * const { addItem, isPending } = useCart()
- * const result = await addItem({ product_id, variant_id, quantity: 2 })
- *
- * @throws {Error} إذا استخدم خارج `CartProvider`.
- */
 export function useCart() {
   const context = React.useContext(CartContext)
   if (!context) {

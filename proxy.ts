@@ -3,28 +3,12 @@ import type { NextRequest } from "next/server"
 import createMiddleware from "next-intl/middleware"
 import { routing } from "@/i18n/routing" // استخدام alias موحد للمسار
 import { createMiddlewareSupabaseClient } from "./lib/middleware/supabase"
-import { handleBanCheck } from "./lib/middleware/ban-guard"
 
 const intlMiddleware = createMiddleware(routing)
 
 export async function proxy(request: NextRequest) {
   // Refresh Supabase cookies before next-intl forwards the request downstream.
-  const {
-    supabase,
-    user,
-    response,
-  } = await createMiddlewareSupabaseClient(request)
-
-  const banRedirect = await handleBanCheck({
-    request,
-    supabase,
-    user,
-    response,
-  })
-
-  if (banRedirect) {
-    return banRedirect
-  }
+  const { response } = await createMiddlewareSupabaseClient(request)
 
   const intlResponse = intlMiddleware(request)
 
@@ -38,6 +22,7 @@ export async function proxy(request: NextRequest) {
 
   return intlResponse
 }
+
 export const config = {
   // مطابقة كافة المسارات باستثناء ملفات النظام، الـ API، وملف OneSignal Service Worker
   matcher: [

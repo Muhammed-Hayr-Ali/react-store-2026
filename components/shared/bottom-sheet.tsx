@@ -80,7 +80,7 @@ function BottomSheetOverlay({
     <BottomSheetPrimitive.Overlay
       data-slot="bottom-sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/35 backdrop-blur-md backdrop-saturate-150 opacity-100 transition-[opacity,backdrop-filter] duration-300 ease-out supports-backdrop-filter:backdrop-blur-md starting:opacity-0 data-closed:opacity-0 data-closed:duration-240 data-closed:ease-[cubic-bezier(0.32,0.72,0,1)]",
+        "fixed inset-0 z-50 bg-black/35 opacity-100 backdrop-blur-md backdrop-saturate-150 transition-[opacity,backdrop-filter] duration-300 ease-out supports-backdrop-filter:backdrop-blur-md starting:opacity-0 data-closed:opacity-0 data-closed:duration-240 data-closed:ease-[cubic-bezier(0.32,0.72,0,1)]",
         className
       )}
       {...props}
@@ -95,6 +95,7 @@ function BottomSheetContent({
   showCloseButton = true,
   showHandle = true,
   ariaLabel,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof BottomSheetPrimitive.Content> & {
   overlayClassName?: string
@@ -110,8 +111,13 @@ function BottomSheetContent({
       <BottomSheetPrimitive.Content
         data-slot="bottom-sheet-content"
         aria-label={ariaLabel}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          if (event.defaultPrevented) return
+          event.preventDefault()
+        }}
         className={cn(
-          "group/bottom-sheet-content fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[calc(88dvh-1rem)] w-auto flex-col rounded-3xl border border-border/60 bg-background text-popover-foreground shadow-[0_-12px_40px_-8px_rgb(0_0_0/0.18)] outline-none",
+          "group/bottom-sheet-content fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[calc(88dvh-1rem)] w-auto flex-col overflow-hidden rounded-3xl border border-border/60 bg-background text-popover-foreground shadow-[0_-12px_40px_-8px_rgb(0_0_0/0.18)] outline-none",
           "sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:shadow-2xl",
           "translate-y-0 opacity-100 transition-[translate,transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[translate,opacity] max-sm:starting:translate-y-8 starting:opacity-0",
           "max-sm:data-closed:translate-y-10 data-closed:opacity-0 data-closed:duration-240 data-closed:ease-[cubic-bezier(0.32,0.72,0,1)]",
@@ -186,7 +192,7 @@ function BottomSheetFooter({
     <div
       data-slot="bottom-sheet-footer"
       className={cn(
-        "mt-auto shrink-0 flex flex-col-reverse gap-2 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:pb-4",
+        "mt-auto flex shrink-0 flex-col-reverse gap-2 rounded-b-3xl px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:pb-4",
         className
       )}
       {...props}

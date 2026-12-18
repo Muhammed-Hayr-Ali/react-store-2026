@@ -14,6 +14,14 @@ import { getGuestCartFromCookie } from "../cookie-cart"
 import type { CartDisplayItem, CartQueryResult } from "../types"
 import { buildGuestItemId } from "../utils"
 
+interface CartItemRow {
+  id: string
+  product_id: string
+  variant_id: string | null
+  quantity: number
+  created_at: string | null
+}
+
 export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   const supabase = await createClient()
   const {
@@ -39,7 +47,18 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   } else {
     const { data: cart, error: cartErr } = await supabase
       .from("carts")
-      .select("id")
+      .select(
+        `
+        id,
+        cart_items (
+          id,
+          product_id,
+          variant_id,
+          quantity,
+          created_at
+        )
+      `
+      )
       .eq("user_id", user.id)
       .maybeSingle()
 
@@ -66,21 +85,13 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
 
     cartId = cart.id
 
-    const { data: dbItems, error: itemsErr } = await supabase
-      .from("cart_items")
-      .select("id, product_id, variant_id, quantity")
-      .eq("cart_id", cart.id)
-      .order("created_at", { ascending: true })
+    const dbItems = ((cart as { cart_items?: CartItemRow[] }).cart_items ?? [])
+      .slice()
+      .sort((a, b) =>
+        (a.created_at ?? "").localeCompare(b.created_at ?? "")
+      )
 
-    if (itemsErr) {
-      console.error("[get-cart] Failed to load the cart items", {
-        code: itemsErr.code,
-        message: itemsErr.message,
-      })
-      return { success: false, error: "CART_LOAD_ERROR" }
-    }
-
-    rawEntries = (dbItems ?? []).map((row) => ({
+    rawEntries = dbItems.map((row) => ({
       id: row.id,
       productId: row.product_id,
       variantId: row.variant_id,
@@ -102,10 +113,44 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   }
 
   const productIds = Array.from(new Set(rawEntries.map((e) => e.productId)))
+  const variantIds = Array.from(
+    new Set(
+      rawEntries
+        .map((e) => e.variantId)
+        .filter((id): id is string => id !== null)
+    )
+  )
+  const productIdsNeedingVariantCheck = Array.from(
+    new Set(
+      rawEntries
+        .filter((e) => e.variantId === null)
+        .map((e) => e.productId)
+    )
+  )
+
+  const variantsQuery =
+    variantIds.length > 0
+      ? supabase
+          .from("product_variants")
+          .select(
+            "id, product_id, name, sku, price, compare_at_price, stock_quantity, track_inventory, is_active, image_url"
+          )
+          .in("id", variantIds)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [], error: null })
+
+  const simpleProductVariantsQuery =
+    productIdsNeedingVariantCheck.length > 0
+      ? supabase
+          .from("product_variants")
+          .select("product_id")
+          .in("product_id", productIdsNeedingVariantCheck)
+      : Promise.resolve({ data: [], error: null })
 
   const [
     { data: products, error: productsErr },
-    { data: variants, error: variantsErr },
+    { data: activeVariants, error: variantsErr },
+    { data: variantProducts, error: simpleCheckErr },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -114,16 +159,11 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       )
       .in("id", productIds)
       .eq("is_active", true),
-    // كل متغيرات المنتجات (حتى المعطلة) لتمييز المنتج البسيط
-    supabase
-      .from("product_variants")
-      .select(
-        "id, product_id, name, sku, price, compare_at_price, stock_quantity, track_inventory, is_active, image_url"
-      )
-      .in("product_id", productIds),
+    variantsQuery,
+    simpleProductVariantsQuery,
   ])
 
-  const queryError = productsErr ?? variantsErr
+  const queryError = productsErr ?? variantsErr ?? simpleCheckErr
   if (queryError) {
     console.error("[get-cart] Failed to load cart product details", {
       code: queryError.code,
@@ -133,11 +173,9 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   }
 
   const productMap = new Map((products ?? []).map((p) => [p.id, p]))
-  const variantMap = new Map(
-    (variants ?? []).filter((v) => v.is_active).map((v) => [v.id, v])
-  )
+  const variantMap = new Map((activeVariants ?? []).map((v) => [v.id, v]))
   const productIdsWithVariants = new Set(
-    (variants ?? []).map((v) => v.product_id)
+    (variantProducts ?? []).map((v) => v.product_id)
   )
 
   const items: CartDisplayItem[] = []
@@ -154,7 +192,6 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       continue
     }
 
-    // مصدر السعر والمخزون: المتغير إن وُجد، وإلا المنتج
     const source = variant ?? product
 
     const clampedQty = source.track_inventory

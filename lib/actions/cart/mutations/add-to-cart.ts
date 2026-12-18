@@ -32,7 +32,7 @@ export async function addToCart(
   const { product_id, variant_id, quantity: qty } = validation.data
   const supabase = await createClient()
 
-  // تشغيل التحقق من المنتج/المتغير وجلب الجلسة بالتوازي لتقليل زمن الانتظار
+  // موازاة التحقق من المنتج/المتغير وجلب الجلسة
   const [resolved, authResult] = await Promise.all([
     resolveValidVariant(supabase, product_id, variant_id),
     supabase.auth.getUser(),
@@ -44,7 +44,7 @@ export async function addToCart(
 
   const maxStock = resolved.trackInventory
     ? Math.max(0, resolved.stockQuantity)
-    : Number.MAX_SAFE_INTEGER
+    : 2_147_483_647 // حد آمن لعمود integer في PostgreSQL
 
   if (maxStock <= 0) {
     return { success: false, error: "OUT_OF_STOCK" }
@@ -83,84 +83,28 @@ export async function addToCart(
     return { success: true, data: true }
   }
 
-  // المسجّل: جلب أو إنشاء السلة بأقل عدد ممكن من الاستعلامات
-  const { data: existingCart, error: cartErr } = await supabase
-    .from("carts")
-    .select("id")
-    .eq("user_id", user.id)
-    .maybeSingle()
+  // المسجّل: تنفيذ منطق السلة والعناصر في رحلة واحدة عبر RPC
+  const { error: rpcErr } = await supabase.rpc("add_to_user_cart", {
+    p_product_id: product_id,
+    p_quantity: qty,
+    p_max_stock: maxStock,
+    p_variant_id: resolved.variantId ?? undefined,
+  })
 
-  if (cartErr) {
-    console.error("[add-to-cart] Failed to load the cart", {
-      code: cartErr.code,
-      message: cartErr.message,
+  if (rpcErr) {
+    if (rpcErr.code === "42501") {
+      return { success: false, error: "AUTH_REQUIRED" }
+    }
+    if (rpcErr.code === "P0001") {
+      return { success: false, error: "OUT_OF_STOCK" }
+    }
+
+    console.error("[add-to-cart] RPC failed", {
+      code: rpcErr.code,
+      message: rpcErr.message,
     })
-    return { success: false, error: "CART_CREATE_ERROR" }
+    return { success: false, error: "CART_UPDATE_ERROR" }
   }
 
-  let cartId = existingCart?.id
-
-  if (!cartId) {
-    const { data: created, error: createErr } = await supabase
-      .from("carts")
-      .insert({ user_id: user.id })
-      .select("id")
-      .single()
-
-    if (createErr || !created) {
-      console.error("[add-to-cart] Failed to create the cart", {
-        code: createErr?.code,
-        message: createErr?.message,
-      })
-      return { success: false, error: "CART_CREATE_ERROR" }
-    }
-    cartId = created.id
-  }
-
-  const existingItemQuery = supabase
-    .from("cart_items")
-    .select("id, quantity")
-    .eq("cart_id", cartId)
-    .eq("product_id", product_id)
-
-  const { data: existingItem } = await (
-    resolved.variantId === null
-      ? existingItemQuery.is("variant_id", null)
-      : existingItemQuery.eq("variant_id", resolved.variantId)
-  ).maybeSingle()
-
-  if (existingItem) {
-    const nextQty = Math.min(existingItem.quantity + qty, maxStock)
-    const { error: updErr } = await supabase
-      .from("cart_items")
-      .update({ quantity: nextQty })
-      .eq("id", existingItem.id)
-      .eq("cart_id", cartId)
-
-    if (updErr) {
-      console.error("[add-to-cart] Failed to update the cart item", {
-        code: updErr.code,
-        message: updErr.message,
-      })
-      return { success: false, error: "CART_UPDATE_ERROR" }
-    }
-  } else {
-    const { error: insErr } = await supabase.from("cart_items").insert({
-      cart_id: cartId,
-      product_id: product_id,
-      variant_id: resolved.variantId,
-      quantity: Math.min(qty, maxStock),
-    })
-
-    if (insErr) {
-      console.error("[add-to-cart] Failed to insert the cart item", {
-        code: insErr.code,
-        message: insErr.message,
-      })
-      return { success: false, error: "CART_UPDATE_ERROR" }
-    }
-  }
-
-  revalidatePath("/", "layout")
   return { success: true, data: true }
 }
