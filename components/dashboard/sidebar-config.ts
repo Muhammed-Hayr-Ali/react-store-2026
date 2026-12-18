@@ -141,7 +141,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       label: "NEWSLETTER_SUBSCRIBERS",
       url: APP_ROUTES.DASHBOARD.NEWSLETTER_SUBSCRIBERS,
       icon: Mail,
-      requiredPermission: PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
+      requiredPermission: PERMISSIONS.MANAGE_NEWSLETTER,
     },
     {
       key: "roles-and-permissions",

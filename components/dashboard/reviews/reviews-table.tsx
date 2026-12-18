@@ -81,7 +81,7 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { DeleteReviewDialog } from "./delete-review-dialog"
-import { ReviewStatusSheet } from "./review-status-sheet"
+ import { ReviewStatusDialog } from "./review-status-dialog"
 
 type ReviewFilter = "all" | "approved" | "pending"
 const HIDEABLE_COLUMNS = ["rating", "content", "status", "created_at"]
@@ -499,7 +499,10 @@ export function ReviewsTable({
                           ? t("FILTER_APPROVED")
                           : t("FILTER_PENDING")}{" "}
                     </span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
                       {value === "all"
                         ? reviews.length
                         : value === "approved"
@@ -721,7 +724,7 @@ export function ReviewsTable({
         </div>
       </div>
 
-      <ReviewStatusSheet
+      <ReviewStatusDialog
         review={editingReview}
         open={statusDialogOpen}
         onOpenChange={(open) => {

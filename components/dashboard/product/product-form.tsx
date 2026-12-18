@@ -112,7 +112,7 @@ import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 
-import { CategoryFormSheet } from "@/components/dashboard/categories/category-form"
+import { CategoryForm } from "@/components/dashboard/categories/category-form"
 import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-category-dialog"
 import { BrandFormSheet } from "@/components/dashboard/brands/brand-form"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
@@ -1031,7 +1031,7 @@ export default function ProductForm({
                 </SelectContent>
               </Select>
 
-              <CategoryFormSheet
+              <CategoryForm
                 open={categoryModal.type === "create"}
                 category={null}
                 categories={categoriesList}
@@ -1063,7 +1063,7 @@ export default function ProductForm({
 
               {selectedCategoryObject && (
                 <>
-                  <CategoryFormSheet
+                  <CategoryForm
                     open={
                       categoryModal.type === "update" &&
                       categoryModal.data?.id === selectedCategoryObject.id

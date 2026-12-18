@@ -1,15 +1,14 @@
+
 "use client"
 
 /**
  * @file components/dashboard/orders/order-review-steps.tsx
- * @role The four read-only step views of the order review dialog (payment, address, items, dispatch).
+ * @role Step views of the order review dialog (payment, address, items, dispatch).
  */
 
 import * as React from "react"
 import Image from "next/image"
-import {
-  useTranslations,
-} from "next-intl"
+import { useTranslations } from "next-intl"
 import {
   ExternalLinkIcon,
   FileImageIcon,
@@ -22,30 +21,14 @@ import {
 } from "lucide-react"
 
 import type { OrderWithItems } from "@/lib/actions/orders"
-import {
-  formatPhoneDisplay,
-} from "@/lib/utils/phone"
-import {
-  cn,
-} from "@/lib/utils"
-import {
-  Badge,
-} from "@/components/ui/badge"
-import {
-  Button,
-} from "@/components/ui/button"
-import {
-  Checkbox,
-} from "@/components/ui/checkbox"
-import {
-  Spinner,
-} from "@/components/ui/spinner"
+import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Spinner } from "@/components/ui/spinner"
 import type { ThermalPaperWidth } from "./order-thermal-receipt"
-import {
-  CARD,
-  CopyButton,
-  StatusSelect,
-} from "./order-review-parts"
+import { CARD, CopyButton, StatusSelect } from "./order-review-parts"
 
 export type Money = (amount: number) => string
 
@@ -69,7 +52,7 @@ export function PaymentStep({
           {t("STEP_PAYMENT_HEADING")}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           {receipt.url && (
             <Button
               asChild
@@ -113,13 +96,14 @@ export function PaymentStep({
       )}
 
       {!order.payment_receipt_url ? (
-        <p className="text-muted-foreground">{t("NO_RECEIPT_REQUIRED_NOTE")}</p>
+        <p className="m-0 text-muted-foreground">
+          {t("NO_RECEIPT_REQUIRED_NOTE")}
+        </p>
       ) : receipt.loading ? (
         <div className="flex h-56 items-center justify-center">
           <Spinner className="size-5" />
         </div>
       ) : receipt.url ? (
-        // Click the image to zoom in and out.
         <div className="flex justify-center">
           <Image
             src={receipt.url}
@@ -129,13 +113,15 @@ export function PaymentStep({
             unoptimized
             onClick={() => setZoomed((prev) => !prev)}
             className={cn(
-              "w-auto cursor-zoom-in rounded-lg object-contain transition-all",
-              zoomed ? "max-h-[70dvh]" : "max-h-[40dvh]"
+              "h-auto w-auto max-w-full rounded-lg object-contain transition-all",
+              zoomed
+                ? "max-h-[65dvh] cursor-zoom-out"
+                : "max-h-[38dvh] cursor-zoom-in"
             )}
           />
         </div>
       ) : (
-        <p className="flex items-center gap-2 text-muted-foreground">
+        <p className="m-0 flex items-center gap-2 text-muted-foreground">
           <FileImageIcon className="size-4" />
           {t("RECEIPT_UNAVAILABLE")}
         </p>
@@ -155,7 +141,7 @@ export function AddressStep({
 
   return (
     <div className={cn(CARD, "space-y-3 text-xs")}>
-      <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
         <div className="flex items-center gap-2 font-semibold">
           <MapPinIcon className="size-4 text-primary" />
           {t("CUSTOMER_AND_ADDRESS_TITLE")}
@@ -167,22 +153,22 @@ export function AddressStep({
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <p className="flex items-center gap-1.5 font-medium">
-          <UserIcon className="size-3.5 text-muted-foreground" />
-          {order.customer_name}
+        <p className="m-0 flex items-center gap-1.5 font-medium">
+          <UserIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{order.customer_name}</span>
         </p>
-        <p className="flex items-center gap-1.5 text-muted-foreground">
-          <PhoneIcon className="size-3.5" />
+        <p className="m-0 flex items-center gap-1.5 text-muted-foreground">
+          <PhoneIcon className="size-3.5 shrink-0" />
           <bdi dir="ltr">{formatPhoneDisplay(order.customer_phone)}</bdi>
         </p>
       </div>
 
-      <p className="rounded-lg bg-muted/35 px-3 py-2 leading-relaxed">
+      <p className="m-0 rounded-lg bg-muted/35 px-3 py-2 leading-relaxed">
         {addressLine}
       </p>
 
       {order.delivery_notes && (
-        <p className="rounded-lg border bg-muted/25 px-3 py-2 text-[11px]">
+        <p className="m-0 rounded-lg border bg-muted/25 px-3 py-2 text-[11px]">
           <span className="font-semibold">{t("DELIVERY_NOTES_LABEL")}: </span>
           {order.delivery_notes}
         </p>
@@ -208,7 +194,6 @@ export function ItemsStep({
   const packedItems = order.items.filter((item) => checked[item.id])
   const packed = packedItems.length
 
-  // Totals follow what has actually been packed so far.
   const packedSubtotal = packedItems.reduce(
     (sum, item) => sum + item.line_total,
     0
@@ -225,7 +210,6 @@ export function ItemsStep({
 
   return (
     <div className={cn(CARD, "space-y-3 text-xs")}>
-      {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b pb-2.5">
         <label className="flex cursor-pointer items-center gap-2.5 font-semibold">
           <Checkbox
@@ -234,13 +218,12 @@ export function ItemsStep({
           />
           {t("SELECT_ALL_ITEMS_LABEL")}
         </label>
-        <span className="rounded-lg bg-muted/50 px-2.5 py-1 font-semibold tabular-nums">
+        <span className="shrink-0 rounded-lg bg-muted/50 px-2.5 py-1 font-semibold tabular-nums">
           {t("PACKED_ITEMS_COUNTER", { checked: packed, total })}
         </span>
       </div>
 
-      {/* Products */}
-      <ul className="divide-y divide-border/60 border-b pb-3">
+      <ul className="m-0 list-none divide-y divide-border/60 border-b p-0 pb-3">
         {order.items.map((item) => {
           const isChecked = Boolean(checked[item.id])
 
@@ -248,7 +231,7 @@ export function ItemsStep({
             <li key={item.id}>
               <label
                 className={cn(
-                  "-mx-2 flex cursor-pointer items-center gap-3 rounded-lg px-2 py-3 transition-colors",
+                  "-mx-2 flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 transition-colors",
                   isChecked ? "bg-emerald-500/5" : "hover:bg-muted/25"
                 )}
               >
@@ -275,13 +258,13 @@ export function ItemsStep({
                 <div className="min-w-0 flex-1">
                   <p
                     className={cn(
-                      "truncate font-medium",
+                      "m-0 truncate font-medium",
                       isChecked && "text-emerald-800 dark:text-emerald-300"
                     )}
                   >
                     {item.product_name}
                   </p>
-                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                  <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
                     {item.variant_name ? `${item.variant_name} • ` : ""}
                     <bdi>{money(item.unit_price)}</bdi> × {item.quantity}
                   </p>
@@ -296,7 +279,6 @@ export function ItemsStep({
         })}
       </ul>
 
-      {/* Totals follow what has been packed */}
       <div className="space-y-1.5">
         <Row label={t("SUBTOTAL_LABEL")} value={money(packedSubtotal)} />
         <Row
@@ -333,15 +315,20 @@ export function DispatchStep({
 
   return (
     <>
-      <div className={cn(CARD, "flex flex-wrap items-center justify-between gap-3")}>
+      <div
+        className={cn(
+          CARD,
+          "flex flex-wrap items-center justify-between gap-3"
+        )}
+      >
         <div className="space-y-1 text-xs">
-          <p className="font-semibold">{t("STAGE_SHIPPED_TITLE")}</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="m-0 font-semibold">{t("STAGE_SHIPPED_TITLE")}</p>
+          <p className="m-0 text-[11px] text-muted-foreground">
             {t("STAGE_SHIPPED_PRINT_HINT")}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusSelect
             value={paperWidth}
             options={["80mm", "58mm"] as const}
@@ -350,6 +337,7 @@ export function DispatchStep({
             onChange={onPaperWidthChange}
           />
           <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={onPrint}
@@ -365,8 +353,8 @@ export function DispatchStep({
         className={cn(CARD, "flex flex-wrap items-center justify-between gap-2")}
       >
         <div className="space-y-0.5 text-xs">
-          <p className="font-semibold">{t("DELIVERY_HANDOFF_TITLE")}</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="m-0 font-semibold">{t("DELIVERY_HANDOFF_TITLE")}</p>
+          <p className="m-0 text-[11px] text-muted-foreground">
             {order.customer_name} • {addressLine}
           </p>
         </div>
@@ -378,13 +366,11 @@ export function DispatchStep({
   )
 }
 
-
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between">
+    <div className="flex justify-between gap-3">
       <span className="text-muted-foreground">{label}</span>
       <bdi className="tabular-nums">{value}</bdi>
     </div>
   )
 }
-

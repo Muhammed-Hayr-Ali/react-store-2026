@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
+import { LoaderCircleIcon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -16,8 +17,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import type { NewsletterSubscriber } from "@/lib/actions/newsletter_subscribers/types"
-import { LoaderCircleIcon } from "lucide-react"
+import type { NewsletterSubscriber } from "@/lib/actions/newsletter"
 
 interface DeleteSubscriberDialogProps {
   subscriber: NewsletterSubscriber
@@ -91,7 +91,6 @@ export function DeleteSubscriberDialog({
             disabled={isDeleting}
             onClick={() => setConfirmEmail("")}
             className="h-9 text-xs"
-            
           >
             {t("CANCEL_BUTTON")}
           </AlertDialogCancel>
@@ -105,7 +104,6 @@ export function DeleteSubscriberDialog({
             {isDeleting && (
               <LoaderCircleIcon className="size-3.5 animate-spin" />
             )}
-
             {isDeleting ? t("DELETING_BUTTON") : t("DELETE_ACTION")}
           </Button>
         </AlertDialogFooter>

@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/users/create-user.tsx
- * @description Provides the create form for admin user accounts, matching CategoryForm design and data handling.
+ * @description Provides the create dialog form for admin user accounts.
  */
 
 import * as React from "react"
@@ -25,16 +25,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetDescription,
-  BottomSheetFooter,
-  BottomSheetHeader,
-  BottomSheetTitle,
-  BottomSheetTrigger,
-} from "@/components/shared/bottom-sheet"
-import {
   Field,
   FieldError,
   FieldGroup,
@@ -52,7 +42,6 @@ import type { AdminUserSummary } from "@/lib/actions/users/types"
 import { createUser } from "@/lib/actions/users/mutations/create-user"
 import { createUserSchema } from "@/lib/actions/users/schemas"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { useIsMobile } from "@/hooks/use-mobile"
 
 type CreateUserFormValues = z.infer<typeof createUserSchema>
 
@@ -83,7 +72,6 @@ function generatePassword(length = 12) {
 }
 
 export function CreateUser({ children, onSuccess }: CreateUserProps) {
-  const isMobile = useIsMobile()
   const t = useTranslations("UsersManagement")
   const translateActionError = useActionErrorTranslator()
   const router = useRouter()
@@ -180,184 +168,6 @@ export function CreateUser({ children, onSuccess }: CreateUserProps) {
     if (!isPending) setOpen(nextOpen)
   }
 
-  const formFieldsContent = (
-    <FieldGroup className="space-y-4">
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="email"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-email" className="text-xs">
-                {t("EMAIL_LABEL")} <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                {...field}
-                id="create-user-email"
-                type="email"
-                dir="ltr"
-                autoComplete="off"
-                placeholder={t("EMAIL_PLACEHOLDER")}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="password"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-password" className="text-xs">
-                {t("PASSWORD_LABEL")}
-              </FieldLabel>
-              <div className="relative flex items-center">
-                <Input
-                  {...field}
-                  id="create-user-password"
-                  type="text"
-                  dir="ltr"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={t("PASSWORD_PLACEHOLDER")}
-                  disabled={isPending}
-                  className="h-9 ps-9 pe-3 font-mono text-xs rtl:ps-3 rtl:pe-9"
-                  aria-invalid={fieldState.invalid}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={isPending}
-                  onClick={handleGeneratePassword}
-                  title={t("GENERATE_PASSWORD_TITLE")}
-                  aria-label={t("GENERATE_PASSWORD_TITLE")}
-                  className="absolute inset-s-1 size-7 cursor-pointer text-muted-foreground hover:text-primary"
-                >
-                  <Wand2Icon className="size-3.5" />
-                </Button>
-              </div>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="firstName"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-firstname" className="text-xs">
-                {t("FIRST_NAME_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                id="create-user-firstname"
-                autoComplete="off"
-                placeholder={t("FIRST_NAME_PLACEHOLDER")}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="lastName"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-lastname" className="text-xs">
-                {t("LAST_NAME_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                id="create-user-lastname"
-                autoComplete="off"
-                placeholder={t("LAST_NAME_PLACEHOLDER")}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="phoneNumber"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-phone" className="text-xs">
-                {t("PHONE_NUMBER_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                id="create-user-phone"
-                type="tel"
-                inputMode="tel"
-                dir="ltr"
-                autoComplete="off"
-                placeholder="+963992058010"
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="gender"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="create-user-gender" className="text-xs">
-                {t("GENDER_LABEL")}
-              </FieldLabel>
-              <Select
-                value={field.value || "none"}
-                onValueChange={(value) =>
-                  field.onChange(value === "none" ? "" : value)
-                }
-                disabled={isPending}
-              >
-                <SelectTrigger
-                  id="create-user-gender"
-                  className="h-9 w-full text-xs"
-                  aria-invalid={fieldState.invalid}
-                >
-                  <SelectValue placeholder={t("SELECT_GENDER_PLACEHOLDER")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("GENDER_NONE")}</SelectItem>
-                  <SelectItem value="male">{t("GENDER_MALE")}</SelectItem>
-                  <SelectItem value="female">{t("GENDER_FEMALE")}</SelectItem>
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-    </FieldGroup>
-  )
-
   const defaultTrigger = (
     <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
       <UserPlusIcon className="size-3.5" />
@@ -365,86 +175,27 @@ export function CreateUser({ children, onSuccess }: CreateUserProps) {
     </Button>
   )
 
-  const footerActions = (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => handleOpenChange(false)}
-        disabled={isPending}
-        className="h-9 text-xs"
-      >
-        {t("DISCARD_BUTTON")}
-      </Button>
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-9 gap-1.5 text-xs"
-      >
-        {isPending && <LoaderCircleIcon className="size-3.5 animate-spin" />}
-        {isPending ? t("SAVING_BUTTON") : t("SAVE_USER_BUTTON")}
-      </Button>
-    </>
-  )
-
-  if (isMobile) {
-    return (
-      <BottomSheet open={open} onOpenChange={handleOpenChange}>
-        <BottomSheetTrigger render={children ?? defaultTrigger} />
-        <BottomSheetContent className="max-h-[90dvh] gap-0 p-0">
-          <BottomSheetHeader className="border-b border-border/60 px-5 py-4 pe-12">
-            <BottomSheetTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
-                <UserPlusIcon className="size-4 text-primary" />
-              </span>
-              {t("CREATE_USER_TITLE")}
-            </BottomSheetTitle>
-            <BottomSheetDescription>
-              {t("CREATE_USER_DESCRIPTION")}
-            </BottomSheetDescription>
-          </BottomSheetHeader>
-
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.stopPropagation()
-              void handleFormSubmit(handleSubmit)(event)
-            }}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <BottomSheetBody className="flex-1 overflow-y-auto px-5 py-4">
-              {formFieldsContent}
-            </BottomSheetBody>
-
-            <BottomSheetFooter className="flex-row justify-end border-t border-border/60 px-5 py-3.5">
-              {footerActions}
-            </BottomSheetFooter>
-          </form>
-        </BottomSheetContent>
-      </BottomSheet>
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children ?? defaultTrigger}</DialogTrigger>
       <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
           if (isPending) event.preventDefault()
         }}
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex max-h-[88dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-6 py-4 pe-12 text-start">
+        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
               <UserPlusIcon className="size-4 text-primary" />
             </span>
             {t("CREATE_USER_TITLE")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-xs text-muted-foreground">
             {t("CREATE_USER_DESCRIPTION")}
           </DialogDescription>
         </DialogHeader>
@@ -457,12 +208,243 @@ export function CreateUser({ children, onSuccess }: CreateUserProps) {
           }}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            {formFieldsContent}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <FieldGroup className="space-y-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="email"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-email"
+                        className="text-xs"
+                      >
+                        {t("EMAIL_LABEL")}{" "}
+                        <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id="create-user-email"
+                        type="email"
+                        dir="ltr"
+                        autoComplete="off"
+                        placeholder={t("EMAIL_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="password"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-password"
+                        className="text-xs"
+                      >
+                        {t("PASSWORD_LABEL")}
+                      </FieldLabel>
+                      <div className="relative flex items-center">
+                        <Input
+                          {...field}
+                          id="create-user-password"
+                          type="text"
+                          dir="ltr"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder={t("PASSWORD_PLACEHOLDER")}
+                          disabled={isPending}
+                          className="h-9 ps-9 pe-3 font-mono text-xs rtl:ps-3 rtl:pe-9"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          disabled={isPending}
+                          onClick={handleGeneratePassword}
+                          title={t("GENERATE_PASSWORD_TITLE")}
+                          aria-label={t("GENERATE_PASSWORD_TITLE")}
+                          className="absolute inset-s-1 size-7 cursor-pointer text-muted-foreground hover:text-primary"
+                        >
+                          <Wand2Icon className="size-3.5" />
+                        </Button>
+                      </div>
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="firstName"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-firstname"
+                        className="text-xs"
+                      >
+                        {t("FIRST_NAME_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        id="create-user-firstname"
+                        autoComplete="off"
+                        placeholder={t("FIRST_NAME_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="lastName"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-lastname"
+                        className="text-xs"
+                      >
+                        {t("LAST_NAME_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        id="create-user-lastname"
+                        autoComplete="off"
+                        placeholder={t("LAST_NAME_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="phoneNumber"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-phone"
+                        className="text-xs"
+                      >
+                        {t("PHONE_NUMBER_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        id="create-user-phone"
+                        type="tel"
+                        inputMode="tel"
+                        dir="ltr"
+                        autoComplete="off"
+                        placeholder="+963992058010"
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="gender"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="create-user-gender"
+                        className="text-xs"
+                      >
+                        {t("GENDER_LABEL")}
+                      </FieldLabel>
+                      <Select
+                        value={field.value || "none"}
+                        onValueChange={(value) =>
+                          field.onChange(value === "none" ? "" : value)
+                        }
+                        disabled={isPending}
+                      >
+                        <SelectTrigger
+                          id="create-user-gender"
+                          className="h-9 w-full text-xs"
+                          aria-invalid={fieldState.invalid}
+                        >
+                          <SelectValue
+                            placeholder={t("SELECT_GENDER_PLACEHOLDER")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">
+                            {t("GENDER_NONE")}
+                          </SelectItem>
+                          <SelectItem value="male">
+                            {t("GENDER_MALE")}
+                          </SelectItem>
+                          <SelectItem value="female">
+                            {t("GENDER_FEMALE")}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+            </FieldGroup>
           </div>
 
-          <DialogFooter className="shrink-0 flex-row justify-end border-t border-border/60 px-6 py-4">
-            {footerActions}
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              disabled={isPending}
+              className="h-9 w-full text-xs sm:w-auto"
+            >
+              {t("DISCARD_BUTTON")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+            >
+              {isPending && (
+                <LoaderCircleIcon className="size-3.5 animate-spin" />
+              )}
+              {isPending ? t("SAVING_BUTTON") : t("SAVE_USER_BUTTON")}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * @file components/dashboard/categories/category-form-sheet.tsx
- * @description Provides the create and edit form for storefront categories.
+ * @file components/dashboard/categories/category-form.tsx
+ * @description Provides the create and edit dialog form for storefront categories.
  */
 
 import * as React from "react"
@@ -25,16 +25,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetDescription,
-  BottomSheetFooter,
-  BottomSheetHeader,
-  BottomSheetTitle,
-  BottomSheetTrigger,
-} from "@/components/shared/bottom-sheet"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import {
   Field,
@@ -58,13 +48,11 @@ import {
   type CategoryInput,
 } from "@/lib/actions/categories/schemas"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { useIsMobile } from "@/hooks/use-mobile"
 
 interface CategoryFormProps {
   open: boolean
   category: Category | null
   categories: Category[]
-  categoryImages?: string[]
   onOpenChange: (open: boolean) => void
   onSaved: (category: Category) => void
   trigger?: React.ReactElement
@@ -119,7 +107,6 @@ export function CategoryForm({
   onSaved,
   trigger,
 }: CategoryFormProps) {
-  const isMobile = useIsMobile()
   const t = useTranslations("CategoriesManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
@@ -277,283 +264,6 @@ export function CategoryForm({
 
   const imagePrefix = values.slug?.trim() || values.name?.trim() || "category"
 
-  const formFieldsContent = (
-    <FieldGroup className="space-y-4">
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="name"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-name" className="text-xs">
-                {t("NAME_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                id="category-name"
-                onChange={(event) => handleNameChange(event.target.value)}
-                placeholder={t("NAME_PLACEHOLDER")}
-                maxLength={255}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="name_ar"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-name-ar" className="text-xs">
-                {t("NAME_AR_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                id="category-name-ar"
-                dir="rtl"
-                placeholder={t("NAME_AR_PLACEHOLDER")}
-                maxLength={255}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-
-      <Controller
-        name="slug"
-        control={control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="category-slug" className="text-xs">
-              {t("SLUG_LABEL")}
-            </FieldLabel>
-            <Input
-              {...field}
-              id="category-slug"
-              dir="ltr"
-              onChange={(event) => {
-                editedFields.current.slug = true
-                field.onChange(event)
-              }}
-              placeholder={t("SLUG_PLACEHOLDER")}
-              maxLength={255}
-              disabled={isPending}
-              className="h-9 font-mono text-xs"
-              aria-invalid={fieldState.invalid}
-            />
-            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-          </Field>
-        )}
-      />
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="description"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-description" className="text-xs">
-                {t("DESCRIPTION_LABEL")}
-              </FieldLabel>
-              <Textarea
-                {...field}
-                id="category-description"
-                placeholder={t("DESCRIPTION_PLACEHOLDER")}
-                disabled={isPending}
-                className="min-h-18 resize-y text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="description_ar"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-description-ar" className="text-xs">
-                {t("DESCRIPTION_AR_LABEL")}
-              </FieldLabel>
-              <Textarea
-                {...field}
-                id="category-description-ar"
-                dir="rtl"
-                placeholder={t("DESCRIPTION_AR_PLACEHOLDER")}
-                disabled={isPending}
-                className="min-h-18 resize-y text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="parent_id"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-parent" className="text-xs">
-                {t("PARENT_LABEL")}
-              </FieldLabel>
-              <Select
-                value={field.value}
-                onValueChange={(value) => field.onChange(value ?? "none")}
-                disabled={isPending}
-              >
-                <SelectTrigger
-                  id="category-parent"
-                  className="h-9 w-full text-xs"
-                  aria-invalid={fieldState.invalid}
-                >
-                  <SelectValue placeholder={t("PARENT_PLACEHOLDER")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("NO_PARENT")}</SelectItem>
-                  {allowedParents.map((parent) => (
-                    <SelectItem key={parent.id} value={parent.id}>
-                      {parent.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="sort_order"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="category-order" className="text-xs">
-                {t("SORT_ORDER_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                id="category-order"
-                type="number"
-                step="1"
-                placeholder={t("SORT_ORDER_PLACEHOLDER")}
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-      </div>
-
-      <Controller
-        name="is_active"
-        control={control}
-        render={({ field }) => (
-          <Field>
-            <FieldLabel
-              htmlFor="category-active"
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 text-xs"
-            >
-              <Checkbox
-                id="category-active"
-                checked={field.value}
-                onCheckedChange={(checked) => field.onChange(checked === true)}
-                disabled={isPending}
-              />
-              {t("ACTIVE_LABEL")}
-            </FieldLabel>
-          </Field>
-        )}
-      />
-
-      <div className="w-full space-y-6">
-        <BucketImagePicker
-          bucket="public"
-          folder="categories"
-          value={values.image_url || null}
-          onChange={handleImageChange}
-          prefix={imagePrefix}
-          cropOptions={{
-            width: 256,
-            height: 256,
-            maxSize: 256,
-            quality: 0.82,
-            fileNamePrefix: imagePrefix,
-          }}
-          label={t("IMAGE_SECTION")}
-          onError={handlePickerError}
-        />
-
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          <Controller
-            name="image_url"
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="category-image-url" className="text-xs">
-                  {t("IMAGE_URL_LABEL")}
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="category-image-url"
-                  dir="ltr"
-                  placeholder={t("IMAGE_URL_PLACEHOLDER")}
-                  disabled={isPending}
-                  className="h-9 text-xs"
-                  aria-invalid={fieldState.invalid}
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-
-          <Controller
-            name="image_alt"
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="category-image-alt" className="text-xs">
-                  {t("IMAGE_ALT_LABEL")}
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="category-image-alt"
-                  onChange={(event) => {
-                    editedFields.current.imageAlt = true
-                    field.onChange(event)
-                  }}
-                  placeholder={t("IMAGE_ALT_PLACEHOLDER")}
-                  maxLength={255}
-                  disabled={isPending}
-                  className="h-9 text-xs"
-                  aria-invalid={fieldState.invalid}
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-        </div>
-      </div>
-    </FieldGroup>
-  )
-
   const defaultTrigger = (
     <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
       <TagsIcon className="size-3.5" />
@@ -561,87 +271,27 @@ export function CategoryForm({
     </Button>
   )
 
-  const footerActions = (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => onOpenChange(false)}
-        disabled={isPending}
-        className="h-9 text-xs"
-      >
-        {t("CANCEL_BUTTON")}
-      </Button>
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-9 gap-1.5 text-xs"
-      >
-        {isPending && <LoaderCircleIcon className="size-3.5 animate-spin" />}
-        {isPending ? t("SAVING_BUTTON") : t("SAVE_BUTTON")}
-      </Button>
-    </>
-  )
-
-  if (isMobile) {
-    return (
-      <BottomSheet open={open} onOpenChange={handleOpenChange}>
-        <BottomSheetTrigger render={trigger ?? defaultTrigger} />
-        <BottomSheetContent className="max-h-[90dvh] gap-0 p-0">
-          <BottomSheetHeader className="border-b border-border/60 px-5 py-4 pe-12">
-            <BottomSheetTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
-                <TagsIcon className="size-4 text-primary" />
-              </span>
-              {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
-            </BottomSheetTitle>
-            <BottomSheetDescription>
-              {isEditing
-                ? t("FORM_EDIT_DESCRIPTION")
-                : t("FORM_CREATE_DESCRIPTION")}
-            </BottomSheetDescription>
-          </BottomSheetHeader>
-
-          <form
-            onSubmit={(event) => {
-              event.stopPropagation()
-              void handleFormSubmit(handleSubmit)(event)
-            }}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <BottomSheetBody className="flex-1 overflow-y-auto px-5 py-4">
-              {formFieldsContent}
-            </BottomSheetBody>
-
-            <BottomSheetFooter className="flex-row justify-end border-t border-border/60 px-5 py-3.5">
-              {footerActions}
-            </BottomSheetFooter>
-          </form>
-        </BottomSheetContent>
-      </BottomSheet>
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger ?? defaultTrigger}</DialogTrigger>
       <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
           if (isPending) event.preventDefault()
         }}
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex max-h-[88dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-6 py-4 pe-12 text-start">
+        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
               <TagsIcon className="size-4 text-primary" />
             </span>
             {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-xs text-muted-foreground">
             {isEditing
               ? t("FORM_EDIT_DESCRIPTION")
               : t("FORM_CREATE_DESCRIPTION")}
@@ -655,12 +305,348 @@ export function CategoryForm({
           }}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            {formFieldsContent}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <FieldGroup className="space-y-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="name"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel htmlFor="category-name" className="text-xs">
+                        {t("NAME_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id="category-name"
+                        onChange={(event) =>
+                          handleNameChange(event.target.value)
+                        }
+                        placeholder={t("NAME_PLACEHOLDER")}
+                        maxLength={255}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="name_ar"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="category-name-ar"
+                        className="text-xs"
+                      >
+                        {t("NAME_AR_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id="category-name-ar"
+                        dir="rtl"
+                        placeholder={t("NAME_AR_PLACEHOLDER")}
+                        maxLength={255}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <Controller
+                name="slug"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="category-slug" className="text-xs">
+                      {t("SLUG_LABEL")}
+                    </FieldLabel>
+                    <Input
+                      {...field}
+                      id="category-slug"
+                      dir="ltr"
+                      onChange={(event) => {
+                        editedFields.current.slug = true
+                        field.onChange(event)
+                      }}
+                      placeholder={t("SLUG_PLACEHOLDER")}
+                      maxLength={255}
+                      disabled={isPending}
+                      className="h-9 font-mono text-xs"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="description"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="category-description"
+                        className="text-xs"
+                      >
+                        {t("DESCRIPTION_LABEL")}
+                      </FieldLabel>
+                      <Textarea
+                        {...field}
+                        id="category-description"
+                        placeholder={t("DESCRIPTION_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="min-h-18 resize-y text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="description_ar"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="category-description-ar"
+                        className="text-xs"
+                      >
+                        {t("DESCRIPTION_AR_LABEL")}
+                      </FieldLabel>
+                      <Textarea
+                        {...field}
+                        id="category-description-ar"
+                        dir="rtl"
+                        placeholder={t("DESCRIPTION_AR_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="min-h-18 resize-y text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="parent_id"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="category-parent"
+                        className="text-xs"
+                      >
+                        {t("PARENT_LABEL")}
+                      </FieldLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={(value) =>
+                          field.onChange(value ?? "none")
+                        }
+                        disabled={isPending}
+                      >
+                        <SelectTrigger
+                          id="category-parent"
+                          className="h-9 w-full text-xs"
+                          aria-invalid={fieldState.invalid}
+                        >
+                          <SelectValue
+                            placeholder={t("PARENT_PLACEHOLDER")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">
+                            {t("NO_PARENT")}
+                          </SelectItem>
+                          {allowedParents.map((parent) => (
+                            <SelectItem key={parent.id} value={parent.id}>
+                              {parent.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="sort_order"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="category-order"
+                        className="text-xs"
+                      >
+                        {t("SORT_ORDER_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id="category-order"
+                        type="number"
+                        step="1"
+                        placeholder={t("SORT_ORDER_PLACEHOLDER")}
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && (
+                        <FieldError errors={[fieldState.error]} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <Controller
+                name="is_active"
+                control={control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="category-active"
+                      className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 text-xs"
+                    >
+                      <Checkbox
+                        id="category-active"
+                        checked={field.value}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                        disabled={isPending}
+                      />
+                      {t("ACTIVE_LABEL")}
+                    </FieldLabel>
+                  </Field>
+                )}
+              />
+
+              <div className="w-full space-y-6">
+                <BucketImagePicker
+                  bucket="public"
+                  folder="categories"
+                  value={values.image_url || null}
+                  onChange={handleImageChange}
+                  prefix={imagePrefix}
+                  cropOptions={{
+                    width: 256,
+                    height: 256,
+                    maxSize: 256,
+                    quality: 0.82,
+                    fileNamePrefix: imagePrefix,
+                  }}
+                  label={t("IMAGE_SECTION")}
+                  onError={handlePickerError}
+                />
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <Controller
+                    name="image_url"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel
+                          htmlFor="category-image-url"
+                          className="text-xs"
+                        >
+                          {t("IMAGE_URL_LABEL")}
+                        </FieldLabel>
+                        <Input
+                          {...field}
+                          id="category-image-url"
+                          dir="ltr"
+                          placeholder={t("IMAGE_URL_PLACEHOLDER")}
+                          disabled={isPending}
+                          className="h-9 text-xs"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  <Controller
+                    name="image_alt"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel
+                          htmlFor="category-image-alt"
+                          className="text-xs"
+                        >
+                          {t("IMAGE_ALT_LABEL")}
+                        </FieldLabel>
+                        <Input
+                          {...field}
+                          id="category-image-alt"
+                          onChange={(event) => {
+                            editedFields.current.imageAlt = true
+                            field.onChange(event)
+                          }}
+                          placeholder={t("IMAGE_ALT_PLACEHOLDER")}
+                          maxLength={255}
+                          disabled={isPending}
+                          className="h-9 text-xs"
+                          aria-invalid={fieldState.invalid}
+                        />
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
+              </div>
+            </FieldGroup>
           </div>
 
-          <DialogFooter className="shrink-0 flex-row justify-end border-t border-border/60 px-6 py-4">
-            {footerActions}
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              disabled={isPending}
+              className="h-9 w-full text-xs sm:w-auto"
+            >
+              {t("CANCEL_BUTTON")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+            >
+              {isPending && (
+                <LoaderCircleIcon className="size-3.5 animate-spin" />
+              )}
+              {isPending ? t("SAVING_BUTTON") : t("SAVE_BUTTON")}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

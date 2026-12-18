@@ -1,18 +1,8 @@
 "use client"
 
 /**
- * @file components/dashboard/newsletter_subscribers/newsletter-subscribers-table.tsx
- * @role Client management table for newsletter subscribers and campaign email dispatch in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Filters subscribers by status ("all", "active", "unsubscribed") and search query (email or
- *   unsubscribe reason), providing pill/rounded-full desktop filter tabs, a mobile filter dropdown,
- *   a quick filter reset action when filters are active, and responsive column visibility and page sizing.
- * - Manages multi-select batching up to `NEWSLETTER_EMAIL_BATCH_LIMIT` across active subscribers,
- *   opens the email composer dialog (`composeOpen`) for bulk or single-subscriber sends, and handles
- *   partial failures or recipient state changes cleanly with localized feedback.
- * - Supports toggling subscription status, deleting subscribers via `DeleteSubscriberDialog`, and
- *   paginating through filtered results while keeping `useEffect` strictly to viewport breakpoint updates.
+ * @file components/dashboard/newsletter-subscribers/newsletter-subscribers-table.tsx
+ * @role Client management table for newsletter subscribers in the admin dashboard.
  */
 
 import * as React from "react"
@@ -35,7 +25,6 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -46,14 +35,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -64,7 +45,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -73,18 +53,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Textarea } from "@/components/ui/textarea"
 
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { deleteNewsletterSubscriber } from "@/lib/actions/newsletter_subscribers/mutations/delete-newsletter-subscriber"
-import { sendNewsletterEmail } from "@/lib/actions/newsletter_subscribers/mutations/send-newsletter-email"
-import { updateNewsletterSubscriberStatus } from "@/lib/actions/newsletter_subscribers/mutations/update-newsletter-subscriber"
 import {
-  NEWSLETTER_EMAIL_BATCH_LIMIT,
+  deleteNewsletterSubscriber,
+  updateNewsletterSubscriber,
   type NewsletterStatus,
-} from "@/lib/actions/newsletter_subscribers/schemas"
-import type { NewsletterSubscriber } from "@/lib/actions/newsletter_subscribers/types"
+  type NewsletterSubscriber,
+} from "@/lib/actions/newsletter"
 import { DeleteSubscriberDialog } from "./delete-subscriber-dialog"
+import { SendNewsletterDialog } from "./send-newsletter-dialog"
+
+const NEWSLETTER_EMAIL_BATCH_LIMIT = 50
 
 type StatusFilter = "all" | NewsletterStatus
 type HideableColumn = "status" | "joined" | "reason"
@@ -100,10 +80,10 @@ export function NewsletterSubscribersTable({
   initialSubscribers,
   initialIsMobile = false,
 }: NewsletterSubscribersTableProps) {
-  const locale = useLocale()
   const t = useTranslations("NewsletterSubscribersManagement")
   const translateActionError = useActionErrorTranslator()
   const displayLocale = useLocale()
+
   const [subscribers, setSubscribers] = React.useState(initialSubscribers)
   const [query, setQuery] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all")
@@ -119,10 +99,6 @@ export function NewsletterSubscribersTable({
   const [pageSize, setPageSize] = React.useState(initialIsMobile ? 20 : 10)
   const [composeOpen, setComposeOpen] = React.useState(false)
   const [recipientIds, setRecipientIds] = React.useState<string[]>([])
-  const [emailLocale, setEmailLocale] = React.useState<string>(locale)
-  const [subject, setSubject] = React.useState("")
-  const [message, setMessage] = React.useState("")
-  const [isSending, startSending] = React.useTransition()
   const [isUpdating, startUpdating] = React.useTransition()
   const [isDeleting, startDeleting] = React.useTransition()
 
@@ -192,9 +168,6 @@ export function NewsletterSubscribersTable({
 
   function openComposer(ids: string[]) {
     setRecipientIds(ids)
-    setEmailLocale(locale)
-    setSubject(t("DEFAULT_SUBJECT"))
-    setMessage("")
     setComposeOpen(true)
   }
 
@@ -238,86 +211,16 @@ export function NewsletterSubscribersTable({
     })
   }
 
-  function handleSend(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    startSending(async () => {
-      try {
-        const result = await sendNewsletterEmail({
-          subscriberIds: recipientIds,
-          subject,
-          message,
-          locale: emailLocale,
-        })
-
-        if (result.success) {
-          toast.success(
-            t("SEND_SUCCESS_TOAST", { count: result.data.sentCount })
-          )
-          setSelectedIds((current) =>
-            current.filter((id) => !recipientIds.includes(id))
-          )
-          setComposeOpen(false)
-          return
-        }
-
-        if (result.error === "NEWSLETTER_EMAIL_PARTIAL_FAILURE") {
-          const failedIds = result.fieldErrors?.failedSubscriberIds ?? []
-          const sentCount = Number(result.fieldErrors?.sentCount?.[0] ?? 0)
-          setRecipientIds(failedIds)
-          setSelectedIds((current) => {
-            const retained = current.filter((id) => !recipientIds.includes(id))
-            return [...retained, ...failedIds]
-          })
-          toast.error(
-            t("SEND_PARTIAL_FAILURE", {
-              sent: sentCount,
-              failed: failedIds.length,
-            })
-          )
-          return
-        }
-
-        if (result.error === "NEWSLETTER_RECIPIENTS_CHANGED") {
-          const invalidIds =
-            result.fieldErrors?.invalidSubscriberIds ?? recipientIds
-          const inactiveIds = new Set(
-            result.fieldErrors?.inactiveSubscriberIds ?? []
-          )
-          const missingIds = new Set(
-            result.fieldErrors?.missingSubscriberIds ?? []
-          )
-          setSelectedIds((current) =>
-            current.filter((id) => !invalidIds.includes(id))
-          )
-          setSubscribers((current) =>
-            current
-              .filter((subscriber) => !missingIds.has(subscriber.id))
-              .map((subscriber) =>
-                inactiveIds.has(subscriber.id)
-                  ? { ...subscriber, status: "unsubscribed" }
-                  : subscriber
-              )
-          )
-          setRecipientIds([])
-          toast.error(translateActionError(result.error))
-          return
-        }
-
-        toast.error(translateActionError(result.error))
-      } catch {
-        toast.error(t("UNEXPECTED_ERROR"))
-      }
-    })
-  }
-
   function handleStatusChange(subscriber: NewsletterSubscriber) {
     const nextStatus =
       subscriber.status === "active" ? "unsubscribed" : "active"
     startUpdating(async () => {
       try {
-        const result = await updateNewsletterSubscriberStatus({
+        const result = await updateNewsletterSubscriber({
           id: subscriber.id,
           status: nextStatus,
+          unsubscribeReason:
+            nextStatus === "active" ? null : subscriber.unsubscribe_reason,
         })
         if (!result.success) {
           toast.error(translateActionError(result.error))
@@ -326,7 +229,14 @@ export function NewsletterSubscribersTable({
 
         setSubscribers((current) =>
           current.map((item) =>
-            item.id === result.data.id ? result.data : item
+            item.id === subscriber.id
+              ? {
+                  ...item,
+                  status: nextStatus,
+                  unsubscribe_reason:
+                    nextStatus === "active" ? null : item.unsubscribe_reason,
+                }
+              : item
           )
         )
         if (nextStatus !== "active") {
@@ -832,107 +742,16 @@ export function NewsletterSubscribersTable({
         </div>
       </div>
 
-      <Dialog
+      <SendNewsletterDialog
         open={composeOpen}
-        onOpenChange={(open) => {
-          if (!isSending) setComposeOpen(open)
+        onOpenChange={setComposeOpen}
+        recipientIds={recipientIds}
+        onSuccess={(sentIds) => {
+          setSelectedIds((current) =>
+            current.filter((id) => !sentIds.includes(id))
+          )
         }}
-      >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader className="text-start">
-            <DialogTitle className="text-base font-bold">
-              {t("COMPOSE_TITLE")}
-            </DialogTitle>
-            <DialogDescription>
-              {t("COMPOSE_DESCRIPTION", { count: recipientIds.length })}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSend} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="newsletter-subject">{t("SUBJECT_LABEL")}</Label>
-              <Input
-                id="newsletter-subject"
-                value={subject}
-                onChange={(event) => setSubject(event.target.value)}
-                maxLength={200}
-                required
-                disabled={isSending}
-                className="h-9 text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="newsletter-email-locale">
-                {t("EMAIL_LANGUAGE_LABEL")}
-              </Label>
-              <select
-                id="newsletter-email-locale"
-                value={emailLocale}
-                onChange={(event) =>
-                  setEmailLocale(event.target.value === "ar" ? "ar" : "en")
-                }
-                disabled={isSending}
-                className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-              >
-                <option value="ar">{t("ARABIC")}</option>
-                <option value="en">{t("ENGLISH")}</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="newsletter-message">{t("MESSAGE_LABEL")}</Label>
-              <Textarea
-                id="newsletter-message"
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                maxLength={5000}
-                rows={7}
-                required
-                disabled={isSending}
-                placeholder={t("MESSAGE_PLACEHOLDER")}
-                className="resize-y text-xs"
-              />
-              <p className="text-end text-[11px] text-muted-foreground">
-                {message.length}/5000
-              </p>
-            </div>
-            <Alert>
-              <AlertDescription>
-                {t("UNSUBSCRIBE_FOOTER_NOTICE")}
-              </AlertDescription>
-            </Alert>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSending}
-                onClick={() => setComposeOpen(false)}
-              >
-                {t("CANCEL_BUTTON")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  isSending ||
-                  !subject.trim() ||
-                  !message.trim() ||
-                  recipientIds.length === 0
-                }
-              >
-                {isSending ? (
-                  <>
-                    <Spinner className="me-1.5 size-3.5" />
-                    {t("SENDING_BUTTON")}
-                  </>
-                ) : (
-                  <>
-                    <MailIcon className="me-1.5 size-3.5" />
-                    {t("SEND_BUTTON", { count: recipientIds.length })}
-                  </>
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      />
     </div>
   )
 }

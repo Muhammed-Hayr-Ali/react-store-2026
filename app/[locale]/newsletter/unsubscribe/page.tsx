@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
 
-import { NewsletterUnsubscribeForm } from "@/components/store/store-footer/newsletter-unsubscribe-form"
-import { readNewsletterUnsubscribeToken } from "@/lib/actions/newsletter_subscribers/unsubscribe-token"
-
+ import { verifyUnsubscribeToken } from "@/lib/actions/newsletter/unsubscribe-token"
+import { NewsletterUnsubscribeForm } from "@/components/store/newsletter/newsletter-unsubscribe-form"
+ 
 export const metadata: Metadata = {
   referrer: "no-referrer",
   robots: { index: false, follow: false },
@@ -17,10 +17,10 @@ export default async function NewsletterUnsubscribePage({
 }: NewsletterUnsubscribePageProps) {
   const { token: queryToken } = await searchParams
   const token = typeof queryToken === "string" ? queryToken : null
-  const subscriber = token ? readNewsletterUnsubscribeToken(token) : null
+  const subscriber = token ? verifyUnsubscribeToken(token) : null
 
   return (
-    <main className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+    <main className="flex min-h-dvh w-full items-center justify-center bg-background px-4 py-12">
       <NewsletterUnsubscribeForm
         token={subscriber ? token : null}
         email={subscriber?.email ?? null}

@@ -1,11 +1,11 @@
+"use client"
+
 /**
- * @file components/dashboard/reviews/review-status-sheet.tsx
- * @role Provides the edit form sheet for moderating a product review status.
+ * @file components/dashboard/reviews/review-status-dialog.tsx
+ * @role Provides the edit dialog for moderating a product review status.
  * @inputs open, review, onOpenChange, onSaved
  * @outputs Rendered JSX.
  */
-
-"use client"
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -14,8 +14,8 @@ import { z } from "zod"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
-  MessageSquareIcon,
   LoaderCircleIcon,
+  MessageSquareIcon,
   ShieldCheckIcon,
   StarIcon,
 } from "lucide-react"
@@ -23,24 +23,24 @@ import {
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 
-interface ReviewStatusSheetProps {
+interface ReviewStatusDialogProps {
   open: boolean
   review: ReviewWithUser | null
   onOpenChange: (open: boolean) => void
@@ -51,12 +51,12 @@ interface ReviewStatusFormState {
   is_approved: boolean
 }
 
-export function ReviewStatusSheet({
+export function ReviewStatusDialog({
   open,
   review,
   onOpenChange,
   onSaved,
-}: ReviewStatusSheetProps) {
+}: ReviewStatusDialogProps) {
   const t = useTranslations("ReviewsManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
@@ -86,6 +86,10 @@ export function ReviewStatusSheet({
       is_approved: review?.is_approved ?? false,
     })
   }, [review, open, reset])
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!isPending) onOpenChange(nextOpen)
+  }
 
   const handleSubmit = (formValues: ReviewStatusFormState) => {
     if (!review) return
@@ -118,37 +122,35 @@ export function ReviewStatusSheet({
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!isPending) onOpenChange(nextOpen)
-      }}
-    >
-      <SheetContent
-        side="right"
-        className="gap-0 p-0 sm:max-w-xl"
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => {
+          if (isPending) event.preventDefault()
+        }}
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-xl"
       >
-        <SheetHeader className="border-b border-border/60 px-5 py-4 pe-12 sm:px-6">
-          <SheetTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
+        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
+          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
               <ShieldCheckIcon className="size-4 text-primary" />
             </span>
             {t("FORM_EDIT_TITLE")}
-          </SheetTitle>
-          <SheetDescription>{t("FORM_EDIT_DESCRIPTION")}</SheetDescription>
-        </SheetHeader>
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">{t("FORM_EDIT_DESCRIPTION")}</DialogDescription>
+        </DialogHeader>
 
         <form
           onSubmit={(event) => {
             event.stopPropagation()
             void handleFormSubmit(handleSubmit)(event)
           }}
-          className="flex min-h-0 flex-1 flex-col"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:space-y-5 sm:px-6 sm:py-5">
             {/* قسم عرض تفاصيل التقييم (للقراءة فقط) */}
             <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
@@ -242,29 +244,29 @@ export function ReviewStatusSheet({
             </section>
           </div>
 
-          <SheetFooter className="flex-row justify-end border-t border-border/60 px-5 py-4 sm:px-6">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               disabled={isPending}
-              className="h-9 text-xs"
+              className="h-9 w-full text-xs sm:w-auto"
             >
               {t("CANCEL_BUTTON")}
             </Button>
             <Button
               type="submit"
               disabled={isPending}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
             >
               {isPending && (
                 <LoaderCircleIcon className="size-3.5 animate-spin" />
               )}
               {isPending ? t("SAVING_BUTTON") : t("SAVE_BUTTON")}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         </form>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   )
 }

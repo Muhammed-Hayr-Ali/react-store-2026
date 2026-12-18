@@ -97,7 +97,7 @@ import { PERMISSIONS } from "@/lib/actions/role"
 import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 
 import { DeletePromoBannerDialog } from "./delete-promo-banner-dialog"
-import { PromoBannerFormSheet } from "./promo-banner-form"
+import { PromoBannerForm } from "./promo-banner-form"
 
 type PromoBannerFilter = "all" | "active" | "scheduled" | "expired" | "inactive"
 type PromoBannerStatus = Exclude<PromoBannerFilter, "all">
@@ -735,7 +735,7 @@ export function PromoBannersTable({
           </DropdownMenu>
 
           <Can permission={PERMISSIONS.MANAGE_PROMO_BANNERS}>
-            <PromoBannerFormSheet
+            <PromoBannerForm
               open={formOpen}
               banner={editingBanner}
               onOpenChange={setFormOpen}

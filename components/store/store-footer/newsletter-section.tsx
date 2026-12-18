@@ -1,6 +1,6 @@
 "use client"
 
-import { Send, SendIcon } from "lucide-react"
+import { SendIcon } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -8,28 +8,31 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { createNewsletterSubscriber } from "@/lib/actions/newsletter_subscribers/mutations/create-newsletter-subscriber"
-import {
-  newsletterSubscriberSchema,
-  type NewsletterSubscriberInput,
-} from "@/lib/actions/newsletter_subscribers/schemas"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { Input } from "@/components/ui/input"
+import {
+  createNewsletterSubscriber,
+  createNewsletterSubscriberSchema,
+  type CreateNewsletterSubscriberInput,
+} from "@/lib/actions/newsletter"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 export function NewsletterSection() {
   const t = useTranslations("NewsletterSection")
   const translateActionError = useActionErrorTranslator()
   const locale = useLocale()
 
-  const form = useForm<NewsletterSubscriberInput>({
-    resolver: zodResolver(newsletterSubscriberSchema),
+  const form = useForm<CreateNewsletterSubscriberInput>({
+    resolver: zodResolver(createNewsletterSubscriberSchema),
     defaultValues: { email: "" },
   })
   const { isSubmitting } = form.formState
 
-  async function onSubmit(data: NewsletterSubscriberInput) {
+  async function onSubmit(data: CreateNewsletterSubscriberInput) {
     try {
-      const result = await createNewsletterSubscriber({ ...data, locale })
+      const result = await createNewsletterSubscriber({
+        email: data.email,
+        ...(locale ? {} : {}),
+      })
 
       if (result.success) {
         toast.success(t("SUBSCRIBE_SUCCESS"))

@@ -1,8 +1,6 @@
 /**
- * @file lib/actions/newsletter_subscribers/unsubscribe-token.ts
- * @role إنشاء رموز إلغاء الاشتراك المشفرة وقراءتها والتحقق منها.
- * @inputs email: string, issuedAt = Date.now()
- * @outputs see signature
+ * @file lib/actions/newsletter/unsubscribe-token.ts
+ * @role Creates, reads, and verifies encrypted 24-hour newsletter unsubscribe tokens and URLs.
  */
 import "server-only"
 
@@ -13,14 +11,14 @@ import {
   randomBytes,
 } from "node:crypto"
 
-import { newsletterSubscriberSchema } from "./schemas"
+import { createNewsletterSubscriberSchema } from "./schemas"
 
 const TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000
 const TOKEN_IV_LENGTH = 12
 const TOKEN_AUTH_TAG_LENGTH = 16
 const MAX_TOKEN_LENGTH = 2048
 
-interface NewsletterUnsubscribePayload {
+export interface NewsletterUnsubscribePayload {
   email: string
   issuedAt: number
 }
@@ -32,26 +30,35 @@ export class NewsletterUnsubscribeConfigurationError extends Error {
   }
 }
 
-function getEncryptionKey() {
+function getEncryptionKey(): Buffer {
   const secret = process.env.NEWSLETTER_UNSUBSCRIBE_SECRET
-  if (!secret || secret.length < 32) {
+  if (!secret || secret.trim().length < 32) {
     throw new NewsletterUnsubscribeConfigurationError()
   }
 
-  return createHash("sha256").update(secret).digest()
+  return createHash("sha256").update(secret.trim()).digest()
+}
+
+export function getAppBaseUrl(): string {
+  const rawUrl = process.env.NEXT_PUBLIC_APP_URL?.trim()
+  if (!rawUrl) return "http://localhost:3000"
+  return rawUrl.replace(/\/+$/, "")
 }
 
 /**
- * تنشئ رمز إلغاء اشتراك مشفرًا ومحدود الصلاحية.
+ * تنشئ رمز إلغاء اشتراك مشفرًا ومحدود الصلاحية (24 ساعة).
  */
 export function createNewsletterUnsubscribeToken(
   email: string,
   issuedAt = Date.now()
-) {
+): string {
   const iv = randomBytes(TOKEN_IV_LENGTH)
   const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv)
   const encrypted = Buffer.concat([
-    cipher.update(JSON.stringify({ email, issuedAt }), "utf8"),
+    cipher.update(
+      JSON.stringify({ email: email.trim().toLowerCase(), issuedAt }),
+      "utf8"
+    ),
     cipher.final(),
   ])
 
@@ -62,6 +69,16 @@ export function createNewsletterUnsubscribeToken(
   ].join(".")
 }
 
+export function buildUnsubscribeUrl(
+  email: string,
+  locale: "ar" | "en" = "en",
+  issuedAt = Date.now()
+): string {
+  const token = createNewsletterUnsubscribeToken(email, issuedAt)
+  const baseUrl = getAppBaseUrl()
+  return `${baseUrl}/${locale}/newsletter/unsubscribe?token=${encodeURIComponent(token)}`
+}
+
 /**
  * تفك رمز إلغاء الاشتراك وتتحقق من سلامته وصلاحيته.
  */
@@ -69,7 +86,7 @@ export function readNewsletterUnsubscribeToken(
   token: string,
   now = Date.now()
 ): NewsletterUnsubscribePayload | null {
-  if (token.length > MAX_TOKEN_LENGTH) return null
+  if (!token || token.length > MAX_TOKEN_LENGTH) return null
 
   const parts = token.split(".")
   if (parts.length !== 3) return null
@@ -87,7 +104,7 @@ export function readNewsletterUnsubscribeToken(
     return null
   }
 
-  let payload: unknown
+  let parsed: unknown
   try {
     const decipher = createDecipheriv("aes-256-gcm", getEncryptionKey(), iv)
     decipher.setAuthTag(authTag)
@@ -95,38 +112,43 @@ export function readNewsletterUnsubscribeToken(
       decipher.update(ciphertext),
       decipher.final(),
     ]).toString("utf8")
-    payload = JSON.parse(decrypted)
+    parsed = JSON.parse(decrypted)
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.startsWith("NEWSLETTER_UNSUBSCRIBE_SECRET")
-    ) {
+    if (error instanceof NewsletterUnsubscribeConfigurationError) {
       throw error
     }
     return null
   }
 
   if (
-    typeof payload !== "object" ||
-    payload === null ||
-    !("email" in payload) ||
-    !("issuedAt" in payload) ||
-    typeof payload.email !== "string" ||
-    typeof payload.issuedAt !== "number" ||
-    !Number.isSafeInteger(payload.issuedAt) ||
-    payload.issuedAt > now ||
-    now - payload.issuedAt >= TOKEN_LIFETIME_MS
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("email" in parsed) ||
+    !("issuedAt" in parsed) ||
+    typeof parsed.email !== "string" ||
+    typeof parsed.issuedAt !== "number" ||
+    !Number.isSafeInteger(parsed.issuedAt) ||
+    parsed.issuedAt > now ||
+    now - parsed.issuedAt >= TOKEN_LIFETIME_MS
   ) {
     return null
   }
 
-  const emailValidation = newsletterSubscriberSchema.safeParse({
-    email: payload.email,
+  const emailValidation = createNewsletterSubscriberSchema.safeParse({
+    email: parsed.email.trim().toLowerCase(),
   })
   if (!emailValidation.success) return null
 
   return {
     email: emailValidation.data.email,
-    issuedAt: payload.issuedAt,
+    issuedAt: parsed.issuedAt,
   }
+}
+
+export function verifyUnsubscribeToken(
+  token: string,
+  now = Date.now()
+): { email: string } | null {
+  const payload = readNewsletterUnsubscribeToken(token, now)
+  return payload ? { email: payload.email } : null
 }

@@ -1,8 +1,8 @@
-import { Link, Text } from "@react-email/components"
+import { Link, Section, Text } from "@react-email/components"
 
 import { routing, type AppLocale } from "@/i18n/routing"
-import EmailLayout from "./layout"
 import { createEmailTranslator } from "@/lib/services/email/translator"
+import EmailLayout from "./layout"
 
 interface NewsletterBroadcastEmailProps {
   locale: AppLocale
@@ -24,24 +24,31 @@ export default function NewsletterBroadcastEmail({
       locale={locale}
       title={t("BROADCAST_TITLE")}
       footerContent={
-        <Text className="mt-4 text-xs text-gray-500">
+        <Text className="mt-4 mb-0 text-[11px] text-[#525252]">
           {t("NEWSLETTER_UNSUBSCRIBE_PROMPT")}{" "}
-          <Link href={unsubscribeUrl} className="text-green-700 underline">
+          <Link
+            href={unsubscribeUrl}
+            className="font-medium text-[#171717] underline"
+          >
             {t("UNSUBSCRIBE")}
           </Link>
         </Text>
       }
     >
-      <Text
-        className={`mb-4 whitespace-pre-line ${isArabic ? "text-right" : "text-left"}`}
-      >
-        {lines.map((line, index) => (
-          <span key={`${index}-${line}`}>
-            {line}
-            {index < lines.length - 1 && <br />}
-          </span>
-        ))}
-      </Text>
+      <Section className="rounded-2xl border border-[#e5e5e5] bg-[#fafafa] px-6 py-5">
+        <Text
+          className={`m-0 text-[15px] leading-[1.75] text-[#171717] ${
+            isArabic ? "text-right" : "text-left"
+          }`}
+        >
+          {lines.map((line, index) => (
+            <span key={`${index}-${line}`}>
+              {line}
+              {index < lines.length - 1 && <br />}
+            </span>
+          ))}
+        </Text>
+      </Section>
     </EmailLayout>
   )
 }

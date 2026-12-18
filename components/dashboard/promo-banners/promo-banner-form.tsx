@@ -1,12 +1,12 @@
 "use client"
 
 /**
- * @file components/dashboard/promo-banners/promo-banner-form-sheet.tsx
- * @role Streamlined create/edit modal form for managing storefront promotional banners in the admin dashboard.
+ * @file components/dashboard/promo-banners/promo-banner-form.tsx
+ * @role Streamlined create/edit dialog form for managing storefront promotional banners in the admin dashboard.
  *
  * Overview & Responsibilities:
- * - Renders a `BottomSheet` on mobile and a `Dialog` on desktop via `useIsMobile()`, keeping
- *   the modal open during active mutations (`isPending`).
+ * - Renders a responsive `Dialog` (full-height with comfortable margins on mobile, centered modal on desktop),
+ *   keeping the modal open during active mutations (`isPending`).
  * - Validates bilingual banner content, call-to-action details, visibility schedule, and
  *   priority with React Hook Form and Zod (`createPromoBannerSchema`).
  * - Integrates `BucketImagePicker` (`promo-banners` bucket) for cropping/uploading WebP images,
@@ -29,16 +29,6 @@ import {
 } from "lucide-react"
 
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
-import {
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
-  BottomSheetDescription,
-  BottomSheetFooter,
-  BottomSheetHeader,
-  BottomSheetTitle,
-  BottomSheetTrigger,
-} from "@/components/shared/bottom-sheet"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
@@ -70,13 +60,13 @@ import {
   updatePromoBanner,
 } from "@/lib/actions/promo-banners"
 import type {
+  CreatePromoBannerInput,
   CreatePromoBannerValues,
   PromoBanner,
 } from "@/lib/actions/promo-banners"
 import { createPromoBannerSchema } from "@/lib/actions/promo-banners/schemas"
-import { useIsMobile } from "@/hooks/use-mobile"
 
-interface PromoBannerFormSheetProps {
+interface PromoBannerFormProps {
   open: boolean
   banner: PromoBanner | null
   onOpenChange: (open: boolean) => void
@@ -242,19 +232,19 @@ function ScheduleDatePicker({
   )
 }
 
-export function PromoBannerFormSheet({
+export function PromoBannerForm({
   open,
   banner,
   onOpenChange,
   onSaved,
   trigger,
-}: PromoBannerFormSheetProps) {
-  const isMobile = useIsMobile()
+}: PromoBannerFormProps) {
   const errorT = useTranslations("ActionErrors")
   const t = useTranslations("PromoBannersManagement")
   const [isPending, startTransition] = React.useTransition()
+
   const form = useForm<
-    import("@/lib/actions/promo-banners").CreatePromoBannerInput,
+    CreatePromoBannerInput,
     unknown,
     CreatePromoBannerValues
   >({
@@ -369,199 +359,6 @@ export function PromoBannerFormSheet({
   const imagePrefix =
     values.title?.trim() || values.title_ar?.trim() || "promo-banner"
 
-  const formFieldsContent = (
-    <FieldGroup className="space-y-4">
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        {textField("title", t("TITLE_EN_LABEL"), t("TITLE_EN_PLACEHOLDER"))}
-        {textField("title_ar", t("TITLE_AR_LABEL"), t("TITLE_AR_PLACEHOLDER"), {
-          dir: "rtl",
-        })}
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        {textField(
-          "subtitle",
-          t("SUBTITLE_EN_LABEL"),
-          t("SUBTITLE_EN_PLACEHOLDER"),
-          { multiline: true }
-        )}
-        {textField(
-          "subtitle_ar",
-          t("SUBTITLE_AR_LABEL"),
-          t("SUBTITLE_AR_PLACEHOLDER"),
-          { dir: "rtl", multiline: true }
-        )}
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        {textField(
-          "badge_text",
-          t("BADGE_EN_LABEL"),
-          t("BADGE_EN_PLACEHOLDER")
-        )}
-        {textField(
-          "badge_text_ar",
-          t("BADGE_AR_LABEL"),
-          t("BADGE_AR_PLACEHOLDER"),
-          { dir: "rtl" }
-        )}
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        {textField(
-          "cta_label",
-          t("CTA_LABEL_EN"),
-          t("CTA_LABEL_EN_PLACEHOLDER")
-        )}
-        {textField(
-          "cta_label_ar",
-          t("CTA_LABEL_AR"),
-          t("CTA_LABEL_AR_PLACEHOLDER"),
-          { dir: "rtl" }
-        )}
-      </div>
-
-      {textField("cta_href", t("CTA_HREF_LABEL"), t("CTA_HREF_PLACEHOLDER"), {
-        dir: "ltr",
-      })}
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Controller
-          name="priority"
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="promo-banner-priority" className="text-xs">
-                {t("PRIORITY_LABEL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                id="promo-banner-priority"
-                type="number"
-                step="1"
-                value={String(field.value ?? 0)}
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                  field.onChange(event.target.value)
-                }
-                disabled={isPending}
-                className="h-9 text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && fieldState.error?.message && (
-                <FieldError
-                  errors={[
-                    {
-                      ...fieldState.error,
-                      message: t(fieldState.error.message),
-                    },
-                  ]}
-                />
-              )}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name="is_active"
-          control={control}
-          render={({ field }) => (
-            <Field>
-              <FieldLabel
-                htmlFor="promo-banner-active"
-                className="mt-5.5 flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border/70 px-3 text-xs"
-              >
-                {t("ACTIVE_LABEL")}
-                <Switch
-                  id="promo-banner-active"
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={isPending}
-                />
-              </FieldLabel>
-            </Field>
-          )}
-        />
-      </div>
-
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        {(
-          [
-            ["starts_at", t("STARTS_AT_LABEL")],
-            ["ends_at", t("ENDS_AT_LABEL")],
-          ] as const
-        ).map(([name, label]) => (
-          <Controller
-            key={name}
-            name={name}
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel
-                  htmlFor={`promo-banner-${name}`}
-                  className="text-xs"
-                >
-                  {label}
-                </FieldLabel>
-                <ScheduleDatePicker
-                  id={`promo-banner-${name}`}
-                  value={field.value}
-                  onChange={field.onChange}
-                  placeholder={label}
-                  clearLabel={t("CANCEL_BUTTON")}
-                  invalid={fieldState.invalid}
-                  disabled={isPending}
-                />
-                {fieldState.invalid && fieldState.error?.message && (
-                  <FieldError
-                    errors={[
-                      {
-                        ...fieldState.error,
-                        message: t(fieldState.error.message),
-                      },
-                    ]}
-                  />
-                )}
-              </Field>
-            )}
-          />
-        ))}
-      </div>
-
-      <div className="w-full space-y-6">
-        <BucketImagePicker
-          bucket="public"
-          folder="promo-banners"
-          value={values.image_url || null}
-          onChange={handleImageChange}
-          prefix={imagePrefix}
-          cropOptions={{
-            width: 800,
-            height: 450,
-            maxSize: 800,
-            quality: 0.82,
-            fileNamePrefix: imagePrefix,
-          }}
-          label={t("IMAGE_SECTION")}
-          onError={handlePickerError}
-        />
-
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          {textField(
-            "image_url",
-            t("IMAGE_URL_LABEL"),
-            t("IMAGE_URL_PLACEHOLDER"),
-            { dir: "ltr" }
-          )}
-          {textField(
-            "image_alt",
-            t("IMAGE_ALT_LABEL"),
-            t("IMAGE_ALT_PLACEHOLDER")
-          )}
-        </div>
-      </div>
-    </FieldGroup>
-  )
-
   const defaultTrigger = (
     <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
       <MegaphoneIcon className="size-3.5" />
@@ -569,82 +366,22 @@ export function PromoBannerFormSheet({
     </Button>
   )
 
-  const footerActions = (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => onOpenChange(false)}
-        disabled={isPending}
-        className="h-9 text-xs"
-      >
-        {t("CANCEL_BUTTON")}
-      </Button>
-      <Button
-        type="submit"
-        disabled={isPending || !form.formState.isValid}
-        className="h-9 gap-1.5 text-xs"
-      >
-        {isPending && <LoaderCircleIcon className="size-3.5 animate-spin" />}
-        {isPending ? t("SAVING_BUTTON") : t("SAVE_BUTTON")}
-      </Button>
-    </>
-  )
-
-  if (isMobile) {
-    return (
-      <BottomSheet open={open} onOpenChange={handleOpenChange}>
-        <BottomSheetTrigger render={trigger ?? defaultTrigger} />
-        <BottomSheetContent className="max-h-[90dvh] gap-0 p-0">
-          <BottomSheetHeader className="border-b border-border/60 px-5 py-4 pe-12">
-            <BottomSheetTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
-                <MegaphoneIcon className="size-4 text-primary" />
-              </span>
-              {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
-            </BottomSheetTitle>
-            <BottomSheetDescription className="text-xs text-muted-foreground">
-              {isEditing
-                ? t("FORM_EDIT_DESCRIPTION")
-                : t("FORM_CREATE_DESCRIPTION")}
-            </BottomSheetDescription>
-          </BottomSheetHeader>
-
-          <form
-            onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
-              event.stopPropagation()
-              void handleFormSubmit(handleSubmit)(event)
-            }}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-            <BottomSheetBody className="flex-1 overflow-y-auto px-5 py-4">
-              {formFieldsContent}
-            </BottomSheetBody>
-
-            <BottomSheetFooter className="flex-row justify-end border-t border-border/60 px-5 py-3.5">
-              {footerActions}
-            </BottomSheetFooter>
-          </form>
-        </BottomSheetContent>
-      </BottomSheet>
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger ?? defaultTrigger}</DialogTrigger>
       <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
           if (isPending) event.preventDefault()
         }}
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex max-h-[88dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-6 py-4 pe-12 text-start">
+        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
               <MegaphoneIcon className="size-4 text-primary" />
             </span>
             {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
@@ -663,12 +400,232 @@ export function PromoBannerFormSheet({
           }}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            {formFieldsContent}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <FieldGroup className="space-y-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {textField(
+                  "title",
+                  t("TITLE_EN_LABEL"),
+                  t("TITLE_EN_PLACEHOLDER")
+                )}
+                {textField(
+                  "title_ar",
+                  t("TITLE_AR_LABEL"),
+                  t("TITLE_AR_PLACEHOLDER"),
+                  { dir: "rtl" }
+                )}
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {textField(
+                  "subtitle",
+                  t("SUBTITLE_EN_LABEL"),
+                  t("SUBTITLE_EN_PLACEHOLDER"),
+                  { multiline: true }
+                )}
+                {textField(
+                  "subtitle_ar",
+                  t("SUBTITLE_AR_LABEL"),
+                  t("SUBTITLE_AR_PLACEHOLDER"),
+                  { dir: "rtl", multiline: true }
+                )}
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {textField(
+                  "badge_text",
+                  t("BADGE_EN_LABEL"),
+                  t("BADGE_EN_PLACEHOLDER")
+                )}
+                {textField(
+                  "badge_text_ar",
+                  t("BADGE_AR_LABEL"),
+                  t("BADGE_AR_PLACEHOLDER"),
+                  { dir: "rtl" }
+                )}
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {textField(
+                  "cta_label",
+                  t("CTA_LABEL_EN"),
+                  t("CTA_LABEL_EN_PLACEHOLDER")
+                )}
+                {textField(
+                  "cta_label_ar",
+                  t("CTA_LABEL_AR"),
+                  t("CTA_LABEL_AR_PLACEHOLDER"),
+                  { dir: "rtl" }
+                )}
+              </div>
+
+              {textField(
+                "cta_href",
+                t("CTA_HREF_LABEL"),
+                t("CTA_HREF_PLACEHOLDER"),
+                { dir: "ltr" }
+              )}
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Controller
+                  name="priority"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="promo-banner-priority"
+                        className="text-xs"
+                      >
+                        {t("PRIORITY_LABEL")}
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id="promo-banner-priority"
+                        type="number"
+                        step="1"
+                        value={String(field.value ?? 0)}
+                        onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                          field.onChange(event.target.value)
+                        }
+                        disabled={isPending}
+                        className="h-9 text-xs"
+                        aria-invalid={fieldState.invalid}
+                      />
+                      {fieldState.invalid && fieldState.error?.message && (
+                        <FieldError
+                          errors={[
+                            {
+                              ...fieldState.error,
+                              message: t(fieldState.error.message),
+                            },
+                          ]}
+                        />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="is_active"
+                  control={control}
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel
+                        htmlFor="promo-banner-active"
+                        className="flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border/70 px-3 text-xs sm:mt-5.5"
+                      >
+                        {t("ACTIVE_LABEL")}
+                        <Switch
+                          id="promo-banner-active"
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={isPending}
+                        />
+                      </FieldLabel>
+                    </Field>
+                  )}
+                />
+              </div>
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {(
+                  [
+                    ["starts_at", t("STARTS_AT_LABEL")],
+                    ["ends_at", t("ENDS_AT_LABEL")],
+                  ] as const
+                ).map(([name, label]) => (
+                  <Controller
+                    key={name}
+                    name={name}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel
+                          htmlFor={`promo-banner-${name}`}
+                          className="text-xs"
+                        >
+                          {label}
+                        </FieldLabel>
+                        <ScheduleDatePicker
+                          id={`promo-banner-${name}`}
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder={label}
+                          clearLabel={t("CANCEL_BUTTON")}
+                          invalid={fieldState.invalid}
+                          disabled={isPending}
+                        />
+                        {fieldState.invalid && fieldState.error?.message && (
+                          <FieldError
+                            errors={[
+                              {
+                                ...fieldState.error,
+                                message: t(fieldState.error.message),
+                              },
+                            ]}
+                          />
+                        )}
+                      </Field>
+                    )}
+                  />
+                ))}
+              </div>
+
+              <div className="w-full space-y-6">
+                <BucketImagePicker
+                  bucket="public"
+                  folder="promo-banners"
+                  value={values.image_url || null}
+                  onChange={handleImageChange}
+                  prefix={imagePrefix}
+                  cropOptions={{
+                    width: 800,
+                    height: 450,
+                    maxSize: 800,
+                    quality: 0.82,
+                    fileNamePrefix: imagePrefix,
+                  }}
+                  label={t("IMAGE_SECTION")}
+                  onError={handlePickerError}
+                />
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  {textField(
+                    "image_url",
+                    t("IMAGE_URL_LABEL"),
+                    t("IMAGE_URL_PLACEHOLDER"),
+                    { dir: "ltr" }
+                  )}
+                  {textField(
+                    "image_alt",
+                    t("IMAGE_ALT_LABEL"),
+                    t("IMAGE_ALT_PLACEHOLDER")
+                  )}
+                </div>
+              </div>
+            </FieldGroup>
           </div>
 
-          <DialogFooter className="shrink-0 flex-row justify-end border-t border-border/60 px-6 py-4">
-            {footerActions}
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              disabled={isPending}
+              className="h-9 w-full text-xs sm:w-auto"
+            >
+              {t("CANCEL_BUTTON")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isPending || !form.formState.isValid}
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+            >
+              {isPending && (
+                <LoaderCircleIcon className="size-3.5 animate-spin" />
+              )}
+              {isPending ? t("SAVING_BUTTON") : t("SAVE_BUTTON")}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

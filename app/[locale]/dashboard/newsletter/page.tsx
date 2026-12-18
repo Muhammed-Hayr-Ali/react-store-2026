@@ -1,15 +1,16 @@
+// @file app/[locale]/dashboard/newsletter/page.tsx
+
 import { getTranslations } from "next-intl/server"
 import { MailIcon } from "lucide-react"
+import { notFound } from "next/navigation"
 
-import { NewsletterSubscribersTable } from "@/components/dashboard/newsletter-subscribers/newsletter-subscribers-table"
-import { getSubscribersPageData } from "@/lib/actions/newsletter_subscribers"
-import { getNewsletterSubscribersSummary } from "@/lib/actions/newsletter_subscribers/queries/get-newsletter-subscribers-summary"
+import { NewsletterSubscribersTable } from "@/components/dashboard/newsletter/newsletter-subscribers-table"
+import { SubscribersSummary } from "@/components/dashboard/newsletter/subscribers-summary"
+import { getNewsletterSubscribers } from "@/lib/actions/newsletter"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { SubscribersSummary } from "@/components/dashboard/newsletter-subscribers/subscribers-summary"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
-import { notFound } from "next/navigation"
 
 interface PageProps {
   params: Promise<{ locale: string }>
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 export default async function Page({ params }: PageProps) {
-  const canView = await hasPermission(PERMISSIONS.MANAGE_NEWSLETTER)
+  const canView = await hasPermission([PERMISSIONS.MANAGE_NEWSLETTER])
   if (!canView) {
     notFound()
   }
@@ -41,23 +42,16 @@ export default async function Page({ params }: PageProps) {
   })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
-  const [pageDataResult, summaryResult] = await Promise.all([
-    getSubscribersPageData(),
-    getNewsletterSubscribersSummary(),
-  ])
-  if (!pageDataResult.success) {
-    throw new Error(
-      errorT(getActionErrorKey(pageDataResult.error))
-    )
+  const subscribersResult = await getNewsletterSubscribers()
+  if (!subscribersResult.success) {
+    throw new Error(errorT(getActionErrorKey(subscribersResult.error)))
   }
 
-  if (!summaryResult.success) {
-    throw new Error(
-      errorT(getActionErrorKey(summaryResult.error))
-    )
-  }
-
-  const { subscribers, isMobile } = pageDataResult.data
+  const subscribers = subscribersResult.data
+  const activeCount = subscribers.filter((s) => s.status === "active").length
+  const unsubscribedCount = subscribers.filter(
+    (s) => s.status === "unsubscribed"
+  ).length
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
@@ -78,15 +72,12 @@ export default async function Page({ params }: PageProps) {
       </div>
 
       <SubscribersSummary
-        totalCount={summaryResult.data.total}
-        activeCount={summaryResult.data.active}
-        unsubscribedCount={summaryResult.data.unsubscribed}
+        totalCount={subscribers.length}
+        activeCount={activeCount}
+        unsubscribedCount={unsubscribedCount}
       />
 
-      <NewsletterSubscribersTable
-        initialSubscribers={subscribers}
-        initialIsMobile={isMobile}
-      />
+      <NewsletterSubscribersTable initialSubscribers={subscribers} />
     </div>
   )
 }

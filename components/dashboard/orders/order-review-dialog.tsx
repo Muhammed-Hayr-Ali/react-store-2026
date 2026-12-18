@@ -1,3 +1,5 @@
+
+
 "use client"
 
 /**
@@ -8,14 +10,8 @@
  */
 
 import * as React from "react"
-import {
-  useFormatter,
-  useLocale,
-  useTranslations,
-} from "next-intl"
-import {
-  useReactToPrint,
-} from "react-to-print"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
+import { useReactToPrint } from "react-to-print"
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -36,40 +32,17 @@ import {
   type OrderWithItems,
   type PaymentStatus,
 } from "@/lib/actions/orders"
-import {
-  getActionErrorKey,
-} from "@/lib/actions/error-keys"
-import {
-  PERMISSIONS,
-} from "@/lib/actions/role/types"
-import {
-  useUser,
-} from "@/lib/context/user-context"
-import {
-  formatOrderAmount,
-} from "@/lib/utils/format-order-amount"
-import {
-  SCROLL_AREA,
-} from "@/lib/config/app_config"
-import {
-  cn,
-} from "@/lib/utils"
-import {
-  ORDER_STATUS_STYLES,
-} from "@/components/store/account/orders/order-card"
-import {
-  Badge,
-} from "@/components/ui/badge"
-import {
-  Button,
-} from "@/components/ui/button"
-import {
-  ScrollArea,
-  ScrollBar,
-} from "@/components/ui/scroll-area"
-import {
-  Spinner,
-} from "@/components/ui/spinner"
+import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { PERMISSIONS } from "@/lib/actions/role/types"
+import { useUser } from "@/lib/context/user-context"
+import { formatOrderAmount } from "@/lib/utils/format-order-amount"
+import { SCROLL_AREA } from "@/lib/config/app_config"
+import { cn } from "@/lib/utils"
+import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Dialog,
   DialogClose,
@@ -84,8 +57,8 @@ import {
   type ThermalPaperWidth,
 } from "./order-thermal-receipt"
 import {
-  DispatchStep,
   AddressStep,
+  DispatchStep,
   ItemsStep,
   PaymentStep,
 } from "./order-review-steps"
@@ -116,7 +89,8 @@ const PAYMENT_STATUS_STYLES: Record<PaymentStatus, string> = {
   refunded: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
 }
 
-const PILL = "h-8 gap-1.5 rounded-full px-3.5 text-xs"
+const PILL =
+  "h-9 w-full gap-1.5 rounded-full px-3.5 text-xs sm:h-8 sm:w-auto"
 
 function getInitialStep(order: OrderWithItems): StepId {
   if (order.status === "shipped" || order.status === "delivered") {
@@ -220,6 +194,11 @@ function OrderReviewBody({
   const canOpenDispatch =
     allPacked || status === "shipped" || status === "delivered"
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (isUpdating) return
+    onOpenChange(nextOpen)
+  }
+
   function handleSelectStep(nextStep: StepId) {
     setErrorMessage(null)
     setStep(nextStep)
@@ -277,6 +256,7 @@ function OrderReviewBody({
         return (
           <>
             <Button
+              type="button"
               variant="outline"
               size="sm"
               disabled={isUpdating}
@@ -290,6 +270,7 @@ function OrderReviewBody({
               {t("ACTION_MARK_PAYMENT_FAILED")}
             </Button>
             <Button
+              type="button"
               size="sm"
               disabled={isUpdating}
               onClick={() => update(status, "paid", { nextStep: "address" })}
@@ -309,6 +290,7 @@ function OrderReviewBody({
           <>
             {status !== "cancelled" && (
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 disabled={isUpdating}
@@ -323,6 +305,7 @@ function OrderReviewBody({
               </Button>
             )}
             <Button
+              type="button"
               size="sm"
               disabled={isUpdating}
               onClick={() =>
@@ -339,6 +322,7 @@ function OrderReviewBody({
       case "items":
         return (
           <Button
+            type="button"
             size="sm"
             disabled={isUpdating || !canOpenDispatch}
             onClick={() =>
@@ -356,15 +340,16 @@ function OrderReviewBody({
       case "dispatch":
         if (status === "delivered") {
           return (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              <span className="text-center text-xs font-medium text-emerald-700 sm:text-start dark:text-emerald-400">
                 {t("ORDER_LIFECYCLE_FINISHED")}
               </span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onOpenChange(false)}
+                disabled={isUpdating}
+                onClick={() => handleOpenChange(false)}
                 className={PILL}
               >
                 {t("CLOSE_BUTTON")}
@@ -375,7 +360,7 @@ function OrderReviewBody({
 
         if (status === "shipped") {
           return (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="outline"
@@ -395,7 +380,8 @@ function OrderReviewBody({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => onOpenChange(false)}
+                disabled={isUpdating}
+                onClick={() => handleOpenChange(false)}
                 className={cn(PILL, "font-semibold")}
               >
                 {t("CLOSE_BUTTON")}
@@ -406,6 +392,7 @@ function OrderReviewBody({
 
         return (
           <Button
+            type="button"
             size="sm"
             disabled={isUpdating}
             onClick={() =>
@@ -430,15 +417,22 @@ function OrderReviewBody({
         />
       </div>
 
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           dir={dir}
           showCloseButton={false}
-          className="gap-0 overflow-hidden rounded-2xl p-0 text-start sm:max-w-3xl"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (isUpdating) event.preventDefault()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (isUpdating) event.preventDefault()
+          }}
+          className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-3xl"
         >
-          <DialogHeader className="border-b bg-card/60 px-6 py-3 text-start">
+          <DialogHeader className="shrink-0 border-b bg-card/60 px-4 py-3 text-start sm:px-6">
             <div className="flex items-center justify-between gap-x-3 gap-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                 <DialogTitle className="font-mono text-base font-bold">
                   <bdi dir="ltr">#{order.order_number}</bdi>
                 </DialogTitle>
@@ -453,11 +447,11 @@ function OrderReviewBody({
                 </Badge>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <Badge
                   variant="outline"
                   className={cn(
-                    "rounded-full text-[11px]",
+                    "hidden rounded-full text-[11px] sm:inline-flex",
                     ORDER_STATUS_STYLES[status]
                   )}
                 >
@@ -466,7 +460,7 @@ function OrderReviewBody({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "rounded-full text-[11px]",
+                    "hidden rounded-full text-[11px] sm:inline-flex",
                     PAYMENT_STATUS_STYLES[paymentStatus]
                   )}
                 >
@@ -477,6 +471,7 @@ function OrderReviewBody({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    disabled={isUpdating}
                     aria-label={t("CLOSE_BUTTON")}
                     className="ms-1 size-8 rounded-full bg-muted hover:bg-muted/70"
                   >
@@ -485,12 +480,33 @@ function OrderReviewBody({
                 </DialogClose>
               </div>
             </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:hidden">
+              <Badge
+                variant="outline"
+                className={cn(
+                  "rounded-full text-[11px]",
+                  ORDER_STATUS_STYLES[status]
+                )}
+              >
+                {t(`STATUS_${status.toUpperCase()}`)}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={cn(
+                  "rounded-full text-[11px]",
+                  PAYMENT_STATUS_STYLES[paymentStatus]
+                )}
+              >
+                {t(`PAYMENT_STATUS_${paymentStatus.toUpperCase()}`)}
+              </Badge>
+            </div>
           </DialogHeader>
 
           <div
             role="tablist"
             aria-label={t("WORKFLOW_STEPS_ARIA")}
-            className="flex gap-1 overflow-x-auto border-b bg-muted/25 px-6 py-2.5"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/25 px-4 py-2.5 sm:px-6"
           >
             {STEPS.map((s, index) => {
               const Icon = s.icon
@@ -503,7 +519,7 @@ function OrderReviewBody({
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  disabled={s.id === "dispatch" && !canOpenDispatch}
+                  disabled={isUpdating || (s.id === "dispatch" && !canOpenDispatch)}
                   onClick={() => handleSelectStep(s.id)}
                   className={cn(
                     "flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50",
@@ -535,9 +551,12 @@ function OrderReviewBody({
 
           <ScrollArea
             dir={dir}
-            className={`*:data-[slot=scroll-area-viewport]:max-h-[calc(100dvh-13rem)] ${SCROLL_AREA}`}
+            className={cn(
+              "min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:h-full",
+              SCROLL_AREA
+            )}
           >
-            <div className="space-y-4 px-6 py-5">
+            <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
               {errorMessage && (
                 <div
                   role="alert"
@@ -586,8 +605,8 @@ function OrderReviewBody({
             <ScrollBar orientation="vertical" className="my-3 w-1.5 p-0" />
           </ScrollArea>
 
-          <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 border-t bg-card/60 px-6 py-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t bg-card/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
+            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               {renderStepActions()}
             </div>
           </DialogFooter>

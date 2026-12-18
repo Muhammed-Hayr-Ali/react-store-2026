@@ -1,8 +1,8 @@
-import { Link, Text } from "@react-email/components"
+import { Link, Section, Text } from "@react-email/components"
 
 import { routing, type AppLocale } from "@/i18n/routing"
-import EmailLayout from "./layout"
 import { createEmailTranslator } from "@/lib/services/email/translator"
+import EmailLayout from "./layout"
 
 interface NewsletterConfirmationEmailProps {
   email: string
@@ -22,19 +22,34 @@ export default function NewsletterConfirmationEmail({
       locale={locale}
       title={t("NEWSLETTER_CONFIRMATION_TITLE")}
       footerContent={
-        <Text className="mt-4 text-xs text-gray-500">
+        <Text className="mt-4 mb-0 text-[11px] text-[#525252]">
           {t("NEWSLETTER_UNSUBSCRIBE_PROMPT")}{" "}
-          <Link href={unsubscribeUrl} className="text-green-700 underline">
+          <Link
+            href={unsubscribeUrl}
+            className="font-medium text-[#171717] underline"
+          >
             {t("UNSUBSCRIBE")}
           </Link>
         </Text>
       }
     >
-      <Text className="mb-4">{t("NEWSLETTER_GREETING")}</Text>
-      <Text className="mb-4">
+      <Text className="mt-0 mb-3 text-[#171717]">
+        {t("NEWSLETTER_GREETING")}
+      </Text>
+      <Text className="mt-0 mb-5">
         {t("NEWSLETTER_CONFIRMATION_ADDED", { email })}
       </Text>
-      <Text className="mb-4">
+
+      <Section className="mb-5 rounded-2xl border border-[#e5e5e5] bg-[#fafafa] px-5 py-3.5 text-center">
+        <Text
+          dir="ltr"
+          className="m-0 font-mono text-sm font-medium text-[#171717]"
+        >
+          {email}
+        </Text>
+      </Section>
+
+      <Text className="m-0 text-sm text-[#525252]">
         {t("NEWSLETTER_UNSUBSCRIBE_INFO")}
       </Text>
     </EmailLayout>

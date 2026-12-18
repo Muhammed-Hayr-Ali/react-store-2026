@@ -6,23 +6,12 @@
  */
 
 import * as React from "react"
-import {
-  useTranslations,
-} from "next-intl"
-import {
-  CheckIcon,
-  CopyIcon,
-} from "lucide-react"
+import { useTranslations } from "next-intl"
+import { CheckIcon, CopyIcon } from "lucide-react"
 
-import {
-  getOrderReceiptSignedUrl,
-} from "@/lib/actions/orders"
-import {
-  cn,
-} from "@/lib/utils"
-import {
-  Button,
-} from "@/components/ui/button"
+import { getOrderReceiptSignedUrl } from "@/lib/actions/orders"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -31,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-export const CARD = "rounded-xl border border-border/70 bg-card p-4"
+export const CARD = "rounded-xl border border-border/70 bg-card p-3.5 sm:p-4"
 
 // A compact select; labels come from `${labelPrefix}${OPTION}` or the raw option.
 export function StatusSelect<T extends string>({
@@ -78,6 +67,15 @@ export function StatusSelect<T extends string>({
 
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = React.useState(false)
+  const timeoutRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (timeoutRef.current !== null) {
+        window.clearTimeout(timeoutRef.current)
+      }
+    }
+  }, [])
 
   return (
     <Button
@@ -87,9 +85,12 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       aria-label={label}
       className="size-7 rounded-lg"
       onClick={() => {
-        navigator.clipboard.writeText(value)
+        void navigator.clipboard?.writeText(value)
         setCopied(true)
-        setTimeout(() => setCopied(false), 1800)
+        if (timeoutRef.current !== null) {
+          window.clearTimeout(timeoutRef.current)
+        }
+        timeoutRef.current = window.setTimeout(() => setCopied(false), 1800)
       }}
     >
       {copied ? (
@@ -112,7 +113,7 @@ export function useReceiptUrl(path: string | null, enabled: boolean) {
     if (!enabled || !path) return
 
     let active = true
-    getOrderReceiptSignedUrl(path).then((res) => {
+    void getOrderReceiptSignedUrl(path).then((res) => {
       if (active) setState({ path, url: res.success ? res.data : null })
     })
 
@@ -124,3 +125,4 @@ export function useReceiptUrl(path: string | null, enabled: boolean) {
   const ready = Boolean(path) && state?.path === path
   return { loading: Boolean(path) && !ready, url: ready ? state!.url : null }
 }
+
