@@ -1,15 +1,10 @@
 /**
  * @file components/dashboard/product/product-form.tsx
  * @role Form component for creating and updating products and optional variants
- *       with strict typing (no `any`) and bilingual support. On both the create
- *       and edit flows it hosts the Smart Entry chat, which reads the form via
- *       `getAssistantDraft` and writes to it via
- *       `handleApplyProductAssistantDraft` (it never submits).
- * @inputs `product` (edit mode), `categories`, `brands` — supplied by the create/
- *         edit pages; the assistant receives the same category/brand lists.
- * @outputs Rendered product form, validated by `createProductSchema` through
- *          React Hook Form; calls `createProduct` / `updateProduct`, toasts, and
- *          redirects to the products table on success.
+ *       with strict typing (no `any`) and bilingual support. Organized into
+ *       standard e-commerce cards (Basic Info, Media, Pricing, Inventory,
+ *       Variants, Status, Organization, SEO, Actions) with progressive
+ *       disclosure for inventory tracking.
  */
 
 "use client"
@@ -50,6 +45,9 @@ import {
   CornerDownRightIcon,
   ImageOffIcon,
   BarcodeIcon,
+  FolderOpenIcon,
+  DollarSignIcon,
+  BoxesIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -99,9 +97,7 @@ import type {
   ProductAssistantDraft,
 } from "@/lib/actions/products/types"
 import { createProductSchema } from "@/lib/actions/products/schemas"
-import {
-  generateRandomSku,
-} from "@/lib/actions/products/sku"
+import { generateRandomSku } from "@/lib/actions/products/sku"
 import {
   createEmptyProductAssistantDraft,
   resolveProductPrice,
@@ -117,6 +113,7 @@ import { DeleteCategoryDialog } from "@/components/dashboard/categories/delete-c
 import { BrandFormSheet } from "@/components/dashboard/brands/brand-form"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
+import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 
 type FormInputValues = z.input<typeof createProductSchema>
@@ -213,7 +210,7 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   price: 0,
   compare_at_price: null,
   stock_quantity: 0,
-  track_inventory: true,
+  track_inventory: false,
   low_stock_threshold: 5,
   expiration_date: "",
   is_active: true,
@@ -289,6 +286,7 @@ export default function ProductForm({
   const [pendingHref, setPendingHref] = React.useState<string | null>(null)
   const [isExpirationPickerOpen, setIsExpirationPickerOpen] =
     React.useState(false)
+  const [isImagePickerOpen, setIsImagePickerOpen] = React.useState(false)
   const [failedDefaultImageUrl, setFailedDefaultImageUrl] = React.useState<
     string | null
   >(null)
@@ -396,7 +394,7 @@ export default function ProductForm({
           : null,
       stock_quantity: Number(product?.stock_quantity ?? 0),
       low_stock_threshold: Number(product?.low_stock_threshold ?? 5),
-      track_inventory: product?.track_inventory ?? true,
+      track_inventory: product?.track_inventory ?? false,
       expiration_date: product?.expiration_date ?? "",
       description: product?.description || null,
       meta_title: product?.meta_title || null,
@@ -417,7 +415,6 @@ export default function ProductForm({
   } = form
 
   const isBusy = isSubmitting || isRedirecting
-  // Assistant changes that were not applied yet are also unsaved work.
   const hasUnsavedWork = isDirty || hasPendingAssistantDraft
   const isSlugLockedRef = React.useRef(isEditing)
 
@@ -505,7 +502,7 @@ export default function ProductForm({
   const currentProductName = useWatch({ control, name: "name" }) || ""
   const defaultImageUrl = useWatch({ control, name: "default_image_url" }) || ""
   const productTracksInventory =
-    useWatch({ control, name: "track_inventory" }) ?? true
+    useWatch({ control, name: "track_inventory" }) ?? false
   const selectedBrandId = useWatch({ control, name: "brand_id" })
   const selectedCategoryId = useWatch({ control, name: "category_id" })
 
@@ -731,11 +728,6 @@ export default function ProductForm({
     })
   }
 
-  /**
-   * The form is the source of truth: the assistant reads it before every action,
-   * so manual edits are never lost. When creating, an untouched default
-   * (price 0, tracking on, …) counts as "not provided yet".
-   */
   const getAssistantDraft = (
     lastKnown: ProductAssistantDraft | null
   ): ProductAssistantDraft => {
@@ -789,7 +781,6 @@ export default function ProductForm({
       is_active: known("is_active", "is_active", values.is_active),
       meta_title: text(values.meta_title),
       meta_description: text(values.meta_description),
-      // Lists above the assistant's limit are left to manual editing.
       variants:
         variants.length === 0 ||
         variants.length > PRODUCT_ASSISTANT_VARIANTS_MAX
@@ -813,12 +804,6 @@ export default function ProductForm({
     }
   }
 
-  /**
-   * يطبّق مسودة المساعد على النموذج فقط (بلا إرسال تلقائي).
-   * تُكتب فقط الحقول التي تغيّرت منذ آخر تطبيق، حتى لا تُمحى التعديلات
-   * اليدوية. الحقل الذي أصبح `null` يعود إلى قيمته الافتراضية.
-   * الأسعار هنا بالوحدة الكبرى (التحويل ×100 يحدث في `onSubmit` فقط).
-   */
   const handleApplyProductAssistantDraft = (
     draft: ProductAssistantDraft,
     references: { category: Category | null; brand: BrandRecord | null },
@@ -854,16 +839,13 @@ export default function ProductForm({
 
     write("name", "name", draft.name ?? "")
     if (isEditing) {
-      // رابط منتج محفوظ لا يتغير إلا بطلب صريح، حتى لا تنكسر روابطه.
       if (changed.has("slug") && draft.slug) {
         setValue("slug", draft.slug, options)
       }
     } else if (
-      // نفس سلوك الكتابة اليدوية: لا يُستبدل رابط عدّله المستخدم بنفسه.
       (changed.has("name") || changed.has("slug")) &&
       (!dirtyFields.slug || !isSlugLockedRef.current)
     ) {
-      // الأسماء غير اللاتينية قد لا تنتج رابطاً، فيُستخدم SKU كبديل.
       const slug =
         draft.slug ||
         generateSlug(draft.name ?? "") ||
@@ -884,7 +866,7 @@ export default function ProductForm({
       setValue("price", productPrice ?? 0, options)
     }
     write("stock_quantity", "stock_quantity", draft.stock_quantity ?? 0)
-    write("track_inventory", "track_inventory", draft.track_inventory ?? true)
+    write("track_inventory", "track_inventory", draft.track_inventory ?? false)
     write(
       "low_stock_threshold",
       "low_stock_threshold",
@@ -899,8 +881,6 @@ export default function ProductForm({
     write("meta_title", "meta_title", draft.meta_title)
     write("meta_description", "meta_description", draft.meta_description)
 
-    // السعر المقارن يُطبَّق فقط إن بقي أكبر من السعر الفعلي بعد التطبيق،
-    // حتى لا يُدخل النموذج في خطأ `COMPARE_AT_PRICE_MUST_BE_GREATER`.
     if (changed.has("compare_at_price")) {
       const effectivePrice = Number(getValues("price") ?? 0)
       setValue(
@@ -915,7 +895,6 @@ export default function ProductForm({
       void trigger("compare_at_price")
     }
 
-    // المتغيرات ترث بعض قيم المنتج، لذا يُعاد بناؤها عند تغيّرها.
     const inheritedFields = [
       "price",
       "track_inventory",
@@ -926,7 +905,6 @@ export default function ProductForm({
       (draft.variants?.length &&
         inheritedFields.some((field) => changed.has(field)))
     ) {
-      // المسودة لا تحمل معرّفات، فنستعيدها من المتغيرات الحالية بالـ SKU ثم بالاسم
       const current = getValues("variants") ?? []
       const usedIds = new Set<string>()
       const takeId = (sku: string, name: string) => {
@@ -962,7 +940,7 @@ export default function ProductForm({
                 : null,
             stock_quantity: variant.stock_quantity ?? 0,
             track_inventory:
-              variant.track_inventory ?? draft.track_inventory ?? true,
+              variant.track_inventory ?? draft.track_inventory ?? false,
             low_stock_threshold:
               variant.low_stock_threshold ?? draft.low_stock_threshold ?? 5,
             expiration_date: variant.expiration_date ?? "",
@@ -1322,8 +1300,9 @@ export default function ProductForm({
         )}
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+          {/* Main Column (2/3) */}
           <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            {/* Inline Smart Entry applies chat-confirmed drafts without submitting the form. */}
+            {/* 1. Smart Product Assistant */}
             <div className="order-0 min-w-0 lg:order-none">
               <SmartProductInput
                 mode={isEditing ? "edit" : "create"}
@@ -1339,7 +1318,7 @@ export default function ProductForm({
               />
             </div>
 
-            {/* Basic Information */}
+            {/* 2. Basic Information */}
             <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <PackageIcon className="size-4 text-primary" />
@@ -1355,7 +1334,6 @@ export default function ProductForm({
 
               <FieldGroup className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {/* Product Name */}
                   <Controller
                     name="name"
                     control={control}
@@ -1390,7 +1368,6 @@ export default function ProductForm({
                     )}
                   />
 
-                  {/* URL Slug */}
                   <Controller
                     name="slug"
                     control={control}
@@ -1427,7 +1404,76 @@ export default function ProductForm({
                   />
                 </div>
 
-                {/* Default Product Image (Required) */}
+                <Controller
+                  name="description"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <div className="flex items-center justify-between">
+                        <FieldLabel
+                          htmlFor="product-description"
+                          className="text-xs"
+                        >
+                          {t("DESCRIPTION")}
+                        </FieldLabel>
+                        <span
+                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {descriptionValue.length}/500
+                        </span>
+                      </div>
+                      <InputGroup>
+                        <InputGroupTextarea
+                          {...field}
+                          id="product-description"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value || null)
+                          }
+                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
+                          rows={4}
+                          maxLength={500}
+                          className="resize-y text-xs"
+                        />
+                      </InputGroup>
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </FieldGroup>
+            </div>
+
+            {/* 3. Media */}
+            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <ImageIcon className="size-4 text-primary" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-card-foreground">
+                      {t("MEDIA")}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {t("MEDIA_DESCRIPTION")}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => setIsImagePickerOpen((prev) => !prev)}
+                  className="h-8 cursor-pointer gap-1.5 px-2.5 text-xs"
+                >
+                  <FolderOpenIcon className="size-3.5" />
+                  {t(isImagePickerOpen ? "HIDE_MEDIA_LIBRARY" : "BROWSE_OR_UPLOAD")}
+                </Button>
+              </div>
+
+              <div className="space-y-3">
                 <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/10 p-4 sm:flex-row">
                   <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
                     <AspectRatio
@@ -1494,7 +1540,118 @@ export default function ProductForm({
                   </div>
                 </div>
 
-                {/* Barcode & Optional Product SKU */}
+                {isImagePickerOpen && (
+                  <div className="rounded-lg border border-border/80 bg-background p-3">
+                    <BucketImagePicker
+                      bucket="public"
+                      folder="products"
+                      prefix="product"
+                      value={defaultImageUrl || null}
+                      cropOptions={{
+                        maxSize: 1024,
+                        quality: 0.85,
+                        fileNamePrefix: "product",
+                      }}
+                      onChange={(url) => {
+                        setFailedDefaultImageUrl(null)
+                        setValue("default_image_url", url ?? "", {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }}
+                      onError={(_code, translatedMessage) =>
+                        toast.error(translatedMessage)
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Pricing */}
+            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <DollarSignIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("PRICING")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("PRICING_DESCRIPTION")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Controller
+                  name="price"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel className="text-xs">
+                        {t("PRICE")} <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <NumberInput
+                        {...field}
+                        emptyValue={0}
+                        onValueChange={(val) => {
+                          field.onChange(val)
+                          void trigger("compare_at_price")
+                        }}
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        className="h-8 text-xs"
+                      />
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="compare_at_price"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel className="text-xs">
+                        {t("COMPARE_AT_PRICE")}
+                      </FieldLabel>
+                      <NumberInput
+                        {...field}
+                        emptyValue={null}
+                        onValueChange={field.onChange}
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder={t("OPTIONAL")}
+                        className="h-8 text-xs"
+                      />
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* 5. Inventory & Codes */}
+            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+                <BoxesIcon className="size-4 text-primary" />
+                <div>
+                  <h2 className="text-sm font-semibold text-card-foreground">
+                    {t("INVENTORY_AND_CODES")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("INVENTORY_AND_CODES_DESCRIPTION")}
+                  </p>
+                </div>
+              </div>
+
+              <FieldGroup className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Controller
                     name="barcode"
@@ -1573,256 +1730,176 @@ export default function ProductForm({
                   />
                 </div>
 
-                {/* Base Pricing & Inventory */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {/* Price */}
-                  <Controller
-                    name="price"
-                    control={control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel className="text-xs">
-                          {t("PRICE")}{" "}
-                          <span className="text-destructive">*</span>
-                        </FieldLabel>
-                        <NumberInput
-                          {...field}
-                          emptyValue={0}
-                          onValueChange={(val) => {
-                            field.onChange(val)
-                            void trigger("compare_at_price")
-                          }}
-                          step="0.01"
-                          min="0"
-                          inputMode="decimal"
-                          className="h-8 text-xs"
-                        />
-                        {fieldState.invalid && (
-                          <ProductFieldError error={fieldState.error} />
-                        )}
-                      </Field>
-                    )}
-                  />
-
-                  {/* Compare-at Price */}
-                  <Controller
-                    name="compare_at_price"
-                    control={control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel className="text-xs">
-                          {t("COMPARE_AT_PRICE")}
-                        </FieldLabel>
-                        <NumberInput
-                          {...field}
-                          emptyValue={null}
-                          onValueChange={field.onChange}
-                          step="0.01"
-                          min="0"
-                          inputMode="decimal"
-                          placeholder={t("OPTIONAL")}
-                          className="h-8 text-xs"
-                        />
-                        {fieldState.invalid && (
-                          <ProductFieldError error={fieldState.error} />
-                        )}
-                      </Field>
-                    )}
-                  />
-
-                  {/* Stock Quantity */}
-                  <Controller
-                    name="stock_quantity"
-                    control={control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel className="text-xs">
-                          {t("STOCK_QUANTITY")}{" "}
-                          <span className="text-destructive">*</span>
-                        </FieldLabel>
-                        <NumberInput
-                          {...field}
-                          emptyValue={0}
-                          onValueChange={field.onChange}
-                          step="1"
-                          min="0"
-                          inputMode="numeric"
-                          disabled={!productTracksInventory}
-                          className="h-8 text-xs"
-                        />
-                        {fieldState.invalid && (
-                          <ProductFieldError error={fieldState.error} />
-                        )}
-                      </Field>
-                    )}
-                  />
-                </div>
-
-                {/* Inventory Tracking, Low Stock Threshold & Expiration Date */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="space-y-3">
                   <Controller
                     name="track_inventory"
                     control={control}
                     render={({ field }) => (
-                      <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
-                        {t("TRACK_INVENTORY")}
+                      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/15 px-3.5 py-2.5 text-xs font-medium">
+                        <span>{t("TRACK_INVENTORY")}</span>
                         <Switch
                           checked={Boolean(field.value)}
-                          onCheckedChange={field.onChange}
+                          onCheckedChange={(checked) => {
+                            field.onChange(checked)
+                            if (!checked) {
+                              setValue("low_stock_threshold", 0, {
+                                shouldDirty: true,
+                              })
+                            }
+                          }}
                         />
                       </label>
                     )}
                   />
 
-                  <Controller
-                    name="low_stock_threshold"
-                    control={control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel className="text-xs">
-                          {t("LOW_STOCK_THRESHOLD")}
-                        </FieldLabel>
-                        <NumberInput
-                          {...field}
-                          emptyValue={0}
-                          onValueChange={field.onChange}
-                          step="1"
-                          min="0"
-                          inputMode="numeric"
-                          disabled={!productTracksInventory}
-                          className="h-8 text-xs"
-                        />
-                        {fieldState.invalid && (
-                          <ProductFieldError error={fieldState.error} />
-                        )}
-                      </Field>
-                    )}
-                  />
-
-                  <Controller
-                    name="expiration_date"
-                    control={control}
-                    render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
-                        <FieldLabel className="text-xs">
-                          {t("EXPIRATION_DATE")}
-                        </FieldLabel>
-                        <Popover
-                          open={isExpirationPickerOpen}
-                          onOpenChange={setIsExpirationPickerOpen}
-                        >
-                          <div className="relative">
-                            <PopoverTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                aria-invalid={fieldState.invalid}
-                                className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
-                                  field.value ? "pe-8" : "text-muted-foreground"
-                                }`}
-                              >
-                                <CalendarIcon className="size-3.5 shrink-0" />
-                                {field.value
-                                  ? format(parseISO(field.value), "d/M/yyyy")
-                                  : t("OPTIONAL")}
-                              </Button>
-                            </PopoverTrigger>
-                            {field.value && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={t("CLEAR_DATE")}
-                                className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  field.onChange("")
-                                  setIsExpirationPickerOpen(false)
-                                }}
-                              >
-                                <XIcon className="size-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                          <PopoverContent align="start" className="w-auto p-0">
-                            <Calendar
-                              mode="single"
-                              defaultMonth={
-                                field.value ? parseISO(field.value) : undefined
-                              }
-                              captionLayout="dropdown"
-                              startMonth={expirationMinDate}
-                              endMonth={expirationMaxDate}
-                              disabled={[
-                                { before: expirationMinDate },
-                                { after: expirationMaxDate },
-                              ]}
-                              selected={
-                                field.value ? parseISO(field.value) : undefined
-                              }
-                              onSelect={(date) => {
-                                field.onChange(
-                                  date ? format(date, "yyyy-MM-dd") : ""
-                                )
-                                setIsExpirationPickerOpen(false)
-                              }}
-                              locale={locale === "ar" ? arabicDateLocale : enUS}
-                              dir={locale === "ar" ? "rtl" : "ltr"}
+                  {productTracksInventory && (
+                    <div className="grid grid-cols-1 gap-4 rounded-lg border border-border/70 bg-muted/10 p-3.5 sm:grid-cols-3">
+                      <Controller
+                        name="stock_quantity"
+                        control={control}
+                        render={({ field, fieldState }) => (
+                          <Field data-invalid={fieldState.invalid}>
+                            <FieldLabel className="text-xs">
+                              {t("STOCK_QUANTITY")}{" "}
+                              <span className="text-destructive">*</span>
+                            </FieldLabel>
+                            <NumberInput
+                              {...field}
+                              emptyValue={0}
+                              onValueChange={field.onChange}
+                              step="1"
+                              min="0"
+                              inputMode="numeric"
+                              className="h-8 text-xs"
                             />
-                          </PopoverContent>
-                        </Popover>
-                        {fieldState.invalid && (
-                          <ProductFieldError error={fieldState.error} />
+                            {fieldState.invalid && (
+                              <ProductFieldError error={fieldState.error} />
+                            )}
+                          </Field>
                         )}
-                      </Field>
-                    )}
-                  />
-                </div>
+                      />
 
-                {/* Description */}
-                <Controller
-                  name="description"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <div className="flex items-center justify-between">
-                        <FieldLabel
-                          htmlFor="product-description"
-                          className="text-xs"
-                        >
-                          {t("DESCRIPTION")}
-                        </FieldLabel>
-                        <span
-                          className={`text-[10px] tabular-nums ${descriptionValue.length > 500 ? "text-destructive" : "text-muted-foreground"}`}
-                        >
-                          {descriptionValue.length}/500
-                        </span>
-                      </div>
-                      <InputGroup>
-                        <InputGroupTextarea
-                          {...field}
-                          id="product-description"
-                          value={field.value ?? ""}
-                          onChange={(e) =>
-                            field.onChange(e.target.value || null)
-                          }
-                          placeholder={t("DESCRIPTION_PLACEHOLDER")}
-                          rows={4}
-                          maxLength={500}
-                          className="resize-y text-xs"
-                        />
-                      </InputGroup>
-                      {fieldState.invalid && (
-                        <ProductFieldError error={fieldState.error} />
-                      )}
-                    </Field>
+                      <Controller
+                        name="low_stock_threshold"
+                        control={control}
+                        render={({ field, fieldState }) => (
+                          <Field data-invalid={fieldState.invalid}>
+                            <FieldLabel className="text-xs">
+                              {t("LOW_STOCK_THRESHOLD")}
+                            </FieldLabel>
+                            <NumberInput
+                              {...field}
+                              emptyValue={0}
+                              onValueChange={field.onChange}
+                              step="1"
+                              min="0"
+                              inputMode="numeric"
+                              className="h-8 text-xs"
+                            />
+                            {fieldState.invalid && (
+                              <ProductFieldError error={fieldState.error} />
+                            )}
+                          </Field>
+                        )}
+                      />
+
+                      <Controller
+                        name="expiration_date"
+                        control={control}
+                        render={({ field, fieldState }) => (
+                          <Field data-invalid={fieldState.invalid}>
+                            <FieldLabel className="text-xs">
+                              {t("EXPIRATION_DATE")}
+                            </FieldLabel>
+                            <Popover
+                              open={isExpirationPickerOpen}
+                              onOpenChange={setIsExpirationPickerOpen}
+                            >
+                              <div className="relative">
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    aria-invalid={fieldState.invalid}
+                                    className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                                      field.value
+                                        ? "pe-8"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    <CalendarIcon className="size-3.5 shrink-0" />
+                                    {field.value
+                                      ? format(parseISO(field.value), "d/M/yyyy")
+                                      : t("OPTIONAL")}
+                                  </Button>
+                                </PopoverTrigger>
+                                {field.value && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={t("CLEAR_DATE")}
+                                    className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                    onClick={(event) => {
+                                      event.stopPropagation()
+                                      field.onChange("")
+                                      setIsExpirationPickerOpen(false)
+                                    }}
+                                  >
+                                    <XIcon className="size-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                              <PopoverContent
+                                align="start"
+                                className="w-auto p-0"
+                              >
+                                <Calendar
+                                  mode="single"
+                                  defaultMonth={
+                                    field.value
+                                      ? parseISO(field.value)
+                                      : undefined
+                                  }
+                                  captionLayout="dropdown"
+                                  startMonth={expirationMinDate}
+                                  endMonth={expirationMaxDate}
+                                  disabled={[
+                                    { before: expirationMinDate },
+                                    { after: expirationMaxDate },
+                                  ]}
+                                  selected={
+                                    field.value
+                                      ? parseISO(field.value)
+                                      : undefined
+                                  }
+                                  onSelect={(date) => {
+                                    field.onChange(
+                                      date ? format(date, "yyyy-MM-dd") : ""
+                                    )
+                                    setIsExpirationPickerOpen(false)
+                                  }}
+                                  locale={
+                                    locale === "ar" ? arabicDateLocale : enUS
+                                  }
+                                  dir={locale === "ar" ? "rtl" : "ltr"}
+                                />
+                              </PopoverContent>
+                            </Popover>
+                            {fieldState.invalid && (
+                              <ProductFieldError error={fieldState.error} />
+                            )}
+                          </Field>
+                        )}
+                      />
+                    </div>
                   )}
-                />
+                </div>
               </FieldGroup>
             </div>
 
-            {/* Optional Variants */}
-            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
+            {/* 6. Optional Variants */}
+            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
@@ -1844,6 +1921,7 @@ export default function ProductForm({
                     appendVariant({
                       ...DEFAULT_VARIANT,
                       price: getValues("price") ?? 0,
+                      track_inventory: productTracksInventory,
                       sort_order: variantFields.length + 1,
                     })
                   }
@@ -1878,10 +1956,10 @@ export default function ProductForm({
             </div>
           </div>
 
-          {/* Sidebar */}
+          {/* Sidebar Column (1/3) */}
           <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            {/* Product Status */}
-            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
+            {/* 1. Product Status */}
+            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <SparklesIcon className="size-4 text-primary" />
                 <div>
@@ -1939,8 +2017,8 @@ export default function ProductForm({
               </div>
             </div>
 
-            {/* Organization */}
-            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            {/* 2. Organization */}
+            <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <TagIcon className="size-4 text-primary" />
                 <div>
@@ -1955,8 +2033,8 @@ export default function ProductForm({
               {renderOrganizationFields()}
             </div>
 
-            {/* SEO Details */}
-            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            {/* 3. SEO Details */}
+            <div className="order-8 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <GlobeIcon className="size-4 text-primary" />
@@ -2054,8 +2132,8 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            {/* Actions */}
-            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            {/* 4. Actions */}
+            <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 border-b border-border/60 pb-3">
                 <h2 className="text-sm font-semibold text-card-foreground">
                   {t("ACTIONS")}
@@ -2261,7 +2339,6 @@ function VariantCard({
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* Variant Name (Optional) */}
         <Controller
           name={`variants.${index}.name`}
           control={control}
@@ -2283,7 +2360,6 @@ function VariantCard({
           )}
         />
 
-        {/* Variant Barcode (Optional) */}
         <Controller
           name={`variants.${index}.barcode`}
           control={control}
@@ -2306,7 +2382,6 @@ function VariantCard({
           )}
         />
 
-        {/* SKU Code (Optional) */}
         <Controller
           name={`variants.${index}.sku`}
           control={control}
@@ -2357,7 +2432,6 @@ function VariantCard({
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Price */}
         <Controller
           name={`variants.${index}.price`}
           control={control}
@@ -2385,7 +2459,6 @@ function VariantCard({
           )}
         />
 
-        {/* Compare-at Price */}
         <Controller
           name={`variants.${index}.compare_at_price`}
           control={control}
@@ -2412,125 +2485,35 @@ function VariantCard({
         />
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Stock Quantity */}
-        <Controller
-          name={`variants.${index}.stock_quantity`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("STOCK_QUANTITY")}{" "}
-                <span className="text-destructive">*</span>
-              </FieldLabel>
-              <NumberInput
-                {...field}
-                emptyValue={0}
-                onValueChange={field.onChange}
-                step="1"
-                min="0"
-                inputMode="numeric"
-                disabled={!tracksInventory}
-                className="h-8 text-xs"
-              />
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        {/* Expiration date (optional) */}
-        <Controller
-          name={`variants.${index}.expiration_date`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("EXPIRATION_DATE")}
-              </FieldLabel>
-              <Popover
-                open={isExpirationPickerOpen}
-                onOpenChange={setIsExpirationPickerOpen}
-              >
-                <div className="relative">
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-invalid={fieldState.invalid}
-                      className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
-                        field.value ? "pe-8" : "text-muted-foreground"
-                      }`}
-                    >
-                      <CalendarIcon className="size-3.5 shrink-0" />
-                      {field.value
-                        ? format(parseISO(field.value), "d/M/yyyy")
-                        : t("OPTIONAL")}
-                    </Button>
-                  </PopoverTrigger>
-                  {field.value && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("CLEAR_DATE")}
-                      className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        field.onChange("")
-                        setIsExpirationPickerOpen(false)
-                      }}
-                    >
-                      <XIcon className="size-3.5" />
-                    </Button>
-                  )}
-                </div>
-                <PopoverContent align="start" className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    defaultMonth={
-                      field.value ? parseISO(field.value) : undefined
-                    }
-                    captionLayout="dropdown"
-                    startMonth={expirationMinDate}
-                    endMonth={expirationMaxDate}
-                    disabled={[
-                      { before: expirationMinDate },
-                      { after: expirationMaxDate },
-                    ]}
-                    selected={field.value ? parseISO(field.value) : undefined}
-                    onSelect={(date) => {
-                      field.onChange(date ? format(date, "yyyy-MM-dd") : "")
-                      setIsExpirationPickerOpen(false)
-                    }}
-                    locale={locale === "ar" ? arabicDateLocale : enUS}
-                    dir={locale === "ar" ? "rtl" : "ltr"}
-                  />
-                </PopoverContent>
-              </Popover>
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-      </div>
-
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {(
-          [
-            ["track_inventory", "TRACK_INVENTORY"],
-            ["is_active", "VARIANT_ACTIVE"],
-          ] as const
-        ).map(([key, labelKey]) => (
+      <div className="mt-3 space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Controller
-            key={key}
-            name={`variants.${index}.${key}`}
+            name={`variants.${index}.track_inventory`}
             control={control}
             render={({ field }) => (
               <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
-                {t(labelKey)}
+                {t("TRACK_INVENTORY")}
+                <Switch
+                  checked={Boolean(field.value)}
+                  onCheckedChange={(checked) => {
+                    field.onChange(checked)
+                    if (!checked) {
+                      setValue(`variants.${index}.low_stock_threshold`, 0, {
+                        shouldDirty: true,
+                      })
+                    }
+                  }}
+                />
+              </label>
+            )}
+          />
+
+          <Controller
+            name={`variants.${index}.is_active`}
+            control={control}
+            render={({ field }) => (
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                {t("VARIANT_ACTIVE")}
                 <Switch
                   checked={Boolean(field.value)}
                   onCheckedChange={field.onChange}
@@ -2538,32 +2521,136 @@ function VariantCard({
               </label>
             )}
           />
-        ))}
+        </div>
 
         {tracksInventory && (
-          <Controller
-            name={`variants.${index}.low_stock_threshold`}
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel className="text-xs">
-                  {t("LOW_STOCK_THRESHOLD")}
-                </FieldLabel>
-                <NumberInput
-                  {...field}
-                  emptyValue={0}
-                  onValueChange={field.onChange}
-                  step="1"
-                  min="0"
-                  inputMode="numeric"
-                  className="h-8 text-xs"
-                />
-                {fieldState.invalid && (
-                  <ProductFieldError error={fieldState.error} />
-                )}
-              </Field>
-            )}
-          />
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-background/60 p-3 sm:grid-cols-3">
+            <Controller
+              name={`variants.${index}.stock_quantity`}
+              control={control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel className="text-xs">
+                    {t("STOCK_QUANTITY")}{" "}
+                    <span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <NumberInput
+                    {...field}
+                    emptyValue={0}
+                    onValueChange={field.onChange}
+                    step="1"
+                    min="0"
+                    inputMode="numeric"
+                    className="h-8 text-xs"
+                  />
+                  {fieldState.invalid && (
+                    <ProductFieldError error={fieldState.error} />
+                  )}
+                </Field>
+              )}
+            />
+
+            <Controller
+              name={`variants.${index}.low_stock_threshold`}
+              control={control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel className="text-xs">
+                    {t("LOW_STOCK_THRESHOLD")}
+                  </FieldLabel>
+                  <NumberInput
+                    {...field}
+                    emptyValue={0}
+                    onValueChange={field.onChange}
+                    step="1"
+                    min="0"
+                    inputMode="numeric"
+                    className="h-8 text-xs"
+                  />
+                  {fieldState.invalid && (
+                    <ProductFieldError error={fieldState.error} />
+                  )}
+                </Field>
+              )}
+            />
+
+            <Controller
+              name={`variants.${index}.expiration_date`}
+              control={control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel className="text-xs">
+                    {t("EXPIRATION_DATE")}
+                  </FieldLabel>
+                  <Popover
+                    open={isExpirationPickerOpen}
+                    onOpenChange={setIsExpirationPickerOpen}
+                  >
+                    <div className="relative">
+                      <PopoverTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-invalid={fieldState.invalid}
+                          className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                            field.value ? "pe-8" : "text-muted-foreground"
+                          }`}
+                        >
+                          <CalendarIcon className="size-3.5 shrink-0" />
+                          {field.value
+                            ? format(parseISO(field.value), "d/M/yyyy")
+                            : t("OPTIONAL")}
+                        </Button>
+                      </PopoverTrigger>
+                      {field.value && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("CLEAR_DATE")}
+                          className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            field.onChange("")
+                            setIsExpirationPickerOpen(false)
+                          }}
+                        >
+                          <XIcon className="size-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                    <PopoverContent align="start" className="w-auto p-0">
+                      <Calendar
+                        mode="single"
+                        defaultMonth={
+                          field.value ? parseISO(field.value) : undefined
+                        }
+                        captionLayout="dropdown"
+                        startMonth={expirationMinDate}
+                        endMonth={expirationMaxDate}
+                        disabled={[
+                          { before: expirationMinDate },
+                          { after: expirationMaxDate },
+                        ]}
+                        selected={
+                          field.value ? parseISO(field.value) : undefined
+                        }
+                        onSelect={(date) => {
+                          field.onChange(date ? format(date, "yyyy-MM-dd") : "")
+                          setIsExpirationPickerOpen(false)
+                        }}
+                        locale={locale === "ar" ? arabicDateLocale : enUS}
+                        dir={locale === "ar" ? "rtl" : "ltr"}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  {fieldState.invalid && (
+                    <ProductFieldError error={fieldState.error} />
+                  )}
+                </Field>
+              )}
+            />
+          </div>
         )}
       </div>
 

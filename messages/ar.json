@@ -268,7 +268,8 @@
     "CREATE_FOLDER_ERROR": "تعذّر إنشاء المجلد.",
     "RENAME_FOLDER_ERROR": "تعذّر إعادة تسمية المجلد.",
     "COPY_FOLDER_ERROR": "تعذّر نسخ المجلد.",
-    "FOLDER_OPERATION_FAILED": "فشلت عملية إدارة المجلد."
+    "FOLDER_OPERATION_FAILED": "فشلت عملية إدارة المجلد.",
+    "SEND": "إرسال"
   },
   "StoreHeader": {
     "menuAriaLabel": "القائمة",
@@ -583,7 +584,6 @@
     "CREATE_SUCCESS": "تم إنشاء التصنيف بنجاح.",
     "DELETE_IMAGE_CHECKBOX": "حذف صورة التصنيف من التخزين أيضاً"
   },
-
   "BackupsManagement": {
     "META_TITLE": "النسخ الاحتياطي والاستعادة",
     "META_DESCRIPTION": "إدارة النسخ الاحتياطية المنطقية ومعاينة واستعادة جداول المتجر",
@@ -1127,14 +1127,22 @@
     "BARCODE": "الباركود",
     "PRODUCT_NAME_PLACEHOLDER": "مثال: قميص قطني فاخر",
     "URL_SLUG": "الرابط المختصر (Slug)",
+    "URL_SLUG_PLACEHOLDER": "premium-oxford-cotton-shirt",
     "DESCRIPTION": "الوصف",
     "DESCRIPTION_PLACEHOLDER": "قدّم وصفاً مفصلاً لمزايا المنتج...",
+    "MEDIA": "الوسائط",
+    "MEDIA_DESCRIPTION": "أضف رابط صورة أو ارفع صورة محلياً من جهازك",
+    "BROWSE_OR_UPLOAD": "اختيار / رفع محلي",
+    "HIDE_MEDIA_LIBRARY": "إخفاء المكتبة",
+    "MEDIA_GALLERY": "معرض الوسائط",
+    "ADD_IMAGE": "إضافة صورة",
+    "PRICING": "التسعير",
+    "PRICING_DESCRIPTION": "حدد سعر البيع والسعر قبل الخصم إن وجد",
+    "INVENTORY_AND_CODES": "المخزون والرموز",
+    "INVENTORY_AND_CODES_DESCRIPTION": "فعّل تتبع المخزون لتحديد الكمية وحد التنبيه وتاريخ الانتهاء",
     "VARIANTS_PRICING": "الخيارات والتسعير",
     "VARIANTS_DESCRIPTION": "إدارة الأسعار ورموز SKU وكميات المخزون",
     "ADD_VARIANT": "إضافة خيار",
-    "MEDIA_GALLERY": "معرض الوسائط",
-    "MEDIA_DESCRIPTION": "ربط الصور بالخيارات أو تعيين الصورة الرئيسية",
-    "ADD_IMAGE": "إضافة صورة",
     "PRODUCT_STATUS": "حالة المنتج",
     "PRODUCT_STATUS_DESCRIPTION": "حالة التوفر والظهور في المتجر",
     "VISIBLE_FOR_PURCHASE": "ظاهر ومتاح للشراء",
@@ -1238,7 +1246,6 @@
     "REMOVE_IMAGE": "حذف الصورة",
     "IMAGE_URL": "رابط الصورة",
     "ADD_SKU_FIRST": "أضف رمز SKU أولاً",
-    "URL_SLUG_PLACEHOLDER": "premium-oxford-cotton-shirt",
     "IMAGE_GUIDE_TITLE": "قواعد صور المنتج",
     "IMAGE_GUIDE_SPECS": "المواصفات المفضلة: نسبة 1:1، أبعاد 512×512، وصيغة WebP.",
     "IMAGE_GUIDE_GENERAL": "الصورة غير المرتبطة بمتغير تظهر كصورة رئيسية في القوائم والصفحة الرئيسية.",

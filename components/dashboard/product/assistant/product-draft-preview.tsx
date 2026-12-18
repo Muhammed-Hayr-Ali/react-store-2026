@@ -3,9 +3,6 @@
  * @role Read-only sheet shown over the product chat: pending changes as
  *       before → after, then every known product property. Tapping a row asks
  *       the parent to start an edit message.
- * @inputs The assistant draft, the form snapshot it will be compared with, and
- *         resolvers for category/brand labels.
- * @outputs Presentational only; all changes go through callbacks.
  */
 
 "use client"
@@ -150,20 +147,19 @@ export function ProductDraftPreview({
           const old = before.find((item) => item.key === variant.key)
           const text = describeVariant(variant, draft)
           const oldText = old ? describeVariant(old, formDraft) : null
-          const isEdited =
-            Boolean(old) && !isSameValue(old, variant)
+          const isEdited = Boolean(old) && !isSameValue(old, variant)
           return (
             <li
               key={variant.key ?? index}
-              className="rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-border/60 bg-muted/15 px-3 py-1.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate font-medium">
+                <span className="min-w-0 truncate font-medium text-foreground">
                   {getVariantLabel(variant) ||
                     t("VARIANT_FALLBACK", { number: index + 1 })}
                 </span>
                 {changed.includes("variants") && (!old || isEdited) && (
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2 text-[10px] font-semibold text-primary">
+                  <span className="shrink-0 text-[10px] font-medium text-primary">
                     {t(old ? "BADGE_EDITED" : "BADGE_NEW")}
                   </span>
                 )}
@@ -180,12 +176,12 @@ export function ProductDraftPreview({
         {removed.map((variant) => (
           <li
             key={`removed-${variant.key}`}
-            className="flex items-center justify-between gap-2 rounded-lg bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive"
+            className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-1.5 text-xs text-destructive"
           >
             <span className="min-w-0 truncate line-through">
               {getVariantLabel(variant)}
             </span>
-            <span className="shrink-0 text-[10px] font-semibold">
+            <span className="shrink-0 text-[10px] font-medium">
               {t("BADGE_REMOVED")}
             </span>
           </li>
@@ -203,7 +199,7 @@ export function ProductDraftPreview({
           type="button"
           onClick={() => onEditField(field)}
           disabled={disabled}
-          className="group flex w-full cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-start transition-colors hover:bg-muted/60 disabled:cursor-default"
+          className="group flex w-full cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 text-start transition-colors hover:bg-muted/30 disabled:cursor-default"
         >
           <span className="w-24 shrink-0 pt-px text-xs text-muted-foreground">
             {t(`FIELD_${field.toUpperCase()}`)}
@@ -211,7 +207,7 @@ export function ProductDraftPreview({
           <span className="min-w-0 flex-1 text-xs wrap-anywhere">
             {isChange && before !== null && before !== value && (
               <span
-                className="line-clamp-1 text-muted-foreground line-through"
+                className="block line-clamp-1 text-[11px] text-muted-foreground line-through"
                 dir="auto"
               >
                 {before}
@@ -231,12 +227,12 @@ export function ProductDraftPreview({
               )}
             </span>
             {uncertain.has(field) && (
-              <span className="text-[11px] text-amber-600 dark:text-amber-500">
+              <span className="mt-0.5 block text-[11px] text-amber-600 dark:text-amber-400">
                 {t("VALUE_CHECK")}
               </span>
             )}
           </span>
-          <PencilIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground opacity-40 group-hover:opacity-100" />
+          <PencilIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground opacity-40 transition-opacity group-hover:opacity-100" />
         </button>
       </li>
     )
@@ -262,7 +258,6 @@ export function ProductDraftPreview({
           return
         }
         if (event.key !== "Tab") return
-        // Keep keyboard focus inside the sheet while it is open.
         const focusable = Array.from(
           event.currentTarget.querySelectorAll<HTMLElement>(
             "button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"
@@ -280,25 +275,29 @@ export function ProductDraftPreview({
         }
       }}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2">
-        <h3 className="text-xs font-semibold">{t("PREVIEW_TITLE")}</h3>
-        <Button
-          ref={closeRef}
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          onClick={onClose}
-          aria-label={t("CLOSE_PREVIEW")}
-        >
-          <XIcon className="size-4" />
-        </Button>
+      <div className="shrink-0 px-5 pt-4">
+        <div className="flex items-center justify-between border-b border-border/60 pb-3">
+          <h3 className="text-xs font-semibold text-card-foreground">
+            {t("PREVIEW_TITLE")}
+          </h3>
+          <Button
+            ref={closeRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 cursor-pointer"
+            onClick={onClose}
+            aria-label={t("CLOSE_PREVIEW")}
+          >
+            <XIcon className="size-4" />
+          </Button>
+        </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-3">
         {changed.length > 0 && (
-          <section>
-            <h4 className="px-2 text-[11px] font-semibold text-primary">
+          <section className="rounded-lg border border-border/70 bg-muted/15 p-1.5">
+            <h4 className="px-2.5 py-1 text-[11px] font-semibold text-primary">
               {t("SECTION_CHANGES")}
             </h4>
             <ul>{changed.map((field) => renderRow(field, true))}</ul>
@@ -307,7 +306,7 @@ export function ProductDraftPreview({
         )}
         {others.length > 0 && (
           <section>
-            <h4 className="px-2 text-[11px] font-semibold text-muted-foreground">
+            <h4 className="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
               {t("SECTION_DETAILS")}
             </h4>
             <ul>{others.map((field) => renderRow(field, false))}</ul>

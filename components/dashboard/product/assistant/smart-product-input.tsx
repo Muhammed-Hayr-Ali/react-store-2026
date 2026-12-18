@@ -172,12 +172,10 @@ export function SmartProductInput({
     null
   )
 
-  // Refs mirror state that async handlers must read without stale closures.
   const historyRef = React.useRef(history)
   const formDraftRef = React.useRef(formDraft)
   const draftRef = React.useRef(draft)
   const undoStackRef = React.useRef<UndoEntry[]>([])
-  /** A picker choice and the reply to it are one step for undo. */
   const mergeNextUndoRef = React.useRef(false)
   const historyContainerRef = React.useRef<HTMLDivElement | null>(null)
   const composerRef = React.useRef<HTMLTextAreaElement | null>(null)
@@ -187,6 +185,7 @@ export function SmartProductInput({
   const isBusy = disabled || isParsing || isApplying
   const awaitingNewCategoryName = newCategoryParentId !== undefined
   const pendingFields = diffProductAssistantDrafts(formDraft, draft)
+  const previewFields = toPreviewFields(pendingFields)
   const hasPendingChanges = pendingFields.length > 0
   const readiness = getProductAssistantReadiness(draft)
 
@@ -229,7 +228,6 @@ export function SmartProductInput({
     []
   )
 
-  /** Re-reads the form and lays the still-pending chat changes over it. */
   const syncWithForm = React.useCallback(() => {
     const pending = diffProductAssistantDrafts(
       formDraftRef.current,
@@ -250,7 +248,6 @@ export function SmartProductInput({
     commit(merged, form)
   }, [commit, getFormDraft])
 
-  /** Replaces the draft and remembers what it replaced. */
   const changeDraft = React.useCallback(
     (next: ProductAssistantDraft) => {
       const before = draftRef.current
@@ -290,7 +287,6 @@ export function SmartProductInput({
     [assistantLocale]
   )
 
-  /** "Parent › Child", so the model can tell similar sub-categories apart. */
   const categoryPath = React.useCallback(
     (category: ProductAssistantReferenceItem) => {
       const path: string[] = []
@@ -375,7 +371,6 @@ export function SmartProductInput({
           return
         }
         references = result.data
-        // The form may have been edited while the records were created.
         syncWithForm()
       }
 
@@ -395,7 +390,6 @@ export function SmartProductInput({
       }
       onApply(resolved, references, changed)
       commit(resolved, resolved)
-      // What was applied now lives in the form; undo must not reach back past it.
       undoStackRef.current = []
       setUndoCount(0)
       setIsPreviewOpen(false)
@@ -422,7 +416,6 @@ export function SmartProductInput({
     say(t("UNDO_APPLIED"))
   }, [closeCategoryFlow, commit, say, t])
 
-  /** Sends one turn to the model. The user message must already be shown. */
   const requestAssistant = React.useCallback(
     async (
       message: string,
@@ -483,7 +476,6 @@ export function SmartProductInput({
         }
 
         if (localizedReply.intent === "reset") {
-          // A saved product is never wiped: reset only drops pending changes.
           changeDraft(
             mode === "edit"
               ? formDraftRef.current
@@ -526,7 +518,6 @@ export function SmartProductInput({
     ]
   )
 
-  /** Runs one action at a time, even on very fast double taps. */
   const runExclusive = React.useCallback(
     async (action: () => Promise<void>) => {
       if (isBusyRef.current || disabled) return
@@ -606,8 +597,6 @@ export function SmartProductInput({
       return
     }
 
-    // While the picker is open, only an exact category name selects it.
-    // Anything else is a normal message for the assistant.
     if (pickerParentId !== undefined) {
       const reply = normalizeReply(message, assistantLocale)
       const match = childCategories(pickerParentId).find((category) =>
@@ -629,7 +618,6 @@ export function SmartProductInput({
     if (!failedMessage) return
     const { message, displayed } = failedMessage
     void runExclusive(async () => {
-      // The failed message and its error are the last two history entries.
       const previousHistory = historyRef.current.slice(0, -2)
       historyRef.current = previousHistory
       setHistory(previousHistory)
@@ -688,11 +676,11 @@ export function SmartProductInput({
   }
 
   const chipClassName =
-    "h-8 rounded-full border-border bg-card px-3.5 text-xs font-medium shadow-xs hover:border-primary/50 hover:bg-primary/5"
+    "h-7 rounded-lg border-border bg-background px-3 text-xs font-normal hover:bg-muted/40"
 
   const renderAvatar = (className = "size-7") => (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ${className}`}
       aria-hidden="true"
     >
       <SparklesIcon className="size-3.5" />
@@ -703,8 +691,8 @@ export function SmartProductInput({
     if (pickerParentId === undefined) return null
     const parent = categories.find((category) => category.id === pickerParentId)
     return (
-      <div className="ms-9 space-y-2.5 rounded-2xl border border-border bg-card p-3 shadow-xs">
-        <p className="text-xs font-semibold">
+      <div className="ms-9 space-y-2.5 rounded-lg border border-border bg-card p-3">
+        <p className="text-xs font-semibold text-card-foreground">
           {parent
             ? t("CATEGORY_CHILD_PROMPT", { name: displayName(parent) })
             : t("CATEGORY_ROOT_PROMPT")}
@@ -728,7 +716,7 @@ export function SmartProductInput({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-8 rounded-full px-3.5 text-xs"
+              className="h-7 rounded-lg px-3 text-xs"
               disabled={isBusy}
               onClick={() => chooseCategory(parent, true)}
             >
@@ -784,7 +772,7 @@ export function SmartProductInput({
         ).map((key) => t(key))
       : []
 
-  const changedLabels = toPreviewFields(pendingFields)
+  const changedLabels = previewFields
     .map((field) => t(`FIELD_${field.toUpperCase()}`))
     .join(assistantLocale === "ar" ? "، " : ", ")
   const status =
@@ -800,9 +788,9 @@ export function SmartProductInput({
       dir={isRtl ? "rtl" : "ltr"}
       aria-label={t("TITLE")}
     >
-      <header className="shrink-0 border-b border-border/60 bg-linear-to-b from-primary/5 to-transparent">
-        <div className="flex items-center gap-3 px-4 py-3">
-          {renderAvatar("size-9")}
+      <header className="shrink-0 px-5 pt-4">
+        <div className="relative flex items-center gap-2.5 border-b border-border/60 pb-3">
+          {renderAvatar("size-7")}
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-sm font-semibold text-card-foreground">
               {t(mode === "edit" ? "TITLE_EDIT" : "TITLE")}
@@ -813,7 +801,7 @@ export function SmartProductInput({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 text-muted-foreground"
+            className="size-8 cursor-pointer text-muted-foreground hover:text-foreground"
             onClick={handleUndo}
             disabled={isBusy || undoCount === 0}
             aria-label={t("UNDO")}
@@ -825,7 +813,7 @@ export function SmartProductInput({
             type="button"
             variant={isPreviewOpen ? "secondary" : "outline"}
             size="sm"
-            className="h-8 gap-1.5 rounded-full px-3 text-xs"
+            className="h-8 cursor-pointer gap-1.5 text-xs"
             onClick={togglePreview}
             aria-expanded={isPreviewOpen}
           >
@@ -834,28 +822,29 @@ export function SmartProductInput({
               {t("PREVIEW_BUTTON")}
             </span>
           </Button>
-        </div>
-        {mode === "create" && (
-          <div
-            className="h-0.5 bg-muted"
-            role="progressbar"
-            aria-valuenow={readiness.progress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={t("PREVIEW_PROGRESS")}
-          >
+
+          {mode === "create" && (
             <div
-              className="h-full bg-primary transition-all duration-500"
-              style={{ width: `${readiness.progress}%` }}
-            />
-          </div>
-        )}
+              className="absolute inset-x-0 -bottom-px h-px overflow-hidden"
+              role="progressbar"
+              aria-valuenow={readiness.progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t("PREVIEW_PROGRESS")}
+            >
+              <div
+                className="h-full bg-primary transition-all duration-500"
+                style={{ width: `${readiness.progress}%` }}
+              />
+            </div>
+          )}
+        </div>
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={historyContainerRef}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-muted/20 px-3 py-4 sm:px-4"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-card px-5 py-4"
           role="log"
           aria-live="polite"
           aria-relevant="additions text"
@@ -878,10 +867,10 @@ export function SmartProductInput({
                   ))}
                 <p
                   dir="auto"
-                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-line ${
+                  className={`max-w-[82%] rounded-xl px-3.5 py-2 text-xs leading-relaxed wrap-anywhere whitespace-pre-line ${
                     isAssistant
-                      ? "rounded-ss-md border border-border/60 bg-card text-foreground shadow-xs"
-                      : "rounded-se-md bg-primary text-primary-foreground"
+                      ? "rounded-ss-sm border border-border/70 bg-muted/15 text-foreground"
+                      : "rounded-se-sm bg-primary text-primary-foreground"
                   }`}
                 >
                   <span className="sr-only">
@@ -896,7 +885,7 @@ export function SmartProductInput({
           {(isParsing || isApplying) && (
             <div className="mt-3 flex shrink-0 items-center gap-2">
               {renderAvatar()}
-              <div className="flex items-center gap-1 rounded-2xl rounded-ss-md border border-border/60 bg-card px-3.5 py-3 shadow-xs">
+              <div className="flex items-center gap-1 rounded-xl rounded-ss-sm border border-border/70 bg-muted/15 px-3.5 py-3">
                 {["0ms", "150ms", "300ms"].map((delay) => (
                   <span
                     key={delay}
@@ -965,9 +954,8 @@ export function SmartProductInput({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className={`${chipClassName} h-auto py-1.5 text-start whitespace-normal`}
+                      className={`${chipClassName} h-auto py-1 text-start whitespace-normal`}
                       disabled={isBusy}
-                      // Examples fill the composer; never sent as facts.
                       onClick={() => {
                         setMessageText(starter)
                         composerRef.current?.focus()
@@ -996,94 +984,96 @@ export function SmartProductInput({
       </div>
 
       {hasPendingChanges && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-primary/20 bg-primary/5 px-3 py-2">
-          <button
-            type="button"
-            onClick={togglePreview}
-            className="min-w-0 flex-1 cursor-pointer text-start"
-          >
-            <span className="block text-xs font-semibold text-foreground">
-              {t("PENDING_TITLE", {
-                count: toPreviewFields(pendingFields).length,
-              })}
-            </span>
-            <span className="block truncate text-[11px] text-muted-foreground">
-              {changedLabels}
-            </span>
-          </button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 text-muted-foreground hover:text-destructive"
-            onClick={handleDiscardChanges}
-            disabled={isBusy}
-            aria-label={t("DISCARD_PENDING")}
-            title={t("DISCARD_PENDING")}
-          >
-            <Trash2Icon className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1.5 rounded-full px-3.5 text-xs"
-            onClick={handleApply}
-            disabled={isBusy}
-          >
-            <CheckIcon className="size-3.5" />
-            {t("APPLY")}
-          </Button>
+        <div className="shrink-0 px-5">
+          <div className="flex items-center gap-2 border-t border-border/60 py-2.5">
+            <button
+              type="button"
+              onClick={togglePreview}
+              className="min-w-0 flex-1 cursor-pointer text-start"
+            >
+              <span className="block text-xs font-semibold text-foreground">
+                {t("PENDING_TITLE", { count: previewFields.length })}
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                {changedLabels}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              onClick={handleDiscardChanges}
+              disabled={isBusy}
+              aria-label={t("DISCARD_PENDING")}
+              title={t("DISCARD_PENDING")}
+            >
+              <Trash2Icon className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 cursor-pointer gap-1.5 text-xs"
+              onClick={handleApply}
+              disabled={isBusy}
+            >
+              <CheckIcon className="size-3.5" />
+              {t("APPLY")}
+            </Button>
+          </div>
         </div>
       )}
 
-      <div className="shrink-0 space-y-1 border-t border-border/60 p-3">
-        {variantsLocked && (
-          <p className="px-1 text-[11px] text-amber-600 dark:text-amber-500">
-            {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
-          </p>
-        )}
-        <div className="flex items-end gap-2 rounded-3xl border border-border bg-background py-1.5 ps-2 pe-1.5 transition-shadow focus-within:border-primary/60 focus-within:ring-3 focus-within:ring-primary/10">
-          <Textarea
-            ref={composerRef}
-            value={messageText}
-            onChange={(event) => setMessageText(event.target.value)}
-            onFocus={() => setIsPreviewOpen(false)}
-            onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault()
-                handleSend(messageText)
-              }
-            }}
-            placeholder={t(
-              awaitingNewCategoryName
-                ? "NEW_CATEGORY_PLACEHOLDER"
-                : mode === "edit"
-                  ? "COMPOSER_PLACEHOLDER_EDIT"
-                  : "COMPOSER_PLACEHOLDER"
-            )}
-            aria-label={t("COMPOSER_PLACEHOLDER")}
-            rows={1}
-            dir={isRtl ? "rtl" : "ltr"}
-            maxLength={PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH}
-            className="field-sizing-content max-h-28 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-start text-base shadow-none focus-visible:ring-0 md:text-sm dark:bg-transparent"
-            disabled={disabled}
-          />
-
-          <Button
-            type="button"
-            size="icon"
-            className="size-9 shrink-0 rounded-full"
-            aria-label={t("SEND")}
-            title={t("SEND")}
-            disabled={isBusy || !messageText.trim()}
-            onClick={() => handleSend(messageText)}
-          >
-            <ArrowUpIcon className="size-4" aria-hidden="true" />
-          </Button>
+      <div className="shrink-0 px-5 pb-4">
+        <div className="space-y-1.5 border-t border-border/60 pt-3">
+          {variantsLocked && (
+            <p className="px-1 text-[11px] text-amber-600 dark:text-amber-500">
+              {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
+            </p>
+          )}
+          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 has-[:disabled]:pointer-events-none has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-3 has-[[aria-invalid=true]]:ring-destructive/20 md:text-sm dark:has-[[aria-invalid=true]]:border-destructive/50 dark:has-[[aria-invalid=true]]:ring-destructive/40">
+            {" "}
+            <Textarea
+              ref={composerRef}
+              value={messageText}
+              onChange={(event) => setMessageText(event.target.value)}
+              onFocus={() => setIsPreviewOpen(false)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault()
+                  handleSend(messageText)
+                }
+              }}
+              placeholder={t(
+                awaitingNewCategoryName
+                  ? "NEW_CATEGORY_PLACEHOLDER"
+                  : mode === "edit"
+                    ? "COMPOSER_PLACEHOLDER_EDIT"
+                    : "COMPOSER_PLACEHOLDER"
+              )}
+              aria-label={t("COMPOSER_PLACEHOLDER")}
+              rows={1}
+              dir={isRtl ? "rtl" : "ltr"}
+              maxLength={PRODUCT_ASSISTANT_MESSAGE_MAX_LENGTH}
+              className="field-sizing-content max-h-28 min-h-8 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-1 text-start text-xs shadow-none focus-visible:ring-0 dark:bg-transparent"
+              disabled={disabled}
+            />
+            <Button
+              type="button"
+              size="icon"
+              className="size-8 shrink-0 cursor-pointer"
+              aria-label={t("SEND")}
+              title={t("SEND")}
+              disabled={isBusy || !messageText.trim()}
+              onClick={() => handleSend(messageText)}
+            >
+              <ArrowUpIcon className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </div>
     </section>

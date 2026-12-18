@@ -95,9 +95,10 @@ export function recordProviderFailure(
 ): void {
   const state = breakers.get(key) ?? { failures: 0, openUntil: 0 }
   // After the open period ends, one more failure re-opens it immediately.
-  const failures = state.openUntil && state.openUntil <= now
-    ? BREAKER_FAILURE_THRESHOLD
-    : state.failures + 1
+  const failures =
+    state.openUntil && state.openUntil <= now
+      ? BREAKER_FAILURE_THRESHOLD
+      : state.failures + 1
   breakers.set(key, {
     failures,
     openUntil:

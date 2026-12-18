@@ -83,6 +83,25 @@ const CATEGORY_CHANGE_PATTERN =
 const BRAND_CHANGE_PATTERN =
   /\b(brand|brands|manufacturer)\b|علامة|براند|ماركة|شركة/i
 
+const I18N_CLARIFY_KEYS: Record<string, ClarificationField> = {
+  CLARIFY_COMPARE_AT_PRICE: "compare_at_price",
+  CLARIFY_PRICE: "price",
+  CLARIFY_STOCK: "stock_quantity",
+  CLARIFY_CATEGORY_NUMBERED: "category",
+  CLARIFY_CATEGORY_EMPTY: "category",
+  CLARIFY_BRAND_WITH_EXAMPLE: "brand",
+  CLARIFY_BRAND: "brand",
+  CLARIFY_IMAGE: "image_url",
+  CLARIFY_DESCRIPTION: "description",
+  CLARIFY_VARIANTS: "variants",
+  CLARIFY_NAME: "name",
+}
+
+function parseAssistantMessageKey(content: string): string | null {
+  const match = /^i18n:([A-Z0-9_]+)/.exec(content.trim())
+  return match?.[1] ?? null
+}
+
 /** Encodes a deterministic translation key + JSON params for client `next-intl` resolution. */
 function encodeAssistantMessageKey(
   key: string,
@@ -278,13 +297,13 @@ async function ensureUniqueProductCodes(
   }
 }
 
-const STORE_CONTEXT_TTL_MS = 60_000
+const STORE_CONTEXT_TTL_MS = 10_000
 const storeContextCache = new Map<
   "ar" | "en",
   { expiresAt: number; data: ProductAssistantStoreContext }
 >()
 
-/** Rate, categories and brands change rarely: reuse them for a minute per instance. */
+/** Rate, categories and brands are cached briefly per instance so rate updates stay fresh. */
 async function loadProductAssistantStoreContext(
   supabase: ProductAssistantSupabaseClient,
   locale: "ar" | "en"
@@ -431,11 +450,11 @@ function wasAskedForImage(
   const lastAssistantMessage = [...history]
     .reverse()
     .find((item) => item.role === "assistant")?.content
-  return Boolean(
-    lastAssistantMessage &&
-      /\b(image|photo|picture)\b|صورة|صور|رابط الصورة|CLARIFY_IMAGE/i.test(
-        lastAssistantMessage
-      )
+  if (!lastAssistantMessage) return false
+  const key = parseAssistantMessageKey(lastAssistantMessage)
+  if (key) return key === "CLARIFY_IMAGE"
+  return /\b(image|photo|picture)\b|صورة|صور|رابط الصورة/i.test(
+    lastAssistantMessage
   )
 }
 
@@ -446,9 +465,14 @@ function getClarificationField(
   const lastAssistantMessage = [...history]
     .reverse()
     .find((item) => item.role === "assistant")?.content
-    .toLowerCase()
 
   if (lastAssistantMessage) {
+    const key = parseAssistantMessageKey(lastAssistantMessage)
+    if (key && I18N_CLARIFY_KEYS[key]) {
+      return I18N_CLARIFY_KEYS[key]
+    }
+
+    const lower = lastAssistantMessage.toLowerCase()
     const askedField: [ClarificationField, RegExp][] = [
       ["compare_at_price", /\b(compare.at|sale price)\b|السعر قبل الخصم/],
       ["price", /\b(price|cost)\b|السعر|سعر/],
@@ -460,9 +484,7 @@ function getClarificationField(
       ["variants", /\bvariants?\b|المتغيرات|المقاسات|الألوان/],
       ["name", /\bproduct name\b|\bname of the product\b|اسم المنتج/],
     ]
-    const match = askedField.find(([, pattern]) =>
-      pattern.test(lastAssistantMessage)
-    )
+    const match = askedField.find(([, pattern]) => pattern.test(lower))
     if (match) return match[0]
   }
 
