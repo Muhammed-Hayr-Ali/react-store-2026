@@ -128,6 +128,7 @@ export async function syncExchangeRate(
       unit,
       raw_buy: buyRate,
       raw_sell: sellRate,
+      store_rate: storeRate,
       source_updated_at: sourceUpdatedAt,
     })
     .select("id, store_rate")

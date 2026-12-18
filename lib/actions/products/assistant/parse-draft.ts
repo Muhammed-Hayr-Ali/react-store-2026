@@ -210,6 +210,8 @@ async function loadProductAssistantStoreContext(
       .eq("city", "damascus")
       .eq("currency_code", "USD")
       .eq("unit", "new")
+      .order("fetched_at", { ascending: false })
+      .limit(1)
       .maybeSingle(),
     supabase
       .from("categories")
