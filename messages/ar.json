@@ -3088,7 +3088,10 @@
     "TICKET_CLOSED_NOTICE": "هذه التذكرة مغلقة ولا يمكن إرسال ردود إضافية عليها.",
     "ORDER_LABEL": "طلب مرتبط (اختياري)",
     "ORDER_PLACEHOLDER": "اختر طلباً إن كان الاستفسار يخصه",
-    "ORDER_NONE_OPTION": "بدون طلب مرتبط"
+    "ORDER_NONE_OPTION": "بدون طلب مرتبط",
+    "TIME_MINUTES_AGO": "منذ {count, plural, =1 {دقيقة} =2 {دقيقتين} few {{count} دقائق} many {{count} دقيقة} other {{count} دقيقة}}",
+    "TIME_HOURS_AGO": "منذ {count, plural, =1 {ساعة} =2 {ساعتين} few {{count} ساعات} many {{count} ساعة} other {{count} ساعة}}",
+    "TIME_DAYS_AGO": "منذ {count, plural, =1 {يوم} =2 {يومين} few {{count} أيام} many {{count} يوماً} other {{count} يوم}}"
   },
   "SupportManagement": {
     "META_TITLE": "إدارة تذاكر الدعم",
@@ -3145,6 +3148,9 @@
     "REOPEN_CONFIRM": "إعادة فتح",
     "REOPEN_SUCCESS": "تمت إعادة فتح التذكرة.",
     "UPDATE_ERROR": "تعذر تحديث حالة التذكرة.",
-    "CANCEL_BUTTON": "إلغاء"
+    "CANCEL_BUTTON": "إلغاء",
+    "TIME_MINUTES_AGO": "منذ {count, plural, =1 {دقيقة} =2 {دقيقتين} few {{count} دقائق} many {{count} دقيقة} other {{count} دقيقة}}",
+    "TIME_HOURS_AGO": "منذ {count, plural, =1 {ساعة} =2 {ساعتين} few {{count} ساعات} many {{count} ساعة} other {{count} ساعة}}",
+    "TIME_DAYS_AGO": "منذ {count, plural, =1 {يوم} =2 {يومين} few {{count} أيام} many {{count} يوماً} other {{count} يوم}}"
   }
 }

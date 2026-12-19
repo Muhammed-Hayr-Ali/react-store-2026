@@ -54,6 +54,11 @@ const STATUS_STYLES: Record<AdminSupportTicketRow["status"], string> = {
 const slimPrimaryThumbClassName =
   "[&_[data-slot=scroll-area-thumb]]:bg-primary [&_[data-radix-scroll-area-thumb]]:bg-primary"
 
+const MINUTE_MS = 60 * 1000
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
+const WEEK_MS = 7 * DAY_MS
+
 export function TicketThreadDialog({
   ticket,
   open,
@@ -76,6 +81,34 @@ export function TicketThreadDialog({
   const isLoaded = ticketId !== null && threadState?.ticketId === ticketId
   const messages = isLoaded ? (threadState?.messages ?? []) : []
   const isLoading = open && ticketId !== null && !isLoaded
+
+  const formatMessageDate = React.useCallback(
+    (isoDate: string) => {
+      const date = new Date(isoDate)
+      const diffMs = Math.max(0, Date.now() - date.getTime())
+
+      if (diffMs < HOUR_MS) {
+        const minutes = Math.max(1, Math.floor(diffMs / MINUTE_MS))
+        return t("TIME_MINUTES_AGO", { count: minutes })
+      }
+
+      if (diffMs < DAY_MS) {
+        const hours = Math.floor(diffMs / HOUR_MS)
+        return t("TIME_HOURS_AGO", { count: hours })
+      }
+
+      if (diffMs < WEEK_MS) {
+        const days = Math.floor(diffMs / DAY_MS)
+        return t("TIME_DAYS_AGO", { count: days })
+      }
+
+      return format.dateTime(date, {
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    },
+    [format, t]
+  )
 
   React.useEffect(() => {
     if (!open || !ticketId || isLoaded) return
@@ -172,8 +205,8 @@ export function TicketThreadDialog({
         if (!isPending) onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0 text-start sm:max-w-2xl">
-        <DialogHeader className="shrink-0 flex-row items-center justify-between gap-4 border-b border-border/60 py-2.5 ps-6 pe-14 text-start">
+      <DialogContent className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl">
+        <DialogHeader className="shrink-0 flex-row items-center justify-between gap-4 border-b border-border/60 py-2.5 ps-4 pe-14 text-start sm:ps-6 sm:pe-14">
           <div className="min-w-0 flex-1 space-y-1">
             <DialogTitle className="line-clamp-1 text-base font-medium">
               {title}
@@ -186,9 +219,9 @@ export function TicketThreadDialog({
         </DialogHeader>
 
         <ScrollArea
-          className={`min-h-0 flex-1 *:data-radix-scroll-area-viewport:max-h-[calc(88dvh-14.5rem)] *:data-[slot=scroll-area-viewport]:max-h-[calc(88dvh-14.5rem)] ${SCROLL_AREA}`}
+          className={`min-h-0 flex-1 *:data-radix-scroll-area-viewport:max-h-none *:data-[slot=scroll-area-viewport]:max-h-none sm:*:data-radix-scroll-area-viewport:max-h-[calc(88dvh-14.5rem)] sm:*:data-[slot=scroll-area-viewport]:max-h-[calc(88dvh-14.5rem)] ${SCROLL_AREA}`}
         >
-          <div className="flex flex-col gap-3 px-6 py-5">
+          <div className="flex flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
             {isLoading ? (
               <div className="flex h-40 items-center justify-center">
                 <LoaderCircleIcon className="size-6 animate-spin text-primary" />
@@ -208,12 +241,7 @@ export function TicketThreadDialog({
                     <span>
                       {msg.is_staff ? t("SENDER_STAFF") : t("SENDER_CUSTOMER")}
                     </span>
-                    <span>
-                      {format.dateTime(new Date(msg.created_at), {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
-                    </span>
+                    <span>{formatMessageDate(msg.created_at)}</span>
                   </div>
                   <p className="whitespace-pre-wrap">{msg.body}</p>
                 </div>
@@ -228,7 +256,7 @@ export function TicketThreadDialog({
 
         <form
           onSubmit={handleSendReply}
-          className="shrink-0 space-y-2.5 border-t border-border/60 px-6 py-3.5"
+          className="shrink-0 space-y-2.5 border-t border-border/60 px-4 py-3.5 sm:px-6 sm:py-4"
         >
           <Textarea
             value={reply}
@@ -247,7 +275,7 @@ export function TicketThreadDialog({
               size="sm"
               disabled={isPending}
               onClick={() => onRequestCloseToggle(ticket)}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
             >
               {ticket.status === "closed" ? (
                 <>
@@ -269,7 +297,7 @@ export function TicketThreadDialog({
                 size="sm"
                 disabled={isPending}
                 onClick={() => onOpenChange(false)}
-                className="h-9 text-xs"
+                className="h-9 flex-1 text-xs sm:flex-initial"
               >
                 {t("CLOSE_BUTTON")}
               </Button>
@@ -279,7 +307,7 @@ export function TicketThreadDialog({
                 disabled={
                   isPending || ticket.status === "closed" || !reply.trim()
                 }
-                className="h-9 gap-1.5 text-xs"
+                className="h-9 flex-1 gap-1.5 text-xs sm:flex-initial"
               >
                 {isPending ? (
                   <LoaderCircleIcon className="size-3.5 animate-spin" />
