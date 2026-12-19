@@ -1489,7 +1489,10 @@
     "UNEXPECTED_ERROR": "An unexpected error occurred. Please try again.",
     "PAGE_TITLE": "Product Reviews",
     "PAGE_DESCRIPTION": "Monitor customer feedback, approve legitimate reviews, and manage your store's reputation.",
-    "PENDING": "Pending"
+    "PENDING": "Pending",
+    "COLUMN_PRODUCT": "Product",
+    "VIEW_PRODUCT_ACTION": "View Product",
+    "PRODUCT_LABEL": "Product"
   },
   "RolesManagement": {
     "CREATE_PAGE_TITLE": "Create New Role",

@@ -40,7 +40,7 @@ export async function getReviews(
 
   const supabase = await createServerClient()
 
-  // تعديل الأعمدة المطلوبة لتطابق جدول profiles في قاعدة البيانات
+  // تعديل الأعمدة المطلوبة لتطابق جدول profiles وجدول products في قاعدة البيانات
   let query = supabase
     .from("product_reviews")
     .select(
@@ -50,6 +50,12 @@ export async function getReviews(
         first_name,
         last_name,
         avatar
+      ),
+      product:products!product_reviews_product_id_fkey (
+        id,
+        name,
+        slug,
+        default_image_url
       )
     `
     )
@@ -72,5 +78,5 @@ export async function getReviews(
     return { success: false, error: "GET_REVIEWS_ERROR" }
   }
 
-  return { success: true, data: data ?? [] }
+  return { success: true, data: (data ?? []) as ReviewWithUser[] }
 }

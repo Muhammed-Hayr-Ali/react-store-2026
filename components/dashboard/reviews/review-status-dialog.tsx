@@ -8,14 +8,15 @@
  */
 
 import * as React from "react"
+import Link from "next/link"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
+  ExternalLinkIcon,
   LoaderCircleIcon,
-  MessageSquareIcon,
   ShieldCheckIcon,
   StarIcon,
 } from "lucide-react"
@@ -36,6 +37,8 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
@@ -51,12 +54,23 @@ interface ReviewStatusFormState {
   is_approved: boolean
 }
 
+const emptyFormState: ReviewStatusFormState = {
+  is_approved: false,
+}
+
+function makeFormState(review: ReviewWithUser | null): ReviewStatusFormState {
+  return {
+    is_approved: review?.is_approved ?? false,
+  }
+}
+
 export function ReviewStatusDialog({
   open,
   review,
   onOpenChange,
   onSaved,
 }: ReviewStatusDialogProps) {
+  const locale = useLocale()
   const t = useTranslations("ReviewsManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
@@ -64,6 +78,7 @@ export function ReviewStatusDialog({
   const reviewerName = review?.user?.first_name
     ? `${review.user.first_name} ${review.user.last_name || ""}`.trim()
     : t("ANONYMOUS")
+  const product = review?.product
 
   const formSchema = React.useMemo(
     () =>
@@ -76,15 +91,13 @@ export function ReviewStatusDialog({
   const form = useForm<ReviewStatusFormState>({
     resolver: zodResolver(formSchema),
     mode: "onChange",
-    defaultValues: { is_approved: false },
+    defaultValues: emptyFormState,
   })
   const { control, reset, handleSubmit: handleFormSubmit } = form
 
   React.useEffect(() => {
     if (!open) return
-    reset({
-      is_approved: review?.is_approved ?? false,
-    })
+    reset(makeFormState(review))
   }, [review, open, reset])
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -131,7 +144,7 @@ export function ReviewStatusDialog({
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-xl"
+        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
         <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -140,7 +153,9 @@ export function ReviewStatusDialog({
             </span>
             {t("FORM_EDIT_TITLE")}
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">{t("FORM_EDIT_DESCRIPTION")}</DialogDescription>
+          <DialogDescription className="text-xs text-muted-foreground">
+            {t("FORM_EDIT_DESCRIPTION")}
+          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -150,98 +165,97 @@ export function ReviewStatusDialog({
           }}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:space-y-5 sm:px-6 sm:py-5">
-            {/* قسم عرض تفاصيل التقييم (للقراءة فقط) */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <MessageSquareIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("REVIEW_DETAILS_SECTION")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("REVIEW_DETAILS_DESCRIPTION")}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs text-muted-foreground">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <FieldGroup className="space-y-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="review-author" className="text-xs">
                     {t("AUTHOR_LABEL")}
-                  </label>
-                  <p className="text-sm font-medium text-foreground">
-                    {reviewerName}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">
+                  </FieldLabel>
+                  <Input
+                    id="review-author"
+                    value={reviewerName}
+                    readOnly
+                    className="h-9 text-xs"
+                  />
+                </Field>
+
+                <Field>
+                  <FieldLabel className="text-xs">
                     {t("RATING_LABEL")}
-                  </label>
-                  <div className="mt-1 flex items-center gap-1 text-amber-500">
+                  </FieldLabel>
+                  <div className="flex h-9 items-center gap-1 rounded-md border border-input bg-transparent px-3 text-amber-500">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <StarIcon
                         key={i}
-                        className={`size-4 ${i < (review?.rating || 0) ? "fill-current" : "text-muted opacity-30"}`}
+                        className={`size-3.5 ${
+                          i < (review?.rating || 0)
+                            ? "fill-current"
+                            : "text-muted opacity-30"
+                        }`}
                       />
                     ))}
                     <span className="ms-1 text-xs font-semibold text-foreground tabular-nums">
-                      ({review?.rating})
+                      ({review?.rating ?? 0})
                     </span>
                   </div>
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">
-                    {t("CONTENT_LABEL")}
-                  </label>
-                  <div className="mt-1 rounded-md border border-border/60 bg-muted/50 p-3 text-sm text-foreground">
-                    {review?.content}
-                  </div>
-                </div>
+                </Field>
               </div>
-            </section>
 
-            {/* قسم التحكم وتغيير الحالة (قابل للتعديل) */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <ShieldCheckIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("MODERATION_SECTION")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("MODERATION_DESCRIPTION")}
-                  </p>
-                </div>
-              </div>
-              <FieldGroup>
-                <Controller
-                  name="is_approved"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel
-                        htmlFor="review-approved"
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/60 p-3 text-xs transition-colors hover:bg-muted/50"
-                      >
-                        <Checkbox
-                          id="review-approved"
-                          checked={field.value}
-                          onCheckedChange={(checked) =>
-                            field.onChange(checked === true)
-                          }
-                          disabled={isPending}
-                        />
-                        {t("APPROVED_LABEL")}
-                      </FieldLabel>
-                      {fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
-                      )}
-                    </Field>
-                  )}
+              {product && (
+                <Field>
+                  <FieldLabel className="text-xs">
+                    {t("PRODUCT_LABEL")}
+                  </FieldLabel>
+                  <Link
+                    href={`/${locale}/product/${product.slug}`}
+                    onClick={() => handleOpenChange(false)}
+                    className="inline-flex h-9 items-center justify-between gap-2 rounded-md border border-input px-3 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    <span className="truncate">{product.name}</span>
+                    <ExternalLinkIcon className="size-3.5 shrink-0" />
+                  </Link>
+                </Field>
+              )}
+
+              <Field>
+                <FieldLabel htmlFor="review-content" className="text-xs">
+                  {t("CONTENT_LABEL")}
+                </FieldLabel>
+                <Textarea
+                  id="review-content"
+                  value={review?.content ?? ""}
+                  readOnly
+                  className="min-h-18 resize-y text-xs"
                 />
-              </FieldGroup>
-            </section>
+              </Field>
+
+              <Controller
+                name="is_approved"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel
+                      htmlFor="review-approved"
+                      className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 text-xs"
+                    >
+                      <Checkbox
+                        id="review-approved"
+                        checked={field.value}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                        disabled={isPending}
+                      />
+                      {t("APPROVED_LABEL")}
+                    </FieldLabel>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
           </div>
 
           <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">

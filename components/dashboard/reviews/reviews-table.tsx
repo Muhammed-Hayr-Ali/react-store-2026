@@ -6,16 +6,19 @@
  *
  * Overview & Responsibilities:
  * - Displays customer reviews in a responsive TanStack Table v8 data grid with instant search
- *   by reviewer name or review content and moderation status filtering ("all", "approved", "pending")
- *   using rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
- * - Supports interactive column sorting on reviewer, rating, approval status, and creation date,
- *   alongside column visibility toggles and mobile-aware default column hiding and pagination sizing.
- * - Supports row-click status moderation via `ReviewStatusSheet`, row action menus, and deletion
- *   via `DeleteReviewDialog`, updating local state directly while keeping `useEffect` strictly to
- *   viewport breakpoint synchronization.
+ *   by reviewer name, product name, or review content and moderation status filtering
+ *   ("all", "approved", "pending") using rounded-full desktop filter tabs, a mobile filter
+ *   dropdown, and a quick filter reset action.
+ * - Supports interactive column sorting on reviewer, product, rating, approval status, and
+ *   creation date, alongside column visibility toggles, product navigation links, and
+ *   mobile-aware default column hiding and pagination sizing.
+ * - Supports row-click status moderation via `ReviewStatusDialog`, row action menus, and
+ *   deletion via `DeleteReviewDialog`, updating local state directly while keeping
+ *   `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
+import Link from "next/link"
 import {
   flexRender,
   getCoreRowModel,
@@ -39,6 +42,7 @@ import {
   ClockIcon,
   CircleCheckIcon,
   Columns3Icon,
+  ExternalLinkIcon,
   FilterIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -81,10 +85,10 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { DeleteReviewDialog } from "./delete-review-dialog"
- import { ReviewStatusDialog } from "./review-status-dialog"
+import { ReviewStatusDialog } from "./review-status-dialog"
 
 type ReviewFilter = "all" | "approved" | "pending"
-const HIDEABLE_COLUMNS = ["rating", "content", "status", "created_at"]
+const HIDEABLE_COLUMNS = ["product", "rating", "content", "status", "created_at"]
 
 function SortableHeader({
   column,
@@ -120,12 +124,19 @@ interface ReviewsTableProps {
 
 interface ReviewRowActionsProps {
   review: ReviewWithUser
+  locale: string
   onEdit: (review: ReviewWithUser) => void
   onDelete: (review: ReviewWithUser) => void
 }
 
-function ReviewRowActions({ review, onEdit, onDelete }: ReviewRowActionsProps) {
+function ReviewRowActions({
+  review,
+  locale,
+  onEdit,
+  onDelete,
+}: ReviewRowActionsProps) {
   const t = useTranslations("ReviewsManagement")
+  const productSlug = review.product?.slug
 
   return (
     <div
@@ -143,7 +154,7 @@ function ReviewRowActions({ review, onEdit, onDelete }: ReviewRowActionsProps) {
             <MoreHorizontalIcon className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40 text-xs">
+        <DropdownMenuContent align="end" className="w-44 text-xs">
           <DropdownMenuItem
             onClick={() => onEdit(review)}
             className="cursor-pointer"
@@ -151,6 +162,14 @@ function ReviewRowActions({ review, onEdit, onDelete }: ReviewRowActionsProps) {
             <PencilIcon className="me-2 size-3.5" />
             {t("CHANGE_STATUS_ACTION")}
           </DropdownMenuItem>
+          {productSlug && (
+            <DropdownMenuItem asChild className="cursor-pointer">
+              <Link href={`/${locale}/product/${productSlug}`}>
+                <ExternalLinkIcon className="me-2 size-3.5" />
+                {t("VIEW_PRODUCT_ACTION")}
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={() => onDelete(review)}
             className="cursor-pointer text-destructive focus:text-destructive"
@@ -229,8 +248,9 @@ export function ReviewsTable({
       const fullName = review.user?.first_name
         ? `${review.user.first_name} ${review.user.last_name || ""}`.trim()
         : ""
+      const productName = review.product?.name ?? ""
 
-      return [review.content, fullName]
+      return [review.content, fullName, productName]
         .filter(Boolean)
         .some((value) => value!.toLocaleLowerCase().includes(query))
     })
@@ -305,6 +325,33 @@ export function ReviewsTable({
                 </span>
               </div>
             </div>
+          )
+        },
+      },
+      {
+        id: "product",
+        accessorFn: (review) => review.product?.name ?? "",
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_PRODUCT")} />
+        ),
+        cell: ({ row }) => {
+          const product = row.original.product
+          if (!product) {
+            return (
+              <span className="text-xs text-muted-foreground">—</span>
+            )
+          }
+
+          return (
+            <Link
+              href={`/${locale}/product/${product.slug}`}
+              onClick={(event) => event.stopPropagation()}
+              className="inline-flex max-w-48 items-center gap-1 text-xs font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+              title={product.name}
+            >
+              <span className="truncate">{product.name}</span>
+              <ExternalLinkIcon className="size-3 shrink-0 text-muted-foreground" />
+            </Link>
           )
         },
       },
@@ -394,6 +441,7 @@ export function ReviewsTable({
         cell: ({ row }) => (
           <ReviewRowActions
             review={row.original}
+            locale={locale}
             onEdit={openEditReview}
             onDelete={setDeletingReview}
           />
@@ -423,6 +471,7 @@ export function ReviewsTable({
 
   const noReviews = reviews.length === 0
   const columnLabels: Record<string, string> = {
+    product: t("COLUMN_PRODUCT"),
     rating: t("COLUMN_RATING"),
     content: t("COLUMN_CONTENT"),
     status: t("COLUMN_STATUS"),

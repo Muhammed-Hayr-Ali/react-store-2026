@@ -1489,7 +1489,10 @@
     "UNEXPECTED_ERROR": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
     "PAGE_TITLE": "تقييمات المنتجات",
     "PAGE_DESCRIPTION": "راقب آراء العملاء، واعتمد التقييمات الموثوقة، وأدر سمعة متجرك.",
-    "PENDING": "قيد المراجعة"
+    "PENDING": "قيد المراجعة",
+    "COLUMN_PRODUCT": "المنتج",
+    "VIEW_PRODUCT_ACTION": "عرض المنتج",
+    "PRODUCT_LABEL": "المنتج"
   },
   "RolesManagement": {
     "CREATE_PAGE_TITLE": "إنشاء دور جديد",
