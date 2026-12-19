@@ -18,6 +18,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 type Operator = "+" | "-" | "*" | "/" | null
@@ -205,7 +211,6 @@ export function CalculatorDialog({
       type="button"
       variant="outline"
       size="icon"
-      title={t("TITLE")}
       aria-label={t("TITLE")}
       className="size-8 rounded-full"
     >
@@ -215,174 +220,187 @@ export function CalculatorDialog({
   )
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{triggerNode}</DialogTrigger>
-      <DialogContent
-        className={cn("w-full max-w-xs gap-4 sm:max-w-xs", className)}
-      >
-        <DialogHeader className="pe-8 text-start">
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <CalculatorIcon className="size-4 text-primary" />
-            <span>{t("TITLE")}</span>
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {t("DESCRIPTION")}
-          </DialogDescription>
-        </DialogHeader>
+    <TooltipProvider delayDuration={250} disableHoverableContent>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+        {isOpen ? (
+          <DialogTrigger asChild>{triggerNode}</DialogTrigger>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DialogTrigger asChild>{triggerNode}</DialogTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t("TITLE")}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        <DialogContent
+          className={cn("w-full max-w-xs gap-4 sm:max-w-xs", className)}
+        >
+          <DialogHeader className="pe-8 text-start">
+            <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
+              <CalculatorIcon className="size-4 text-primary" />
+              <span>{t("TITLE")}</span>
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {t("DESCRIPTION")}
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4" dir="ltr">
-          <div className="rounded-xl bg-muted/50 px-4 py-3">
-            <div className="min-h-4 text-end text-xs font-medium text-muted-foreground">
-              {firstOperand !== null && operator
-                ? `${firstOperand} ${operatorSymbol[operator]}`
-                : "\u00A0"}
+          <div className="space-y-4" dir="ltr">
+            <div className="rounded-xl bg-muted/50 px-4 py-3">
+              <div className="min-h-4 text-end text-xs font-medium text-muted-foreground">
+                {firstOperand !== null && operator
+                  ? `${firstOperand} ${operatorSymbol[operator]}`
+                  : "\u00A0"}
+              </div>
+              <div
+                aria-live="polite"
+                className="mt-1 flex h-11 items-center justify-end overflow-hidden font-mono text-2xl font-semibold tabular-nums"
+              >
+                {display}
+              </div>
             </div>
-            <div
-              aria-live="polite"
-              className="mt-1 flex h-11 items-center justify-end overflow-hidden font-mono text-2xl font-semibold tabular-nums"
-            >
-              {display}
+
+            <div className="grid grid-cols-4 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleClear}
+                aria-label={t("CLEAR_LABEL")}
+                title={t("CLEAR_LABEL")}
+                className="h-11 text-sm font-semibold text-destructive"
+              >
+                C
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handlePercent}
+                aria-label={t("PERCENT_LABEL")}
+                title={t("PERCENT_LABEL")}
+                className="h-11 text-sm font-medium"
+              >
+                %
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleBackspace}
+                aria-label={t("BACKSPACE_LABEL")}
+                title={t("BACKSPACE_LABEL")}
+                className="h-11"
+              >
+                <DeleteIcon className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant={operator === "/" ? "default" : "outline"}
+                onClick={() => handleOperator("/")}
+                aria-label={t("DIVIDE_LABEL")}
+                title={t("DIVIDE_LABEL")}
+                className="h-11 text-base font-semibold"
+              >
+                ÷
+              </Button>
+
+              {["7", "8", "9"].map((num) => (
+                <Button
+                  key={num}
+                  type="button"
+                  variant="ghost"
+                  onClick={() => handleDigit(num)}
+                  className="h-11 border border-border/60 text-base font-medium"
+                >
+                  {num}
+                </Button>
+              ))}
+              <Button
+                type="button"
+                variant={operator === "*" ? "default" : "outline"}
+                onClick={() => handleOperator("*")}
+                aria-label={t("MULTIPLY_LABEL")}
+                title={t("MULTIPLY_LABEL")}
+                className="h-11 text-base font-semibold"
+              >
+                ×
+              </Button>
+
+              {["4", "5", "6"].map((num) => (
+                <Button
+                  key={num}
+                  type="button"
+                  variant="ghost"
+                  onClick={() => handleDigit(num)}
+                  className="h-11 border border-border/60 text-base font-medium"
+                >
+                  {num}
+                </Button>
+              ))}
+              <Button
+                type="button"
+                variant={operator === "-" ? "default" : "outline"}
+                onClick={() => handleOperator("-")}
+                aria-label={t("SUBTRACT_LABEL")}
+                title={t("SUBTRACT_LABEL")}
+                className="h-11 text-base font-semibold"
+              >
+                −
+              </Button>
+
+              {["1", "2", "3"].map((num) => (
+                <Button
+                  key={num}
+                  type="button"
+                  variant="ghost"
+                  onClick={() => handleDigit(num)}
+                  className="h-11 border border-border/60 text-base font-medium"
+                >
+                  {num}
+                </Button>
+              ))}
+              <Button
+                type="button"
+                variant={operator === "+" ? "default" : "outline"}
+                onClick={() => handleOperator("+")}
+                aria-label={t("ADD_LABEL")}
+                title={t("ADD_LABEL")}
+                className="h-11 text-base font-semibold"
+              >
+                +
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => handleDigit("0")}
+                className="col-span-2 h-11 border border-border/60 text-base font-medium"
+              >
+                0
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleDecimal}
+                aria-label={t("DECIMAL_LABEL")}
+                title={t("DECIMAL_LABEL")}
+                className="h-11 border border-border/60 text-base font-medium"
+              >
+                .
+              </Button>
+              <Button
+                type="button"
+                onClick={handleEquals}
+                aria-label={t("EQUALS_LABEL")}
+                title={t("EQUALS_LABEL")}
+                className="h-11 text-base font-semibold"
+              >
+                =
+              </Button>
             </div>
           </div>
-
-          <div className="grid grid-cols-4 gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleClear}
-              aria-label={t("CLEAR_LABEL")}
-              title={t("CLEAR_LABEL")}
-              className="h-11 text-sm font-semibold text-destructive"
-            >
-              C
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handlePercent}
-              aria-label={t("PERCENT_LABEL")}
-              title={t("PERCENT_LABEL")}
-              className="h-11 text-sm font-medium"
-            >
-              %
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleBackspace}
-              aria-label={t("BACKSPACE_LABEL")}
-              title={t("BACKSPACE_LABEL")}
-              className="h-11"
-            >
-              <DeleteIcon className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant={operator === "/" ? "default" : "outline"}
-              onClick={() => handleOperator("/")}
-              aria-label={t("DIVIDE_LABEL")}
-              title={t("DIVIDE_LABEL")}
-              className="h-11 text-base font-semibold"
-            >
-              ÷
-            </Button>
-
-            {["7", "8", "9"].map((num) => (
-              <Button
-                key={num}
-                type="button"
-                variant="ghost"
-                onClick={() => handleDigit(num)}
-                className="h-11 border border-border/60 text-base font-medium"
-              >
-                {num}
-              </Button>
-            ))}
-            <Button
-              type="button"
-              variant={operator === "*" ? "default" : "outline"}
-              onClick={() => handleOperator("*")}
-              aria-label={t("MULTIPLY_LABEL")}
-              title={t("MULTIPLY_LABEL")}
-              className="h-11 text-base font-semibold"
-            >
-              ×
-            </Button>
-
-            {["4", "5", "6"].map((num) => (
-              <Button
-                key={num}
-                type="button"
-                variant="ghost"
-                onClick={() => handleDigit(num)}
-                className="h-11 border border-border/60 text-base font-medium"
-              >
-                {num}
-              </Button>
-            ))}
-            <Button
-              type="button"
-              variant={operator === "-" ? "default" : "outline"}
-              onClick={() => handleOperator("-")}
-              aria-label={t("SUBTRACT_LABEL")}
-              title={t("SUBTRACT_LABEL")}
-              className="h-11 text-base font-semibold"
-            >
-              −
-            </Button>
-
-            {["1", "2", "3"].map((num) => (
-              <Button
-                key={num}
-                type="button"
-                variant="ghost"
-                onClick={() => handleDigit(num)}
-                className="h-11 border border-border/60 text-base font-medium"
-              >
-                {num}
-              </Button>
-            ))}
-            <Button
-              type="button"
-              variant={operator === "+" ? "default" : "outline"}
-              onClick={() => handleOperator("+")}
-              aria-label={t("ADD_LABEL")}
-              title={t("ADD_LABEL")}
-              className="h-11 text-base font-semibold"
-            >
-              +
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => handleDigit("0")}
-              className="col-span-2 h-11 border border-border/60 text-base font-medium"
-            >
-              0
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={handleDecimal}
-              aria-label={t("DECIMAL_LABEL")}
-              title={t("DECIMAL_LABEL")}
-              className="h-11 border border-border/60 text-base font-medium"
-            >
-              .
-            </Button>
-            <Button
-              type="button"
-              onClick={handleEquals}
-              aria-label={t("EQUALS_LABEL")}
-              title={t("EQUALS_LABEL")}
-              className="h-11 text-base font-semibold"
-            >
-              =
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </TooltipProvider>
   )
 }

@@ -887,6 +887,87 @@ export type Database = {
         }
         Relationships: []
       }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_staff: boolean
+          sender_id: string
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          is_staff?: boolean
+          sender_id: string
+          ticket_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_staff?: boolean
+          sender_id?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          created_at: string
+          id: string
+          last_message_at: string
+          order_id: string | null
+          status: string
+          subject: string
+          ticket_number: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          order_id?: string | null
+          status?: string
+          subject: string
+          ticket_number?: never
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          order_id?: string | null
+          status?: string
+          subject?: string
+          ticket_number?: never
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -976,6 +1057,46 @@ export type Database = {
         Returns: boolean
       }
       check_user_role: { Args: { p_role_name: string }; Returns: boolean }
+      close_support_ticket: {
+        Args: { p_ticket_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          last_message_at: string
+          order_id: string | null
+          status: string
+          subject: string
+          ticket_number: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_support_ticket: {
+        Args: { p_body: string; p_order_id?: string; p_subject: string }
+        Returns: {
+          created_at: string
+          id: string
+          last_message_at: string
+          order_id: string | null
+          status: string
+          subject: string
+          ticket_number: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       get_admin_users_list: {
         Args: { p_search?: string; p_status?: string }
         Returns: {
@@ -1025,6 +1146,23 @@ export type Database = {
       read_roles_and_permissions_by_id: {
         Args: { p_user_id: string }
         Returns: Json
+      }
+      reply_support_ticket: {
+        Args: { p_body: string; p_ticket_id: string }
+        Returns: {
+          body: string
+          created_at: string
+          id: string
+          is_staff: boolean
+          sender_id: string
+          ticket_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "support_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       restore_marketna_backup: {
         Args: { p_bundle: Json; p_mode?: string }

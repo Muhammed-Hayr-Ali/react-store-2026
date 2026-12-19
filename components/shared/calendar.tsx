@@ -2,7 +2,7 @@
 
 /**
  * @file components/shared/calendar-popover.tsx
- * @description عنصر عرض التقويم داخل Popover من shadcn/ui للشريط العلوي مع عرض رقم اليوم الحالي ودعم العربية والترجمات.
+ * @description عنصر عرض التقويم داخل Popover من shadcn/ui للشريط العلوي مع نطاق -50 إلى +50 سنة وزر دائري.
  */
 
 import * as React from "react"
@@ -17,6 +17,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 const DAY_PICKER_LOCALES = {
@@ -24,6 +30,8 @@ const DAY_PICKER_LOCALES = {
   en: enUS,
   he,
 } as const
+
+const YEAR_RANGE_OFFSET = 50
 
 interface CalendarPopoverProps {
   children?: React.ReactElement
@@ -111,6 +119,14 @@ export function CalendarPopover({
     handleSelectDate(now)
   }, [handleSelectDate])
 
+  const { startMonth, endMonth } = React.useMemo(() => {
+    const baseYear = today.getFullYear()
+    return {
+      startMonth: new Date(baseYear - YEAR_RANGE_OFFSET, 0, 1),
+      endMonth: new Date(baseYear + YEAR_RANGE_OFFSET, 11, 31),
+    }
+  }, [today])
+
   const dayNumberLabel = React.useMemo(() => {
     return new Intl.DateTimeFormat(locale, {
       day: "numeric",
@@ -132,7 +148,6 @@ export function CalendarPopover({
       type="button"
       variant="outline"
       size="icon"
-      title={t("TITLE")}
       aria-label={t("TITLE")}
       className="size-8 rounded-full font-mono text-base font-semibold tabular-nums"
     >
@@ -146,43 +161,58 @@ export function CalendarPopover({
   )
 
   return (
-    <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        dir={dir}
-        className={cn("w-auto p-0", className)}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold">{t("TITLE")}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {formattedSelectedDate}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleResetToday}
-            className="h-7 shrink-0 gap-1 px-2 text-[11px]"
-          >
-            <RotateCcwIcon className="size-3" />
-            <span>{t("TODAY_BUTTON")}</span>
-          </Button>
-        </div>
-
-        <Calendar
-          mode="single"
-          selected={selectedDate}
-          onSelect={handleSelectDate}
+    <TooltipProvider delayDuration={250} disableHoverableContent>
+      <Popover open={isOpen} onOpenChange={handleOpenChange}>
+        {isOpen ? (
+          <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t("TITLE")}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        <PopoverContent
+          align="end"
+          sideOffset={8}
           dir={dir}
-          locale={calendarLocale}
-          captionLayout="dropdown"
-          className="p-2 [--cell-size:--spacing(9)]"
-        />
-      </PopoverContent>
-    </Popover>
+          className={cn("w-auto p-0", className)}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold">{t("TITLE")}</p>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {formattedSelectedDate}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleResetToday}
+              className="h-7 shrink-0 gap-1 px-2 text-[11px]"
+            >
+              <RotateCcwIcon className="size-3" />
+              <span>{t("TODAY_BUTTON")}</span>
+            </Button>
+          </div>
+
+          <Calendar
+            mode="single"
+            selected={selectedDate}
+            onSelect={handleSelectDate}
+            dir={dir}
+            locale={calendarLocale}
+            captionLayout="dropdown"
+            startMonth={startMonth}
+            endMonth={endMonth}
+            className="p-2 [--cell-size:--spacing(9)]"
+          />
+        </PopoverContent>
+      </Popover>
+    </TooltipProvider>
   )
 }

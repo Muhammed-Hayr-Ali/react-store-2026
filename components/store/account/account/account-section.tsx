@@ -5,21 +5,22 @@
  * @role Customer account profile form with avatar crop/upload, account deletion,
  * @inputs None (no props).
  * @outputs Rendered JSX.
- *
- * client validation, inline field bindings, and destructive alert management.
  */
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import {
   AlertCircleIcon,
+  BadgeCheckIcon,
+  CalendarIcon,
   LogOutIcon,
   MailIcon,
   PhoneIcon,
+  ShieldAlertIcon,
   Trash2Icon,
   UploadIcon,
   UserIcon,
@@ -35,11 +36,20 @@ import {
   uploadAvatar,
   type AccountInput,
 } from "@/lib/actions/account"
+import { GENDER_VALUES, type GenderValue } from "@/lib/actions/account/schema"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { IconInput } from "@/components/ui/icon-input"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import { ActionFieldError } from "@/components/shared/action-field-error"
 import {
@@ -75,15 +85,47 @@ function normalizeAvatarUrl(url?: string | null): string {
   return trimmed
 }
 
+function normalizeGender(value?: string | null): GenderValue | null {
+  if (value === "male" || value === "female") return value
+  return null
+}
+
+function formatJoinedDate(
+  createdAt: string | null | undefined,
+  locale: string
+): string | null {
+  if (!createdAt) return null
+  const parsed = new Date(createdAt)
+  if (Number.isNaN(parsed.getTime())) return null
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(parsed)
+}
+
 export function AccountSection() {
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("AccountManager")
+  const locale = useLocale()
   const router = useRouter()
   const { user, rawUser } = useUser()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const serverAvatarUrl = normalizeAvatarUrl(rawUser?.avatar || user?.avatar)
   const currentEmail = (rawUser?.email ?? user?.email ?? "").trim()
+
+  const rawUserRecord = rawUser as Record<string, unknown> | null | undefined
+  const bannedAt =
+    typeof rawUserRecord?.banned_at === "string"
+      ? rawUserRecord.banned_at
+      : null
+  const banReason =
+    typeof rawUserRecord?.ban_reason === "string"
+      ? rawUserRecord.ban_reason
+      : null
+
+  const formattedJoinedDate = formatJoinedDate(rawUser?.created_at, locale)
 
   const [uploadedAvatarUrl, setUploadedAvatarUrl] = React.useState<
     string | undefined
@@ -105,14 +147,12 @@ export function AccountSection() {
     currentEmail.length > 0 &&
     confirmEmail.trim().toLowerCase() === currentEmail.toLowerCase()
 
-  const formValues = React.useMemo<AccountInput>(
-    () => ({
-      firstName: rawUser?.first_name ?? "",
-      lastName: rawUser?.last_name ?? "",
-      phone: rawUser?.phone ?? "",
-    }),
-    [rawUser?.first_name, rawUser?.last_name, rawUser?.phone]
-  )
+  const formValues: AccountInput = {
+    firstName: rawUser?.first_name ?? "",
+    lastName: rawUser?.last_name ?? "",
+    phone: rawUser?.phone ?? "",
+    gender: normalizeGender(rawUser?.gender),
+  }
 
   const form = useForm<AccountInput>({
     resolver: zodResolver(accountSchema),
@@ -277,17 +317,38 @@ export function AccountSection() {
 
   const isBusy = isSubmitting || isUploading || isDeleting
 
-  // الهيكل يظهر فقط ما دامت بيانات المستخدم لم تصل بعد
   if (!user && !rawUser) return <AccountSkeleton />
 
   return (
     <div className="flex w-full flex-col gap-8 px-2 md:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
         <div className="space-y-2">
-          <h1 className="text-lg font-bold tracking-tight text-foreground">
-            {t("TITLE")}
-          </h1>
-          <p className="text-xs text-muted-foreground">{t("SUBTITLE")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-foreground">
+              {t("TITLE")}
+            </h1>
+            {rawUser?.status && (
+              <Badge
+                variant={
+                  rawUser.status === "active" ? "secondary" : "destructive"
+                }
+                className="text-[11px]"
+              >
+                {t.has(`STATUS_${rawUser.status.toUpperCase()}` as never)
+                  ? t(`STATUS_${rawUser.status.toUpperCase()}` as never)
+                  : rawUser.status}
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <span>{t("SUBTITLE")}</span>
+            {formattedJoinedDate && (
+              <span className="inline-flex items-center gap-1">
+                <CalendarIcon className="size-3.5" />
+                {t("MEMBER_SINCE", { date: formattedJoinedDate })}
+              </span>
+            )}
+          </div>
         </div>
 
         <LogoutAlertDialog>
@@ -302,6 +363,18 @@ export function AccountSection() {
           </Button>
         </LogoutAlertDialog>
       </div>
+
+      {bannedAt && (
+        <Alert variant="destructive">
+          <ShieldAlertIcon className="size-4 shrink-0" />
+          <AlertTitle className="text-xs font-semibold">
+            {t("ACCOUNT_BANNED_TITLE")}
+          </AlertTitle>
+          <AlertDescription className="text-xs">
+            {banReason || t("ACCOUNT_BANNED_DEFAULT_REASON")}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
         <FieldGroup className="gap-8">
@@ -464,9 +537,19 @@ export function AccountSection() {
                   data-invalid={fieldState.invalid}
                   className="w-full min-w-0 gap-2.5"
                 >
-                  <FieldLabel htmlFor="phone" className="text-xs">
-                    {t("PHONE_LABEL")}
-                  </FieldLabel>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="phone" className="text-xs">
+                      {t("PHONE_LABEL")}
+                    </FieldLabel>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                      {rawUser?.phone_verified && (
+                        <BadgeCheckIcon className="size-3.5 text-emerald-600" />
+                      )}
+                      {rawUser?.phone_verified
+                        ? t("VERIFIED")
+                        : t("UNVERIFIED")}
+                    </span>
+                  </div>
                   <IconInput
                     {...field}
                     id="phone"
@@ -493,9 +576,19 @@ export function AccountSection() {
             />
 
             <Field className="w-full min-w-0 gap-2.5">
-              <FieldLabel htmlFor="email" className="text-xs">
-                {t("EMAIL_LABEL")}
-              </FieldLabel>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor="email" className="text-xs">
+                  {t("EMAIL_LABEL")}
+                </FieldLabel>
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  {rawUser?.email_verified && (
+                    <BadgeCheckIcon className="size-3.5 text-emerald-600" />
+                  )}
+                  {rawUser?.email_verified
+                    ? t("VERIFIED")
+                    : t("UNVERIFIED")}
+                </span>
+              </div>
               <IconInput
                 id="email"
                 type="email"
@@ -508,6 +601,47 @@ export function AccountSection() {
                 }
               />
             </Field>
+
+            <Controller
+              name="gender"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field
+                  data-invalid={fieldState.invalid}
+                  className="w-full min-w-0 gap-2.5"
+                >
+                  <FieldLabel htmlFor="gender" className="text-xs">
+                    {t("GENDER_LABEL")}
+                  </FieldLabel>
+                  <Select
+                    value={field.value ?? "unspecified"}
+                    onValueChange={(val) =>
+                      field.onChange(
+                        val === "unspecified" ? null : (val as GenderValue)
+                      )
+                    }
+                    disabled={isBusy}
+                  >
+                    <SelectTrigger id="gender" className="h-9 w-full text-xs">
+                      <SelectValue placeholder={t("GENDER_PLACEHOLDER")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unspecified">
+                        {t("GENDER_UNSPECIFIED")}
+                      </SelectItem>
+                      {GENDER_VALUES.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {t(`GENDER_${item.toUpperCase()}` as never)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldState.invalid && (
+                    <ActionFieldError errors={[fieldState.error]} />
+                  )}
+                </Field>
+              )}
+            />
           </div>
 
           {errors.root && (

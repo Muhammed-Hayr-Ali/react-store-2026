@@ -179,8 +179,8 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: StoreIcon,
     },
     {
-      key: "profile",
-      label: "profile",
+      key: "account",
+      label: "account",
       url: APP_ROUTES.ACCOUNT,
       icon: UserIcon,
     },

@@ -5,15 +5,10 @@
  * @outputs Types, constants, and helper functions.
  */
 
-export type ProfileRow = {
-  id: string
-  first_name: string | null
-  last_name: string | null
-  email: string | null
-  phone: string | null
-  avatar: string | null
-  updated_at: string | null
-}
+import type { Database } from "@/lib/database/supabase/database.types"
+
+export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"]
+export type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"]
 
 export type UploadedAvatarResult = {
   avatarUrl: string

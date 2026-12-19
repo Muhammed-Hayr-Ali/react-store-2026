@@ -40,10 +40,6 @@ export const getStoreExchangeRate = cache(
         .maybeSingle()
 
       if (error) {
-        console.error("[getStoreExchangeRate] database query failed", {
-          code: error.code,
-          message: error.message,
-        })
         return { success: false, error: "GET_EXCHANGE_RATE_ERROR" }
       }
 

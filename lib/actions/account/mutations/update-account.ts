@@ -13,7 +13,7 @@ import { getValidationDetails } from "@/lib/actions/validation"
 import { createClient } from "@/lib/database/supabase/server"
 
 import { accountSchema, type AccountInput } from "../schema"
-import type { ProfileRow } from "../types"
+import type { ProfileRow, ProfileUpdate } from "../types"
 
 export async function updateAccount(
   input: AccountInput
@@ -40,14 +40,17 @@ export async function updateAccount(
   const values = validation.data
   const nowIso = new Date().toISOString()
 
+  const updatePayload: ProfileUpdate = {
+    first_name: values.firstName.trim(),
+    last_name: values.lastName.trim() || null,
+    phone: values.phone.trim(),
+    gender: values.gender ?? null,
+    updated_at: nowIso,
+  }
+
   const { data, error } = await supabase
     .from("profiles")
-    .update({
-      first_name: values.firstName.trim(),
-      last_name: values.lastName.trim() || null,
-      phone: values.phone.trim(),
-      updated_at: nowIso,
-    })
+    .update(updatePayload)
     .eq("id", user.id)
     .select("*")
     .single()

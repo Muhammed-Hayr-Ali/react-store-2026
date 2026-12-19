@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/store/account/account-protection/remove-factor-dialog.tsx
+ * @file components/store/account/account-protection/protection-remove-factor-dialog.tsx
  * @role Responsive MFA factor removal confirmation with step-up code (AlertDialog on desktop, BottomSheet on mobile).
  * @inputs factor: MfaFactorSummary | null, sessionLevel, onClose
  * @outputs Rendered JSX.
@@ -60,7 +60,6 @@ export function ProtectionRemoveFactorDialog({
 
   const [code, setCode] = React.useState("")
   const [isPending, setIsPending] = React.useState(false)
-  // يصبح true إذا رفض الخادم الحذف لأن الجلسة لم تعد على aal2
   const [forceCode, setForceCode] = React.useState(false)
 
   const dir = locale === "ar" ? "rtl" : "ltr"

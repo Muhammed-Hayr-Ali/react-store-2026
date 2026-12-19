@@ -302,7 +302,7 @@ export function AccountMenuV2() {
         >
           <span className={itemLeadingClass}>
             <UserIcon className={iconClass} />
-            <span className="truncate">{t("profile")}</span>
+            <span className="truncate">{t("account")}</span>
           </span>
           <ChevronLeftIcon className={chevronClass} />
         </Link>

@@ -1,3 +1,4 @@
+
 "use client"
 
 /**
@@ -22,6 +23,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 const DEFAULT_STORAGE_KEY = "dashboard_quick_note_v1"
@@ -193,7 +200,6 @@ export function QuickNotePopover({
       type="button"
       variant="outline"
       size="icon"
-      title={t("TITLE")}
       aria-label={t("TITLE")}
       className="relative size-8 rounded-full"
     >
@@ -209,89 +215,102 @@ export function QuickNotePopover({
   )
 
   return (
-    <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        dir={dir}
-        className={cn("w-72 p-3 sm:w-80", className)}
-      >
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <StickyNoteIcon className="size-3.5 text-primary" />
-            <p className="text-xs font-semibold">{t("TITLE")}</p>
+    <TooltipProvider delayDuration={250} disableHoverableContent>
+      <Popover open={isOpen} onOpenChange={handleOpenChange}>
+        {isOpen ? (
+          <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger asChild>{triggerNode}</PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t("TITLE")}
+            </TooltipContent>
+          </Tooltip>
+        )}
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          dir={dir}
+          className={cn("w-72 p-3 sm:w-80", className)}
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <StickyNoteIcon className="size-3.5 text-primary" />
+              <p className="text-xs font-semibold">{t("TITLE")}</p>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {t("AUTO_SAVED")}
+            </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">
-            {t("AUTO_SAVED")}
-          </span>
-        </div>
 
-        <Textarea
-          value={note}
-          onChange={handleChange}
-          placeholder={t("PLACEHOLDER")}
-          aria-label={t("TITLE")}
-          rows={5}
-          className="resize-none text-xs leading-relaxed"
-        />
+          <Textarea
+            value={note}
+            onChange={handleChange}
+            placeholder={t("PLACEHOLDER")}
+            aria-label={t("TITLE")}
+            rows={5}
+            className="resize-none text-xs leading-relaxed"
+          />
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-muted-foreground tabular-nums">
-            {t("CHAR_COUNT", { count: note.length })}
-          </span>
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {t("CHAR_COUNT", { count: note.length })}
+            </span>
 
-          <div className="flex items-center gap-1">
-            {!hasNote && lastClearedNote ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleUndoClear}
-                className="h-7 gap-1 px-2 text-[11px] text-primary"
-              >
-                <RotateCcwIcon className="size-3" />
-                <span>{t("UNDO_BUTTON")}</span>
-              </Button>
-            ) : (
-              <>
+            <div className="flex items-center gap-1">
+              {!hasNote && lastClearedNote ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={handleCopy}
-                  disabled={!hasNote}
-                  className="h-7 gap-1 px-2 text-[11px]"
+                  onClick={handleUndoClear}
+                  className="h-7 gap-1 px-2 text-[11px] text-primary"
                 >
-                  {copied ? (
-                    <>
-                      <CheckIcon className="size-3 text-emerald-600" />
-                      <span>{t("COPIED_BUTTON")}</span>
-                    </>
-                  ) : (
-                    <>
-                      <CopyIcon className="size-3" />
-                      <span>{t("COPY_BUTTON")}</span>
-                    </>
-                  )}
+                  <RotateCcwIcon className="size-3" />
+                  <span>{t("UNDO_BUTTON")}</span>
                 </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    disabled={!hasNote}
+                    className="h-7 gap-1 px-2 text-[11px]"
+                  >
+                    {copied ? (
+                      <>
+                        <CheckIcon className="size-3 text-emerald-600" />
+                        <span>{t("COPIED_BUTTON")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon className="size-3" />
+                        <span>{t("COPY_BUTTON")}</span>
+                      </>
+                    )}
+                  </Button>
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleClear}
-                  disabled={!hasNote}
-                  className="h-7 gap-1 px-2 text-[11px] text-destructive hover:text-destructive"
-                >
-                  <Trash2Icon className="size-3" />
-                  <span>{t("CLEAR_BUTTON")}</span>
-                </Button>
-              </>
-            )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleClear}
+                    disabled={!hasNote}
+                    className="h-7 gap-1 px-2 text-[11px] text-destructive hover:text-destructive"
+                  >
+                    <Trash2Icon className="size-3" />
+                    <span>{t("CLEAR_BUTTON")}</span>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </PopoverContent>
+      </Popover>
+    </TooltipProvider>
   )
 }

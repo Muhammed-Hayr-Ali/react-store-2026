@@ -1,6 +1,6 @@
 /**
- * @file components/store/account/account-protection/account-protection-section.tsx
- * @role Server component that fetches the user's MFA status and renders AccountProtectionSectionClient.
+ * @file components/store/account/account-protection/protection-account-section.tsx
+ * @role Server component that fetches the user's MFA status and renders ProtectionAccountSectionClient.
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */

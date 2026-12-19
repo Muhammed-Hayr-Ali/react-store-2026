@@ -1031,8 +1031,7 @@ export function SmartProductInput({
               {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
             </p>
           )}
-          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 has-[:disabled]:pointer-events-none has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-3 has-[[aria-invalid=true]]:ring-destructive/20 md:text-sm dark:has-[[aria-invalid=true]]:border-destructive/50 dark:has-[[aria-invalid=true]]:ring-destructive/40">
-            {" "}
+          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 ">
             <Textarea
               ref={composerRef}
               value={messageText}
