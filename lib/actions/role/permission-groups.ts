@@ -536,4 +536,42 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
+
+  // ==========================================
+  // 13. Support Tickets Management
+  // ==========================================
+  {
+    id: "support_group",
+    label: "support_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_SUPPORT_DASHBOARD,
+        label: "view_support_dashboard",
+        description: "view_support_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_SUPPORT_TICKETS,
+        label: "read_support_tickets",
+        description: "read_support_tickets_desc",
+      },
+      {
+        key: PERMISSIONS.REPLY_SUPPORT_TICKETS,
+        label: "reply_support_tickets",
+        description: "reply_support_tickets_desc",
+      },
+      {
+        key: PERMISSIONS.CLOSE_SUPPORT_TICKETS,
+        label: "close_support_tickets",
+        description: "close_support_tickets_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_SUPPORT_TICKETS,
+        label: "manage_support_tickets",
+        description: "manage_support_tickets_desc",
+      },
+    ],
+  },
+
+
+  
 ] as const satisfies PermissionGroup[]

@@ -2,7 +2,7 @@
 
 /**
  * @file components/store/account/support/ticket-details-dialog.tsx
- * @role Responsive ticket thread modal (Dialog on desktop, BottomSheet on mobile) with message history and reply composer.
+ * @role Responsive ticket thread modal (Dialog on desktop, BottomSheet on mobile) with aligned status badge in the header, message history, and reply composer.
  * @inputs ticket: SupportTicketRow | null, open: boolean, onOpenChange: (open: boolean) => void, onUpdated: (ticket: SupportTicketRow) => void
  * @outputs Rendered JSX.
  */
@@ -77,14 +77,10 @@ export function TicketDetailsDialog({
   const isClosed = ticket?.status === "closed"
   const ticketId = ticket?.id ?? null
 
-const isCurrentThreadLoaded =
+  const isCurrentThreadLoaded =
     ticketId !== null && threadState?.ticketId === ticketId
-  const messages =
-    threadState !== null && threadState.ticketId === ticketId
-      ? threadState.messages
-      : []
+  const messages = isCurrentThreadLoaded ? (threadState?.messages ?? []) : []
   const isLoading = open && ticketId !== null && !isCurrentThreadLoaded
-
 
   React.useEffect(() => {
     if (!open || !ticketId || isCurrentThreadLoaded) return
@@ -157,24 +153,20 @@ const isCurrentThreadLoaded =
     timeStyle: "short",
   })
 
+ const statusBadge = (
+    <Badge
+      variant="outline"
+      className={cn(
+        "h-6 shrink-0 rounded-full px-2.5 text-[11px] font-medium",
+        TICKET_STATUS_STYLES[ticket.status]
+      )}
+    >
+      {t(`STATUS_${ticket.status.toUpperCase()}`)}
+    </Badge>
+  )
+
   const threadContent = (
     <div className="flex flex-col gap-5">
-      {/* شارة الحالة */}
-      <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-4 py-3">
-        <span className="text-xs font-medium text-muted-foreground">
-          {t("TICKET_STATUS_LABEL")}
-        </span>
-        <Badge
-          variant="outline"
-          className={cn(
-            "h-7 rounded-full px-3 text-[11px] font-medium",
-            TICKET_STATUS_STYLES[ticket.status]
-          )}
-        >
-          {t(`STATUS_${ticket.status.toUpperCase()}`)}
-        </Badge>
-      </div>
-
       {/* المحادثة */}
       {isLoading ? (
         <div className="flex h-40 items-center justify-center">
@@ -252,13 +244,16 @@ const isCurrentThreadLoaded =
     return (
       <BottomSheet open={open} onOpenChange={onOpenChange}>
         <BottomSheetContent dir={dir} ariaLabel={title}>
-          <BottomSheetHeader>
-            <BottomSheetTitle className="line-clamp-1 text-base font-medium">
-              {title}
-            </BottomSheetTitle>
-            <BottomSheetDescription className="text-xs">
-              {subtitle}
-            </BottomSheetDescription>
+          <BottomSheetHeader className="flex-row items-center justify-between gap-4 border-b border-border/60 pb-3 text-start">
+            <div className="min-w-0 flex-1 space-y-1">
+              <BottomSheetTitle className="line-clamp-1 text-base font-medium">
+                {title}
+              </BottomSheetTitle>
+              <BottomSheetDescription className="text-xs">
+                {subtitle}
+              </BottomSheetDescription>
+            </div>
+            {statusBadge}
           </BottomSheetHeader>
 
           <BottomSheetBody className="p-0 shadow-none">
@@ -285,11 +280,14 @@ const isCurrentThreadLoaded =
         dir={dir}
         className="gap-0 overflow-hidden p-0 text-start sm:max-w-2xl"
       >
-        <DialogHeader className="border-b border-border/60 py-4 ps-6 pe-12 text-start">
-          <DialogTitle className="line-clamp-1 text-base font-medium">
-            {title}
-          </DialogTitle>
-          <DialogDescription className="text-xs">{subtitle}</DialogDescription>
+        <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-border/60 py-2.5 ps-6 pe-14 text-start">
+          <div className="min-w-0 flex-1 space-y-1">
+            <DialogTitle className="line-clamp-1 text-base font-medium">
+              {title}
+            </DialogTitle>
+            <DialogDescription className="text-xs">{subtitle}</DialogDescription>
+          </div>
+          {statusBadge}
         </DialogHeader>
 
         <ScrollArea

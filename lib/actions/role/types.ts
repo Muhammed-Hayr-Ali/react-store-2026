@@ -109,6 +109,17 @@ export const PERMISSIONS = {
   EXPORT_BACKUP: "export_backup",
   RESTORE_BACKUP: "restore_backup",
   MANAGE_BACKUPS: "manage_backups",
+
+
+  // --- 13. Support Tickets Management ---
+  VIEW_SUPPORT_DASHBOARD: "view_support_dashboard",
+  READ_SUPPORT_TICKETS: "read_support_tickets",
+  REPLY_SUPPORT_TICKETS: "reply_support_tickets",
+  CLOSE_SUPPORT_TICKETS: "close_support_tickets",
+  MANAGE_SUPPORT_TICKETS: "manage_support_tickets",
+
+
+  
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

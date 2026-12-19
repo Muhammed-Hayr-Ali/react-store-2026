@@ -50,6 +50,7 @@ export const APP_ROUTES = {
     MEDIA: "/dashboard/media",
     REVIEWS: "/dashboard/reviews",
     USERS: "/dashboard/users",
+    SUPPORT: "/dashboard/support",
     NEWSLETTER_SUBSCRIBERS: "/dashboard/newsletter",
     TEAM: {
       ROLES: "/dashboard/team/roles",

@@ -16,6 +16,7 @@ import {
   UserIcon,
   PackageCheckIcon,
   DatabaseBackup,
+  Headset,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -135,6 +136,15 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       url: APP_ROUTES.DASHBOARD.USERS,
       icon: Users,
       requiredPermission: PERMISSIONS.VIEW_USERS_DASHBOARD,
+    },
+    {
+      key: "support-tickets",
+      shortLabel: "SHORT_SUPPORT",
+      section: "CUSTOMERS",
+      label: "SUPPORT_TICKETS",
+      url: APP_ROUTES.DASHBOARD.SUPPORT,
+      icon: Headset,
+      requiredPermission: PERMISSIONS.VIEW_SUPPORT_DASHBOARD,
     },
     {
       key: "newsletter-subscribers",
