@@ -331,6 +331,12 @@ export function BackupsTable({
   })
 
   const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+  const columnLabels: Record<string, string> = {
+    table: t("COLUMN_TABLE"),
+    group: t("COLUMN_GROUP"),
+    rowsInBundle: t("COLUMN_ROWS"),
+    status: t("COLUMN_STATUS"),
+  }
 
   return (
     <div className="space-y-4">
@@ -424,7 +430,7 @@ export function BackupsTable({
                     checked={col.getIsVisible()}
                     onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
                   >
-                    {col.id}
+                    {columnLabels[col.id] ?? col.id}
                   </DropdownMenuCheckboxItem>
                 ))}
             </DropdownMenuContent>

@@ -9,7 +9,7 @@ import * as React from "react"
 import { useTranslations } from "next-intl"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { toast } from "sonner"
-import { MoreHorizontalIcon, ShieldPlusIcon } from "lucide-react"
+import { ShieldPlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -22,14 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -44,12 +37,16 @@ import { assignRoleToUser } from "@/lib/actions/staff-access/mutations/assign-us
 export interface AssignRoleDialogProps {
   user: UserWithRoles
   availableRoles: StaffAccessRole[]
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onSuccess?: (userId: string, assignedRole: StaffAccessRole) => void
 }
 
 export function AssignRoleDialog({
   user,
   availableRoles,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
   onSuccess,
 }: AssignRoleDialogProps) {
   // Track the selected role, dialog visibility, and pending request.
@@ -57,7 +54,19 @@ export function AssignRoleDialog({
   const translateActionError = useActionErrorTranslator()
   const [selectedRoleId, setSelectedRoleId] = React.useState<string>("")
   const [isPending, startTransition] = React.useTransition()
-  const [isOpen, setIsOpen] = React.useState(false)
+  const [internalOpen, setInternalOpen] = React.useState(false)
+
+  const isOpen = controlledOpen ?? internalOpen
+  const setOpen = React.useCallback(
+    (nextOpen: boolean) => {
+      if (controlledOnOpenChange) {
+        controlledOnOpenChange(nextOpen)
+      } else {
+        setInternalOpen(nextOpen)
+      }
+    },
+    [controlledOnOpenChange]
+  )
 
   // Exclude roles that are already assigned to this user.
   const assignableRoles = React.useMemo(() => {
@@ -87,7 +96,7 @@ export function AssignRoleDialog({
           toast.success(t("ROLE_ASSIGNED_SUCCESS", { role: roleToAssign.name }))
           onSuccess?.(user.id, roleToAssign)
           setSelectedRoleId("")
-          setIsOpen(false)
+          setOpen(false)
         } else {
           toast.error(
             res.error
@@ -106,147 +115,122 @@ export function AssignRoleDialog({
     user.email ||
     t("ANONYMOUS_USER")
 
-  // Render a permission-gated menu trigger and role assignment dialog.
   return (
-      <AlertDialog
-        open={isOpen}
-        onOpenChange={(open) => {
-          if (open || !isPending) {
-            setIsOpen(open)
-            if (open) setSelectedRoleId("")
-          }
+    <AlertDialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen || !isPending) {
+          setOpen(nextOpen)
+          if (nextOpen) setSelectedRoleId("")
+        }
+      }}
+    >
+      <AlertDialogContent
+        onEscapeKeyDown={(event) => {
+          if (isPending) event.preventDefault()
         }}
       >
-        <div className="flex items-center justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
-              >
-                <MoreHorizontalIcon className="size-4" />
-                <span className="sr-only">{t("ACTIONS_LABEL")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              <AlertDialogTrigger> <DropdownMenuItem className="cursor-pointer gap-2">
-                    <ShieldPlusIcon className="size-3.5 text-primary" />
-                    <span>{t("ASSIGN_ROLE_BUTTON")}</span>
-                  </DropdownMenuItem></AlertDialogTrigger>
-             
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        <AlertDialogHeader className="text-start">
+          <AlertDialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            {t("SHEET_TITLE")}
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-xs text-muted-foreground">
+            {t("SHEET_DESCRIPTION", { name: userDisplayName })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
 
-        <AlertDialogContent
-          onEscapeKeyDown={(event) => {
-            if (isPending) event.preventDefault()
-          }}
+        <form
+          id="assign-role-form"
+          onSubmit={handleAssign}
+          className="space-y-4"
         >
-          <AlertDialogHeader className="text-start">
-            <AlertDialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">
-              {t("SHEET_TITLE")}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs text-muted-foreground">
-              {t("SHEET_DESCRIPTION", { name: userDisplayName })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <form
-            id="assign-role-form"
-            onSubmit={handleAssign}
-            className="space-y-4"
-          >
-            <div className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <ShieldPlusIcon className="size-4 text-primary" />
-                <h2 className="text-sm font-semibold text-card-foreground">
-                  {t("CARD_TITLE")}
-                </h2>
-              </div>
-
-              <Field>
-                <FieldLabel className="text-xs">
-                  {t("SELECT_ROLE_LABEL")}{" "}
-                  <span className="text-destructive">*</span>
-                </FieldLabel>
-                {assignableRoles.length > 0 ? (
-                  <Select
-                    value={selectedRoleId}
-                    onValueChange={setSelectedRoleId}
-                    disabled={isPending}
-                  >
-                    <SelectTrigger className="h-9 w-full min-w-0 text-xs">
-                      <SelectValue
-                        className="truncate"
-                        placeholder={t("CHOOSE_ROLE_PLACEHOLDER")}
-                      >
-                        {assignableRoles
-                          .find((role) => role.id === selectedRoleId)
-                          ?.name.toUpperCase()}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent
-                      position="popper"
-                      side="bottom"
-                      align="start"
-                      className="w-(--radix-select-trigger-width) max-w-[calc(100vw-2rem)] text-xs"
-                    >
-                      {assignableRoles.map((role) => (
-                        <SelectItem
-                          key={role.id}
-                          value={role.id}
-                          className="items-start text-xs"
-                        >
-                          <div className="flex w-full min-w-0 flex-col gap-0.5">
-                            <span className="truncate font-semibold uppercase">
-                              {role.name}
-                            </span>
-                            {role.description && (
-                              <span className="block w-full min-w-0 text-[11px] wrap-break-word whitespace-normal text-muted-foreground">
-                                ({role.description})
-                              </span>
-                            )}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-                    {t("ALL_ROLES_ASSIGNED_MESSAGE")}
-                  </p>
-                )}
-              </Field>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+            <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
+              <ShieldPlusIcon className="size-4 text-primary" />
+              <h2 className="text-sm font-semibold text-card-foreground">
+                {t("CARD_TITLE")}
+              </h2>
             </div>
-          </form>
 
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending} className="mt-0 text-xs">
-              {t("DISCARD_BUTTON")}
-            </AlertDialogCancel>
-            <Button
-              type="submit"
-              form="assign-role-form"
-              disabled={
-                isPending || !selectedRoleId || assignableRoles.length === 0
-              }
-              className="text-xs shadow-xs"
-            >
-              {isPending ? (
-                <>
-                  <Spinner className="me-2 size-3.5" />
-                  {t("ASSIGNING_BUTTON")}
-                </>
+            <Field>
+              <FieldLabel className="text-xs">
+                {t("SELECT_ROLE_LABEL")}{" "}
+                <span className="text-destructive">*</span>
+              </FieldLabel>
+              {assignableRoles.length > 0 ? (
+                <Select
+                  value={selectedRoleId}
+                  onValueChange={setSelectedRoleId}
+                  disabled={isPending}
+                >
+                  <SelectTrigger className="h-9 w-full min-w-0 text-xs">
+                    <SelectValue
+                      className="truncate"
+                      placeholder={t("CHOOSE_ROLE_PLACEHOLDER")}
+                    >
+                      {assignableRoles
+                        .find((role) => role.id === selectedRoleId)
+                        ?.name.toUpperCase()}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    side="bottom"
+                    align="start"
+                    className="w-(--radix-select-trigger-width) max-w-[calc(100vw-2rem)] text-xs"
+                  >
+                    {assignableRoles.map((role) => (
+                      <SelectItem
+                        key={role.id}
+                        value={role.id}
+                        className="items-start text-xs"
+                      >
+                        <div className="flex w-full min-w-0 flex-col gap-0.5">
+                          <span className="truncate font-semibold uppercase">
+                            {role.name}
+                          </span>
+                          {role.description && (
+                            <span className="block w-full min-w-0 text-[11px] wrap-break-word whitespace-normal text-muted-foreground">
+                              ({role.description})
+                            </span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : (
-                t("CONFIRM_ASSIGN_BUTTON")
+                <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                  {t("ALL_ROLES_ASSIGNED_MESSAGE")}
+                </p>
               )}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    
+            </Field>
+          </div>
+        </form>
+
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending} className="mt-0 text-xs">
+            {t("DISCARD_BUTTON")}
+          </AlertDialogCancel>
+          <Button
+            type="submit"
+            form="assign-role-form"
+            disabled={
+              isPending || !selectedRoleId || assignableRoles.length === 0
+            }
+            className="text-xs shadow-xs"
+          >
+            {isPending ? (
+              <>
+                <Spinner className="me-2 size-3.5" />
+                {t("ASSIGNING_BUTTON")}
+              </>
+            ) : (
+              t("CONFIRM_ASSIGN_BUTTON")
+            )}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
-

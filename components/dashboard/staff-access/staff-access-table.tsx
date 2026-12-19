@@ -10,9 +10,10 @@
  *   via rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
  * - Supports interactive column sorting on user identity and assigned role count, alongside column
  *   visibility toggles and mobile-aware default column hiding and pagination sizing.
- * - Supports assigning roles through `AssignRoleDialog`, revoking roles inline via `removeRoleFromUser`
- *   with per-role loading tracking (`revokingMap`) and localized feedback, while keeping `useEffect`
- *   strictly to viewport breakpoint synchronization.
+ * - Supports assigning roles through `AssignRoleDialog` via the row button or by clicking the user's
+ *   name, and revoking roles inline via `removeRoleFromUser` with per-role loading tracking
+ *   (`revokingMap`) and localized feedback, while keeping `useEffect` strictly to viewport
+ *   breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -131,12 +132,14 @@ export function StaffAccessTable({
   const translateActionError = useActionErrorTranslator()
   const isMobile = useIsMobile()
 
-  // Track staff records, filters, search text, and role revocation requests.
+  // Track staff records, filters, search text, dialog state, and role revocation requests.
   const [users, setUsers] = React.useState<UserWithRoles[]>(() => initialUsers)
   const [currentTab, setCurrentTab] = React.useState<
     "all" | "assigned" | "unassigned"
   >("all")
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [assignDialogUser, setAssignDialogUser] =
+    React.useState<UserWithRoles | null>(null)
   const [revokingMap, setRevokingMap] = React.useState<Record<string, boolean>>(
     {}
   )
@@ -290,10 +293,14 @@ export function StaffAccessTable({
                   )}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex max-w-xs min-w-0 flex-col">
-                <span className="truncate text-sm font-normal text-foreground">
+              <div className="flex max-w-xs min-w-0 flex-col items-start">
+                <button
+                  type="button"
+                  onClick={() => setAssignDialogUser(row.original)}
+                  className="cursor-pointer truncate text-start text-sm font-normal text-foreground transition-colors hover:text-primary hover:underline"
+                >
                   {fullName || t("ANONYMOUS_USER")}
-                </span>
+                </button>
                 <span className="truncate font-mono text-[11px] text-muted-foreground">
                   {row.original.email || t("NO_EMAIL")}
                 </span>
@@ -353,30 +360,27 @@ export function StaffAccessTable({
           )
         },
       },
-      // 3. Last Column: Actions Dropdown (Pinned Visible)
+      // 3. Last Column: Assign Role Action (Pinned Visible)
       {
         id: "actions",
         enableHiding: false,
         cell: ({ row }) => (
-          <AssignRoleDialog
-            user={row.original}
-            availableRoles={availableRoles}
-            onSuccess={(userId, assignedRole) => {
-              setUsers((prev) =>
-                prev.map((u) => {
-                  if (u.id !== userId) return u
-                  return {
-                    ...u,
-                    roles: [...u.roles, assignedRole],
-                  }
-                })
-              )
-            }}
-          />
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAssignDialogUser(row.original)}
+              className="h-7 gap-1.5 text-xs"
+            >
+              <ShieldIcon className="size-3.5" />
+              <span>{t("ASSIGN_ROLE_BUTTON")}</span>
+            </Button>
+          </div>
         ),
       },
     ],
-    [t, revokingMap, availableRoles, handleRevokeRole]
+    [t, revokingMap, handleRevokeRole]
   )
 
   // Create the table instance and connect its controlled state.
@@ -756,6 +760,28 @@ export function StaffAccessTable({
           </Button>
         </div>
       </div>
+
+      {assignDialogUser && (
+        <AssignRoleDialog
+          open={Boolean(assignDialogUser)}
+          onOpenChange={(open) => {
+            if (!open) setAssignDialogUser(null)
+          }}
+          user={assignDialogUser}
+          availableRoles={availableRoles}
+          onSuccess={(userId, assignedRole) => {
+            setUsers((prev) =>
+              prev.map((u) => {
+                if (u.id !== userId) return u
+                return {
+                  ...u,
+                  roles: [...u.roles, assignedRole],
+                }
+              })
+            )
+          }}
+        />
+      )}
     </div>
   )
 }
