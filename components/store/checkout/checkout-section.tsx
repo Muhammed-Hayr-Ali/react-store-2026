@@ -35,7 +35,6 @@ import {
   type OrderWithItems,
 } from "@/lib/actions/checkout"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { cn } from "@/lib/utils"
@@ -46,6 +45,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { AddressForm } from "@/components/store/account/addresses/address-form-modal"
 import { CheckoutStepper } from "./checkout-stepper"
 import { ShamCashPaymentPanel } from "./sham-cash-payment-panel"
+
+const SYP_SYMBOL_AR = "ل.س"
+const SYP_SYMBOL_EN = "SYP"
+
+function normalizeSypAmount(amount: number): number {
+  return Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0
+}
+
+function formatSypPrice(amount: number, locale: string): string {
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(normalizeSypAmount(amount))
+  const symbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
+  return `${formatted} ${symbol}`
+}
 
 interface CheckoutSectionProps {
   initialSummary: CheckoutSummaryData
@@ -58,11 +72,10 @@ const addressPanelTransition = {
 
 export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
   const tErrors = useTranslations("ActionErrors")
-  const t = useTranslations("Checkout")
   const tAddresses = useTranslations("Addresses")
+  const t = useTranslations("Checkout")
   const locale = useLocale()
   const router = useRouter()
-  const { currentCurrency, storeRate, formatPrice } = useCurrency()
   const { refreshCart } = useCart()
 
   const separator = locale === "ar" ? "، " : ", "
@@ -102,6 +115,18 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
       null
     )
   }, [localAddresses, selectedAddressId, initialSummary.defaultAddress])
+
+  const subtotalAmount = normalizeSypAmount(initialSummary.subtotal)
+  const totalAmount = normalizeSypAmount(initialSummary.total)
+  const deliveryFeeAmount = initialSummary.shipping.isFreeShipping
+    ? 0
+    : Math.max(0, totalAmount - subtotalAmount)
+
+  const remainingForFreeShipping = Math.max(
+    0,
+    (initialSummary.shipping as { amountRemainingForFree?: number })
+      .amountRemainingForFree ?? 0
+  )
 
   // شاشة تأكيد نجاح الطلب بعد الإتمام
   if (completedOrder) {
@@ -195,8 +220,8 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
       const formData = new FormData()
       formData.set("address_id", selectedAddress.id)
       formData.set("payment_method", "sham_cash")
-      formData.set("currency_code", currentCurrency.code)
-      formData.set("exchange_rate", String(storeRate))
+      formData.set("currency_code", "SYP")
+      formData.set("exchange_rate", "1")
       formData.set("customer_name", selectedAddress.recipient_name)
       formData.set("customer_phone", selectedAddress.phone)
       formData.set("country", selectedAddress.country)
@@ -533,7 +558,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 </div>
 
                 <ShamCashPaymentPanel
-                  totalInCents={initialSummary.totalInCents}
+                  totalAmount={totalAmount}
                   receiptFile={receiptFile}
                   onReceiptFileChange={setReceiptFile}
                   transactionReference={transactionReference}
@@ -565,9 +590,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 {initialSummary.shipping.isFreeShipping
                   ? t("FREE_SHIPPING_UNLOCKED")
                   : t("FREE_SHIPPING_REMAINING", {
-                      amount: formatPrice(
-                        initialSummary.shipping.amountRemainingForFreeCents
-                      ),
+                      amount: formatSypPrice(remainingForFreeShipping, locale),
                     })}
               </span>
             </div>
@@ -613,7 +636,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 </div>
 
                 <bdi className="shrink-0 text-xs font-semibold text-foreground tabular-nums">
-                  {formatPrice(item.line_total_cents)}
+                  {formatSypPrice(item.line_total, locale)}
                 </bdi>
               </li>
             ))}
@@ -624,7 +647,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">{t("SUBTOTAL_LABEL")}</dt>
               <dd className="font-medium text-foreground tabular-nums">
-                <bdi>{formatPrice(initialSummary.subtotalInCents)}</bdi>
+                <bdi>{formatSypPrice(subtotalAmount, locale)}</bdi>
               </dd>
             </div>
 
@@ -638,9 +661,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                     {t("FREE_LABEL")}
                   </span>
                 ) : (
-                  <bdi>
-                    {formatPrice(initialSummary.shipping.deliveryFeeCents)}
-                  </bdi>
+                  <bdi>{formatSypPrice(deliveryFeeAmount, locale)}</bdi>
                 )}
               </dd>
             </div>
@@ -648,7 +669,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-foreground">
               <dt>{t("TOTAL_LABEL")}</dt>
               <dd className="tabular-nums">
-                <bdi>{formatPrice(initialSummary.totalInCents)}</bdi>
+                <bdi>{formatSypPrice(totalAmount, locale)}</bdi>
               </dd>
             </div>
           </dl>

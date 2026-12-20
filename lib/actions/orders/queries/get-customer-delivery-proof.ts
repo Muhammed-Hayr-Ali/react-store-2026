@@ -6,6 +6,7 @@
  */
 "use server"
 
+import { z } from "zod"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
 import { createDeliveryProofPayload } from "@/lib/utils/delivery-token"
@@ -16,45 +17,67 @@ export interface DeliveryProofData {
   orderNumber: string
 }
 
+const orderIdSchema = z.string().trim().uuid("INVALID_ORDER_ID")
+
 export async function getCustomerDeliveryProof(
   orderId: string
 ): Promise<ApiResult<DeliveryProofData>> {
-  const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
+  try {
+    const parsedId = orderIdSchema.safeParse(orderId)
+    if (!parsedId.success) {
+      return { success: false, error: "INVALID_ORDER_ID" }
+    }
 
-  if (authError || !user) {
-    return { success: false, error: "AUTH_REQUIRED" }
-  }
+    const supabase = await createClient()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
 
-  const { data: order, error } = await supabase
-    .from("orders")
-    .select("id, order_number, user_id, status")
-    .eq("id", orderId)
-    .single()
+    if (authError || !user) {
+      return { success: false, error: "AUTH_REQUIRED" }
+    }
 
-  if (error || !order || order.user_id !== user.id) {
-    console.error("[getCustomerDeliveryProof] Order lookup failed", {
-      code: error?.code,
-      message: error?.message,
-    })
-    return { success: false, error: "ORDER_NOT_FOUND" }
-  }
+    const { data: order, error } = await supabase
+      .from("orders")
+      .select("id, order_number, user_id, status")
+      .eq("id", parsedId.data)
+      .eq("user_id", user.id)
+      .maybeSingle<{
+        id: string
+        order_number: string
+        user_id: string
+        status: string
+      }>()
 
-  if (order.status !== "shipped") {
-    return { success: false, error: "ORDER_NOT_SHIPPED" }
-  }
+    if (error) {
+      console.error("[getCustomerDeliveryProof] Order lookup failed", {
+        orderId: parsedId.data,
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "ORDER_NOT_FOUND" }
+    }
 
-  const { token, backupCode } = createDeliveryProofPayload(order.id)
+    if (!order) {
+      return { success: false, error: "ORDER_NOT_FOUND" }
+    }
 
-  return {
-    success: true,
-    data: {
-      token,
-      backupCode,
-      orderNumber: order.order_number,
-    },
+    if (order.status !== "shipped") {
+      return { success: false, error: "ORDER_NOT_SHIPPED" }
+    }
+
+    const { token, backupCode } = createDeliveryProofPayload(order.id)
+
+    return {
+      success: true,
+      data: {
+        token,
+        backupCode,
+        orderNumber: order.order_number,
+      },
+    }
+  } catch {
+    return { success: false, error: "UNEXPECTED_ERROR" }
   }
 }

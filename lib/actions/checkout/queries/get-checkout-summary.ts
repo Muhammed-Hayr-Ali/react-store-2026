@@ -2,7 +2,7 @@
 
 /**
  * @file lib/actions/checkout/queries/get-checkout-summary.ts
- * @role Fetches user addresses, verified cart items in USD cents, and hybrid shipping totals.
+ * @role Fetches user addresses, verified cart items in raw SYP integers, and hybrid shipping totals.
  */
 
 import { calculateShipping } from "@/lib/config/shipping"
@@ -39,6 +39,12 @@ interface CheckoutCartItemQueryRow {
     track_inventory: boolean
     is_active: boolean
   } | null
+}
+
+function normalizeSypInt(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value)
+  if (!Number.isFinite(num) || num <= 0) return 0
+  return Math.round(num)
 }
 
 export async function getCheckoutSummary(): Promise<
@@ -91,9 +97,9 @@ export async function getCheckoutSummary(): Promise<
           addresses,
           defaultAddress,
           items: [],
-          subtotalInCents: 0,
+          subtotal: 0,
           shipping: calculateShipping(0),
-          totalInCents: 0,
+          total: 0,
           totalItemsCount: 0,
         },
       }
@@ -137,7 +143,7 @@ export async function getCheckoutSummary(): Promise<
     }
 
     const verifiedItems: CheckoutVerifiedItem[] = []
-    let subtotalInCents = 0
+    let subtotal = 0
     let totalItemsCount = 0
 
     for (const row of rawItems ?? []) {
@@ -147,12 +153,12 @@ export async function getCheckoutSummary(): Promise<
       if (!product || !product.is_active) continue
       if (row.variant_id && (!variant || !variant.is_active)) continue
 
-      const unitPriceCents = Math.round(
-        variant ? Number(variant.price) : Number(product.price)
+      const unitPrice = normalizeSypInt(
+        variant ? variant.price : product.price
       )
-      const lineTotalCents = unitPriceCents * row.quantity
+      const lineTotal = unitPrice * row.quantity
 
-      subtotalInCents += lineTotalCents
+      subtotal += lineTotal
       totalItemsCount += row.quantity
 
       verifiedItems.push({
@@ -164,8 +170,8 @@ export async function getCheckoutSummary(): Promise<
         sku: variant?.sku ?? product.sku ?? null,
         image_url: variant?.image_url ?? product.default_image_url ?? null,
         quantity: row.quantity,
-        unit_price_cents: unitPriceCents,
-        line_total_cents: lineTotalCents,
+        unit_price: unitPrice,
+        line_total: lineTotal,
         stock_quantity: variant
           ? variant.stock_quantity
           : product.stock_quantity,
@@ -175,8 +181,18 @@ export async function getCheckoutSummary(): Promise<
       })
     }
 
-    const shipping = calculateShipping(subtotalInCents)
-    const totalInCents = subtotalInCents + shipping.deliveryFeeCents
+    const shipping = calculateShipping(subtotal)
+    const shippingRecord = shipping as {
+      isFreeShipping?: boolean
+      deliveryFee?: number
+      deliveryFeeCents?: number
+    }
+    const deliveryFee = shippingRecord.isFreeShipping
+      ? 0
+      : normalizeSypInt(
+          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
+        )
+    const total = subtotal + deliveryFee
 
     return {
       success: true,
@@ -184,9 +200,9 @@ export async function getCheckoutSummary(): Promise<
         addresses,
         defaultAddress,
         items: verifiedItems,
-        subtotalInCents,
+        subtotal,
         shipping,
-        totalInCents,
+        total,
         totalItemsCount,
       },
     }

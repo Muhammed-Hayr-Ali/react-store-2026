@@ -1,9 +1,3 @@
-/**
- * @file lib/actions/cart/cookie-cart.ts
- * @role Implements `getGuestCartFromCookie` for the cart domain.
- * @inputs None (no parameters).
- * @outputs Promise<GuestCartItem[]>
- */
 import crypto from "node:crypto"
 import { cookies } from "next/headers"
 
@@ -11,6 +5,8 @@ const GUEST_CART_COOKIE_NAME = "marketna_guest_cart"
 const MAX_COOKIE_ITEMS = 50
 const MAX_ITEM_QUANTITY = 999
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 14 // 14 يوماً
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface GuestCartItem {
   productId: string
@@ -32,6 +28,12 @@ function getEncryptionKey(): Buffer {
   return crypto.createHash("sha256").update(secret).digest()
 }
 
+function normalizeUuid(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const trimmed = value.trim()
+  return UUID_REGEX.test(trimmed) ? trimmed : null
+}
+
 function sanitizeGuestCartItems(raw: unknown): GuestCartItem[] {
   if (!Array.isArray(raw)) return []
 
@@ -41,12 +43,8 @@ function sanitizeGuestCartItems(raw: unknown): GuestCartItem[] {
     if (!entry || typeof entry !== "object") continue
     const candidate = entry as Record<string, unknown>
 
-    const productId =
-      typeof candidate.productId === "string" ? candidate.productId.trim() : ""
-    const variantId =
-      typeof candidate.variantId === "string"
-        ? candidate.variantId.trim() || null
-        : null
+    const productId = normalizeUuid(candidate.productId)
+    const variantId = normalizeUuid(candidate.variantId)
     const rawQty = Number(candidate.quantity)
 
     if (!productId || !Number.isFinite(rawQty) || rawQty <= 0) {
@@ -106,6 +104,10 @@ function decryptGuestCart(token: string | undefined): GuestCartItem[] {
     const iv = Buffer.from(envelope.iv, "base64url")
     const tag = Buffer.from(envelope.tag, "base64url")
     const encrypted = Buffer.from(envelope.data, "base64url")
+
+    if (iv.length !== 12 || tag.length !== 16 || encrypted.length === 0) {
+      return []
+    }
 
     const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)
     decipher.setAuthTag(tag)

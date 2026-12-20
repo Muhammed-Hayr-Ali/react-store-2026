@@ -1,9 +1,8 @@
 import { getTranslations } from "next-intl/server"
 import { TagsIcon } from "lucide-react"
 import { BrandsManagement } from "@/components/dashboard/brands/brands-management"
-import { getBrandsPageData } from "@/lib/actions/brands"
-import { getBrandsSummary } from "@/lib/actions/brands"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { getBrandsPageData, getBrandsSummary } from "@/lib/actions/brands"
+import { getBrandsActionError } from "@/lib/actions/brands/errors"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
@@ -30,22 +29,20 @@ export default async function Page() {
   }
 
   const t = await getTranslations("BrandsManagement")
-  const errorT = await getTranslations("ActionErrors")
+  const errorT = await getTranslations("BrandsManagement.errors")
 
   const [pageDataResult, summaryResult] = await Promise.all([
     getBrandsPageData(),
     getBrandsSummary(),
   ])
 
-  if (!pageDataResult.success)
-    throw new Error(
-      errorT(getActionErrorKey(pageDataResult.error ?? "UNEXPECTED_ERROR"))
-    )
+  if (!pageDataResult.success) {
+    throw new Error(errorT(getBrandsActionError(pageDataResult.error)))
+  }
 
-  if (!summaryResult.success)
-    throw new Error(
-      errorT(getActionErrorKey(summaryResult.error ?? "UNEXPECTED_ERROR"))
-    )
+  if (!summaryResult.success) {
+    throw new Error(errorT(getBrandsActionError(summaryResult.error)))
+  }
 
   const { brands, brandImages, isMobile } = pageDataResult.data
   return (

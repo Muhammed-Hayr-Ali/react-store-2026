@@ -132,13 +132,7 @@ export function OrderThermalReceipt({
                   {item.quantity}
                 </td>
                 <td className="py-1.5 text-end font-semibold whitespace-nowrap tabular-nums">
-                  <bdi>
-                    {formatOrderAmount(
-                      item.line_total,
-                      order.currency_code,
-                      locale
-                    )}
-                  </bdi>
+                  <bdi>{formatOrderAmount(item.line_total, "SYP", locale)}</bdi>
                 </td>
               </tr>
             ))}
@@ -155,29 +149,21 @@ export function OrderThermalReceipt({
         <div className="flex justify-between">
           <span>{t("SUBTOTAL_LABEL")}</span>
           <bdi className="font-semibold tabular-nums">
-            {formatOrderAmount(
-              order.subtotal_amount,
-              order.currency_code,
-              locale
-            )}
+            {formatOrderAmount(order.subtotal_amount, "SYP", locale)}
           </bdi>
         </div>
         <div className="flex justify-between">
           <span>{t("DELIVERY_FEE_LABEL")}</span>
           <bdi className="font-semibold tabular-nums">
             {order.delivery_fee > 0
-              ? formatOrderAmount(
-                  order.delivery_fee,
-                  order.currency_code,
-                  locale
-                )
+              ? formatOrderAmount(order.delivery_fee, "SYP", locale)
               : t("FREE_DELIVERY")}
           </bdi>
         </div>
         <div className="mt-1 flex items-center justify-between border-t border-black pt-1.5 text-sm font-extrabold">
           <span>{t("TOTAL_LABEL")}</span>
           <bdi className="tabular-nums">
-            {formatOrderAmount(order.total_amount, order.currency_code, locale)}
+            {formatOrderAmount(order.total_amount, "SYP", locale)}
           </bdi>
         </div>
       </div>

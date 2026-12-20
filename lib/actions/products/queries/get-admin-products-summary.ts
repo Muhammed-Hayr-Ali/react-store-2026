@@ -2,22 +2,30 @@
  * @file lib/actions/products/queries/get-admin-products-summary.ts
  * @role Retrieves aggregate product counts for the dashboard summary based on each item's low-stock threshold and expiration dates.
  * @inputs None (no parameters).
- * @outputs Promise< ApiResult<AdminProductsSummary> >
+ * @outputs Promise<ApiResult<AdminProductsSummary>>
  */
 "use server"
+
+import { addDays, format, startOfToday } from "date-fns"
 
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
-import { addDays, format, startOfToday } from "date-fns"
 import type { ApiResult } from "../../types/utils"
-import type { AdminProductsSummary } from "../types"
-import type { Tables } from "@/lib/database/supabase/database.types"
+import type { AdminProductsSummary, ProductVariantRecord } from "../types"
+import { getProductActionError, type ProductActionError } from "../errors"
 
 type SummaryProductVariantRow = Pick<
-  Tables<"product_variants">,
-  "stock_quantity" | "expiration_date" | "low_stock_threshold" | "track_inventory"
+  ProductVariantRecord,
+  | "stock_quantity"
+  | "expiration_date"
+  | "low_stock_threshold"
+  | "track_inventory"
 >
+
+type AdminProductsSummaryResult =
+  | { success: true; data: AdminProductsSummary }
+  | { success: false; error: ProductActionError }
 
 const BATCH_SIZE = 1000
 
@@ -25,7 +33,12 @@ export async function getAdminProductsSummary(): Promise<
   ApiResult<AdminProductsSummary>
 > {
   const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-  if (denied) return denied
+  if (denied) {
+    return {
+      success: false,
+      error: getProductActionError(denied.error),
+    } as ApiResult<AdminProductsSummary>
+  }
 
   const supabase = await createServerClient()
 
@@ -58,8 +71,10 @@ export async function getAdminProductsSummary(): Promise<
   while (true) {
     const batch = await fetchBatch(data.length)
     error = batch.error
-    if (error || !batch.data?.length) break
+    if (error) break
+    if (!batch.data?.length) break
     data.push(...batch.data)
+    if (batch.data.length < BATCH_SIZE) break
   }
 
   if (error) {
@@ -68,10 +83,11 @@ export async function getAdminProductsSummary(): Promise<
       message: error.message,
     })
 
-    return {
+    const failure: AdminProductsSummaryResult = {
       success: false,
-      error: "FETCH_ADMIN_PRODUCTS_ERROR",
+      error: getProductActionError("FETCH_ADMIN_PRODUCTS_ERROR"),
     }
+    return failure as ApiResult<AdminProductsSummary>
   }
 
   // المنتج بلا متغيرات يعتمد على مخزونه وتاريخ صلاحيته

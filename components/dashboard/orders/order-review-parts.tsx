@@ -84,13 +84,18 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       size="icon-xs"
       aria-label={label}
       className="size-7 rounded-lg"
-      onClick={() => {
-        void navigator.clipboard?.writeText(value)
-        setCopied(true)
-        if (timeoutRef.current !== null) {
-          window.clearTimeout(timeoutRef.current)
+      onClick={async () => {
+        try {
+          if (!navigator.clipboard?.writeText) return
+          await navigator.clipboard.writeText(value)
+          setCopied(true)
+          if (timeoutRef.current !== null) {
+            window.clearTimeout(timeoutRef.current)
+          }
+          timeoutRef.current = window.setTimeout(() => setCopied(false), 1800)
+        } catch {
+          setCopied(false)
         }
-        timeoutRef.current = window.setTimeout(() => setCopied(false), 1800)
       }}
     >
       {copied ? (
@@ -125,4 +130,3 @@ export function useReceiptUrl(path: string | null, enabled: boolean) {
   const ready = Boolean(path) && state?.path === path
   return { loading: Boolean(path) && !ready, url: ready ? state!.url : null }
 }
-

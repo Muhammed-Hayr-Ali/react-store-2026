@@ -1,16 +1,19 @@
 /**
  * @file lib/actions/products/mutations/update.ts
- * @role Server action for updating an existing product, and its optional variants. Updates existing variants by ID and inserts new variants cleanly so PostgreSQL gen...
- * @inputs input: UpdateProductInput
+ * @role Server action for updating an existing product, and its optional variants. Updates existing variants by ID and inserts new variants cleanly.
+ * @inputs input: UpdateProductFormInput (raw, validated with updateProductSchema)
  * @outputs Promise<UpdateProductResult>
  */
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { z } from "zod"
+
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
-import { updateProductSchema, type UpdateProductInput } from "../schemas"
+import { updateProductSchema, type UpdateProductFormInput } from "../schemas"
+import { getProductActionError, type ProductActionError } from "../errors"
 import { CACHE_TAG } from "@/lib/config/app_config"
 import type { TablesInsert } from "@/lib/database/supabase/database.types"
 
@@ -18,7 +21,7 @@ export type UpdateProductResult =
   | { success: true }
   | {
       success: false
-      error: string
+      error: ProductActionError
       details?: Record<string, string[] | undefined>
     }
 
@@ -45,11 +48,16 @@ function normalizeSku(sku: string | null | undefined): string | null {
 }
 
 export async function updateProduct(
-  input: UpdateProductInput
+  input: UpdateProductFormInput
 ): Promise<UpdateProductResult> {
   try {
     const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) return denied
+    if (denied) {
+      return {
+        success: false,
+        error: getProductActionError(denied.error),
+      }
+    }
 
     const validation = updateProductSchema.safeParse(input)
     if (!validation.success) {
@@ -58,14 +66,13 @@ export async function updateProduct(
         error: validation.error.issues.some(
           (issue) => issue.message === "DUPLICATE_VARIANT_SKU"
         )
-          ? "DUPLICATE_VARIANT_SKU"
-          : "VALIDATION_ERROR",
-        details: validation.error.flatten().fieldErrors,
+          ? getProductActionError("DUPLICATE_VARIANT_SKU")
+          : getProductActionError("VALIDATION_ERROR"),
+        details: z.flattenError(validation.error).fieldErrors,
       }
     }
 
     const { id, variants, ...productData } = validation.data
-
     const supabase = await createServerClient()
 
     const { count: slugCount, error: slugError } = await supabase
@@ -78,12 +85,15 @@ export async function updateProduct(
       logDatabaseError("Check product slug", slugError)
       return {
         success: false,
-        error: "DATABASE_ERROR",
+        error: getProductActionError("DATABASE_ERROR"),
       }
     }
 
     if (slugCount && slugCount > 0) {
-      return { success: false, error: "PRODUCT_SLUG_ALREADY_EXISTS" }
+      return {
+        success: false,
+        error: getProductActionError("PRODUCT_SLUG_ALREADY_EXISTS"),
+      }
     }
 
     const incomingSkus: string[] = variants
@@ -98,11 +108,17 @@ export async function updateProduct(
 
       if (skuCheckError) {
         logDatabaseError("Check variant SKUs", skuCheckError)
-        return { success: false, error: "DATABASE_ERROR" }
+        return {
+          success: false,
+          error: getProductActionError("DATABASE_ERROR"),
+        }
       }
 
       if (matchingVariants?.some((variant) => variant.product_id !== id)) {
-        return { success: false, error: "VARIANT_SKU_ALREADY_EXISTS" }
+        return {
+          success: false,
+          error: getProductActionError("VARIANT_SKU_ALREADY_EXISTS"),
+        }
       }
     }
 
@@ -113,10 +129,12 @@ export async function updateProduct(
 
     if (existingError) {
       logDatabaseError("Load existing variants", existingError)
-      return { success: false, error: "DATABASE_ERROR" }
+      return {
+        success: false,
+        error: getProductActionError("DATABASE_ERROR"),
+      }
     }
 
-    // المطابقة بالمعرّف أولاً، ثم بالـ SKU للمتغيرات المرسلة بلا معرّف
     const existing = existingVariants ?? []
     const existingIds = new Set(existing.map((row) => row.id))
     const claimedIds = new Set<string>()
@@ -159,16 +177,18 @@ export async function updateProduct(
         success: false,
         error:
           updateError.code === "23505"
-            ? "PRODUCT_ALREADY_EXISTS"
-            : "UPDATE_PRODUCT_FAILED",
+            ? getProductActionError("PRODUCT_ALREADY_EXISTS")
+            : getProductActionError("UPDATE_PRODUCT_FAILED"),
       }
     }
 
     if (!updatedProduct) {
-      return { success: false, error: "PRODUCT_NOT_FOUND" }
+      return {
+        success: false,
+        error: getProductActionError("PRODUCT_NOT_FOUND"),
+      }
     }
 
-    // تفريغ الـ SKU الذي سينتقل إلى متغير آخر، حتى لا يصطدم بقيد التفرّد
     const releasedIds = existing
       .filter((row) => {
         if (!row.sku) return false
@@ -188,7 +208,10 @@ export async function updateProduct(
 
       if (releaseError) {
         logDatabaseError("Release variant SKUs", releaseError)
-        return { success: false, error: "UPDATE_VARIANTS_FAILED" }
+        return {
+          success: false,
+          error: getProductActionError("UPDATE_VARIANTS_FAILED"),
+        }
       }
     }
 
@@ -210,7 +233,6 @@ export async function updateProduct(
         continue
       }
 
-      // undefined يعني أن الحقل لم يُرسل فلا يُمسح
       const { error: updateVariantError } = await supabase
         .from("product_variants")
         .update({
@@ -235,8 +257,8 @@ export async function updateProduct(
           success: false,
           error:
             updateVariantError.code === "23505"
-              ? "VARIANT_SKU_ALREADY_EXISTS"
-              : "UPDATE_VARIANTS_FAILED",
+              ? getProductActionError("VARIANT_SKU_ALREADY_EXISTS")
+              : getProductActionError("UPDATE_VARIANTS_FAILED"),
         }
       }
     }
@@ -252,13 +274,12 @@ export async function updateProduct(
           success: false,
           error:
             insertVariantsError.code === "23505"
-              ? "VARIANT_SKU_ALREADY_EXISTS"
-              : "UPDATE_VARIANTS_FAILED",
+              ? getProductActionError("VARIANT_SKU_ALREADY_EXISTS")
+              : getProductActionError("UPDATE_VARIANTS_FAILED"),
         }
       }
     }
 
-    // يُحذف فقط ما كان موجوداً قبل الحفظ ولم يعد مرسلاً
     const removedIds = existing
       .map((row) => row.id)
       .filter((variantId) => !claimedIds.has(variantId))
@@ -272,7 +293,10 @@ export async function updateProduct(
 
       if (deleteVariantsError) {
         logDatabaseError("Delete removed variants", deleteVariantsError)
-        return { success: false, error: "SYNC_VARIANTS_FAILED" }
+        return {
+          success: false,
+          error: getProductActionError("SYNC_VARIANTS_FAILED"),
+        }
       }
     }
 
@@ -287,6 +311,9 @@ export async function updateProduct(
     return { success: true }
   } catch (error) {
     console.error("[updateProduct] Unexpected error:", error)
-    return { success: false, error: "UNEXPECTED_ERROR" }
+    return {
+      success: false,
+      error: getProductActionError("UNEXPECTED_ERROR"),
+    }
   }
 }

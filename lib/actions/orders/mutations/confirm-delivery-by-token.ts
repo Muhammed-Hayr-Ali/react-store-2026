@@ -20,7 +20,7 @@ import {
 } from "@/lib/utils/delivery-token"
 
 const confirmDeliverySchema = z.object({
-  token: z.string().min(1),
+  token: z.string().trim().min(1),
   backupCode: z.string().trim().optional(),
 })
 
@@ -51,7 +51,7 @@ export async function confirmDeliveryByToken(
     return { success: false, error: "INVALID_DELIVERY_TOKEN" }
   }
 
-  if (backupCode !== undefined) {
+  if (backupCode) {
     const expected = createDeliveryProofPayload(orderId)
     if (backupCode !== expected.backupCode) {
       return { success: false, error: "INVALID_BACKUP_CODE" }
@@ -64,13 +64,17 @@ export async function confirmDeliveryByToken(
     .from("orders")
     .select("id, order_number, status")
     .eq("id", orderId)
-    .single()
+    .maybeSingle()
 
-  if (fetchError || !order) {
+  if (fetchError) {
     console.error("[confirmDeliveryByToken] Order fetch failed", {
-      code: fetchError?.code,
-      message: fetchError?.message,
+      code: fetchError.code,
+      message: fetchError.message,
     })
+    return { success: false, error: "ORDER_NOT_FOUND" }
+  }
+
+  if (!order) {
     return { success: false, error: "ORDER_NOT_FOUND" }
   }
 
@@ -84,7 +88,7 @@ export async function confirmDeliveryByToken(
 
   const nowIso = new Date().toISOString()
 
-  const { error: updateError } = await supabase
+  const { data: updatedOrder, error: updateError } = await supabase
     .from("orders")
     .update({
       status: "delivered",
@@ -92,6 +96,8 @@ export async function confirmDeliveryByToken(
     })
     .eq("id", order.id)
     .eq("status", "shipped")
+    .select("id")
+    .maybeSingle()
 
   if (updateError) {
     console.error("[confirmDeliveryByToken] Database update failed", {
@@ -101,7 +107,13 @@ export async function confirmDeliveryByToken(
     return { success: false, error: "UPDATE_ORDER_FAILED" }
   }
 
+  if (!updatedOrder) {
+    return { success: false, error: "ORDER_NOT_SHIPPED" }
+  }
+
   revalidatePath("/", "layout")
+  revalidatePath("/account/orders")
+  revalidatePath(`/account/orders/${order.id}`)
 
   return {
     success: true,

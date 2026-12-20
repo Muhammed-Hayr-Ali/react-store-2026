@@ -26,8 +26,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { deleteBrand } from "@/lib/actions/brands"
+import { getBrandsActionError } from "@/lib/actions/brands/errors"
 import type { BrandRecord } from "@/lib/actions/brands/types"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 interface DeleteBrandDialogProps {
   brand: BrandRecord | null
@@ -50,7 +50,8 @@ export function DeleteBrandDialog({
   children,
 }: DeleteBrandDialogProps) {
   const t = useTranslations("BrandsManagement")
-  const translateActionError = useActionErrorTranslator()
+  const tValidation = useTranslations("BrandsManagement.validation")
+  const tErrors = useTranslations("BrandsManagement.errors")
   const [isPending, startTransition] = React.useTransition()
 
   const form = useForm<DeleteBrandFormValues>({
@@ -79,11 +80,7 @@ export function DeleteBrandDialog({
         })
 
         if (!result.success) {
-          toast.error(
-            result.error
-              ? translateActionError(result.error)
-              : t("DELETE_ERROR")
-          )
+          toast.error(tErrors(getBrandsActionError(result.error)))
           return
         }
 
@@ -129,9 +126,10 @@ export function DeleteBrandDialog({
               name="confirmName"
               control={form.control}
               rules={{
-                required: t("BRAND_NAME_CONFIRMATION_REQUIRED"),
+                required: tValidation("BRAND_NAME_CONFIRMATION_REQUIRED"),
                 validate: (value) =>
-                  value === brand.name || t("BRAND_NAME_CONFIRMATION_MISMATCH"),
+                  value === brand.name ||
+                  tValidation("BRAND_NAME_CONFIRMATION_MISMATCH"),
               }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>

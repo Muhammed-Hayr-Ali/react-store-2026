@@ -1,5 +1,3 @@
-
-
 "use client"
 
 /**
@@ -174,8 +172,7 @@ function OrderReviewBody({
   const dir = locale === "ar" ? "rtl" : "ltr"
   const NextArrow = dir === "rtl" ? ArrowLeftIcon : ArrowRightIcon
 
-  const money = (amount: number) =>
-    formatOrderAmount(amount, order.currency_code, locale)
+  const money = (amount: number) => formatOrderAmount(amount, "SYP", locale)
 
   const addressLine = [
     order.country,
@@ -519,7 +516,9 @@ function OrderReviewBody({
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  disabled={isUpdating || (s.id === "dispatch" && !canOpenDispatch)}
+                  disabled={
+                    isUpdating || (s.id === "dispatch" && !canOpenDispatch)
+                  }
                   onClick={() => handleSelectStep(s.id)}
                   className={cn(
                     "flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50",

@@ -12,12 +12,17 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
-
-import { getValidationDetails } from "../../validation"
-import { brandIdSchema, type BrandIdInput } from "../schemas"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
+import { getValidationDetails } from "../../validation"
+import { getBrandsActionError } from "../errors"
+import { brandIdSchema, type BrandIdInput } from "../schemas"
+
 const BRANDS_BUCKET = "brands"
+
+type ApiError = Extract<ApiResult<never>, { success: false }>["error"]
+
+const brandError = (code: string) => getBrandsActionError(code) as ApiError
 
 function extractBucketObjectPath(
   imageUrl: string | null | undefined,
@@ -59,89 +64,93 @@ function extractBucketObjectPath(
 export async function deleteBrand(
   input: BrandIdInput & { deleteImage?: boolean }
 ): Promise<ApiResult<null>> {
-  const validation = brandIdSchema.safeParse(input)
-  if (!validation.success) {
-    return {
-      success: false,
-      error: "VALIDATION_ERROR",
-      fieldErrors: getValidationDetails(validation.error),
+  try {
+    const validation = brandIdSchema.safeParse(input)
+    if (!validation.success) {
+      return {
+        success: false,
+        error: brandError("VALIDATION_ERROR"),
+        fieldErrors: getValidationDetails(validation.error),
+      }
     }
-  }
 
-  const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
-  if (denied) return denied
+    const denied = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
+    if (denied) return denied
 
-  const shouldDeleteImage = Boolean(input.deleteImage)
-  const supabase = await createServerClient()
+    const shouldDeleteImage = Boolean(input.deleteImage)
+    const supabase = await createServerClient()
 
-  const { data: existingBrand, error: fetchError } = await supabase
-    .from("brands")
-    .select("id, image_url")
-    .eq("id", validation.data.id)
-    .maybeSingle()
+    const { data: existingBrand, error: fetchError } = await supabase
+      .from("brands")
+      .select("id, image_url")
+      .eq("id", validation.data.id)
+      .maybeSingle<{ id: string; image_url: string | null }>()
 
-  if (fetchError) {
-    console.error("[deleteBrand] Database fetch failed", {
-      code: fetchError.code,
-      message: fetchError.message,
-    })
-    return { success: false, error: "DELETE_BRAND_ERROR" }
-  }
+    if (fetchError) {
+      console.error("[deleteBrand] Database fetch failed", {
+        code: fetchError.code,
+        message: fetchError.message,
+      })
+      return { success: false, error: brandError("DELETE_BRAND_ERROR") }
+    }
 
-  if (!existingBrand) {
-    return { success: false, error: "BRAND_NOT_FOUND" }
-  }
+    if (!existingBrand) {
+      return { success: false, error: brandError("BRAND_NOT_FOUND") }
+    }
 
-  const { data, error } = await supabase
-    .from("brands")
-    .delete()
-    .eq("id", validation.data.id)
-    .select("id")
-    .maybeSingle()
+    const { data, error } = await supabase
+      .from("brands")
+      .delete()
+      .eq("id", validation.data.id)
+      .select("id")
+      .maybeSingle<{ id: string }>()
 
-  if (error) {
-    console.error("[deleteBrand] Database delete failed", {
-      code: error.code,
-      message: error.message,
-    })
-    return { success: false, error: "DELETE_BRAND_ERROR" }
-  }
+    if (error) {
+      console.error("[deleteBrand] Database delete failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: brandError("DELETE_BRAND_ERROR") }
+    }
 
-  if (!data) {
-    return { success: false, error: "BRAND_NOT_FOUND" }
-  }
+    if (!data) {
+      return { success: false, error: brandError("BRAND_NOT_FOUND") }
+    }
 
-  if (shouldDeleteImage && existingBrand.image_url) {
-    const objectPath = extractBucketObjectPath(
-      existingBrand.image_url,
-      BRANDS_BUCKET
-    )
+    if (shouldDeleteImage && existingBrand.image_url) {
+      const objectPath = extractBucketObjectPath(
+        existingBrand.image_url,
+        BRANDS_BUCKET
+      )
 
-    if (objectPath) {
-      const { data: sharedBrands } = await supabase
-        .from("brands")
-        .select("id")
-        .eq("image_url", existingBrand.image_url)
-        .limit(1)
+      if (objectPath) {
+        const { data: sharedBrands } = await supabase
+          .from("brands")
+          .select("id")
+          .eq("image_url", existingBrand.image_url)
+          .limit(1)
 
-      const isStillUsed = Boolean(sharedBrands && sharedBrands.length > 0)
-      if (!isStillUsed) {
-        const { error: removeStorageError } = await supabase.storage
-          .from(BRANDS_BUCKET)
-          .remove([objectPath])
+        const isStillUsed = Boolean(sharedBrands && sharedBrands.length > 0)
+        if (!isStillUsed) {
+          const { error: removeStorageError } = await supabase.storage
+            .from(BRANDS_BUCKET)
+            .remove([objectPath])
 
-        if (removeStorageError) {
-          console.error(
-            "[deleteBrand] Failed to delete brand image from storage",
-            removeStorageError
-          )
+          if (removeStorageError) {
+            console.error(
+              "[deleteBrand] Failed to delete brand image from storage",
+              removeStorageError
+            )
+          }
         }
       }
     }
+
+    revalidateTag(CACHE_TAG.BRANDS, { expire: 0 })
+    revalidatePath("/", "layout")
+
+    return { success: true, data: null }
+  } catch {
+    return { success: false, error: brandError("UNEXPECTED_ERROR") }
   }
-
-  revalidateTag(CACHE_TAG.BRANDS, { expire: 0 })
-  revalidatePath("/", "layout")
-
-  return { success: true, data: null }
 }

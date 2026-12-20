@@ -1,35 +1,60 @@
 /**
  * @file lib/actions/products/types.ts
- * @role Pure TypeScript type definitions and interfaces for the products domain,
- *       including product assistant input/draft types inferred from Zod.
- * @inputs None (types only); `resolveProductImageUrl` takes the product image
- *         columns and an optional variant.
- * @outputs `CreateProductInput`, `UpdateProductInput`,
- *          `ParseProductAssistantInput`, `ProductAssistantDraft`, the relational view types, and the
- *          `resolveProductImageUrl` / `isStringAttributes` helpers.
+ * @role TypeScript types, DB aliases, and display helpers for the products domain.
  */
-// ============================================================================
-// 1 & 2. أنواع الإدخال الرئيسية (Create & Update)
-// ============================================================================
-export type { CreateProductInput, UpdateProductInput } from "./schemas"
+export type {
+  CreateProductFormInput,
+  CreateProductInput,
+  CreateProductOutput,
+  UpdateProductFormInput,
+  UpdateProductInput,
+  UpdateProductOutput,
+  ProductVariantFormInput,
+  ProductVariantOutput,
+  ProductIdInput,
+  ProductSlugInput,
+} from "./schemas"
 
-// ============================================================================
-// 3. Product assistant
-// ============================================================================
 export type {
   ParseProductAssistantInput,
   ProductAssistantDraft,
   ProductAssistantVariant,
 } from "./assistant/schemas"
 
-// ============================================================================
-// Relational Entity Types (للاستخدام في الواجهات والمكونات Client/Server)
-// ============================================================================
+import type {
+  Json,
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from "@/lib/database/supabase/database.types"
 
-import type { Json, Tables } from "@/lib/database/supabase/database.types"
+export type ProductRecord = Tables<"products">
+export type ProductInsert = TablesInsert<"products">
+export type ProductUpdate = TablesUpdate<"products">
+
+export type ProductVariantRecord = Tables<"product_variants">
+export type ProductVariantInsert = TablesInsert<"product_variants">
+export type ProductVariantUpdate = TablesUpdate<"product_variants">
+
+/**
+ * Generated DB columns. They are readable (display/read DTOs below keep them)
+ * but are `never` in Insert/Update and must not appear in mutation schemas.
+ */
+export type ProductComputedColumn = "unit_cost"
+export type ProductVariantComputedColumn = "unit_cost"
+
+/** Columns the client may write (excludes ids, timestamps and computed columns). */
+export type ProductWritableFields = Omit<
+  ProductRecord,
+  ProductComputedColumn | "id" | "created_at" | "updated_at"
+>
+export type ProductVariantWritableFields = Omit<
+  ProductVariantRecord,
+  ProductVariantComputedColumn | "id"
+>
 
 type ProductVariantColumns = Pick<
-  Tables<"product_variants">,
+  ProductVariantRecord,
   | "id"
   | "sku"
   | "name"
@@ -38,6 +63,9 @@ type ProductVariantColumns = Pick<
   | "barcode"
   | "price"
   | "compare_at_price"
+  | "pack_cost"
+  | "units_per_pack"
+  | "unit_cost"
   | "stock_quantity"
   | "track_inventory"
   | "low_stock_threshold"
@@ -50,7 +78,18 @@ export type ProductVariantItem = Omit<ProductVariantColumns, "attributes"> & {
   attributes: Record<string, string>
 }
 
-export type ProductWithRelations = Tables<"products"> & {
+export type ProductCostSummary = Pick<
+  ProductRecord,
+  | "id"
+  | "price"
+  | "default_price"
+  | "compare_at_price"
+  | "pack_cost"
+  | "units_per_pack"
+  | "unit_cost"
+>
+
+export type ProductWithRelations = ProductRecord & {
   category: Pick<
     Tables<"categories">,
     "id" | "name" | "name_ar" | "slug" | "parent_id"
@@ -62,20 +101,15 @@ export type ProductWithRelations = Tables<"products"> & {
   product_variants: ProductVariantItem[]
 }
 
-/**
- * Image to display: the variant's own image, otherwise the product default.
- * For display only. Do not save the result back into the variant.
- */
 export function resolveProductImageUrl(
-  product: Pick<Tables<"products">, "default_image_url">,
-  variant?: Pick<Tables<"product_variants">, "image_url"> | null
+  product: Pick<ProductRecord, "default_image_url">,
+  variant?: Pick<ProductVariantRecord, "image_url"> | null
 ): string {
   return variant?.image_url || product.default_image_url
 }
 
-/** Lightweight product data returned to the dashboard products table. */
 export type AdminProductSummary = Pick<
-  Tables<"products">,
+  ProductRecord,
   "id" | "name" | "slug" | "is_active"
 > & {
   category_name: string | null
@@ -85,10 +119,13 @@ export type AdminProductSummary = Pick<
   is_low_stock: boolean
   min_price: number
   max_price: number
+  pack_cost?: number | null
+  units_per_pack?: number
+  unit_cost?: number | null
 }
 
 export function isStringAttributes(
-  value: Json | null
+  value: Json | null | undefined
 ): value is Record<string, string> {
   return (
     value !== null &&
@@ -98,7 +135,6 @@ export function isStringAttributes(
   )
 }
 
-/** Aggregate counts displayed above the products dashboard table. */
 export interface AdminProductsSummary {
   active: number
   lowStock: number

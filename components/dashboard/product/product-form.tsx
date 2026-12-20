@@ -1,10 +1,7 @@
 /**
  * @file components/dashboard/product/product-form.tsx
  * @role Form component for creating and updating products and optional variants
- *       with strict typing (no `any`) and bilingual support. Organized into
- *       standard e-commerce cards (Basic Info, Media, Pricing, Inventory,
- *       Variants, Status, Organization, SEO, Actions) with progressive
- *       disclosure for inventory tracking.
+ *       with strict typing, pack/cost fields, local/remote image support, and i18n errors.
  */
 
 "use client"
@@ -86,11 +83,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-// Server actions
 import { createProduct } from "@/lib/actions/products/mutations/create"
 import { updateProduct } from "@/lib/actions/products/mutations/update"
 
-// Types & schemas
 import type {
   CreateProductInput,
   ProductWithRelations,
@@ -104,6 +99,7 @@ import {
   type ProductAssistantValueField,
 } from "@/lib/actions/products/assistant/draft-helpers"
 import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant/schemas"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -128,6 +124,9 @@ type ProductVariantRecord = {
   image_url?: string | null
   price: number | string
   compare_at_price?: number | string | null
+  pack_cost?: number | string | null
+  units_per_pack?: number | null
+  unit_cost?: number | string | null
   stock_quantity?: number | null
   track_inventory?: boolean | null
   low_stock_threshold?: number | null
@@ -209,6 +208,8 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   image_url: "",
   price: 0,
   compare_at_price: null,
+  pack_cost: null,
+  units_per_pack: 1,
   stock_quantity: 0,
   track_inventory: false,
   low_stock_threshold: 5,
@@ -219,42 +220,14 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
 
 const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
 
-type NumberInputProps = Omit<
-  React.ComponentProps<typeof Input>,
-  "value" | "onChange" | "type"
-> & {
-  value: number | null | undefined
+function parseNumericFieldValue(
+  raw: string,
   emptyValue: number | null
-  onValueChange: (value: number | null) => void
-}
-
-function NumberInput({
-  value,
-  emptyValue,
-  onValueChange,
-  onBlur,
-  ...props
-}: NumberInputProps) {
-  const [draft, setDraft] = React.useState<string | null>(null)
-
-  return (
-    <Input
-      {...props}
-      type="number"
-      value={draft ?? value ?? ""}
-      onChange={(e) => {
-        const raw = e.target.value
-        setDraft(raw)
-        onValueChange(raw === "" ? emptyValue : Number(raw))
-      }}
-      onFocus={(e) => e.target.select()}
-      onBlur={(e) => {
-        setDraft(null)
-        onBlur?.(e)
-      }}
-      onWheel={(e) => e.currentTarget.blur()}
-    />
-  )
+): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return emptyValue
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) ? parsed : emptyValue
 }
 
 function generateSlug(name: string): string {
@@ -280,6 +253,7 @@ export default function ProductForm({
   const router = useRouter()
   const locale = useLocale()
   const t = useTranslations("ProductForm")
+  const translateActionError = useActionErrorTranslator()
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
   const [isRedirecting, setIsRedirecting] = React.useState(false)
   const [isDiscardDialogOpen, setIsDiscardDialogOpen] = React.useState(false)
@@ -362,6 +336,9 @@ export default function ProductForm({
               v.compare_at_price != null
                 ? Number(v.compare_at_price) / 100
                 : null,
+            pack_cost:
+              v.pack_cost != null ? Number(v.pack_cost) / 100 : null,
+            units_per_pack: Number(v.units_per_pack ?? 1) || 1,
             stock_quantity: Number(v.stock_quantity ?? 0),
             track_inventory: Boolean(v.track_inventory),
             low_stock_threshold: Number(v.low_stock_threshold ?? 5),
@@ -392,6 +369,9 @@ export default function ProductForm({
         product?.compare_at_price != null
           ? Number(product.compare_at_price) / 100
           : null,
+      pack_cost:
+        product?.pack_cost != null ? Number(product.pack_cost) / 100 : null,
+      units_per_pack: Number(product?.units_per_pack ?? 1) || 1,
       stock_quantity: Number(product?.stock_quantity ?? 0),
       low_stock_threshold: Number(product?.low_stock_threshold ?? 5),
       track_inventory: product?.track_inventory ?? false,
@@ -598,22 +578,29 @@ export default function ProductForm({
     })
   }
 
-  async function onSubmit(data: FormOutputValues) {
+async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
+
+    const normalizeSypAmount = (
+      value: number | string | bigint | null | undefined
+    ): number | null => {
+      if (value === null || value === undefined) return null
+      const parsed =
+        typeof value === "bigint" ? Number(value) : Number(String(value).trim())
+      if (!Number.isFinite(parsed)) return null
+      const rounded = Math.round(parsed)
+      return rounded === 0 ? 0 : rounded
+    }
 
     const payload: CreateProductInput = {
       ...data,
       barcode: data.barcode?.trim() || null,
       sku: data.sku?.trim() || null,
-      default_price:
-        data.default_price !== null && data.default_price !== undefined
-          ? Math.round(Number(data.default_price) * 100)
-          : null,
-      price: Math.round(Number(data.price) * 100),
-      compare_at_price:
-        data.compare_at_price !== null && data.compare_at_price !== undefined
-          ? Math.round(Number(data.compare_at_price) * 100)
-          : null,
+      default_price: normalizeSypAmount(data.default_price),
+      price: normalizeSypAmount(data.price) ?? 0,
+      compare_at_price: normalizeSypAmount(data.compare_at_price),
+      pack_cost: normalizeSypAmount(data.pack_cost),
+      units_per_pack: Math.max(1, Number(data.units_per_pack) || 1),
       expiration_date: data.expiration_date || null,
       description: data.description || null,
       meta_title: data.meta_title || null,
@@ -626,11 +613,10 @@ export default function ProductForm({
         attributes: v.attributes || {},
         image_url: v.image_url?.trim() || null,
         sort_order: idx + 1,
-        price: Math.round(Number(v.price) * 100),
-        compare_at_price:
-          v.compare_at_price !== null && v.compare_at_price !== undefined
-            ? Math.round(Number(v.compare_at_price) * 100)
-            : null,
+        price: normalizeSypAmount(v.price) ?? 0,
+        compare_at_price: normalizeSypAmount(v.compare_at_price),
+        pack_cost: normalizeSypAmount(v.pack_cost),
+        units_per_pack: Math.max(1, Number(v.units_per_pack) || 1),
         expiration_date: v.expiration_date || null,
       })),
     }
@@ -657,8 +643,10 @@ export default function ProductForm({
 
       console.error("Submission Error:", result)
       showError(
-        result.error && t.has(result.error as never)
-          ? t(result.error as never)
+        result.error
+          ? t.has(result.error as never)
+            ? t(result.error as never)
+            : translateActionError(result.error)
           : fallbackError
       )
     } catch (error) {
@@ -758,6 +746,8 @@ export default function ProductForm({
       image_url: text(values.default_image_url),
       price: known("price", "price", number(values.price)),
       compare_at_price: number(values.compare_at_price),
+      pack_cost: number(values.pack_cost),
+      units_per_pack: number(values.units_per_pack),
       stock_quantity: known(
         "stock_quantity",
         "stock_quantity",
@@ -794,6 +784,8 @@ export default function ProductForm({
               image_url: text(variant.image_url),
               price: number(variant.price),
               compare_at_price: number(variant.compare_at_price),
+              pack_cost: number(variant.pack_cost),
+              units_per_pack: number(variant.units_per_pack),
               stock_quantity: number(variant.stock_quantity),
               track_inventory: variant.track_inventory,
               low_stock_threshold: number(variant.low_stock_threshold),
@@ -865,6 +857,8 @@ export default function ProductForm({
     ) {
       setValue("price", productPrice ?? 0, options)
     }
+    write("pack_cost", "pack_cost", draft.pack_cost ?? null)
+    write("units_per_pack", "units_per_pack", draft.units_per_pack ?? 1)
     write("stock_quantity", "stock_quantity", draft.stock_quantity ?? 0)
     write("track_inventory", "track_inventory", draft.track_inventory ?? false)
     write(
@@ -938,6 +932,8 @@ export default function ProductForm({
               variant.compare_at_price > price
                 ? variant.compare_at_price
                 : null,
+            pack_cost: variant.pack_cost ?? null,
+            units_per_pack: variant.units_per_pack ?? 1,
             stock_quantity: variant.stock_quantity ?? 0,
             track_inventory:
               variant.track_inventory ?? draft.track_inventory ?? false,
@@ -954,7 +950,6 @@ export default function ProductForm({
 
   const renderOrganizationFields = () => (
     <FieldGroup className="space-y-3.5">
-      {/* Category */}
       <Controller
         name="category_id"
         control={control}
@@ -1120,7 +1115,6 @@ export default function ProductForm({
         )}
       />
 
-      {/* Brand */}
       <Controller
         name="brand_id"
         control={control}
@@ -1469,7 +1463,9 @@ export default function ProductForm({
                   className="h-8 cursor-pointer gap-1.5 px-2.5 text-xs"
                 >
                   <FolderOpenIcon className="size-3.5" />
-                  {t(isImagePickerOpen ? "HIDE_MEDIA_LIBRARY" : "BROWSE_OR_UPLOAD")}
+                  {t(
+                    isImagePickerOpen ? "HIDE_MEDIA_LIBRARY" : "BROWSE_OR_UPLOAD"
+                  )}
                 </Button>
               </div>
 
@@ -1521,9 +1517,8 @@ export default function ProductForm({
                               setFailedDefaultImageUrl(null)
                               field.onChange(e)
                             }}
-                            placeholder="https://example.com/images/product.jpg"
+                            placeholder="https://example.com/images/product.jpg or /site-assets/products/item.png"
                             className="h-8 text-xs"
-                            type="url"
                             dir="ltr"
                           />
                           {hasDefaultImageError && !fieldState.invalid && (
@@ -1568,7 +1563,7 @@ export default function ProductForm({
               </div>
             </div>
 
-            {/* 4. Pricing */}
+            {/* 4. Pricing & Packaging Cost */}
             <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <DollarSignIcon className="size-4 text-primary" />
@@ -1588,20 +1583,27 @@ export default function ProductForm({
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel className="text-xs">
+                      <FieldLabel htmlFor="product-price" className="text-xs">
                         {t("PRICE")} <span className="text-destructive">*</span>
                       </FieldLabel>
-                      <NumberInput
-                        {...field}
-                        emptyValue={0}
-                        onValueChange={(val) => {
-                          field.onChange(val)
-                          void trigger("compare_at_price")
-                        }}
+                      <Input
+                        id="product-price"
+                        type="number"
                         step="0.01"
                         min="0"
                         inputMode="decimal"
-                        className="h-8 text-xs"
+                        className="h-8 text-xs tabular-nums"
+                        value={
+                          field.value === null || field.value === undefined
+                            ? ""
+                            : String(field.value)
+                        }
+                        onChange={(e) => {
+                          field.onChange(parseNumericFieldValue(e.target.value, 0))
+                          void trigger("compare_at_price")
+                        }}
+                        onFocus={(e) => e.target.select()}
+                        onWheel={(e) => e.currentTarget.blur()}
                       />
                       {fieldState.invalid && (
                         <ProductFieldError error={fieldState.error} />
@@ -1615,18 +1617,107 @@ export default function ProductForm({
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel className="text-xs">
+                      <FieldLabel
+                        htmlFor="product-compare-at-price"
+                        className="text-xs"
+                      >
                         {t("COMPARE_AT_PRICE")}
                       </FieldLabel>
-                      <NumberInput
-                        {...field}
-                        emptyValue={null}
-                        onValueChange={field.onChange}
+                      <Input
+                        id="product-compare-at-price"
+                        type="number"
                         step="0.01"
                         min="0"
                         inputMode="decimal"
                         placeholder={t("OPTIONAL")}
-                        className="h-8 text-xs"
+                        className="h-8 text-xs tabular-nums"
+                        value={
+                          field.value === null || field.value === undefined
+                            ? ""
+                            : String(field.value)
+                        }
+                        onChange={(e) =>
+                          field.onChange(
+                            parseNumericFieldValue(e.target.value, null)
+                          )
+                        }
+                        onFocus={(e) => e.target.select()}
+                        onWheel={(e) => e.currentTarget.blur()}
+                      />
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="pack_cost"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="product-pack-cost"
+                        className="text-xs"
+                      >
+                        {t("PACK_COST")} ({t("OPTIONAL")})
+                      </FieldLabel>
+                      <Input
+                        id="product-pack-cost"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder={t("OPTIONAL")}
+                        className="h-8 text-xs tabular-nums"
+                        value={
+                          field.value === null || field.value === undefined
+                            ? ""
+                            : String(field.value)
+                        }
+                        onChange={(e) =>
+                          field.onChange(
+                            parseNumericFieldValue(e.target.value, null)
+                          )
+                        }
+                        onFocus={(e) => e.target.select()}
+                        onWheel={(e) => e.currentTarget.blur()}
+                      />
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="units_per_pack"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="product-units-per-pack"
+                        className="text-xs"
+                      >
+                        {t("UNITS_PER_PACK")}
+                      </FieldLabel>
+                      <Input
+                        id="product-units-per-pack"
+                        type="number"
+                        step="1"
+                        min="1"
+                        inputMode="numeric"
+                        className="h-8 text-xs tabular-nums"
+                        value={
+                          field.value === null || field.value === undefined
+                            ? ""
+                            : String(field.value)
+                        }
+                        onChange={(e) =>
+                          field.onChange(parseNumericFieldValue(e.target.value, 1))
+                        }
+                        onFocus={(e) => e.target.select()}
+                        onWheel={(e) => e.currentTarget.blur()}
                       />
                       {fieldState.invalid && (
                         <ProductFieldError error={fieldState.error} />
@@ -1635,6 +1726,13 @@ export default function ProductForm({
                   )}
                 />
               </div>
+
+              {isEditing && product?.unit_cost != null && (
+                <p className="mt-3 text-[11px] text-muted-foreground tabular-nums">
+                  {t("UNIT_COST_READONLY")}: $
+                  {(Number(product.unit_cost) / 100).toFixed(2)}
+                </p>
+              )}
             </div>
 
             {/* 5. Inventory & Codes */}
@@ -1759,18 +1857,32 @@ export default function ProductForm({
                         control={control}
                         render={({ field, fieldState }) => (
                           <Field data-invalid={fieldState.invalid}>
-                            <FieldLabel className="text-xs">
+                            <FieldLabel
+                              htmlFor="product-stock-quantity"
+                              className="text-xs"
+                            >
                               {t("STOCK_QUANTITY")}{" "}
                               <span className="text-destructive">*</span>
                             </FieldLabel>
-                            <NumberInput
-                              {...field}
-                              emptyValue={0}
-                              onValueChange={field.onChange}
+                            <Input
+                              id="product-stock-quantity"
+                              type="number"
                               step="1"
                               min="0"
                               inputMode="numeric"
-                              className="h-8 text-xs"
+                              className="h-8 text-xs tabular-nums"
+                              value={
+                                field.value === null || field.value === undefined
+                                  ? ""
+                                  : String(field.value)
+                              }
+                              onChange={(e) =>
+                                field.onChange(
+                                  parseNumericFieldValue(e.target.value, 0)
+                                )
+                              }
+                              onFocus={(e) => e.target.select()}
+                              onWheel={(e) => e.currentTarget.blur()}
                             />
                             {fieldState.invalid && (
                               <ProductFieldError error={fieldState.error} />
@@ -1784,17 +1896,31 @@ export default function ProductForm({
                         control={control}
                         render={({ field, fieldState }) => (
                           <Field data-invalid={fieldState.invalid}>
-                            <FieldLabel className="text-xs">
+                            <FieldLabel
+                              htmlFor="product-low-stock-threshold"
+                              className="text-xs"
+                            >
                               {t("LOW_STOCK_THRESHOLD")}
                             </FieldLabel>
-                            <NumberInput
-                              {...field}
-                              emptyValue={0}
-                              onValueChange={field.onChange}
+                            <Input
+                              id="product-low-stock-threshold"
+                              type="number"
                               step="1"
                               min="0"
                               inputMode="numeric"
-                              className="h-8 text-xs"
+                              className="h-8 text-xs tabular-nums"
+                              value={
+                                field.value === null || field.value === undefined
+                                  ? ""
+                                  : String(field.value)
+                              }
+                              onChange={(e) =>
+                                field.onChange(
+                                  parseNumericFieldValue(e.target.value, 0)
+                                )
+                              }
+                              onFocus={(e) => e.target.select()}
+                              onWheel={(e) => e.currentTarget.blur()}
                             />
                             {fieldState.invalid && (
                               <ProductFieldError error={fieldState.error} />
@@ -1958,7 +2084,6 @@ export default function ProductForm({
 
           {/* Sidebar Column (1/3) */}
           <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            {/* 1. Product Status */}
             <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <SparklesIcon className="size-4 text-primary" />
@@ -2017,7 +2142,6 @@ export default function ProductForm({
               </div>
             </div>
 
-            {/* 2. Organization */}
             <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <TagIcon className="size-4 text-primary" />
@@ -2033,7 +2157,6 @@ export default function ProductForm({
               {renderOrganizationFields()}
             </div>
 
-            {/* 3. SEO Details */}
             <div className="order-8 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
@@ -2132,7 +2255,6 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            {/* 4. Actions */}
             <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
               <div className="mb-4 border-b border-border/60 pb-3">
                 <h2 className="text-sm font-semibold text-card-foreground">
@@ -2252,7 +2374,7 @@ function VariantCard({
     Boolean(previewUrl) && failedVariantImageUrl === previewUrl
 
   const handleGenerateSku = () => {
-    const newSku = generateRandomSku(productName, variantName)
+    const newSku = generateRandomSku(productName, variantName ?? "")
     setValue(`variants.${index}.sku`, newSku, {
       shouldValidate: true,
       shouldDirty: true,
@@ -2283,7 +2405,6 @@ function VariantCard({
         </Button>
       </div>
 
-      {/* Optional Variant Image with Fallback Preview */}
       <div className="mb-3 flex flex-col gap-3 rounded-md border border-border/70 bg-background/60 p-3 sm:flex-row">
         <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
           <AspectRatio
@@ -2324,9 +2445,8 @@ function VariantCard({
                     setFailedVariantImageUrl(null)
                     field.onChange(e)
                   }}
-                  placeholder="https://example.com/images/variant.jpg"
+                  placeholder="https://example.com/images/variant.jpg or /site-assets/products/variant.png"
                   className="h-8 text-xs"
-                  type="url"
                   dir="ltr"
                 />
                 {fieldState.invalid && (
@@ -2440,17 +2560,23 @@ function VariantCard({
               <FieldLabel className="text-xs">
                 {t("PRICE")} <span className="text-destructive">*</span>
               </FieldLabel>
-              <NumberInput
-                {...field}
-                emptyValue={0}
-                onValueChange={(val) => {
-                  field.onChange(val)
-                  void trigger(`variants.${index}.compare_at_price`)
-                }}
+              <Input
+                type="number"
                 step="0.01"
                 min="0"
                 inputMode="decimal"
-                className="h-8 text-xs"
+                className="h-8 text-xs tabular-nums"
+                value={
+                  field.value === null || field.value === undefined
+                    ? ""
+                    : String(field.value)
+                }
+                onChange={(e) => {
+                  field.onChange(parseNumericFieldValue(e.target.value, 0))
+                  void trigger(`variants.${index}.compare_at_price`)
+                }}
+                onFocus={(e) => e.target.select()}
+                onWheel={(e) => e.currentTarget.blur()}
               />
               {fieldState.invalid && (
                 <ProductFieldError error={fieldState.error} />
@@ -2467,15 +2593,86 @@ function VariantCard({
               <FieldLabel className="text-xs">
                 {t("COMPARE_AT_PRICE")}
               </FieldLabel>
-              <NumberInput
-                {...field}
-                emptyValue={null}
-                onValueChange={field.onChange}
+              <Input
+                type="number"
                 step="0.01"
                 min="0"
                 inputMode="decimal"
                 placeholder={t("OPTIONAL")}
-                className="h-8 text-xs"
+                className="h-8 text-xs tabular-nums"
+                value={
+                  field.value === null || field.value === undefined
+                    ? ""
+                    : String(field.value)
+                }
+                onChange={(e) =>
+                  field.onChange(parseNumericFieldValue(e.target.value, null))
+                }
+                onFocus={(e) => e.target.select()}
+                onWheel={(e) => e.currentTarget.blur()}
+              />
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name={`variants.${index}.pack_cost`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                {t("PACK_COST")} ({t("OPTIONAL")})
+              </FieldLabel>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                placeholder={t("OPTIONAL")}
+                className="h-8 text-xs tabular-nums"
+                value={
+                  field.value === null || field.value === undefined
+                    ? ""
+                    : String(field.value)
+                }
+                onChange={(e) =>
+                  field.onChange(parseNumericFieldValue(e.target.value, null))
+                }
+                onFocus={(e) => e.target.select()}
+                onWheel={(e) => e.currentTarget.blur()}
+              />
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name={`variants.${index}.units_per_pack`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">{t("UNITS_PER_PACK")}</FieldLabel>
+              <Input
+                type="number"
+                step="1"
+                min="1"
+                inputMode="numeric"
+                className="h-8 text-xs tabular-nums"
+                value={
+                  field.value === null || field.value === undefined
+                    ? ""
+                    : String(field.value)
+                }
+                onChange={(e) =>
+                  field.onChange(parseNumericFieldValue(e.target.value, 1))
+                }
+                onFocus={(e) => e.target.select()}
+                onWheel={(e) => e.currentTarget.blur()}
               />
               {fieldState.invalid && (
                 <ProductFieldError error={fieldState.error} />
@@ -2534,14 +2731,22 @@ function VariantCard({
                     {t("STOCK_QUANTITY")}{" "}
                     <span className="text-destructive">*</span>
                   </FieldLabel>
-                  <NumberInput
-                    {...field}
-                    emptyValue={0}
-                    onValueChange={field.onChange}
+                  <Input
+                    type="number"
                     step="1"
                     min="0"
                     inputMode="numeric"
-                    className="h-8 text-xs"
+                    className="h-8 text-xs tabular-nums"
+                    value={
+                      field.value === null || field.value === undefined
+                        ? ""
+                        : String(field.value)
+                    }
+                    onChange={(e) =>
+                      field.onChange(parseNumericFieldValue(e.target.value, 0))
+                    }
+                    onFocus={(e) => e.target.select()}
+                    onWheel={(e) => e.currentTarget.blur()}
                   />
                   {fieldState.invalid && (
                     <ProductFieldError error={fieldState.error} />
@@ -2558,14 +2763,22 @@ function VariantCard({
                   <FieldLabel className="text-xs">
                     {t("LOW_STOCK_THRESHOLD")}
                   </FieldLabel>
-                  <NumberInput
-                    {...field}
-                    emptyValue={0}
-                    onValueChange={field.onChange}
+                  <Input
+                    type="number"
                     step="1"
                     min="0"
                     inputMode="numeric"
-                    className="h-8 text-xs"
+                    className="h-8 text-xs tabular-nums"
+                    value={
+                      field.value === null || field.value === undefined
+                        ? ""
+                        : String(field.value)
+                    }
+                    onChange={(e) =>
+                      field.onChange(parseNumericFieldValue(e.target.value, 0))
+                    }
+                    onFocus={(e) => e.target.select()}
+                    onWheel={(e) => e.currentTarget.blur()}
                   />
                   {fieldState.invalid && (
                     <ProductFieldError error={fieldState.error} />

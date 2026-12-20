@@ -1,5 +1,5 @@
 export { cn } from "cn"
-
+export { formatCurrency, STORE_CURRENCY_LABEL } from "./utils/currency";
 
 
 /** Reads ?page= from the URL and always returns an integer >= 1. */

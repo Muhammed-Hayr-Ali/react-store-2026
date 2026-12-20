@@ -1,48 +1,57 @@
 /**
  * @file lib/config/shipping.ts
- * @role Hybrid shipping fee calculation in USD cents (matching database & CurrencyProvider units).
+ * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
  */
 
 export const SHIPPING_CONFIG = {
-  /** رسوم التوصيل الثابتة بسنتات الدولار (150 = $1.50) */
-  FLAT_FEE_CENTS: 150,
-  /** الحد الأدنى للطلب للحصول على توصيل مجاني بسنتات الدولار (1500 = $15.00) */
-  FREE_SHIPPING_THRESHOLD_CENTS: 1500,
+  /** رسوم التوصيل الثابتة بالليرة السورية */
+  FLAT_FEE: 150,
+  /** الحد الأدنى للطلب للحصول على توصيل مجاني بالليرة السورية */
+  FREE_SHIPPING_THRESHOLD: 1500,
 } as const
 
 export interface ShippingCalculation {
-  deliveryFeeCents: number
+  deliveryFee: number
   isFreeShipping: boolean
-  amountRemainingForFreeCents: number
+  amountRemainingForFree: number
   progressPercent: number
 }
 
-export function calculateShipping(subtotalInCents: number): ShippingCalculation {
-  const safeSubtotal = Math.max(0, Math.round(subtotalInCents))
-  const threshold = SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD_CENTS
+export function calculateShipping(subtotal: number): ShippingCalculation {
+  const safeSubtotal = Number.isFinite(subtotal)
+    ? Math.max(0, Math.round(subtotal))
+    : 0
+  const threshold = SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+
+  if (threshold <= 0) {
+    return {
+      deliveryFee: 0,
+      isFreeShipping: true,
+      amountRemainingForFree: 0,
+      progressPercent: 100,
+    }
+  }
 
   if (safeSubtotal <= 0) {
     return {
-      deliveryFeeCents: 0,
+      deliveryFee: 0,
       isFreeShipping: false,
-      amountRemainingForFreeCents: threshold,
+      amountRemainingForFree: threshold,
       progressPercent: 0,
     }
   }
 
   const isFreeShipping = safeSubtotal >= threshold
-  const amountRemainingForFreeCents = isFreeShipping
-    ? 0
-    : threshold - safeSubtotal
+  const amountRemainingForFree = isFreeShipping ? 0 : threshold - safeSubtotal
   const progressPercent = Math.min(
     100,
     Math.round((safeSubtotal / threshold) * 100)
   )
 
   return {
-    deliveryFeeCents: isFreeShipping ? 0 : SHIPPING_CONFIG.FLAT_FEE_CENTS,
+    deliveryFee: isFreeShipping ? 0 : SHIPPING_CONFIG.FLAT_FEE,
     isFreeShipping,
-    amountRemainingForFreeCents,
+    amountRemainingForFree,
     progressPercent,
   }
 }

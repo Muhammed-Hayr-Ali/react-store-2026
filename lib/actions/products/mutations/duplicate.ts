@@ -6,20 +6,19 @@
  */
 "use server"
 
-
-
-import { z } from "zod"
 import { revalidatePath, revalidateTag } from "next/cache"
+
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
+import { getProductActionError, type ProductActionError } from "../errors"
+import { productIdSchema } from "../schemas"
 import { CACHE_TAG } from "@/lib/config/app_config"
 
 export type DuplicateProductResult =
   | { success: true }
-  | { success: false; error: string }
+  | { success: false; error: ProductActionError }
 
-// يمنع تراكم اللواحق عند نسخ النسخة
 function baseSku(sku: string): string {
   return sku.replace(/(-COPY-[0-9A-F]+)+$/i, "")
 }
@@ -29,10 +28,18 @@ export async function duplicateProduct(
 ): Promise<DuplicateProductResult> {
   try {
     const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) return denied
+    if (denied) {
+      return {
+        success: false,
+        error: getProductActionError(denied.error),
+      }
+    }
 
-    if (!z.string().uuid().safeParse(productId).success) {
-      return { success: false, error: "VALIDATION_ERROR" }
+    if (!productIdSchema.safeParse({ id: productId }).success) {
+      return {
+        success: false,
+        error: getProductActionError("INVALID_PRODUCT_ID"),
+      }
     }
 
     const supabase = await createServerClient()
@@ -49,7 +56,10 @@ export async function duplicateProduct(
       .single()
 
     if (fetchError || !originalProduct) {
-      return { success: false, error: "FETCH_ORIGINAL_PRODUCT_FAILED" }
+      return {
+        success: false,
+        error: getProductActionError("FETCH_ORIGINAL_PRODUCT_FAILED"),
+      }
     }
 
     const uniqueSuffix = crypto.randomUUID().slice(0, 8)
@@ -68,6 +78,8 @@ export async function duplicateProduct(
       price: originalProduct.price,
       default_price: originalProduct.default_price,
       compare_at_price: originalProduct.compare_at_price,
+      pack_cost: originalProduct.pack_cost,
+      units_per_pack: originalProduct.units_per_pack,
       stock_quantity: originalProduct.stock_quantity,
       low_stock_threshold: originalProduct.low_stock_threshold,
       track_inventory: originalProduct.track_inventory,
@@ -85,7 +97,10 @@ export async function duplicateProduct(
       .single()
 
     if (insertProductError || !newProduct) {
-      return { success: false, error: "DUPLICATE_PRODUCT_FAILED" }
+      return {
+        success: false,
+        error: getProductActionError("DUPLICATE_PRODUCT_FAILED"),
+      }
     }
 
     if (originalProduct.product_variants.length > 0) {
@@ -101,6 +116,8 @@ export async function duplicateProduct(
           image_url: variant.image_url,
           price: variant.price,
           compare_at_price: variant.compare_at_price,
+          pack_cost: variant.pack_cost,
+          units_per_pack: variant.units_per_pack,
           stock_quantity: variant.stock_quantity,
           track_inventory: variant.track_inventory,
           low_stock_threshold: variant.low_stock_threshold,
@@ -135,7 +152,10 @@ export async function duplicateProduct(
             error: rollbackError,
           })
         }
-        return { success: false, error: "DUPLICATE_VARIANTS_FAILED" }
+        return {
+          success: false,
+          error: getProductActionError("DUPLICATE_VARIANTS_FAILED"),
+        }
       }
     }
 
@@ -145,6 +165,9 @@ export async function duplicateProduct(
     return { success: true }
   } catch (error) {
     console.error("[duplicateProduct] Unexpected error:", error)
-    return { success: false, error: "UNEXPECTED_ERROR" }
+    return {
+      success: false,
+      error: getProductActionError("UNEXPECTED_ERROR"),
+    }
   }
 }

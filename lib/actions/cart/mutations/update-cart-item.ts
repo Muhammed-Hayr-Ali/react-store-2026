@@ -16,6 +16,8 @@ import { getGuestCartFromCookie, setGuestCartCookie } from "../cookie-cart"
 import { updateCartItemSchema, type UpdateCartItemInput } from "../schemas"
 import { parseGuestItemId, resolveValidVariant } from "../utils"
 
+const POSTGRES_INT32_MAX = 2_147_483_647
+
 export async function updateCartItem(
   input: UpdateCartItemInput
 ): Promise<ApiResult<boolean>> {
@@ -42,46 +44,67 @@ export async function updateCartItem(
       return { success: false, error: "INVALID_CART_ITEM" }
     }
 
-    const current = await getGuestCartFromCookie()
-    if (nextQty <= 0) {
-      const filtered = current.filter(
-        (i) =>
-          !(i.productId === parsed.productId && i.variantId === parsed.variantId)
+    try {
+      const current = await getGuestCartFromCookie()
+      if (nextQty <= 0) {
+        const filtered = current.filter(
+          (i) =>
+            !(
+              i.productId === parsed.productId &&
+              i.variantId === parsed.variantId
+            )
+        )
+        await setGuestCartCookie(filtered)
+        revalidatePath("/", "layout")
+        return { success: true, data: true }
+      }
+
+      const resolved = await resolveValidVariant(
+        supabase,
+        parsed.productId,
+        parsed.variantId
       )
-      await setGuestCartCookie(filtered)
+      if (!resolved || resolved.variantId !== parsed.variantId) {
+        return { success: false, error: "VARIANT_UNAVAILABLE" }
+      }
+
+      const maxStock = resolved.trackInventory
+        ? Math.max(0, resolved.stockQuantity)
+        : POSTGRES_INT32_MAX
+
+      if (resolved.trackInventory && maxStock <= 0) {
+        return { success: false, error: "OUT_OF_STOCK" }
+      }
+
+      const clampedQty = Math.min(nextQty, maxStock)
+      const updated = current.map((i) =>
+        i.productId === parsed.productId && i.variantId === parsed.variantId
+          ? { ...i, quantity: clampedQty }
+          : i
+      )
+
+      await setGuestCartCookie(updated)
       revalidatePath("/", "layout")
       return { success: true, data: true }
+    } catch (error) {
+      console.error("[update-cart-item] guest cookie update failed", error)
+      return { success: false, error: "CART_UPDATE_ERROR" }
     }
-
-    const resolved = await resolveValidVariant(
-      supabase,
-      parsed.productId,
-      parsed.variantId
-    )
-    if (!resolved || resolved.variantId !== parsed.variantId) {
-      return { success: false, error: "VARIANT_UNAVAILABLE" }
-    }
-
-    const maxStock = resolved.trackInventory
-      ? Math.max(0, resolved.stockQuantity)
-      : nextQty
-
-    const updated = current.map((i) =>
-      i.productId === parsed.productId && i.variantId === parsed.variantId
-        ? { ...i, quantity: Math.min(nextQty, Math.max(1, maxStock)) }
-        : i
-    )
-
-    await setGuestCartCookie(updated)
-    revalidatePath("/", "layout")
-    return { success: true, data: true }
   }
 
-  const { data: cart } = await supabase
+  const { data: cart, error: cartErr } = await supabase
     .from("carts")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle()
+
+  if (cartErr) {
+    console.error("[update-cart-item] Failed to load user cart", {
+      code: cartErr.code,
+      message: cartErr.message,
+    })
+    return { success: false, error: "CART_LOAD_ERROR" }
+  }
 
   if (!cart) {
     return { success: true, data: true }
@@ -126,9 +149,13 @@ export async function updateCartItem(
 
     const maxStock = resolved.trackInventory
       ? Math.max(0, resolved.stockQuantity)
-      : nextQty
+      : POSTGRES_INT32_MAX
 
-    const clampedQty = Math.min(nextQty, Math.max(1, maxStock))
+    if (resolved.trackInventory && maxStock <= 0) {
+      return { success: false, error: "OUT_OF_STOCK" }
+    }
+
+    const clampedQty = Math.min(nextQty, maxStock)
 
     const { error: updErr } = await supabase
       .from("cart_items")
@@ -137,15 +164,29 @@ export async function updateCartItem(
       .eq("cart_id", cart.id)
 
     if (updErr) {
-      console.error("[update-cart-item] Failed to update the cart item quantity", {
-        code: updErr.code,
-        message: updErr.message,
-      })
+      console.error(
+        "[update-cart-item] Failed to update the cart item quantity",
+        {
+          code: updErr.code,
+          message: updErr.message,
+        }
+      )
       return { success: false, error: "CART_UPDATE_ERROR" }
     }
   }
 
-  await supabase.from("carts").update({ updated_at: nowIso }).eq("id", cart.id)
+  const { error: cartUpdErr } = await supabase
+    .from("carts")
+    .update({ updated_at: nowIso })
+    .eq("id", cart.id)
+
+  if (cartUpdErr) {
+    console.error("[update-cart-item] Failed to touch cart timestamp", {
+      code: cartUpdErr.code,
+      message: cartUpdErr.message,
+    })
+  }
+
   revalidatePath("/", "layout")
   return { success: true, data: true }
 }

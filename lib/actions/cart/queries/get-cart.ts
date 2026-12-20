@@ -37,13 +37,18 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   }> = []
 
   if (!user) {
-    const guestItems = await getGuestCartFromCookie()
-    rawEntries = guestItems.map((item) => ({
-      id: buildGuestItemId(item.productId, item.variantId),
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: item.quantity,
-    }))
+    try {
+      const guestItems = await getGuestCartFromCookie()
+      rawEntries = guestItems.map((item) => ({
+        id: buildGuestItemId(item.productId, item.variantId),
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+      }))
+    } catch (error) {
+      console.error("[get-cart] Failed to read guest cart cookie", error)
+      rawEntries = []
+    }
   } else {
     const { data: cart, error: cartErr } = await supabase
       .from("carts")
@@ -214,7 +219,7 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       sku: source.sku,
       price: unitPrice,
       compare_at_price:
-        source.compare_at_price !== null
+        source.compare_at_price != null
           ? Number(source.compare_at_price)
           : null,
       stock_quantity: source.stock_quantity,

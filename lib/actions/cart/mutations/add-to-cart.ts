@@ -16,6 +16,8 @@ import { getGuestCartFromCookie, setGuestCartCookie } from "../cookie-cart"
 import { addToCartSchema, type AddToCartInput } from "../schemas"
 import { resolveValidVariant } from "../utils"
 
+const POSTGRES_INT32_MAX = 2_147_483_647
+
 export async function addToCart(
   input: AddToCartInput
 ): Promise<ApiResult<boolean>> {
@@ -42,9 +44,10 @@ export async function addToCart(
     return { success: false, error: "PRODUCT_OR_VARIANT_UNAVAILABLE" }
   }
 
+  const resolvedVariantId = resolved.variantId ?? null
   const maxStock = resolved.trackInventory
     ? Math.max(0, resolved.stockQuantity)
-    : 2_147_483_647 // حد آمن لعمود integer في PostgreSQL
+    : POSTGRES_INT32_MAX
 
   if (maxStock <= 0) {
     return { success: false, error: "OUT_OF_STOCK" }
@@ -54,33 +57,38 @@ export async function addToCart(
 
   // غير المسجّل: إضافة مباشرة إلى الكوكي
   if (!user) {
-    const current = await getGuestCartFromCookie()
-    const idx = current.findIndex(
-      (i) => i.productId === product_id && i.variantId === resolved.variantId
-    )
+    try {
+      const current = await getGuestCartFromCookie()
+      const idx = current.findIndex(
+        (i) => i.productId === product_id && i.variantId === resolvedVariantId
+      )
 
-    const nextItems =
-      idx >= 0
-        ? current.map((item, i) =>
-            i === idx
-              ? {
-                  ...item,
-                  quantity: Math.min(item.quantity + qty, maxStock),
-                }
-              : item
-          )
-        : [
-            ...current,
-            {
-              productId: product_id,
-              variantId: resolved.variantId,
-              quantity: Math.min(qty, maxStock),
-            },
-          ]
+      const nextItems =
+        idx >= 0
+          ? current.map((item, i) =>
+              i === idx
+                ? {
+                    ...item,
+                    quantity: Math.min(item.quantity + qty, maxStock),
+                  }
+                : item
+            )
+          : [
+              ...current,
+              {
+                productId: product_id,
+                variantId: resolvedVariantId,
+                quantity: Math.min(qty, maxStock),
+              },
+            ]
 
-    await setGuestCartCookie(nextItems)
-    revalidatePath("/", "layout")
-    return { success: true, data: true }
+      await setGuestCartCookie(nextItems)
+      revalidatePath("/", "layout")
+      return { success: true, data: true }
+    } catch (error) {
+      console.error("[add-to-cart] guest cookie update failed", error)
+      return { success: false, error: "CART_UPDATE_ERROR" }
+    }
   }
 
   // المسجّل: تنفيذ منطق السلة والعناصر في رحلة واحدة عبر RPC
@@ -88,7 +96,7 @@ export async function addToCart(
     p_product_id: product_id,
     p_quantity: qty,
     p_max_stock: maxStock,
-    p_variant_id: resolved.variantId ?? undefined,
+    p_variant_id: resolvedVariantId ?? undefined,
   })
 
   if (rpcErr) {
@@ -106,5 +114,6 @@ export async function addToCart(
     return { success: false, error: "CART_UPDATE_ERROR" }
   }
 
+  revalidatePath("/", "layout")
   return { success: true, data: true }
 }

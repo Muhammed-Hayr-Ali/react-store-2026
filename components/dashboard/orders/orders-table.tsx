@@ -389,11 +389,7 @@ export function OrdersTable({
         ),
         cell: ({ row }) => (
           <bdi className="text-xs font-semibold text-foreground tabular-nums">
-            {formatOrderAmount(
-              row.original.total_amount,
-              row.original.currency_code,
-              locale
-            )}
+            {formatOrderAmount(row.original.total_amount, "SYP", locale)}
           </bdi>
         ),
       },

@@ -15,10 +15,15 @@ import {
   type ProductVariantItem,
   type ProductWithRelations,
 } from "../types"
+import { getProductActionError, type ProductActionError } from "../errors"
 
-interface GetProductOptions {
+export interface GetProductOptions {
   activeOnly?: boolean
 }
+
+type ProductForEditResult =
+  | { success: true; data: ProductWithRelations }
+  | { success: false; error: ProductActionError }
 
 const PRODUCT_EDIT_SELECT = `
   *,
@@ -44,6 +49,9 @@ const PRODUCT_EDIT_SELECT = `
     barcode,
     price,
     compare_at_price,
+    pack_cost,
+    units_per_pack,
+    unit_cost,
     stock_quantity,
     track_inventory,
     low_stock_threshold,
@@ -59,17 +67,22 @@ export async function getProductForEditBySlug(
   options: GetProductOptions = {}
 ): Promise<ApiResult<ProductWithRelations>> {
   const denied = await requirePermission(PERMISSIONS.UPDATE_PRODUCT)
-  if (denied) return denied
+  if (denied) {
+    return {
+      success: false,
+      error: getProductActionError(denied.error),
+    } as ApiResult<ProductWithRelations>
+  }
 
   const { activeOnly = false } = options
   const normalizedSlug = typeof slug === "string" ? slug.trim() : ""
 
   if (!normalizedSlug) {
-    return {
+    const failure: ProductForEditResult = {
       success: false,
-      error: "INVALID_SLUG",
-      fieldErrors: { database: ["Product slug is required."] },
+      error: getProductActionError("INVALID_SLUG"),
     }
+    return failure as ApiResult<ProductWithRelations>
   }
 
   const supabase = await createServerClient()
@@ -97,20 +110,19 @@ export async function getProductForEditBySlug(
       pgDetails: error.details,
       hint: error.hint,
     })
-    return {
+    const failure: ProductForEditResult = {
       success: false,
-      error: "FETCH_PRODUCT_ERROR",
+      error: getProductActionError("FETCH_PRODUCT_ERROR"),
     }
+    return failure as ApiResult<ProductWithRelations>
   }
 
   if (!productData) {
-    return {
+    const failure: ProductForEditResult = {
       success: false,
-      error: "PRODUCT_NOT_FOUND",
-      fieldErrors: {
-        database: [`No product found for slug: ${normalizedSlug}`],
-      },
+      error: getProductActionError("PRODUCT_NOT_FOUND"),
     }
+    return failure as ApiResult<ProductWithRelations>
   }
 
   const rawVariants = Array.isArray(productData.product_variants)
@@ -123,15 +135,11 @@ export async function getProductForEditBySlug(
       variant.attributes !== null &&
       !isStringAttributes(variant.attributes)
     ) {
-      return {
+      const failure: ProductForEditResult = {
         success: false,
-        error: "FETCH_PRODUCT_ERROR",
-        fieldErrors: {
-          database: [
-            `Product variant "${variant.id}" has invalid attributes data.`,
-          ],
-        },
+        error: getProductActionError("FETCH_PRODUCT_ERROR"),
       }
+      return failure as ApiResult<ProductWithRelations>
     }
 
     productVariants.push({

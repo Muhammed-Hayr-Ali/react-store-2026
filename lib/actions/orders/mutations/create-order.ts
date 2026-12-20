@@ -2,7 +2,7 @@
 
 /**
  * @file lib/actions/orders/mutations/create-order.ts
- * @role Creates a new order and its order_items snapshot for the authenticated user.
+ * @role Creates a new order and its order_items snapshot in raw SYP integers for the authenticated user.
  */
 
 import { revalidatePath } from "next/cache"
@@ -19,6 +19,18 @@ import type {
   OrderRow,
   OrderWithItems,
 } from "../types"
+
+function normalizeSypInt(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value)
+  if (!Number.isFinite(num) || num <= 0) return 0
+  return Math.round(num)
+}
+
+function generateTemporaryOrderNumber(): string {
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "")
+  const randomPart = crypto.randomUUID().slice(0, 8).toUpperCase()
+  return `ORD-${datePart}-${randomPart}`
+}
 
 export async function createOrder(
   rawInput: CreateOrderFormInput
@@ -44,32 +56,37 @@ export async function createOrder(
     }
 
     const input = parsed.data
-    const computedItems = input.items.map((item) => ({
-      ...item,
-      line_total: Number((item.unit_price * item.quantity).toFixed(2)),
-    }))
+    const computedItems = input.items.map((item) => {
+      const unitPrice = normalizeSypInt(item.unit_price)
+      const quantity = normalizeSypInt(item.quantity)
+      return {
+        ...item,
+        quantity,
+        unit_price: unitPrice,
+        line_total: unitPrice * quantity,
+      }
+    })
 
-    const subtotalAmount = Number(
-      computedItems.reduce((sum, item) => sum + item.line_total, 0).toFixed(2)
+    const subtotalAmount = computedItems.reduce(
+      (sum, item) => sum + item.line_total,
+      0
     )
-    const totalAmount = Number(
-      Math.max(
-        0,
-        subtotalAmount + input.delivery_fee - input.discount_amount
-      ).toFixed(2)
-    )
+    const deliveryFee = normalizeSypInt(input.delivery_fee)
+    const discountAmount = normalizeSypInt(input.discount_amount)
+    const totalAmount = Math.max(0, subtotalAmount + deliveryFee - discountAmount)
 
     const orderPayload: OrderInsert = {
-      order_number: "",
+      order_number: generateTemporaryOrderNumber(),
       user_id: user.id,
       address_id: input.address_id ?? null,
       status: "pending",
       payment_status: "pending",
       payment_method: input.payment_method,
-      currency_code: input.currency_code,
+      payment_reference: input.payment_reference ?? null,
+      payment_receipt_url: input.payment_receipt_url ?? null,
       subtotal_amount: subtotalAmount,
-      delivery_fee: input.delivery_fee,
-      discount_amount: input.discount_amount,
+      delivery_fee: deliveryFee,
+      discount_amount: discountAmount,
       total_amount: totalAmount,
       customer_name: input.customer_name,
       customer_phone: input.customer_phone,
@@ -118,6 +135,7 @@ export async function createOrder(
     }
 
     revalidatePath("/account/orders")
+    revalidatePath(`/account/orders/${orderData.id}`)
 
     return {
       success: true,

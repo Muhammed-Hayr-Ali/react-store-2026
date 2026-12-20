@@ -12,6 +12,10 @@ export type CartRow = Tables<"carts">
 export type CartInsert = TablesInsert<"carts">
 export type CartUpdate = TablesUpdate<"carts">
 
+export type CartItemRow = Tables<"cart_items">
+export type CartItemInsert = TablesInsert<"cart_items">
+export type CartItemUpdate = TablesUpdate<"cart_items">
+
 export interface CartDisplayItem {
   id: string
   product_id: string

@@ -13,19 +13,47 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import type { ApiResult } from "@/lib/actions/types/utils"
-import type {
-  OrderItemRow,
-  OrderRow,
-  OrderWithItems,
+import {
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  type OrderItemRow,
+  type OrderRow,
+  type OrderStatus,
+  type OrderWithItems,
+  type PaymentMethod,
+  type PaymentStatus,
 } from "../types"
 
-interface AdminOrderQueryRow extends OrderRow {
+interface AdminOrderQueryRow
+  extends Omit<OrderRow, "status" | "payment_status" | "payment_method"> {
+  status: string
+  payment_status: string
+  payment_method: string
   order_items: OrderItemRow[]
 }
 
 export interface AdminOrdersPageData {
   orders: OrderWithItems[]
   isMobile: boolean
+}
+
+function normalizeOrderStatus(value: string): OrderStatus {
+  return (ORDER_STATUSES as readonly string[]).includes(value)
+    ? (value as OrderStatus)
+    : "pending"
+}
+
+function normalizePaymentStatus(value: string): PaymentStatus {
+  return (PAYMENT_STATUSES as readonly string[]).includes(value)
+    ? (value as PaymentStatus)
+    : "pending"
+}
+
+function normalizePaymentMethod(value: string): PaymentMethod {
+  return (PAYMENT_METHODS as readonly string[]).includes(value)
+    ? (value as PaymentMethod)
+    : "sham_cash"
 }
 
 export async function getAdminOrders(): Promise<
@@ -52,20 +80,36 @@ export async function getAdminOrders(): Promise<
       .returns<AdminOrderQueryRow[]>()
 
     if (error) {
+      console.error("[getAdminOrders] Query failed", {
+        code: error.code,
+        message: error.message,
+      })
       return { success: false, error: "FETCH_ORDERS_FAILED" }
     }
 
     const orders: OrderWithItems[] = (data ?? []).map((row) => {
-      const { order_items, ...orderFields } = row
+      const {
+        order_items,
+        status,
+        payment_status,
+        payment_method,
+        ...orderFields
+      } = row
+
       return {
         ...orderFields,
+        status: normalizeOrderStatus(status),
+        payment_status: normalizePaymentStatus(payment_status),
+        payment_method: normalizePaymentMethod(payment_method),
         items: order_items ?? [],
       }
     })
 
     const headersList = await headers()
+    const chMobile = headersList.get("sec-ch-ua-mobile")
     const userAgent = headersList.get("user-agent") || ""
     const isMobile =
+      chMobile === "?1" ||
       /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
         userAgent
       )
@@ -81,5 +125,3 @@ export async function getAdminOrders(): Promise<
     return { success: false, error: "UNEXPECTED_ERROR" }
   }
 }
-
-

@@ -7,7 +7,7 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
   CheckIcon,
@@ -19,7 +19,6 @@ import {
 } from "lucide-react"
 
 import { SHAM_CASH_CONFIG } from "@/lib/config/sham-cash"
-import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,8 +32,21 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 
+const SYP_SYMBOL_AR = "ل.س"
+const SYP_SYMBOL_EN = "SYP"
+
+function normalizeSypAmount(amount: number): number {
+  return Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0
+}
+
+function formatSypNumber(amount: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(normalizeSypAmount(amount))
+}
+
 interface ShamCashPaymentPanelProps {
-  totalInCents: number
+  totalAmount: number
   receiptFile: File | null
   onReceiptFileChange: (file: File | null) => void
   transactionReference: string
@@ -44,7 +56,7 @@ interface ShamCashPaymentPanelProps {
 }
 
 export function ShamCashPaymentPanel({
-  totalInCents,
+  totalAmount,
   receiptFile,
   onReceiptFileChange,
   transactionReference,
@@ -53,7 +65,8 @@ export function ShamCashPaymentPanel({
   disabled = false,
 }: ShamCashPaymentPanelProps) {
   const t = useTranslations("Checkout")
-  const { formatRawPrice, formatPrice, currencySymbol } = useCurrency()
+  const locale = useLocale()
+  const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
   const [copiedAmount, setCopiedAmount] = React.useState(false)
   const [copiedCode, setCopiedCode] = React.useState(false)
@@ -70,8 +83,9 @@ export function ShamCashPaymentPanel({
     }
   }, [previewUrl])
 
-  const formattedFullAmount = formatPrice(totalInCents)
-  const numericAmountForCopy = formatRawPrice(totalInCents).replace(/,/g, "")
+  const normalizedAmount = normalizeSypAmount(totalAmount)
+  const formattedFullAmount = `${formatSypNumber(normalizedAmount, locale)} ${currencySymbol}`
+  const numericAmountForCopy = String(normalizedAmount)
 
   async function handleCopyAmount() {
     try {

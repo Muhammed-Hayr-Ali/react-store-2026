@@ -1,10 +1,7 @@
-/**
- * @file lib/actions/cart/schemas.ts
- * @role Zod validation schemas and input types for cart mutations.
- */
 import { z } from "zod"
 
-// شكل UUID فقط دون التحقق من رقم الإصدار، حتى لا تُرفض المعرّفات المولّدة يدوياً
+const INT32_MAX = 2_147_483_647
+
 const uuid = z
   .string()
   .regex(
@@ -12,20 +9,48 @@ const uuid = z
     "Invalid ID"
   )
 
+const rawIntInput = z.preprocess((val) => {
+  if (val === "" || val === null || val === undefined) return undefined
+  if (typeof val === "bigint") return Number(val)
+  if (typeof val === "string") {
+    const trimmed = val.trim()
+    if (!trimmed) return undefined
+    if (!/^[+-]?\d+$/.test(trimmed)) return val
+    return Number(trimmed)
+  }
+  return val
+}, z.unknown())
+
+const safeInt = rawIntInput.pipe(
+  z
+    .number({ error: "Must be a whole number" })
+    .int("Decimals are not allowed")
+    .min(0, "Quantity cannot be negative")
+    .max(INT32_MAX, "Number exceeds safe integer range")
+    .refine(Number.isSafeInteger, "Number exceeds safe integer range")
+)
+
+const positiveSafeInt = rawIntInput.pipe(
+  z
+    .number({ error: "Must be a whole number" })
+    .int("Decimals are not allowed")
+    .positive("Quantity must be greater than 0")
+    .max(INT32_MAX, "Number exceeds safe integer range")
+    .refine(Number.isSafeInteger, "Number exceeds safe integer range")
+)
+
 export const addToCartSchema = z.object({
   product_id: uuid,
   variant_id: uuid.nullable().optional(),
-  quantity: z.number().int().positive().default(1),
+  quantity: positiveSafeInt.default(1),
 })
 
 export const removeCartItemSchema = z.object({
-  // معرّف `cart_items` للمستخدم، أو `guest:productId:variantId` للزائر
-  item_id: z.string().min(1),
+  item_id: z.string().trim().min(1),
 })
 
 export const updateCartItemSchema = removeCartItemSchema.extend({
-  // صفر أو أقل يعني حذف العنصر
-  quantity: z.number().int(),
+  quantity: safeInt,
 })
 
 export type AddToCartInput = z.infer<typeof addToCartSchema>

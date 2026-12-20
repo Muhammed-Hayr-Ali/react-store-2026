@@ -99,6 +99,8 @@ export function createEmptyProductAssistantDraft(): ProductAssistantDraft {
     image_url: null,
     price: null,
     compare_at_price: null,
+    pack_cost: null,
+    units_per_pack: null,
     stock_quantity: null,
     track_inventory: null,
     low_stock_threshold: null,
@@ -326,6 +328,8 @@ function mergeVariants(
       image_url: pick("image_url"),
       price: pick("price"),
       compare_at_price: pick("compare_at_price"),
+      pack_cost: pick("pack_cost"),
+      units_per_pack: pick("units_per_pack"),
       stock_quantity: pick("stock_quantity"),
       track_inventory: pick("track_inventory"),
       low_stock_threshold: pick("low_stock_threshold"),
@@ -485,7 +489,8 @@ export function sanitizeProductAssistantDraft(
   const isVariantImage = Boolean(
     pastedUrl && variants?.some((variant) => variant.image_url === pastedUrl)
   )
-  const hasSingleUrl = (latestMessage.match(/https?:\/\//gi)?.length ?? 0) === 1
+  const hasSingleUrl =
+    (latestMessage.match(/(?:https?:\/\/|\/)[^\s<>"']+/gi)?.length ?? 0) === 1
   const modelImage =
     isVariantImage && draft.image_url === pastedUrl ? null : draft.image_url
   const imageUrl =
@@ -516,6 +521,8 @@ export function sanitizeProductAssistantDraft(
     image_url: imageUrl,
     price,
     compare_at_price: compareAtPrice,
+    pack_cost: draft.pack_cost ?? base.pack_cost ?? null,
+    units_per_pack: draft.units_per_pack ?? base.units_per_pack ?? null,
     stock_quantity: draft.stock_quantity ?? base.stock_quantity ?? null,
     track_inventory: draft.track_inventory ?? base.track_inventory ?? null,
     low_stock_threshold:

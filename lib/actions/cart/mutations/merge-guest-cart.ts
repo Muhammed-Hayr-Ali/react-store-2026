@@ -6,10 +6,14 @@
  */
 "use server"
 
+import { revalidatePath } from "next/cache"
+
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
 
 import { clearGuestCartCookie, getGuestCartFromCookie } from "../cookie-cart"
+
+const POSTGRES_INT32_MAX = 2_147_483_647
 
 export async function mergeGuestCartToUser(): Promise<
   ApiResult<{ mergedCount: number }>
@@ -74,28 +78,30 @@ export async function mergeGuestCartToUser(): Promise<
 
   // 2. التحقق من كل عنصر ودمجه داخل cart_items
   for (const item of guestItems) {
-    const { data: product } = await supabase
+    const normalizedVariantId = item.variantId ?? null
+
+    const { data: product, error: productError } = await supabase
       .from("products")
       .select("id, is_active, stock_quantity, track_inventory")
       .eq("id", item.productId)
       .eq("is_active", true)
       .maybeSingle()
 
-    if (!product) continue
+    if (productError || !product) continue
 
     // مصدر المخزون: المتغير المحدد، أو المنتج نفسه إن كان بلا متغيرات
     let stockSource: { stock_quantity: number; track_inventory: boolean }
 
-    if (item.variantId !== null) {
-      const { data: variant } = await supabase
+    if (normalizedVariantId !== null) {
+      const { data: variant, error: variantError } = await supabase
         .from("product_variants")
         .select("id, product_id, stock_quantity, track_inventory, is_active")
-        .eq("id", item.variantId)
+        .eq("id", normalizedVariantId)
         .eq("product_id", item.productId)
         .eq("is_active", true)
         .maybeSingle()
 
-      if (!variant) continue
+      if (variantError || !variant) continue
       stockSource = variant
     } else {
       const { count, error: variantCountError } = await supabase
@@ -103,13 +109,13 @@ export async function mergeGuestCartToUser(): Promise<
         .select("id", { count: "exact", head: true })
         .eq("product_id", item.productId)
 
-      if (variantCountError || count !== 0) continue
+      if (variantCountError || (count ?? 0) > 0) continue
       stockSource = product
     }
 
     const maxStock = stockSource.track_inventory
       ? Math.max(0, stockSource.stock_quantity)
-      : item.quantity
+      : POSTGRES_INT32_MAX
 
     if (maxStock <= 0) continue
 
@@ -122,17 +128,15 @@ export async function mergeGuestCartToUser(): Promise<
       .eq("product_id", item.productId)
 
     const { data: existingItem, error: existingItemError } = await (
-      item.variantId === null
+      normalizedVariantId === null
         ? existingItemQuery.is("variant_id", null)
-        : existingItemQuery.eq("variant_id", item.variantId)
+        : existingItemQuery.eq("variant_id", normalizedVariantId)
     ).maybeSingle()
 
     if (existingItemError) continue
 
     if (existingItem) {
-      const nextQuantity = stockSource.track_inventory
-        ? Math.min(existingItem.quantity + qtyToMerge, maxStock)
-        : existingItem.quantity + qtyToMerge
+      const nextQuantity = Math.min(existingItem.quantity + qtyToMerge, maxStock)
 
       const { error: updateError } = await supabase
         .from("cart_items")
@@ -148,7 +152,7 @@ export async function mergeGuestCartToUser(): Promise<
       const { error: insertError } = await supabase.from("cart_items").insert({
         cart_id: cartId,
         product_id: item.productId,
-        variant_id: item.variantId,
+        variant_id: normalizedVariantId,
         quantity: qtyToMerge,
         created_at: nowIso,
         updated_at: nowIso,
@@ -158,13 +162,14 @@ export async function mergeGuestCartToUser(): Promise<
     }
   }
 
-  // 3. تحديث وقت السلة ثم حذف كوكي الزائر
+  // 3. تحديث وقت السلة ثم حذف كوكي الزائر وإعادة التحقق
   await supabase
     .from("carts")
     .update({ updated_at: nowIso })
     .eq("id", cartId)
 
   await clearGuestCartCookie()
+  revalidatePath("/", "layout")
 
   return { success: true, data: { mergedCount } }
 }

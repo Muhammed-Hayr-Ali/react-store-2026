@@ -20,6 +20,8 @@ export async function cancelOrder(
       return { success: false, error: "INVALID_ORDER_ID" }
     }
 
+    const orderId = parsed.data.order_id
+
     const supabase = await createClient()
     const {
       data: { user },
@@ -33,7 +35,7 @@ export async function cancelOrder(
     const { data: existing, error: fetchError } = await supabase
       .from("orders")
       .select("id, status")
-      .eq("id", parsed.data.order_id)
+      .eq("id", orderId)
       .eq("user_id", user.id)
       .maybeSingle<Pick<OrderRow, "id" | "status">>()
 
@@ -51,18 +53,25 @@ export async function cancelOrder(
 
     const cancelPayload: OrderUpdate = { status: "cancelled" }
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("orders")
       .update(cancelPayload)
       .eq("id", existing.id)
       .eq("user_id", user.id)
       .eq("status", "pending")
+      .select("id")
+      .maybeSingle<{ id: string }>()
 
     if (updateError) {
       return { success: false, error: "CANCEL_ORDER_FAILED" }
     }
 
+    if (!updated) {
+      return { success: false, error: "ORDER_CANNOT_BE_CANCELLED" }
+    }
+
     revalidatePath("/account/orders")
+    revalidatePath(`/account/orders/${existing.id}`)
 
     return { success: true, data: { id: existing.id } }
   } catch {

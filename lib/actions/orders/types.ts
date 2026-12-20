@@ -30,8 +30,6 @@ export const PAYMENT_STATUSES = [
 
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
 
-
-
 export const PAYMENT_METHODS = [
   "sham_cash",
   "cash_on_delivery",
@@ -39,9 +37,6 @@ export const PAYMENT_METHODS = [
   "card",
   "wallet",
 ] as const
-
-
-
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
 
@@ -55,6 +50,11 @@ export type OrderRow = Omit<
 }
 
 export type OrderInsert = TablesInsert<"orders">
+
+export type CreateOrderDbPayload = Omit<OrderInsert, "order_number"> & {
+  order_number?: string
+}
+
 export type OrderUpdate = TablesUpdate<"orders">
 
 export type OrderItemRow = Tables<"order_items">

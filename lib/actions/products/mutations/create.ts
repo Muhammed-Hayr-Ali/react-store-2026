@@ -1,23 +1,24 @@
 /**
  * @file lib/actions/products/mutations/create.ts
  * @role Server action for creating a new product and its optional variants. Ensures atomicity (All-or-Nothing) using cascading rollbacks if any step fails.
- * @inputs input: CreateProductInput
+ * @inputs input: CreateProductFormInput (raw, validated with createProductSchema)
  * @outputs Promise<CreateProductResult>
  */
 "use server"
 
-
+import { revalidatePath, revalidateTag } from "next/cache"
 
 import { createServerClient } from "@/lib/database/supabase/server"
-import { createProductSchema, type CreateProductInput } from "../schemas"
-import { revalidatePath, revalidateTag } from "next/cache"
+import { createProductSchema, type CreateProductFormInput } from "../schemas"
+import { getProductActionError, type ProductActionError } from "../errors"
+
 import { CACHE_TAG } from "@/lib/config/app_config"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 
 export type CreateProductResult =
   | { success: true }
-  | { success: false; error: string }
+  | { success: false; error: ProductActionError }
 
 function normalizeSku(sku: string | null | undefined): string | null {
   const trimmed = sku?.trim().toUpperCase()
@@ -25,11 +26,16 @@ function normalizeSku(sku: string | null | undefined): string | null {
 }
 
 export async function createProduct(
-  input: CreateProductInput
+  input: CreateProductFormInput
 ): Promise<CreateProductResult> {
   try {
     const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) return denied
+    if (denied) {
+      return {
+        success: false,
+        error: getProductActionError(denied.error),
+      }
+    }
 
     const validation = createProductSchema.safeParse(input)
     if (!validation.success) {
@@ -38,10 +44,16 @@ export async function createProduct(
           (issue) => issue.message === "DUPLICATE_VARIANT_SKU"
         )
       ) {
-        return { success: false, error: "DUPLICATE_VARIANT_SKU" }
+        return {
+          success: false,
+          error: getProductActionError("DUPLICATE_VARIANT_SKU"),
+        }
       }
 
-      return { success: false, error: "VALIDATION_ERROR" }
+      return {
+        success: false,
+        error: getProductActionError("VALIDATION_ERROR"),
+      }
     }
 
     const { variants, ...productData } = validation.data
@@ -53,11 +65,17 @@ export async function createProduct(
       .eq("slug", productData.slug)
 
     if (slugError) {
-      return { success: false, error: "DATABASE_ERROR" }
+      return {
+        success: false,
+        error: getProductActionError("DATABASE_ERROR"),
+      }
     }
 
     if (slugCount && slugCount > 0) {
-      return { success: false, error: "PRODUCT_SLUG_ALREADY_EXISTS" }
+      return {
+        success: false,
+        error: getProductActionError("PRODUCT_SLUG_ALREADY_EXISTS"),
+      }
     }
 
     const submittedSkus: string[] = variants
@@ -75,11 +93,17 @@ export async function createProduct(
           skus: submittedSkus,
           error: skuCheckError,
         })
-        return { success: false, error: "DATABASE_ERROR" }
+        return {
+          success: false,
+          error: getProductActionError("DATABASE_ERROR"),
+        }
       }
 
       if (existingVariants?.length) {
-        return { success: false, error: "VARIANT_SKU_ALREADY_EXISTS" }
+        return {
+          success: false,
+          error: getProductActionError("VARIANT_SKU_ALREADY_EXISTS"),
+        }
       }
     }
 
@@ -103,8 +127,8 @@ export async function createProduct(
         success: false,
         error:
           productInsertError?.code === "23505"
-            ? "PRODUCT_ALREADY_EXISTS"
-            : "CREATE_PRODUCT_FAILED",
+            ? getProductActionError("PRODUCT_ALREADY_EXISTS")
+            : getProductActionError("CREATE_PRODUCT_FAILED"),
       }
     }
 
@@ -148,8 +172,8 @@ export async function createProduct(
           success: false,
           error:
             variantsError?.code === "23505"
-              ? "VARIANT_SKU_ALREADY_EXISTS"
-              : "CREATE_VARIANTS_FAILED",
+              ? getProductActionError("VARIANT_SKU_ALREADY_EXISTS")
+              : getProductActionError("CREATE_VARIANTS_FAILED"),
         }
       }
     }
@@ -160,6 +184,9 @@ export async function createProduct(
     return { success: true }
   } catch (error) {
     console.error("[createProduct] Unexpected error:", error)
-    return { success: false, error: "UNEXPECTED_ERROR" }
+    return {
+      success: false,
+      error: getProductActionError("UNEXPECTED_ERROR"),
+    }
   }
 }

@@ -3,7 +3,7 @@
 /**
  * @file components/store/account/orders/order-details-dialog.tsx
  * @role Responsive order details modal (Dialog on desktop, BottomSheet on mobile) with tracking steps, items, address, and summary.
- * @inputs order: OrderWithItems | null, open: boolean, onOpenChange: (open: boolean) => void, onCancelled: (orderId: string) => void
+ * @inputs order: OrderWithItems | null, open: boolean, onOpenChange: (open: boolean) => void, onCancelled?: (orderId: string) => void
  * @outputs Rendered JSX.
  */
 
@@ -75,7 +75,7 @@ export function OrderDetailsDialog({
 
   if (!order) return null
 
- const dir = locale === "ar" ? "rtl" : "ltr"
+  const dir = locale === "ar" ? "rtl" : "ltr"
   const separator = locale === "ar" ? "، " : ", "
   const isCancelled = order.status === "cancelled"
   const currentStepIndex =
@@ -188,26 +188,14 @@ export function OrderDetailsDialog({
                     </p>
                   )}
                   <p className="text-[11px] text-muted-foreground tabular-nums">
-                    <bdi>
-                      {formatOrderAmount(
-                        item.unit_price,
-                        order.currency_code,
-                        locale
-                      )}
-                    </bdi>{" "}
+                    <bdi>{formatOrderAmount(item.unit_price, "SYP", locale)}</bdi>{" "}
                     × {item.quantity}
                   </p>
                 </div>
               </div>
 
               <p className="shrink-0 text-xs font-semibold text-foreground tabular-nums">
-                <bdi>
-                  {formatOrderAmount(
-                    item.line_total,
-                    order.currency_code,
-                    locale
-                  )}
-                </bdi>
+                <bdi>{formatOrderAmount(item.line_total, "SYP", locale)}</bdi>
               </p>
             </li>
           ))}
@@ -275,11 +263,7 @@ export function OrderDetailsDialog({
         <div className="flex items-center justify-between text-muted-foreground">
           <span>{t("SUBTOTAL_LABEL")}</span>
           <bdi className="tabular-nums">
-            {formatOrderAmount(
-              order.subtotal_amount,
-              order.currency_code,
-              locale
-            )}
+            {formatOrderAmount(order.subtotal_amount, "SYP", locale)}
           </bdi>
         </div>
 
@@ -287,11 +271,7 @@ export function OrderDetailsDialog({
           <span>{t("DELIVERY_FEE_LABEL")}</span>
           <bdi className="tabular-nums">
             {order.delivery_fee > 0
-              ? formatOrderAmount(
-                  order.delivery_fee,
-                  order.currency_code,
-                  locale
-                )
+              ? formatOrderAmount(order.delivery_fee, "SYP", locale)
               : t("FREE_DELIVERY")}
           </bdi>
         </div>
@@ -300,12 +280,7 @@ export function OrderDetailsDialog({
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
             <span>{t("DISCOUNT_LABEL")}</span>
             <bdi dir="ltr" className="tabular-nums">
-              -
-              {formatOrderAmount(
-                order.discount_amount,
-                order.currency_code,
-                locale
-              )}
+              -{formatOrderAmount(order.discount_amount, "SYP", locale)}
             </bdi>
           </div>
         )}
@@ -313,7 +288,7 @@ export function OrderDetailsDialog({
         <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-sm font-bold text-foreground">
           <span>{t("TOTAL_LABEL")}</span>
           <bdi className="tabular-nums">
-            {formatOrderAmount(order.total_amount, order.currency_code, locale)}
+            {formatOrderAmount(order.total_amount, "SYP", locale)}
           </bdi>
         </div>
       </div>

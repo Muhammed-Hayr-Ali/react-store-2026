@@ -1,4 +1,3 @@
-
 "use server"
 
 /**
@@ -12,7 +11,7 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import type { ApiResult } from "@/lib/actions/types/utils"
-import type { OrderStatus } from "../types"
+import { ORDER_STATUSES, type OrderStatus } from "../types"
 
 export interface OrdersSummary {
   total: number
@@ -27,6 +26,10 @@ const ACTIVE_ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set([
   "processing",
   "shipped",
 ])
+
+function isOrderStatus(value: string): value is OrderStatus {
+  return (ORDER_STATUSES as readonly string[]).includes(value)
+}
 
 export async function getOrdersSummary(): Promise<ApiResult<OrdersSummary>> {
   try {
@@ -43,7 +46,10 @@ export async function getOrdersSummary(): Promise<ApiResult<OrdersSummary>> {
     }
 
     const supabase = await createServerClient()
-    const { data, error } = await supabase.from("orders").select("status")
+    const { data, error } = await supabase
+      .from("orders")
+      .select("status")
+      .returns<Array<{ status: string }>>()
 
     if (error) {
       console.error("[get-orders-summary] database query failed", {
@@ -60,11 +66,11 @@ export async function getOrdersSummary(): Promise<ApiResult<OrdersSummary>> {
     let cancelled = 0
 
     for (const row of rows) {
-      const status = row.status as OrderStatus
-      if (status === "pending") pending += 1
-      else if (ACTIVE_ORDER_STATUSES.has(status)) active += 1
-      else if (status === "delivered") delivered += 1
-      else if (status === "cancelled") cancelled += 1
+      if (!isOrderStatus(row.status)) continue
+      if (row.status === "pending") pending += 1
+      else if (ACTIVE_ORDER_STATUSES.has(row.status)) active += 1
+      else if (row.status === "delivered") delivered += 1
+      else if (row.status === "cancelled") cancelled += 1
     }
 
     return {

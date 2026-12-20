@@ -51,8 +51,6 @@ export function DeleteProductDialog({
   const t = useTranslations("ProductsManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
-
-  // حالة داخلية احتياطية لضمان عمل الحوار بشكل مستقل (Uncontrolled) إذا لم يُمرر له الأب حالة
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
 
   const open = controlledOpen ?? uncontrolledOpen
@@ -127,7 +125,8 @@ export function DeleteProductDialog({
           rules={{
             required: t("PRODUCT_NAME_CONFIRMATION_REQUIRED"),
             validate: (value) =>
-              value.trim() === productName.trim() || t("PRODUCT_NAME_CONFIRMATION_MISMATCH"),
+              value.trim() === productName.trim() ||
+              t("PRODUCT_NAME_CONFIRMATION_MISMATCH"),
           }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
@@ -178,4 +177,3 @@ export function DeleteProductDialog({
     </AlertDialog>
   )
 }
-

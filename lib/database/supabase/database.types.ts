@@ -331,12 +331,14 @@ export type Database = {
           created_at: string
           id: string
           image_url: string | null
+          line_profit: number | null
           line_total: number
           order_id: string
           product_id: string | null
           product_name: string
           quantity: number
           sku: string | null
+          unit_cost: number
           unit_price: number
           variant_id: string | null
           variant_name: string | null
@@ -346,12 +348,14 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          line_profit?: never
           line_total: number
           order_id: string
           product_id?: string | null
           product_name: string
           quantity: number
           sku?: string | null
+          unit_cost?: number
           unit_price: number
           variant_id?: string | null
           variant_name?: string | null
@@ -360,12 +364,14 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          line_profit?: never
           line_total?: number
           order_id?: string
           product_id?: string | null
           product_name?: string
           quantity?: number
           sku?: string | null
+          unit_cost?: number
           unit_price?: number
           variant_id?: string | null
           variant_name?: string | null
@@ -402,7 +408,6 @@ export type Database = {
           city: string
           country: string
           created_at: string
-          currency_code: string
           customer_name: string
           customer_phone: string
           delivery_fee: number
@@ -431,7 +436,6 @@ export type Database = {
           city: string
           country?: string
           created_at?: string
-          currency_code: string
           customer_name: string
           customer_phone: string
           delivery_fee?: number
@@ -459,7 +463,6 @@ export type Database = {
           city?: string
           country?: string
           created_at?: string
-          currency_code?: string
           customer_name?: string
           customer_phone?: string
           delivery_fee?: number
@@ -603,12 +606,15 @@ export type Database = {
           is_active: boolean
           low_stock_threshold: number
           name: string | null
+          pack_cost: number | null
           price: number
           product_id: string
           sku: string | null
           sort_order: number
           stock_quantity: number
           track_inventory: boolean
+          unit_cost: number | null
+          units_per_pack: number
         }
         ComputedFields: never
         Insert: {
@@ -621,12 +627,15 @@ export type Database = {
           is_active?: boolean
           low_stock_threshold?: number
           name?: string | null
+          pack_cost?: number | null
           price: number
           product_id: string
           sku?: string | null
           sort_order?: number
           stock_quantity?: number
           track_inventory?: boolean
+          unit_cost?: never
+          units_per_pack?: number
         }
         Update: {
           attributes?: Json | null
@@ -638,12 +647,15 @@ export type Database = {
           is_active?: boolean
           low_stock_threshold?: number
           name?: string | null
+          pack_cost?: number | null
           price?: number
           product_id?: string
           sku?: string | null
           sort_order?: number
           stock_quantity?: number
           track_inventory?: boolean
+          unit_cost?: never
+          units_per_pack?: number
         }
         Relationships: [
           {
@@ -673,11 +685,14 @@ export type Database = {
           meta_description: string | null
           meta_title: string | null
           name: string
+          pack_cost: number | null
           price: number
           sku: string | null
           slug: string
           stock_quantity: number
           track_inventory: boolean
+          unit_cost: number | null
+          units_per_pack: number
           updated_at: string
         }
         ComputedFields: never
@@ -698,11 +713,14 @@ export type Database = {
           meta_description?: string | null
           meta_title?: string | null
           name: string
+          pack_cost?: number | null
           price?: number
           sku?: string | null
           slug: string
           stock_quantity?: number
           track_inventory?: boolean
+          unit_cost?: never
+          units_per_pack?: number
           updated_at?: string
         }
         Update: {
@@ -722,11 +740,14 @@ export type Database = {
           meta_description?: string | null
           meta_title?: string | null
           name?: string
+          pack_cost?: number | null
           price?: number
           sku?: string | null
           slug?: string
           stock_quantity?: number
           track_inventory?: boolean
+          unit_cost?: never
+          units_per_pack?: number
           updated_at?: string
         }
         Relationships: [
@@ -1052,6 +1073,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      audit_public_functions: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       check_user_permission: {
         Args: { p_permission: string }
         Returns: boolean
@@ -1128,7 +1153,6 @@ export type Database = {
       get_marketna_ai_sales_summary: {
         Args: { p_from: string; p_to: string }
         Returns: {
-          currency_code: string
           order_count: number
           total_sales: number
         }[]

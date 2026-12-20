@@ -22,8 +22,8 @@ export interface CheckoutVerifiedItem {
   sku: string | null
   image_url: string | null
   quantity: number
-  unit_price_cents: number
-  line_total_cents: number
+  unit_price: number
+  line_total: number
   stock_quantity: number
   track_inventory: boolean
 }
@@ -32,9 +32,9 @@ export interface CheckoutSummaryData {
   addresses: CheckoutAddressRow[]
   defaultAddress: CheckoutAddressRow | null
   items: CheckoutVerifiedItem[]
-  subtotalInCents: number
+  subtotal: number
   shipping: ShippingCalculation
-  totalInCents: number
+  total: number
   totalItemsCount: number
 }
 

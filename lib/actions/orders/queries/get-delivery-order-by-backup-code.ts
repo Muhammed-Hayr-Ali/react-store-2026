@@ -12,68 +12,108 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { createClient } from "@/lib/database/supabase/server"
 import { createDeliveryProofPayload } from "@/lib/utils/delivery-token"
 import type { DeliveryOrderPreview } from "./get-delivery-order-by-token"
-import type { OrderStatus, PaymentStatus } from "../types"
+import {
+  ORDER_STATUSES,
+  PAYMENT_STATUSES,
+  type OrderStatus,
+  type PaymentStatus,
+} from "../types"
+
+interface ShippedOrderBackupRow {
+  id: string
+  order_number: string
+  customer_name: string
+  customer_phone: string
+  city: string
+  area: string | null
+  street_address: string
+  total_amount: number
+  payment_status: string
+  status: string
+  order_items: Array<{ quantity: number | null }> | null
+}
+
+function normalizeOrderStatus(value: string): OrderStatus {
+  return (ORDER_STATUSES as readonly string[]).includes(value)
+    ? (value as OrderStatus)
+    : "shipped"
+}
+
+function normalizePaymentStatus(value: string): PaymentStatus {
+  return (PAYMENT_STATUSES as readonly string[]).includes(value)
+    ? (value as PaymentStatus)
+    : "pending"
+}
 
 export async function getDeliveryOrderByBackupCode(
   backupCode: string
 ): Promise<ApiResult<DeliveryOrderPreview & { token: string }>> {
-  const denied = await requirePermission([
-    PERMISSIONS.UPDATE_ORDER,
-    PERMISSIONS.MANAGE_ORDERS,
-  ])
-  if (denied) return denied
+  try {
+    const denied = await requirePermission([
+      PERMISSIONS.UPDATE_ORDER,
+      PERMISSIONS.MANAGE_ORDERS,
+    ])
+    if (denied) return denied
 
-  const normalizedCode = backupCode.trim()
-  if (!/^\d{6}$/.test(normalizedCode)) {
-    return { success: false, error: "INVALID_BACKUP_CODE" }
-  }
+    const normalizedCode = backupCode.trim()
+    if (!/^\d{6}$/.test(normalizedCode)) {
+      return { success: false, error: "INVALID_BACKUP_CODE" }
+    }
 
-  const supabase = await createClient()
+    const supabase = await createClient()
 
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select(
-      "id, order_number, customer_name, customer_phone, city, area, street_address, total_amount, currency_code, payment_status, status, order_items(quantity)"
+    const { data: orders, error } = await supabase
+      .from("orders")
+      .select(
+        "id, order_number, customer_name, customer_phone, city, area, street_address, total_amount, payment_status, status, order_items(quantity)"
+      )
+      .eq("status", "shipped")
+      .returns<ShippedOrderBackupRow[]>()
+
+    if (error) {
+      console.error("[getDeliveryOrderByBackupCode] Order lookup failed", {
+        code: error.code,
+        message: error.message,
+      })
+      return { success: false, error: "DATABASE_ERROR" }
+    }
+
+    const matched = (orders ?? []).find(
+      (order) =>
+        createDeliveryProofPayload(order.id).backupCode === normalizedCode
     )
-    .eq("status", "shipped")
 
-  if (error) {
-    console.error("[getDeliveryOrderByBackupCode] Order lookup failed", {
-      code: error.code,
-      message: error.message,
-    })
-    return { success: false, error: "DATABASE_ERROR" }
-  }
+    if (!matched) {
+      return { success: false, error: "INVALID_BACKUP_CODE" }
+    }
 
-  const matched = (orders ?? []).find(
-    (order) => createDeliveryProofPayload(order.id).backupCode === normalizedCode
-  )
+    const { token } = createDeliveryProofPayload(matched.id)
+    const itemsCount = Array.isArray(matched.order_items)
+      ? matched.order_items.reduce(
+          (sum, item) => sum + (Number(item.quantity) || 0),
+          0
+        )
+      : 0
 
-  if (!matched) {
-    return { success: false, error: "INVALID_BACKUP_CODE" }
-  }
-
-  const { token } = createDeliveryProofPayload(matched.id)
-  const itemsCount = Array.isArray(matched.order_items)
-    ? matched.order_items.reduce((sum, item) => sum + (item.quantity ?? 0), 0)
-    : 0
-
-  return {
-    success: true,
-    data: {
-      token,
-      orderId: matched.id,
-      orderNumber: matched.order_number,
-      customerName: matched.customer_name,
-      customerPhone: matched.customer_phone,
-      city: matched.city,
-      area: matched.area,
-      streetAddress: matched.street_address,
-      totalAmount: matched.total_amount,
-      currencyCode: matched.currency_code,
-      paymentStatus: matched.payment_status as PaymentStatus,
-      status: matched.status as OrderStatus,
-      itemsCount,
-    },
+    return {
+      success: true,
+      data: {
+        token,
+        orderId: matched.id,
+        orderNumber: matched.order_number,
+        customerName: matched.customer_name,
+        customerPhone: matched.customer_phone,
+        city: matched.city,
+        area: matched.area,
+        streetAddress: matched.street_address,
+        totalAmount: matched.total_amount,
+        currencyCode: "SYP",
+        paymentStatus: normalizePaymentStatus(matched.payment_status),
+        status: normalizeOrderStatus(matched.status),
+        itemsCount,
+      },
+    }
+  } catch {
+    return { success: false, error: "UNEXPECTED_ERROR" }
   }
 }

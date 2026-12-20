@@ -2,18 +2,7 @@
 
 /**
  * @file components/dashboard/product/products-table.tsx
- * @role Client data table for managing store products, inventory stock, and expiration alerts in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Renders product catalog records in a responsive TanStack Table v8 grid with instant search
- *   (name, category, brand, slug) and status filtering ("all", "active", "low-stock") via
- *   pill/rounded-full desktop tabs, a mobile filter dropdown, and a quick filter reset action
- *   when filters are active.
- * - Supports interactive column sorting on product name, category, brand, stock, price range, and
- *   active status, alongside column visibility toggles and mobile-aware column hiding and pagination.
- * - Provides row-click editing and row actions for viewing in store, editing, duplicating, copying
- *   store links, and deleting via `DeleteProductDialog`, with `useTransition` feedback during
- *   `router.refresh()` and `useEffect` strictly reserved for viewport breakpoint synchronization.
+ * @role Client data table for managing store products, inventory stock, pack cost metadata, and expiration alerts.
  */
 
 import * as React from "react"
@@ -94,6 +83,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { AdminProductSummary } from "@/lib/actions/products/types"
 import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
+import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { DeleteProductDialog } from "./delete-product-dialog"
 
 const HIDEABLE_COLUMNS = [
@@ -101,7 +91,7 @@ const HIDEABLE_COLUMNS = [
   "brand_name",
   "nearest_expiration_date",
   "total_stock",
-  "price_range",
+  "pack_cost",
   "is_active",
 ]
 
@@ -142,6 +132,7 @@ export function ProductsTable({
   initialIsMobile = false,
 }: ProductsTableProps) {
   const t = useTranslations("ProductsManagement")
+  const translateActionError = useActionErrorTranslator()
   const locale = useLocale()
   const isMobile = useIsMobile()
   const router = useRouter()
@@ -237,6 +228,10 @@ export function ProductsTable({
         ),
         cell: ({ row }) => {
           const product = row.original
+          const packHint =
+            product.units_per_pack && product.units_per_pack > 1
+              ? `${product.units_per_pack}x`
+              : null
           return (
             <div className="flex items-center gap-2.5">
               <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
@@ -252,6 +247,7 @@ export function ProductsTable({
                 </Link>
                 <span className="truncate font-mono text-[11px] text-muted-foreground">
                   /{product.slug}
+                  {packHint ? ` · ${packHint}` : ""}
                 </span>
               </div>
             </div>
@@ -372,26 +368,30 @@ export function ProductsTable({
         },
       },
       {
-        id: "price_range",
-        accessorFn: (row) => row.min_price,
+        id: "pack_cost",
+        accessorFn: (row) => row.pack_cost ?? -1,
         enableHiding: true,
         header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_PRICE_RANGE")} />
+          <SortableHeader column={column} label={t("COLUMN_PACK_COST")} />
         ),
         cell: ({ row }) => {
-          const min = (row.original.min_price / 100).toFixed(2)
-          const max = (row.original.max_price / 100).toFixed(2)
-          const isSinglePrice =
-            row.original.min_price === row.original.max_price
+          const packCost = row.original.pack_cost
+          if (packCost == null) {
+            return <span className="text-xs text-muted-foreground">—</span>
+          }
+
+          const formattedPackCost = new Intl.NumberFormat(locale, {
+            maximumFractionDigits: 0,
+          }).format(Math.round(Number(packCost)))
+          const unitsPerPack = row.original.units_per_pack
 
           return (
-            <div className="flex items-center gap-1 text-xs font-normal tabular-nums">
-              <span>${min}</span>
-              {!isSinglePrice && (
-                <>
-                  <span className="text-muted-foreground">-</span>
-                  <span>${max}</span>
-                </>
+            <div className="flex items-center gap-1.5 text-xs font-normal tabular-nums">
+              <span>{formattedPackCost}</span>
+              {unitsPerPack && unitsPerPack > 1 && (
+                <span className="text-[11px] text-muted-foreground">
+                  ({unitsPerPack})
+                </span>
               )}
             </div>
           )
@@ -475,13 +475,18 @@ export function ProductsTable({
                     toast.promise(duplicateProduct(row.original.id), {
                       loading: t("DUPLICATING_PRODUCT"),
                       success: (res) => {
-                        if (!res.success) throw new Error(res.error)
+                        if (!res.success) {
+                          throw new Error(translateActionError(res.error))
+                        }
                         startRefreshTransition(() => {
                           router.refresh()
                         })
                         return t("PRODUCT_DUPLICATED_SUCCESS")
                       },
-                      error: t("FAILED_TO_DUPLICATE"),
+                      error: (err: unknown) =>
+                        err instanceof Error && err.message
+                          ? err.message
+                          : t("FAILED_TO_DUPLICATE"),
                     })
                   }}
                 >
@@ -529,7 +534,7 @@ export function ProductsTable({
         ),
       },
     ],
-    [t, router, locale]
+    [t, translateActionError, router, locale]
   )
 
   const table = useReactTable({
@@ -558,7 +563,7 @@ export function ProductsTable({
     brand_name: t("COLUMN_BRAND"),
     nearest_expiration_date: t("COLUMN_EXPIRATION_DATE"),
     total_stock: t("COLUMN_STOCK"),
-    price_range: t("COLUMN_PRICE_RANGE"),
+    pack_cost: t("COLUMN_PACK_COST"),
     is_active: t("COLUMN_STATUS"),
   }
 

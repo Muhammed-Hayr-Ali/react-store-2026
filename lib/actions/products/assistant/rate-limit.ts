@@ -33,6 +33,13 @@ export const PRODUCT_ASSISTANT_RATE_RULES: readonly RateLimitRule[] = [
 const hits = new Map<string, number[]>()
 const MAX_TRACKED_KEYS = 5_000
 
+function touchHitEntry(key: string, timestamps: number[]): void {
+  hits.delete(key)
+  if (timestamps.length > 0) {
+    hits.set(key, timestamps)
+  }
+}
+
 /**
  * Records one request for `key` and says whether it may go ahead. A rejected
  * request is not recorded, so a blocked caller does not extend its own block.
@@ -42,6 +49,10 @@ export function checkRateLimit(
   rules: readonly RateLimitRule[] = PRODUCT_ASSISTANT_RATE_RULES,
   now: number = Date.now()
 ): RateLimitResult {
+  if (rules.length === 0) {
+    return { allowed: true, retryAfterMs: 0 }
+  }
+
   const longest = Math.max(...rules.map((rule) => rule.windowMs))
   const recent = (hits.get(key) ?? []).filter(
     (timestamp) => now - timestamp < longest
@@ -53,18 +64,22 @@ export function checkRateLimit(
     )
     if (inWindow.length >= rule.limit) {
       const oldest = Math.min(...inWindow)
-      hits.set(key, recent)
-      return { allowed: false, retryAfterMs: oldest + rule.windowMs - now }
+      touchHitEntry(key, recent)
+      return {
+        allowed: false,
+        retryAfterMs: Math.max(0, oldest + rule.windowMs - now),
+      }
     }
   }
 
   recent.push(now)
-  hits.set(key, recent)
+  touchHitEntry(key, recent)
 
-  // Keep memory bounded: drop the least recently inserted keys.
-  if (hits.size > MAX_TRACKED_KEYS) {
+  // Keep memory bounded: drop the least recently used keys.
+  while (hits.size > MAX_TRACKED_KEYS) {
     const oldestKey = hits.keys().next().value
-    if (oldestKey !== undefined) hits.delete(oldestKey)
+    if (oldestKey === undefined) break
+    hits.delete(oldestKey)
   }
 
   return { allowed: true, retryAfterMs: 0 }
@@ -79,10 +94,19 @@ const BREAKER_OPEN_MS = 60_000
 
 const breakers = new Map<string, { failures: number; openUntil: number }>()
 
+/** Remaining milliseconds while circuit is open (0 when closed). */
+export function getCircuitRetryAfterMs(
+  key: string,
+  now: number = Date.now()
+): number {
+  const state = breakers.get(key)
+  if (!state || state.openUntil <= now) return 0
+  return state.openUntil - now
+}
+
 /** True while a provider is being skipped after repeated failures. */
 export function isCircuitOpen(key: string, now: number = Date.now()): boolean {
-  const state = breakers.get(key)
-  return Boolean(state && state.openUntil > now)
+  return getCircuitRetryAfterMs(key, now) > 0
 }
 
 export function recordProviderSuccess(key: string): void {

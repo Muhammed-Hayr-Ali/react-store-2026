@@ -68,10 +68,13 @@ export function DeliveryQrDialog({
     orderId: string
     data: DeliveryProofData
   } | null>(null)
-  const [isConfirmed, setIsConfirmed] = React.useState(false)
+  const [confirmedOrderId, setConfirmedOrderId] = React.useState<string | null>(
+    null
+  )
 
   const dir = locale === "ar" ? "rtl" : "ltr"
   const proof = proofState?.orderId === orderId ? proofState.data : null
+  const isConfirmed = confirmedOrderId === orderId
   const isLoading = open && proof === null && !isConfirmed
 
   React.useEffect(() => {
@@ -104,17 +107,23 @@ export function DeliveryQrDialog({
   React.useEffect(() => {
     if (!open || !proof?.token || isConfirmed) return
 
+    let active = true
+
     const interval = window.setInterval(async () => {
       const check = await checkOrderDeliveryStatus(orderId)
+      if (!active) return
       if (check.success && check.data.status === "delivered") {
-        setIsConfirmed(true)
+        setConfirmedOrderId(orderId)
         onDelivered?.(orderId)
         toast.success(t("DELIVERY_CONFIRMED_TOAST"))
         router.refresh()
       }
     }, 3000)
 
-    return () => window.clearInterval(interval)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
   }, [open, proof?.token, isConfirmed, orderId, onDelivered, router, t])
 
   const confirmUrl = React.useMemo(() => {

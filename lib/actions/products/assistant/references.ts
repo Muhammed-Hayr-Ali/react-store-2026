@@ -17,6 +17,8 @@ import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
+import { getProductActionError } from "../errors"
+import { getProductAssistantErrorKey } from "./errors"
 import { resolveProductAssistantReferencesInputSchema } from "./schemas"
 
 type ResolvedProductAssistantReferences = {
@@ -64,13 +66,18 @@ export async function resolveProductAssistantReferences(
   if (!validation.success) {
     return {
       success: false,
-      error: "VALIDATION_ERROR",
+      error: getProductAssistantErrorKey("VALIDATION_ERROR"),
       fieldErrors: getValidationDetails(validation.error),
     }
   }
 
   const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-  if (denied) return denied
+  if (denied) {
+    return {
+      success: false,
+      error: getProductActionError(denied.error),
+    } as ApiResult<ResolvedProductAssistantReferences>
+  }
 
   const {
     locale,
@@ -93,7 +100,12 @@ export async function resolveProductAssistantReferences(
     const categoryPermission = await requirePermission(
       PERMISSIONS.MANAGE_CATEGORIES
     )
-    if (categoryPermission) return categoryPermission
+    if (categoryPermission) {
+      return {
+        success: false,
+        error: getProductActionError(categoryPermission.error),
+      } as ApiResult<ResolvedProductAssistantReferences>
+    }
 
     const { data, error } = await supabase
       .from("categories")
@@ -104,7 +116,10 @@ export async function resolveProductAssistantReferences(
         code: error.code,
         message: error.message,
       })
-      return { success: false, error: "CREATE_CATEGORY_ERROR" }
+      return {
+        success: false,
+        error: getProductAssistantErrorKey("CREATE_CATEGORY_ERROR"),
+      }
     }
 
     const rows = data ?? []
@@ -129,14 +144,20 @@ export async function resolveProductAssistantReferences(
           code: fullError?.code,
           message: fullError?.message,
         })
-        return { success: false, error: "CREATE_CATEGORY_ERROR" }
+        return {
+          success: false,
+          error: getProductAssistantErrorKey("CREATE_CATEGORY_ERROR"),
+        }
       }
       category = full
     }
 
     if (!category) {
       if (categoryParentId && !rows.some((item) => item.id === categoryParentId)) {
-        return { success: false, error: "PARENT_CATEGORY_NOT_FOUND" }
+        return {
+          success: false,
+          error: getProductAssistantErrorKey("PARENT_CATEGORY_NOT_FOUND"),
+        }
       }
 
       const baseSlug = createAssistantSlugBase(categoryName)
@@ -170,7 +191,7 @@ export async function resolveProductAssistantReferences(
       if (!result?.success) {
         return {
           success: false,
-          error: result?.error ?? "CREATE_CATEGORY_ERROR",
+          error: getProductAssistantErrorKey(result?.error),
           ...(result && !result.success && result.fieldErrors
             ? { fieldErrors: result.fieldErrors }
             : {}),
@@ -182,7 +203,12 @@ export async function resolveProductAssistantReferences(
 
   if (brandName) {
     const brandPermission = await requirePermission(PERMISSIONS.MANAGE_BRANDS)
-    if (brandPermission) return brandPermission
+    if (brandPermission) {
+      return {
+        success: false,
+        error: getProductActionError(brandPermission.error),
+      } as ApiResult<ResolvedProductAssistantReferences>
+    }
 
     const { data, error } = await supabase
       .from("brands")
@@ -193,7 +219,10 @@ export async function resolveProductAssistantReferences(
         code: error.code,
         message: error.message,
       })
-      return { success: false, error: "CREATE_BRAND_ERROR" }
+      return {
+        success: false,
+        error: getProductAssistantErrorKey("CREATE_BRAND_ERROR"),
+      }
     }
 
     const rows = data ?? []
@@ -217,7 +246,10 @@ export async function resolveProductAssistantReferences(
           code: fullError?.code,
           message: fullError?.message,
         })
-        return { success: false, error: "CREATE_BRAND_ERROR" }
+        return {
+          success: false,
+          error: getProductAssistantErrorKey("CREATE_BRAND_ERROR"),
+        }
       }
       brand = full
     }
@@ -238,8 +270,14 @@ export async function resolveProductAssistantReferences(
           name: brandName,
           name_ar: locale === "ar" ? brandName : null,
           slug,
+          description: null,
+          description_ar: null,
+          image_url: null,
+          image_alt: null,
           is_active: true,
           sort_order: 0,
+          meta_title: null,
+          meta_description: null,
         })
         if (result.success || result.error !== "BRAND_SLUG_ALREADY_EXISTS") {
           break
@@ -249,7 +287,7 @@ export async function resolveProductAssistantReferences(
       if (!result?.success) {
         return {
           success: false,
-          error: result?.error ?? "CREATE_BRAND_ERROR",
+          error: getProductAssistantErrorKey(result?.error),
           ...(result && !result.success && result.fieldErrors
             ? { fieldErrors: result.fieldErrors }
             : {}),

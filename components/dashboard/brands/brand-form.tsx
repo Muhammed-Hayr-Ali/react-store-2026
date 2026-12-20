@@ -3,15 +3,6 @@
 /**
  * @file components/dashboard/brands/brand-form-sheet.tsx
  * @role Streamlined create/edit dialog form for managing storefront brands in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Renders a responsive `Dialog` (full-height with comfortable margins on mobile, centered modal on desktop),
- *   keeping the modal open during active mutations (`isPending`).
- * - Validates brand fields with React Hook Form and Zod, automatically deriving `slug` and
- *   `image_alt` from `name` unless customized by the user.
- * - Integrates `BucketImagePicker` (`brands` bucket) for cropping/uploading WebP images, selecting
- *   existing bucket assets, or deleting bucket images, alongside direct URL input and `image_alt`.
- * - Persists changes via `createBrand` or `updateBrand` and notifies the parent via `onSaved`.
  */
 
 import * as React from "react"
@@ -44,9 +35,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { createBrand, updateBrand } from "@/lib/actions/brands"
+import { getBrandsActionError } from "@/lib/actions/brands/errors"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import type { BrandFormValues as BrandInput } from "@/lib/actions/brands/schemas"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 
 interface BrandFormSheetProps {
   open: boolean
@@ -103,7 +94,8 @@ export function BrandFormSheet({
   trigger,
 }: BrandFormSheetProps) {
   const t = useTranslations("BrandsManagement")
-  const translateActionError = useActionErrorTranslator()
+  const tValidation = useTranslations("BrandsManagement.validation")
+  const tErrors = useTranslations("BrandsManagement.errors")
   const [isPending, startTransition] = React.useTransition()
 
   const formSchema = React.useMemo(
@@ -112,31 +104,36 @@ export function BrandFormSheet({
         name: z
           .string()
           .trim()
-          .min(1, t("BRAND_NAME_REQUIRED_ERROR"))
-          .max(255, t("BRAND_NAME_TOO_LONG_ERROR")),
-        name_ar: z.string().trim().max(255, t("BRAND_NAME_TOO_LONG_ERROR")),
+          .min(1, tValidation("BRAND_NAME_REQUIRED_ERROR"))
+          .max(255, tValidation("BRAND_NAME_TOO_LONG_ERROR")),
+        name_ar: z
+          .string()
+          .trim()
+          .max(255, tValidation("BRAND_NAME_TOO_LONG_ERROR")),
         slug: z
           .string()
           .trim()
-          .min(1, t("BRAND_SLUG_REQUIRED_ERROR"))
-          .max(255, t("BRAND_SLUG_TOO_LONG_ERROR"))
-          .regex(
-            /^[a-z0-9-]+$/,
-            "Slug must be lowercase alphanumeric with hyphens"
-          ),
+          .min(1, tValidation("BRAND_SLUG_REQUIRED_ERROR"))
+          .max(255, tValidation("BRAND_SLUG_TOO_LONG_ERROR"))
+          .regex(/^[a-z0-9-]+$/, tValidation("BRAND_SLUG_INVALID_ERROR")),
         description: z.string(),
         description_ar: z.string(),
-        image_url: z.string().trim().max(508, t("INVALID_IMAGE_URL_ERROR")),
-        image_alt: z.string().max(255, t("BRAND_IMAGE_ALT_TOO_LONG_ERROR")),
+        image_url: z
+          .string()
+          .trim()
+          .max(508, tValidation("INVALID_IMAGE_URL_ERROR")),
+        image_alt: z
+          .string()
+          .max(255, tValidation("BRAND_IMAGE_ALT_TOO_LONG_ERROR")),
         sort_order: z
           .string()
           .refine(
             (value) => value.trim() === "" || Number.isInteger(Number(value)),
-            t("INVALID_SORT_ORDER_ERROR")
+            tValidation("INVALID_SORT_ORDER_ERROR")
           ),
         is_active: z.boolean(),
       }),
-    [t]
+    [tValidation]
   )
 
   const form = useForm<BrandFormState>({
@@ -215,9 +212,7 @@ export function BrandFormSheet({
           const message =
             result.error === "BRAND_SLUG_ALREADY_EXISTS"
               ? t("SLUG_ALREADY_EXISTS")
-              : result.error
-                ? translateActionError(result.error)
-                : t("SAVE_ERROR")
+              : tErrors(getBrandsActionError(result.error))
           toast.error(message)
           return
         }

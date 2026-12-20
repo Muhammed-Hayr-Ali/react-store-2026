@@ -3,7 +3,7 @@
 /**
  * @file components/store/account/orders/order-card.tsx
  * @role Client card displaying an order summary, status badge, item thumbnails, QR receipt confirmation, reorder, and cancel actions.
- * @inputs order: OrderWithItems, onViewDetails: () => void, onCancelled: (orderId: string) => void
+ * @inputs order: OrderWithItems, onViewDetails: () => void, onCancelled: (orderId: string) => void, onStatusChanged?: (orderId: string, status: OrderStatus) => void
  * @outputs Rendered JSX.
  */
 
@@ -51,6 +51,7 @@ interface OrderCardProps {
   order: OrderWithItems
   onViewDetails: () => void
   onCancelled: (orderId: string) => void
+  onStatusChanged?: (orderId: string, status: OrderStatus) => void
 }
 
 export const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
@@ -72,6 +73,7 @@ export function OrderCard({
   order,
   onViewDetails,
   onCancelled,
+  onStatusChanged,
 }: OrderCardProps) {
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("Orders")
@@ -80,13 +82,21 @@ export function OrderCard({
   const router = useRouter()
   const { addItem } = useCart()
 
-  const [currentStatus, setCurrentStatus] = React.useState<OrderStatus>(
-    order.status
-  )
+  const [statusOverride, setStatusOverride] = React.useState<{
+    orderId: string
+    sourceStatus: OrderStatus
+    nextStatus: OrderStatus
+  } | null>(null)
   const [isCancelling, setIsCancelling] = React.useState(false)
   const [isReordering, setIsReordering] = React.useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false)
   const [qrDialogOpen, setQrDialogOpen] = React.useState(false)
+
+  const currentStatus: OrderStatus =
+    statusOverride?.orderId === order.id &&
+    statusOverride.sourceStatus === order.status
+      ? statusOverride.nextStatus
+      : order.status
 
   const canCancel = currentStatus === "pending"
   const canConfirmReceipt = currentStatus === "shipped"
@@ -115,8 +125,13 @@ export function OrderCard({
       }
 
       setCancelDialogOpen(false)
-      setCurrentStatus("cancelled")
+      setStatusOverride({
+        orderId: order.id,
+        sourceStatus: order.status,
+        nextStatus: "cancelled",
+      })
       onCancelled(order.id)
+      onStatusChanged?.(order.id, "cancelled")
       toast.success(t("CANCEL_SUCCESS"))
       router.refresh()
     } catch {
@@ -260,13 +275,7 @@ export function OrderCard({
               {t("TOTAL_LABEL")}
             </p>
             <p className="text-sm font-bold text-foreground tabular-nums">
-              <bdi>
-                {formatOrderAmount(
-                  order.total_amount,
-                  order.currency_code,
-                  locale
-                )}
-              </bdi>
+              <bdi>{formatOrderAmount(order.total_amount, "SYP", locale)}</bdi>
             </p>
           </div>
         </div>
@@ -303,7 +312,14 @@ export function OrderCard({
                 orderNumber={order.order_number}
                 open={qrDialogOpen}
                 onOpenChange={setQrDialogOpen}
-                onDelivered={() => setCurrentStatus("delivered")}
+                onDelivered={(deliveredOrderId) => {
+                  setStatusOverride({
+                    orderId: order.id,
+                    sourceStatus: order.status,
+                    nextStatus: "delivered",
+                  })
+                  onStatusChanged?.(deliveredOrderId, "delivered")
+                }}
               />
             </>
           )}

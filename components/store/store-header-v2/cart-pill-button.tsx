@@ -1,7 +1,7 @@
 /**
  * @file components/store/store-header-v2/cart-pill-button.tsx
  * @role زر سلة التسوق: دائري على الجوال مع شارة العدد في الزاوية العلوية المتجاوبة مع اتجاه اللغة، وكبسولي على سطح المكتب مع معاينة سريعة.
- * @inputs None (reads cart and currency state from context).
+ * @inputs None (reads cart state from context).
  * @outputs Rendered JSX.
  */
 
@@ -9,12 +9,11 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
@@ -27,22 +26,33 @@ import { Separator } from "@/components/ui/separator"
 import { CartIcon, XIcon } from "@/components/shared/icons"
 
 const MAX_PREVIEW_ITEMS = 5
+const SYP_SYMBOL_AR = "ل.س"
+const SYP_SYMBOL_EN = "SYP"
+
+function formatSypAmount(amount: number, locale: string): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(safe)
+}
 
 export function CartPillButton() {
   const isMobile = useIsMobile()
   const pathname = usePathname()
   const router = useRouter()
+  const locale = useLocale()
   const tHeader = useTranslations("StoreHeader")
   const tCart = useTranslations("Cart")
-  const { formatPrice, formatRawPrice, currencyName } = useCurrency()
   const { cart, totalItemsCount: count, removeItem, isPending } = useCart()
+
+  const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
   const [open, setOpen] = React.useState(false)
   const isOnCartPage = pathname === APP_ROUTES.CART
   const items: CartDisplayItem[] = cart?.items ?? []
   const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
   const subtotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+    (sum, item) => sum + (Number(item.price) || 0) * item.quantity,
     0
   )
 
@@ -108,6 +118,7 @@ export function CartPillButton() {
               const href = item.product_slug
                 ? `/product/${item.product_slug}`
                 : APP_ROUTES.HOME
+              const unitPrice = Number(item.price) || 0
               return (
                 <li key={item.id} className="flex items-center gap-3">
                   <Link
@@ -131,10 +142,11 @@ export function CartPillButton() {
                     >
                       <bdi>{item.product_name}</bdi>
                     </Link>
-                    {item.price > 0 && (
+                    {unitPrice > 0 && (
                       <p className="mt-0.5 text-muted-foreground tabular-nums">
                         <bdi>
-                          {item.quantity} &times; {formatPrice(item.price)}
+                          {item.quantity} &times;{" "}
+                          {formatSypAmount(unitPrice, locale)} {currencySymbol}
                         </bdi>
                       </p>
                     )}
@@ -144,7 +156,7 @@ export function CartPillButton() {
                     variant="ghost"
                     size="icon-sm"
                     disabled={isPending}
-                    aria-label="REMOVE ITEM"
+                    aria-label={tCart("REMOVE_ITEM")}
                     onClick={() => removeItem(item.id)}
                     className="shrink-0 rounded-full text-foreground/80 hover:text-destructive"
                   >
@@ -162,8 +174,8 @@ export function CartPillButton() {
             {subtotal > 0 && (
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="font-medium text-foreground">
-                  {formatRawPrice(subtotal)} {currencyName}
+                <bdi className="font-medium text-foreground tabular-nums">
+                  {formatSypAmount(subtotal, locale)} {currencySymbol}
                 </bdi>
               </div>
             )}

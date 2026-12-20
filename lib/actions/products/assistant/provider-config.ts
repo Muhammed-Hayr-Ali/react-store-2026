@@ -24,18 +24,13 @@ export interface ProductAssistantAiConfig {
   fallback: null
 }
 
-function readKey(value: string | undefined): string | null {
+function readEnvValue(value: string | undefined): string | null {
   const trimmed = value?.trim()
   return trimmed ? trimmed : null
 }
 
-function readModel(value: string | undefined, fallbackModel: string): string {
-  const trimmed = value?.trim()
-  return trimmed ? trimmed : fallbackModel
-}
-
 export function getProductAssistantAiConfig(): ApiResult<ProductAssistantAiConfig> {
-  const groqKey = readKey(process.env.GROQ_API_KEY)
+  const groqKey = readEnvValue(process.env.GROQ_API_KEY)
 
   if (!groqKey) {
     return { success: false, error: "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED" }
@@ -47,10 +42,9 @@ export function getProductAssistantAiConfig(): ApiResult<ProductAssistantAiConfi
       primary: {
         provider: "groq",
         apiKey: groqKey,
-        model: readModel(
-          process.env.GROQ_MODEL,
-          PRODUCT_ASSISTANT_AI_MODELS.groq
-        ),
+        model:
+          readEnvValue(process.env.GROQ_MODEL) ??
+          PRODUCT_ASSISTANT_AI_MODELS.groq,
       },
       fallback: null,
     },

@@ -1,11 +1,9 @@
+"use client"
+
 /**
  * @file components/dashboard/product/products-summary.tsx
  * @role Dashboard products summary component with visual color legend matching table thresholds and localization support.
- * @inputs activeCount, lowStockCount, expiringSoonCount, activeLabel, lowStockLabel, expiringSoonLabel
- * @outputs Rendered JSX.
  */
-
-"use client"
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
@@ -37,14 +35,13 @@ export function ProductsSummary({
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {/* 1. بطاقة المنتجات النشطة / الحالة (Status Legend) */}
       <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
         <div className="flex items-center justify-between">
           <div className="min-w-0 space-y-0.5 sm:space-y-1">
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               {activeLabel}
             </p>
-            <p className="text-base font-bold tabular-nums text-emerald-600 sm:text-xl dark:text-emerald-400">
+            <p className="text-base font-bold text-emerald-600 tabular-nums sm:text-xl dark:text-emerald-400">
               <AnimatedNumber value={activeCount} />
             </p>
           </div>
@@ -52,7 +49,6 @@ export function ProductsSummary({
             <CircleCheckIcon className="size-3.5 sm:size-4" />
           </span>
         </div>
-        {/* دليل الألوان لـ Status */}
         <div className="mt-3 flex items-center gap-3 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-emerald-500" />
@@ -65,14 +61,13 @@ export function ProductsSummary({
         </div>
       </div>
 
-      {/* 2. بطاقة تواريخ الصلاحية القريبة (Expiration Date Legend) */}
       <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
         <div className="flex items-center justify-between">
           <div className="min-w-0 space-y-0.5 sm:space-y-1">
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               {expiringSoonLabel}
             </p>
-            <p className="text-base font-bold tabular-nums text-orange-600 sm:text-xl dark:text-orange-400">
+            <p className="text-base font-bold text-orange-600 tabular-nums sm:text-xl dark:text-orange-400">
               <AnimatedNumber value={expiringSoonCount} />
             </p>
           </div>
@@ -80,7 +75,6 @@ export function ProductsSummary({
             <CalendarClockIcon className="size-3.5 sm:size-4" />
           </span>
         </div>
-        {/* دليل الألوان لـ Expiration Date */}
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-destructive" />
@@ -105,14 +99,13 @@ export function ProductsSummary({
         </div>
       </div>
 
-      {/* 3. بطاقة المخزون المنخفض (Stock Legend) */}
       <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
         <div className="flex items-center justify-between">
           <div className="min-w-0 space-y-0.5 sm:space-y-1">
             <p className="truncate text-[10px] text-muted-foreground sm:text-xs">
               {lowStockLabel}
             </p>
-            <p className="text-base font-bold tabular-nums text-amber-600 sm:text-xl dark:text-amber-400">
+            <p className="text-base font-bold text-amber-600 tabular-nums sm:text-xl dark:text-amber-400">
               <AnimatedNumber value={lowStockCount} />
             </p>
           </div>
@@ -120,7 +113,6 @@ export function ProductsSummary({
             <CircleAlertIcon className="size-3.5 sm:size-4" />
           </span>
         </div>
-        {/* دليل الألوان لـ Stock */}
         <div className="mt-3 flex items-center gap-3 border-t border-border/50 pt-2 text-[10px] text-muted-foreground">
           <div className="flex items-center gap-1">
             <span className="size-2 rounded-full bg-amber-500" />

@@ -60,9 +60,15 @@ export async function getOrderDetails(
       )
       .eq("id", parsed.data.order_id)
       .eq("user_id", user.id)
+      .order("created_at", { referencedTable: "order_items", ascending: true })
       .maybeSingle<OrderQueryRow>()
 
     if (error) {
+      console.error("[getOrderDetails] Query failed", {
+        orderId: parsed.data.order_id,
+        code: error.code,
+        message: error.message,
+      })
       return { success: false, error: "FETCH_ORDER_DETAILS_FAILED" }
     }
 

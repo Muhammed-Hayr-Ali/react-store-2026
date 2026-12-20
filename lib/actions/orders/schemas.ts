@@ -6,27 +6,62 @@
 import { z } from "zod"
 import { ORDER_STATUSES, PAYMENT_METHODS } from "./types"
 
+const uuidSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    "INVALID_ID"
+  )
+
+const intSchema = (options?: { min?: number; positive?: boolean }) =>
+  z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return undefined
+      if (typeof val === "bigint") return Number(val)
+      if (typeof val === "string") {
+        const trimmed = val.trim()
+        if (!trimmed) return undefined
+        if (!/^[+-]?\d+$/.test(trimmed)) return val
+        const parsed = Number(trimmed)
+        return Number.isNaN(parsed) ? val : parsed
+      }
+      return val
+    },
+    (() => {
+      let schema = z
+        .number({ error: "Must be a whole number" })
+        .int("Decimals are not allowed")
+        .refine(Number.isSafeInteger, "Number exceeds safe integer range")
+
+      if (options?.positive) {
+        schema = schema.positive("Must be greater than 0")
+      }
+      if (options?.min !== undefined) {
+        schema = schema.min(options.min, `Must be at least ${options.min}`)
+      }
+      return schema
+    })()
+  )
+
 export const orderItemInputSchema = z.object({
-  product_id: z.string().uuid(),
-  variant_id: z.string().uuid().nullable().optional(),
+  product_id: uuidSchema,
+  variant_id: uuidSchema.nullable().optional(),
   product_name: z.string().trim().min(1),
   variant_name: z.string().trim().nullable().optional(),
   sku: z.string().trim().nullable().optional(),
   image_url: z.string().trim().nullable().optional(),
-  quantity: z.number().int().positive(),
-  unit_price: z.number().nonnegative(),
+  quantity: intSchema({ positive: true }),
+  unit_price: intSchema({ min: 0 }),
 })
 
 export const createOrderSchema = z.object({
-  address_id: z.string().uuid().nullable().optional(),
+  address_id: uuidSchema.nullable().optional(),
   payment_method: z.enum(PAYMENT_METHODS).default("cash_on_delivery"),
-  currency_code: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "INVALID_CURRENCY"),
-  delivery_fee: z.number().nonnegative().default(0),
-  discount_amount: z.number().nonnegative().default(0),
+  payment_reference: z.string().trim().max(120).nullable().optional(),
+  payment_receipt_url: z.string().trim().max(2048).nullable().optional(),
+  delivery_fee: intSchema({ min: 0 }).default(0),
+  discount_amount: intSchema({ min: 0 }).default(0),
   customer_name: z.string().trim().min(2, "RECIPIENT_NAME_REQUIRED").max(120),
   customer_phone: z.string().trim().min(6, "PHONE_REQUIRED").max(30),
   country: z.string().trim().min(2).max(100).default("Syrian Arab Republic"),
@@ -48,13 +83,13 @@ export type CreateOrderFormInput = z.input<typeof createOrderSchema>
 export type CreateOrderInput = z.output<typeof createOrderSchema>
 
 export const cancelOrderSchema = z.object({
-  order_id: z.string().uuid("INVALID_ORDER_ID"),
+  order_id: uuidSchema,
 })
 
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>
 
 export const getOrderDetailsSchema = z.object({
-  order_id: z.string().uuid("INVALID_ORDER_ID"),
+  order_id: uuidSchema,
 })
 
 export type GetOrderDetailsInput = z.infer<typeof getOrderDetailsSchema>

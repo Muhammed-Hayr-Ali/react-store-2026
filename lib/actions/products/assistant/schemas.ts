@@ -20,6 +20,8 @@ export const PRODUCT_ASSISTANT_CLEARABLE_FIELDS = [
   "image_url",
   "price",
   "compare_at_price",
+  "pack_cost",
+  "units_per_pack",
   "stock_quantity",
   "track_inventory",
   "low_stock_threshold",
@@ -153,12 +155,16 @@ const nullableBarcode = z
       : null
   })
 
-const nullableHttpUrl = z
+const nullableImageUrl = z
   .union([z.string(), z.null()])
   .optional()
   .transform((value) => {
     const trimmed = value?.trim() ?? ""
     if (!trimmed || trimmed.length > 2048) return null
+
+    if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+      return trimmed
+    }
 
     try {
       const url = new URL(trimmed)
@@ -172,10 +178,12 @@ const nullableHttpUrl = z
 
 export function extractProductImageUrl(value: string): string | null {
   const candidate = value
-    .match(/https?:\/\/[^\s<>"']+/i)?.[0]
+    .match(/(?:https?:\/\/|\/)[^\s<>"']+/i)?.[0]
     ?.replace(/[),.!?;:،؛؟。！？、]+$/u, "")
 
-  return candidate ? nullableHttpUrl.parse(candidate) : null
+  if (!candidate) return null
+  if (candidate.startsWith("/") && candidate.startsWith("//")) return null
+  return nullableImageUrl.parse(candidate)
 }
 
 const nullableUuid = z
@@ -243,6 +251,8 @@ export const PRODUCT_ASSISTANT_VARIANT_CLEARABLE_FIELDS = [
   "image_url",
   "price",
   "compare_at_price",
+  "pack_cost",
+  "units_per_pack",
   "stock_quantity",
   "track_inventory",
   "low_stock_threshold",
@@ -259,9 +269,11 @@ export const productAssistantVariantSchema = z.object({
   attributes: variantAttributes,
   sku: nullableSku,
   barcode: nullableBarcode,
-  image_url: nullableHttpUrl,
+  image_url: nullableImageUrl,
   price: nullableMoney,
   compare_at_price: nullableMoney,
+  pack_cost: nullableMoney,
+  units_per_pack: nullableQuantity,
   stock_quantity: nullableQuantity,
   track_inventory: nullableBoolean,
   low_stock_threshold: nullableQuantity,
@@ -315,9 +327,11 @@ export const productAssistantDraftSchema = z.object({
   slug: nullableSlug,
   sku: nullableSku,
   barcode: nullableBarcode,
-  image_url: nullableHttpUrl,
+  image_url: nullableImageUrl,
   price: nullableMoney,
   compare_at_price: nullableMoney,
+  pack_cost: nullableMoney,
+  units_per_pack: nullableQuantity,
   stock_quantity: nullableQuantity,
   track_inventory: nullableBoolean,
   low_stock_threshold: nullableQuantity,

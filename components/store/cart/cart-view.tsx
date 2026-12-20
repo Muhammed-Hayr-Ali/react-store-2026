@@ -2,10 +2,9 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   Loader2Icon,
-  MessageCircleIcon,
   MinusIcon,
   PlusIcon,
   ShoppingBagIcon,
@@ -15,10 +14,19 @@ import {
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
+
+const SYP_SYMBOL_AR = "ل.س"
+const SYP_SYMBOL_EN = "SYP"
+
+function formatSypAmount(amount: number, locale: string): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(safe)
+}
 
 interface CartItemRowProps {
   item: CartDisplayItem
@@ -110,16 +118,16 @@ function CartItemRow({
   onFlush,
 }: CartItemRowProps) {
   const t = useTranslations("Cart")
-  const { formatRawPrice, currencySymbol } = useCurrency()
+  const locale = useLocale()
+  const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
   const maxStock = item.track_inventory ? item.stock_quantity : Infinity
-  const lineTotalInCents = item.price * qty
+  const lineTotal = (Number(item.price) || 0) * qty
   const productHref = item.product_slug
     ? `/product/${item.product_slug}`
     : APP_ROUTES.HOME
   const subtitleText =
     item.variant_name || (item.sku ? `SKU: ${item.sku}` : null)
-
 
   return (
     <li className="@container py-6 sm:py-8">
@@ -159,13 +167,11 @@ function CartItemRow({
               <bdi>{subtitleText}</bdi>
             </p>
           )}
-
-         
         </div>
 
-        {lineTotalInCents > 0 && (
+        {lineTotal > 0 && (
           <p className="col-start-3 row-start-1 inline-flex h-7 items-center gap-1 self-start justify-self-end rounded-md bg-secondary px-2 text-sm font-semibold tracking-tight whitespace-nowrap text-secondary-foreground tabular-nums @xl:text-base">
-            <bdi>{formatRawPrice(lineTotalInCents)}</bdi>{" "}
+            <bdi>{formatSypAmount(lineTotal, locale)}</bdi>{" "}
             <bdi className="text-[10px] font-normal text-muted-foreground">
               {currencySymbol}
             </bdi>
@@ -239,8 +245,10 @@ function CartItemRow({
 
 export function CartView() {
   const t = useTranslations("Cart")
+  const locale = useLocale()
   const { cart, updateItemQuantity, removeItem, isPending } = useCart()
-  const { formatPrice } = useCurrency()
+
+  const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
   const { drafts, setQuantity, remove, flush } = useDebouncedCartQuantity({
     updateItemQuantity,
@@ -256,30 +264,12 @@ export function CartView() {
   )
   const isCheckoutDisabled = isPending || hasPendingChanges
 
-  const subtotalInCents = items.reduce((acc, item) => {
+  const subtotal = items.reduce((acc, item) => {
     const qty = drafts[item.id] ?? item.quantity
-    return acc + item.price * qty
+    return acc + (Number(item.price) || 0) * qty
   }, 0)
 
-  const handleWhatsAppOrder = () => {
-    flush()
-    const lines = items.map((item) => {
-      const qty = drafts[item.id] ?? item.quantity
-      const variantText = item.variant_name ? ` (${item.variant_name})` : ""
-      return `- ${item.product_name}${variantText} × ${qty}`
-    })
-    const message = [
-      t("WHATSAPP_GREETING"),
-      ...lines,
-      `${t("TOTAL")}: ${formatPrice(subtotalInCents)}`,
-    ].join("\n")
-
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer"
-    )
-  }
+  const formattedSubtotal = `${formatSypAmount(subtotal, locale)} ${currencySymbol}`
 
   if (items.length === 0) {
     return (
@@ -333,7 +323,7 @@ export function CartView() {
               <dt className="text-muted-foreground">{t("SUBTOTAL")}</dt>
               <dd>
                 <bdi className="text-foreground tabular-nums">
-                  {formatPrice(subtotalInCents)}
+                  {formattedSubtotal}
                 </bdi>
               </dd>
             </div>
@@ -350,7 +340,7 @@ export function CartView() {
               {t("TOTAL")}
             </span>
             <bdi className="text-base font-semibold text-foreground tabular-nums">
-              {formatPrice(subtotalInCents)}
+              {formattedSubtotal}
             </bdi>
           </div>
 

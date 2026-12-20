@@ -16,7 +16,6 @@ import {
 
 import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/context/cart-context"
-import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -43,6 +42,17 @@ interface QuickShopPickerProps {
 }
 
 const MAX_UNTRACKED_QUANTITY = 99
+const SYP_SYMBOL_AR = "ل.س"
+const SYP_SYMBOL_EN = "SYP"
+
+function formatSypPrice(amount: number, locale: string): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0
+  const formatted = new Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(safe)
+  const symbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
+  return `${formatted} ${symbol}`
+}
 
 const NAMED_COLORS = new Set(
   "black white red green blue yellow orange purple pink brown gray grey silver gold beige navy teal maroon olive cyan magenta ivory khaki violet indigo turquoise coral crimson lavender".split(
@@ -191,7 +201,6 @@ export function QuickShopPicker({
   const isRtl = locale.startsWith("ar")
   const t = useTranslations("QuickShop")
   const { addItem, isPending } = useCart()
-  const { formatPrice } = useCurrency()
   const [open, setOpen] = React.useState(false)
 
   const onOpenChangeRef = React.useRef(onOpenChange)
@@ -231,7 +240,7 @@ export function QuickShopPicker({
   const unitPrice = selectedVariant?.price ?? product.price ?? null
   const subtotalLabel =
     unitPrice != null && !isOutOfStock
-      ? formatPrice(unitPrice * safeQuantity)
+      ? formatSypPrice(Number(unitPrice) * safeQuantity, locale)
       : null
 
   const handleOpenChange = React.useCallback((nextOpen: boolean) => {
@@ -263,7 +272,7 @@ export function QuickShopPicker({
   const simpleHasDiscount =
     product.price != null &&
     product.compare_at_price != null &&
-    product.compare_at_price > product.price
+    Number(product.compare_at_price) > Number(product.price)
 
   const heading = isSimple ? t("CHOOSE_QUANTITY") : t("SELECT_OPTION")
 
@@ -321,12 +330,14 @@ export function QuickShopPicker({
                 <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
                   {product.price != null && (
                     <bdi className="text-sm font-bold text-foreground tabular-nums">
-                      {formatPrice(product.price)}
+                      {formatSypPrice(Number(product.price), locale)}
                     </bdi>
                   )}
                   {simpleHasDiscount && product.compare_at_price != null && (
                     <del className="text-xs text-muted-foreground tabular-nums">
-                      <bdi>{formatPrice(product.compare_at_price)}</bdi>
+                      <bdi>
+                        {formatSypPrice(Number(product.compare_at_price), locale)}
+                      </bdi>
                     </del>
                   )}
                 </div>
@@ -360,11 +371,13 @@ export function QuickShopPicker({
                         ? t("STOCK_LEFT", { count: variant.stock_quantity })
                         : t("IN_STOCK")
                     const formattedPrice =
-                      variant.price != null ? formatPrice(variant.price) : ""
+                      variant.price != null
+                        ? formatSypPrice(Number(variant.price), locale)
+                        : ""
                     const hasDiscount =
                       variant.price != null &&
                       variant.compare_at_price != null &&
-                      variant.compare_at_price > variant.price
+                      Number(variant.compare_at_price) > Number(variant.price)
 
                     const { title, primarySwatch, accessibleLabel } =
                       getVariantPresentation(
@@ -429,12 +442,17 @@ export function QuickShopPicker({
                         <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
                           {variant.price != null && (
                             <bdi className="text-sm font-semibold text-foreground tabular-nums">
-                              {formatPrice(variant.price)}
+                              {formatSypPrice(Number(variant.price), locale)}
                             </bdi>
                           )}
                           {hasDiscount && variant.compare_at_price != null && (
                             <del className="text-xs text-muted-foreground tabular-nums">
-                              <bdi>{formatPrice(variant.compare_at_price)}</bdi>
+                              <bdi>
+                                {formatSypPrice(
+                                  Number(variant.compare_at_price),
+                                  locale
+                                )}
+                              </bdi>
                             </del>
                           )}
                         </span>

@@ -2,7 +2,7 @@
 
 /**
  * @file lib/actions/checkout/mutations/checkout-from-cart.ts
- * @role Validates receipt upload, converts cart items from USD cents using CurrencyProvider rules, creates order, decrements stock, and clears cart.
+ * @role Validates receipt upload, verifies cart items in raw SYP integers, creates order, decrements stock, and clears cart.
  */
 
 import { revalidatePath } from "next/cache"
@@ -46,17 +46,10 @@ interface CartItemDbRow {
   } | null
 }
 
-/** مطابقة لمعادلة التحويل في CurrencyProvider */
-function convertCentsToOrderCurrency(
-  priceInCents: number,
-  currencyCode: string,
-  storeRate: number
-): number {
-  if (!Number.isFinite(priceInCents) || priceInCents <= 0) return 0
-  if (currencyCode === "SYP") {
-    return Math.ceil((priceInCents * storeRate) / 100)
-  }
-  return Math.round(priceInCents) / 100
+function normalizeSypInt(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value)
+  if (!Number.isFinite(num) || num <= 0) return 0
+  return Math.round(num)
 }
 
 function getFileExtension(mimeType: string): string {
@@ -72,8 +65,6 @@ export async function checkoutFromCart(
     const rawPayload = {
       address_id: formData.get("address_id") || null,
       payment_method: formData.get("payment_method") || "sham_cash",
-      currency_code: formData.get("currency_code") || "USD",
-      exchange_rate: Number(formData.get("exchange_rate") || 1),
       customer_name: formData.get("customer_name") || "",
       customer_phone: formData.get("customer_phone") || "",
       country: formData.get("country") || "Syrian Arab Republic",
@@ -186,8 +177,8 @@ export async function checkoutFromCart(
       return { success: false, error: "ORDER_ITEMS_REQUIRED" }
     }
 
-    // 3. التحقق من التوفر والمخزون وحساب المبالغ بالسنتات
-    let subtotalInCents = 0
+    // 3. التحقق من التوفر والمخزون وحساب المبالغ الخام بالليرة السورية
+    let subtotalAmount = 0
 
     const verifiedItems: Array<{
       product_id: string
@@ -226,22 +217,11 @@ export async function checkoutFromCart(
         return { success: false, error: "OUT_OF_STOCK" }
       }
 
-      const unitPriceCents = Math.round(
-        variant ? Number(variant.price) : Number(product.price)
+      const unitPrice = normalizeSypInt(
+        variant ? variant.price : product.price
       )
-      const lineTotalCents = unitPriceCents * item.quantity
-      subtotalInCents += lineTotalCents
-
-      const unitPrice = convertCentsToOrderCurrency(
-        unitPriceCents,
-        input.currency_code,
-        input.exchange_rate
-      )
-      const lineTotal = convertCentsToOrderCurrency(
-        lineTotalCents,
-        input.currency_code,
-        input.exchange_rate
-      )
+      const lineTotal = unitPrice * item.quantity
+      subtotalAmount += lineTotal
 
       verifiedItems.push({
         product_id: product.id,
@@ -279,23 +259,20 @@ export async function checkoutFromCart(
       receiptStoragePath = filePath
     }
 
-    // 5. حساب المجموع الفرعي ورسوم الشحن الهجينة والإجمالي بعملة الطلب
-    const shipping = calculateShipping(subtotalInCents)
-    const subtotalAmount = convertCentsToOrderCurrency(
-      subtotalInCents,
-      input.currency_code,
-      input.exchange_rate
-    )
-    const deliveryFee = convertCentsToOrderCurrency(
-      shipping.deliveryFeeCents,
-      input.currency_code,
-      input.exchange_rate
-    )
-    const totalAmount = convertCentsToOrderCurrency(
-      subtotalInCents + shipping.deliveryFeeCents,
-      input.currency_code,
-      input.exchange_rate
-    )
+    // 5. حساب رسوم الشحن الهجينة والإجمالي النهائي بالليرة السورية
+    const shipping = calculateShipping(subtotalAmount)
+    const shippingRecord = shipping as {
+      isFreeShipping?: boolean
+      deliveryFee?: number
+      deliveryFeeCents?: number
+    }
+    const deliveryFee = shippingRecord.isFreeShipping
+      ? 0
+      : normalizeSypInt(
+          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
+        )
+    const discountAmount = 0
+    const totalAmount = Math.max(0, subtotalAmount + deliveryFee - discountAmount)
 
     // 6. إنشاء سجل الطلب
     const orderPayload: OrderInsert = {
@@ -307,10 +284,9 @@ export async function checkoutFromCart(
       payment_method: input.payment_method,
       payment_receipt_url: receiptStoragePath,
       payment_reference: input.payment_reference ?? null,
-      currency_code: input.currency_code,
       subtotal_amount: subtotalAmount,
       delivery_fee: deliveryFee,
-      discount_amount: 0,
+      discount_amount: discountAmount,
       total_amount: totalAmount,
       customer_name: input.customer_name,
       customer_phone: input.customer_phone,

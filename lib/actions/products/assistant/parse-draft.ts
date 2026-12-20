@@ -17,6 +17,8 @@ import {
 import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
+import { getProductActionError } from "../errors"
+import { getProductAssistantErrorKey } from "./errors"
 import {
   parseProductAssistantInputSchema,
   productAssistantDraftSchema,
@@ -356,21 +358,30 @@ async function fetchProductAssistantStoreContext(
       code: rateResult.error.code,
       message: rateResult.error.message,
     })
-    return { success: false, error: "GET_EXCHANGE_RATE_ERROR" }
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_EXCHANGE_RATE_ERROR"),
+    }
   }
   if (categoriesResult.error) {
     console.error("[parseProductAssistantDraft] Category lookup failed", {
       code: categoriesResult.error.code,
       message: categoriesResult.error.message,
     })
-    return { success: false, error: "GET_CATEGORIES_ERROR" }
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_CATEGORIES_ERROR"),
+    }
   }
   if (brandsResult.error) {
     console.error("[parseProductAssistantDraft] Brand lookup failed", {
       code: brandsResult.error.code,
       message: brandsResult.error.message,
     })
-    return { success: false, error: "GET_BRANDS_ERROR" }
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_BRANDS_ERROR"),
+    }
   }
 
   const storeRate = rateResult.data?.store_rate
@@ -382,7 +393,10 @@ async function fetchProductAssistantStoreContext(
     console.error(
       "[parseProductAssistantDraft] No valid approved Damascus USD store rate"
     )
-    return { success: false, error: "GET_EXCHANGE_RATE_ERROR" }
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_EXCHANGE_RATE_ERROR"),
+    }
   }
 
   const categoryRows = categoriesResult.data ?? []
@@ -697,13 +711,18 @@ export async function parseProductAssistantDraft(
   input: unknown
 ): Promise<ApiResult<ProductAssistantDraft>> {
   const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-  if (denied) return denied
+  if (denied) {
+    return {
+      success: false,
+      error: getProductActionError(denied.error),
+    } as ApiResult<ProductAssistantDraft>
+  }
 
   const validation = parseProductAssistantInputSchema.safeParse(input)
   if (!validation.success) {
     return {
       success: false,
-      error: "VALIDATION_ERROR",
+      error: getProductAssistantErrorKey("VALIDATION_ERROR"),
       fieldErrors: getValidationDetails(validation.error),
     }
   }
@@ -721,7 +740,7 @@ export async function parseProductAssistantDraft(
   if (normalizedMessage.length < PRODUCT_ASSISTANT_MESSAGE_MIN_LENGTH) {
     return {
       success: false,
-      error: "PRODUCT_ASSISTANT_MESSAGE_REQUIRED",
+      error: getProductAssistantErrorKey("PRODUCT_ASSISTANT_MESSAGE_REQUIRED"),
       fieldErrors: {
         message: ["PRODUCT_ASSISTANT_MESSAGE_REQUIRED"],
       },
@@ -761,7 +780,9 @@ export async function parseProductAssistantDraft(
   if (configuredProviders.length === 0) {
     return {
       success: false,
-      error: "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED",
+      error: getProductAssistantErrorKey(
+        "PRODUCT_ASSISTANT_AI_NOT_CONFIGURED"
+      ),
     }
   }
 
@@ -771,7 +792,10 @@ export async function parseProductAssistantDraft(
     `product-assistant:${authData.user?.id ?? "anonymous"}`
   )
   if (!rate.allowed) {
-    return { success: false, error: "PRODUCT_ASSISTANT_RATE_LIMITED" }
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("PRODUCT_ASSISTANT_RATE_LIMITED"),
+    }
   }
 
   const storeContextResult = await loadProductAssistantStoreContext(
@@ -978,5 +1002,8 @@ export async function parseProductAssistantDraft(
     }
   }
 
-  return { success: false, error: "PRODUCT_ASSISTANT_PROVIDER_ERROR" }
+  return {
+    success: false,
+    error: getProductAssistantErrorKey("PRODUCT_ASSISTANT_PROVIDER_ERROR"),
+  }
 }
