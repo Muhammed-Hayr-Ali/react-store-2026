@@ -10,11 +10,12 @@ import { notFound } from "next/navigation"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
-import { BACKUP_TABLES } from "@/lib/backup/schema"
+import { BACKUP_TABLES, type BackupTableName } from "@/lib/backup/schema"
 import { getBackupTableCounts } from "@/lib/backup/server"
 import { BackupsSummary } from "@/components/dashboard/backups/backups-summary"
 import {
   BackupsTable,
+  type BackupTableGroup,
   type BackupTableRow,
 } from "@/components/dashboard/backups/backups-table"
 
@@ -22,7 +23,7 @@ interface PageProps {
   params: Promise<{ locale: string }>
 }
 
-const TABLE_GROUPS: Record<string, "auth" | "catalog" | "sales" | "support"> = {
+const TABLE_GROUPS: Record<BackupTableName, BackupTableGroup> = {
   roles: "auth",
   profiles: "auth",
   user_roles: "auth",
@@ -69,7 +70,7 @@ export default async function Page({ params }: PageProps) {
 
   const initialRows: BackupTableRow[] = BACKUP_TABLES.map((table, index) => ({
     table,
-    group: TABLE_GROUPS[table] ?? "catalog",
+    group: TABLE_GROUPS[table],
     sortOrder: index + 1,
     rowsInBundle: counts[table] ?? 0,
     metaCount: counts[table] ?? 0,
@@ -77,10 +78,8 @@ export default async function Page({ params }: PageProps) {
     status: "ready",
   }))
 
-  const authCount = initialRows.filter((r) => r.group === "auth").length
   const catalogCount = initialRows.filter((r) => r.group === "catalog").length
-  const salesCount = initialRows.filter((r) => r.group === "sales").length
-  const supportCount = initialRows.filter((r) => r.group === "support").length
+  const operationalCount = initialRows.length - catalogCount
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
@@ -103,7 +102,7 @@ export default async function Page({ params }: PageProps) {
       <BackupsSummary
         totalTables={initialRows.length}
         catalogTables={catalogCount}
-        salesAndAuthTables={authCount + salesCount + supportCount}
+        salesAndAuthTables={operationalCount}
         totalLabel={t("TOTAL_TABLES")}
         catalogLabel={t("CATALOG_TABLES")}
         operationalLabel={t("OPERATIONAL_TABLES")}

@@ -5,8 +5,10 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
   DatabaseBackupIcon,
+  FileKeyIcon,
   FileJsonIcon,
   LoaderCircleIcon,
+  RefreshCwIcon,
   ShieldAlertIcon,
   UploadCloudIcon,
   XIcon,
@@ -24,6 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -42,6 +45,7 @@ export interface PreviewTableResult {
 
 export interface BackupPreviewPayload {
   valid: boolean
+  encrypted?: boolean
   meta: BackupBundle["meta"]
   total_rows: number
   tables: PreviewTableResult[]
@@ -52,10 +56,9 @@ interface BackupRestoreDialogProps {
   onOpenChange: (open: boolean) => void
   mode: "upsert" | "replace"
   onModeChange: (mode: "upsert" | "replace") => void
-  onBundlePreviewed: (
-    bundle: BackupBundle,
-    preview: BackupPreviewPayload
-  ) => void
+  passphrase: string
+  onPassphraseChange: (value: string) => void
+  onBundlePreviewed: (payload: unknown, preview: BackupPreviewPayload) => void
   onRequestConfirmRestore: () => void
   trigger?: React.ReactElement
 }
@@ -66,11 +69,22 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
+async function readJsonSafe(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text()
+  try {
+    return JSON.parse(text) as Record<string, unknown>
+  } catch {
+    throw new Error(`HTTP_${response.status}_NON_JSON`)
+  }
+}
+
 export function BackupRestoreDialog({
   open,
   onOpenChange,
   mode,
   onModeChange,
+  passphrase,
+  onPassphraseChange,
   onBundlePreviewed,
   onRequestConfirmRestore,
   trigger,
@@ -81,18 +95,22 @@ export function BackupRestoreDialog({
 
   const [isDragging, setIsDragging] = React.useState(false)
   const [isLoading, setIsLoading] = React.useState(false)
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
   const [fileName, setFileName] = React.useState<string | null>(null)
   const [fileSize, setFileSize] = React.useState<number | null>(null)
   const [preview, setPreview] = React.useState<BackupPreviewPayload | null>(
     null
   )
+  const [previewError, setPreviewError] = React.useState<string | null>(null)
 
   const resetState = React.useCallback(() => {
     dragDepthRef.current = 0
     setIsDragging(false)
+    setSelectedFile(null)
     setFileName(null)
     setFileSize(null)
     setPreview(null)
+    setPreviewError(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ""
     }
@@ -109,52 +127,65 @@ export function BackupRestoreDialog({
   const processFile = React.useCallback(
     async (file: File) => {
       setPreview(null)
-      setFileName(null)
-      setFileSize(null)
+      setPreviewError(null)
+      setSelectedFile(file)
+      setFileName(file.name)
+      setFileSize(file.size)
 
-      const isJson =
+      const lower = file.name.toLowerCase()
+      const isSupported =
         file.type === "application/json" ||
-        file.name.toLowerCase().endsWith(".json")
+        file.type === "application/octet-stream" ||
+        lower.endsWith(".json") ||
+        lower.endsWith(".enc")
 
-      if (!isJson) {
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ""
-        }
+      if (!isSupported) {
+        resetState()
         toast.error(t("PREVIEW_ERROR"))
         return
       }
 
       setIsLoading(true)
       try {
-        const text = await file.text()
-        const parsed = JSON.parse(text) as BackupBundle
+        const text = (await file.text()).trim()
+        let parsedPayload: unknown = text
+        if (text.startsWith("{")) {
+          parsedPayload = JSON.parse(text)
+        }
 
+        const trimmedPassphrase = passphrase.trim()
         const response = await fetch("/api/v1/backup/preview", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(parsed),
+          cache: "no-store",
+          body: JSON.stringify({
+            bundle: parsedPayload,
+            ...(trimmedPassphrase ? { passphrase: trimmedPassphrase } : {}),
+          }),
         })
-        const data = await response.json()
+        const data = await readJsonSafe(response)
 
         if (!response.ok || !data.valid) {
-          throw new Error(data.error || "INVALID_BACKUP")
+          const errorCode =
+            typeof data.error === "string" ? data.error : "INVALID_BACKUP"
+          throw new Error(errorCode)
         }
 
-        setFileName(file.name)
-        setFileSize(file.size)
-        setPreview(data as BackupPreviewPayload)
-        onBundlePreviewed(parsed, data as BackupPreviewPayload)
+        const payload = data as unknown as BackupPreviewPayload
+        setPreview(payload)
+        onBundlePreviewed(parsedPayload, payload)
         toast.success(t("PREVIEW_SUCCESS"))
       } catch (error) {
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ""
-        }
-        toast.error(error instanceof Error ? error.message : t("PREVIEW_ERROR"))
+        const message =
+          error instanceof Error ? error.message : t("PREVIEW_ERROR")
+        setPreview(null)
+        setPreviewError(message)
+        toast.error(message)
       } finally {
         setIsLoading(false)
       }
     },
-    [onBundlePreviewed, t]
+    [onBundlePreviewed, passphrase, resetState, t]
   )
 
   const handleFileChange = async (
@@ -170,9 +201,7 @@ export function BackupRestoreDialog({
     event.stopPropagation()
     if (isLoading) return
     dragDepthRef.current += 1
-    if (event.dataTransfer.items?.length) {
-      setIsDragging(true)
-    }
+    if (event.dataTransfer.items?.length) setIsDragging(true)
   }
 
   const handleDragOver = (event: React.DragEvent<HTMLButtonElement>) => {
@@ -180,18 +209,14 @@ export function BackupRestoreDialog({
     event.stopPropagation()
     if (isLoading) return
     event.dataTransfer.dropEffect = "copy"
-    if (!isDragging) {
-      setIsDragging(true)
-    }
+    if (!isDragging) setIsDragging(true)
   }
 
   const handleDragLeave = (event: React.DragEvent<HTMLButtonElement>) => {
     event.preventDefault()
     event.stopPropagation()
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
-    if (dragDepthRef.current === 0) {
-      setIsDragging(false)
-    }
+    if (dragDepthRef.current === 0) setIsDragging(false)
   }
 
   const handleDrop = async (event: React.DragEvent<HTMLButtonElement>) => {
@@ -205,6 +230,8 @@ export function BackupRestoreDialog({
     if (!file) return
     await processFile(file)
   }
+
+  const isEncryptedFile = Boolean(fileName?.toLowerCase().endsWith(".enc"))
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -225,6 +252,21 @@ export function BackupRestoreDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           <FieldGroup className="space-y-4">
             <Field>
+              <FieldLabel htmlFor="backup-passphrase" className="text-xs">
+                {t("PASSPHRASE_LABEL")}
+              </FieldLabel>
+              <Input
+                id="backup-passphrase"
+                type="password"
+                value={passphrase}
+                onChange={(e) => onPassphraseChange(e.target.value)}
+                disabled={isLoading}
+                autoComplete="off"
+                className="h-9 text-xs"
+              />
+            </Field>
+
+            <Field>
               <FieldLabel htmlFor="backup-bundle-file" className="text-xs">
                 {t("BACKUP_FILE_LABEL")}
               </FieldLabel>
@@ -233,7 +275,7 @@ export function BackupRestoreDialog({
                 ref={fileInputRef}
                 id="backup-bundle-file"
                 type="file"
-                accept="application/json,.json"
+                accept="application/json,application/octet-stream,.json,.enc"
                 disabled={isLoading}
                 onChange={handleFileChange}
                 className="sr-only"
@@ -267,36 +309,62 @@ export function BackupRestoreDialog({
                         ? t("VERIFYING_BUNDLE")
                         : t("BACKUP_FILE_LABEL")}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">.json</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      .enc / .json
+                    </p>
                   </div>
                 </button>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 px-3 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-                      <FileJsonIcon className="size-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-mono text-xs font-medium text-foreground">
-                        {fileName}
-                      </p>
-                      {fileSize !== null && (
-                        <p className="text-[11px] text-muted-foreground">
-                          {formatBytes(fileSize)}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 px-3 py-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                        {isEncryptedFile ? (
+                          <FileKeyIcon className="size-4" />
+                        ) : (
+                          <FileJsonIcon className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs font-medium text-foreground">
+                          {fileName}
                         </p>
-                      )}
+                        {fileSize !== null && (
+                          <p className="text-[11px] text-muted-foreground">
+                            {formatBytes(fileSize)}
+                          </p>
+                        )}
+                      </div>
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={isLoading}
+                      onClick={resetState}
+                      aria-label={t("CANCEL_BUTTON")}
+                      className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                    >
+                      <XIcon className="size-4" />
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={isLoading}
-                    onClick={resetState}
-                    className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-                  >
-                    <XIcon className="size-4" />
-                  </Button>
+
+                  {previewError && selectedFile && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+                      <span className="font-mono">{previewError}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isLoading}
+                        onClick={() => processFile(selectedFile)}
+                        className="h-7 gap-1.5 text-[11px]"
+                      >
+                        <RefreshCwIcon className="size-3" />
+                        <span>{t("VERIFYING_BUNDLE")}</span>
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </Field>
@@ -333,12 +401,22 @@ export function BackupRestoreDialog({
                       {preview.total_rows}
                     </span>
                   </div>
-                  <Badge
-                    variant="secondary"
-                    className="rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
-                  >
-                    v{preview.meta.schema_version}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    {preview.encrypted && (
+                      <Badge
+                        variant="outline"
+                        className="rounded-full text-[11px]"
+                      >
+                        AES-256-GCM
+                      </Badge>
+                    )}
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
+                    >
+                      v{preview.meta.schema_version}
+                    </Badge>
+                  </div>
                 </div>
 
                 {mode === "replace" && (

@@ -1,3 +1,5 @@
+// app/api/v1/backup/verify/route.ts
+
 import { NextRequest, NextResponse } from "next/server"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { BACKUP_TABLES, verifyBackupBundle } from "@/lib/backup/schema"
@@ -8,7 +10,11 @@ import {
 } from "@/lib/backup/server"
 
 const textEncoder = new TextEncoder()
-const NO_STORE_HEADERS = { "Cache-Control": "no-store" }
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow",
+}
 
 export async function POST(request: NextRequest) {
   const auth = await authorizeBackupRequest(PERMISSIONS.RESTORE_BACKUP)
@@ -53,8 +59,10 @@ export async function POST(request: NextRequest) {
     rawBody && typeof rawBody === "object"
       ? (rawBody as { bundle?: unknown; passphrase?: unknown })
       : null
-  const passphrase =
-    typeof bodyObj?.passphrase === "string" ? bodyObj.passphrase : undefined
+
+  const rawPassphrase =
+    typeof bodyObj?.passphrase === "string" ? bodyObj.passphrase.trim() : ""
+  const passphrase = rawPassphrase.length > 0 ? rawPassphrase : undefined
   const bundleInput =
     bodyObj && "bundle" in bodyObj ? bodyObj.bundle : rawBody
 

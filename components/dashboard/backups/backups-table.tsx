@@ -62,12 +62,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type { BackupBundle, BackupTableName } from "@/lib/backup/schema"
+import type { BackupTableName } from "@/lib/backup/schema"
 import {
   BackupRestoreDialog,
   type BackupPreviewPayload,
 } from "./backup-restore-dialog"
 import { RestoreConfirmDialog } from "./restore-confirm-dialog"
+import { BackupExportDialog } from "./backup-export-dialog"
+
 
 export type BackupTableGroup = "auth" | "catalog" | "sales" | "support"
 
@@ -124,7 +126,7 @@ export function BackupsTable({
 }) {
   const t = useTranslations("BackupsManagement")
   const isMobile = useIsMobile()
-
+const [exportOpen, setExportOpen] = React.useState(false)
   const [rows, setRows] = React.useState<BackupTableRow[]>(initialRows)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<GroupFilter>("all")
@@ -142,9 +144,8 @@ export function BackupsTable({
   const [restoreMode, setRestoreMode] = React.useState<"upsert" | "replace">(
     "upsert"
   )
-  const [loadedBundle, setLoadedBundle] = React.useState<BackupBundle | null>(
-    null
-  )
+  const [passphrase, setPassphrase] = React.useState("")
+  const [loadedBundle, setLoadedBundle] = React.useState<unknown>(null)
 
   React.useEffect(() => {
     setColumnVisibility((current) => {
@@ -180,7 +181,7 @@ export function BackupsTable({
       const blob = await response.blob()
       const disposition = response.headers.get("Content-Disposition") ?? ""
       const filename =
-        /filename="([^"]+)"/.exec(disposition)?.[1] ?? "marketna-backup.json"
+        /filename="([^"]+)"/.exec(disposition)?.[1] ?? "marketna-backup.enc"
 
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement("a")
@@ -200,34 +201,36 @@ export function BackupsTable({
     }
   }
 
-  const handleBundlePreviewed = (
-    bundle: BackupBundle,
-    preview: BackupPreviewPayload
-  ) => {
-    setLoadedBundle(bundle)
-    const map = new Map(preview.tables.map((item) => [item.table, item]))
-    setRows((current) =>
-      current.map((row) => {
-        const item = map.get(row.table)
-        if (!item) return row
-        return {
-          ...row,
-          rowsInBundle: item.rows_in_bundle,
-          metaCount: item.meta_count,
-          countMismatch: item.count_mismatch,
-          status: "previewed",
-        }
-      })
-    )
-  }
+  const handleBundlePreviewed = React.useCallback(
+    (payload: unknown, preview: BackupPreviewPayload) => {
+      setLoadedBundle(payload)
+      const map = new Map(preview.tables.map((item) => [item.table, item]))
+      setRows((current) =>
+        current.map((row) => {
+          const item = map.get(row.table)
+          if (!item) return row
+          return {
+            ...row,
+            rowsInBundle: item.rows_in_bundle,
+            metaCount: item.meta_count,
+            countMismatch: item.count_mismatch,
+            status: "previewed",
+          }
+        })
+      )
+    },
+    []
+  )
 
-  const handleRestored = () => {
+  const handleRestored = React.useCallback(() => {
     setRows((current) =>
       current.map((row) =>
         row.status === "previewed" ? { ...row, status: "restored" } : row
       )
     )
-  }
+    setPassphrase("")
+    setLoadedBundle(null)
+  }, [])
 
   const columns = React.useMemo<ColumnDef<BackupTableRow>[]>(
     () => [
@@ -364,7 +367,11 @@ export function BackupsTable({
           {search && (
             <button
               type="button"
-              onClick={() => setSearch("")}
+              onClick={() => {
+                setSearch("")
+                setPagination((p) => ({ ...p, pageIndex: 0 }))
+              }}
+              aria-label={t("FILTER_ALL")}
               className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <XIcon className="size-3.5" />
@@ -381,6 +388,7 @@ export function BackupsTable({
               onClick={() => {
                 setFilter("all")
                 setSearch("")
+                setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
               className="h-8 gap-1 px-2 text-xs text-muted-foreground"
             >
@@ -398,7 +406,13 @@ export function BackupsTable({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-36 text-xs">
                 {GROUP_FILTERS.map((g) => (
-                  <DropdownMenuItem key={g} onClick={() => setFilter(g)}>
+                  <DropdownMenuItem
+                    key={g}
+                    onClick={() => {
+                      setFilter(g)
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }}
+                  >
                     {t(`FILTER_${g.toUpperCase()}`)}
                   </DropdownMenuItem>
                 ))}
@@ -411,7 +425,10 @@ export function BackupsTable({
               <button
                 key={g}
                 type="button"
-                onClick={() => setFilter(g)}
+                onClick={() => {
+                  setFilter(g)
+                  setPagination((p) => ({ ...p, pageIndex: 0 }))
+                }}
                 className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
                   filter === g
                     ? "bg-muted font-semibold text-foreground shadow-xs"
@@ -445,23 +462,29 @@ export function BackupsTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            disabled={isExporting}
-            className="h-8 gap-1.5 text-xs"
-          >
-            <DownloadIcon className="size-3.5" />
-            <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
-          </Button>
+         <BackupExportDialog
+  open={exportOpen}
+  onOpenChange={setExportOpen}
+  trigger={
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-8 gap-1.5 text-xs"
+    >
+      <DownloadIcon className="size-3.5" />
+      <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
+    </Button>
+  }
+/>
 
           <BackupRestoreDialog
             open={restoreOpen}
             onOpenChange={setRestoreOpen}
             mode={restoreMode}
             onModeChange={setRestoreMode}
+            passphrase={passphrase}
+            onPassphraseChange={setPassphrase}
             onBundlePreviewed={handleBundlePreviewed}
             onRequestConfirmRestore={() => setConfirmOpen(true)}
             trigger={
@@ -606,6 +629,7 @@ export function BackupsTable({
         onOpenChange={setConfirmOpen}
         bundle={loadedBundle}
         mode={restoreMode}
+        passphrase={passphrase}
         onRestored={handleRestored}
       />
     </div>

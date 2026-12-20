@@ -1,15 +1,19 @@
+// lib/backup/crypto.ts
+
 import { z } from "zod"
 import type { BackupBundle } from "./schema"
 
 export const BACKUP_ENCRYPTION_ALG = "AES-256-GCM" as const
 const PBKDF2_ITERATIONS = 250_000
+const MIN_PBKDF2_ITERATIONS = 100_000
+const MAX_PBKDF2_ITERATIONS = 1_000_000
 
 export const encryptedBackupEnvelopeSchema = z.object({
   app: z.literal("marketna"),
   encrypted: z.literal(true),
   alg: z.literal(BACKUP_ENCRYPTION_ALG),
   kdf: z.enum(["pbkdf2-sha256", "key-env"]),
-  iterations: z.number().int().nonnegative(),
+  iterations: z.number().int().min(0).max(MAX_PBKDF2_ITERATIONS),
   salt_b64: z.string().min(1),
   iv_b64: z.string().min(1),
   ciphertext_b64: z.string().min(1),
@@ -28,17 +32,26 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 function fromBase64(b64: string): Uint8Array {
-  if (typeof Buffer !== "undefined") {
-    return new Uint8Array(Buffer.from(b64, "base64"))
+  const normalized = b64.trim()
+  if (!normalized || normalized.length % 4 === 1) {
+    throw new Error("INVALID_BASE64")
   }
-  const bin = atob(b64)
+  if (typeof Buffer !== "undefined") {
+    const buf = Buffer.from(normalized, "base64")
+    if (buf.length === 0) throw new Error("INVALID_BASE64")
+    return new Uint8Array(buf)
+  }
+  const bin = atob(normalized)
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
   return out
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+  return bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength
+  ) as ArrayBuffer
 }
 
 async function deriveKeyFromPassphrase(
@@ -72,14 +85,14 @@ async function deriveKeyFromEnvSecret(
   secret: string,
   salt: Uint8Array
 ): Promise<CryptoKey> {
-  // يدعم مفتاح hex بطول 64 حرفاً (32 بايت) أو نص سرّي يُشتق عبر HKDF/SHA-256
+  const trimmed = secret.trim()
+  if (!trimmed) throw new Error("ENCRYPTION_KEY_MISSING")
+
   const enc = new TextEncoder()
-  const isHex32 = /^[0-9a-fA-F]{64}$/.test(secret.trim())
+  const isHex32 = /^[0-9a-fA-F]{64}$/.test(trimmed)
   const rawMaterial = isHex32
-    ? Uint8Array.from(
-        secret.trim().match(/.{2}/g)!.map((h) => parseInt(h, 16))
-      )
-    : enc.encode(secret)
+    ? Uint8Array.from(trimmed.match(/.{2}/g)!.map((h) => parseInt(h, 16)))
+    : enc.encode(trimmed)
 
   const hkdfKey = await crypto.subtle.importKey(
     "raw",
@@ -105,7 +118,17 @@ async function deriveKeyFromEnvSecret(
 export function isEncryptedBackupEnvelope(
   raw: unknown
 ): raw is EncryptedBackupEnvelope {
-  return encryptedBackupEnvelopeSchema.safeParse(raw).success
+  const parsed = encryptedBackupEnvelopeSchema.safeParse(raw)
+  if (!parsed.success) return false
+
+  try {
+    const salt = fromBase64(parsed.data.salt_b64)
+    const iv = fromBase64(parsed.data.iv_b64)
+    const ciphertext = fromBase64(parsed.data.ciphertext_b64)
+    return salt.length >= 8 && iv.length === 12 && ciphertext.length >= 16
+  } catch {
+    return false
+  }
 }
 
 export async function encryptBackupBundle(
@@ -161,11 +184,11 @@ export async function decryptBackupEnvelope(
   let key: CryptoKey
   if (envelope.kdf === "pbkdf2-sha256") {
     if (!options.passphrase) throw new Error("PASSPHRASE_REQUIRED")
-    key = await deriveKeyFromPassphrase(
-      options.passphrase,
-      salt,
-      envelope.iterations || PBKDF2_ITERATIONS
-    )
+    const iterations =
+      envelope.iterations >= MIN_PBKDF2_ITERATIONS
+        ? envelope.iterations
+        : PBKDF2_ITERATIONS
+    key = await deriveKeyFromPassphrase(options.passphrase, salt, iterations)
   } else {
     if (!options.envKey) throw new Error("ENV_KEY_MISSING")
     key = await deriveKeyFromEnvSecret(options.envKey, salt)

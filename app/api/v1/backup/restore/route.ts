@@ -1,3 +1,5 @@
+// app/api/v1/backup/restore/route.ts
+
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { PERMISSIONS } from "@/lib/actions/role/types"
@@ -11,12 +13,16 @@ import {
 } from "@/lib/backup/server"
 
 const textEncoder = new TextEncoder()
-const NO_STORE_HEADERS = { "Cache-Control": "no-store" }
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow",
+}
 
 const restoreRequestSchema = z.object({
   confirm: z.literal(BACKUP_CONFIRM_PHRASE),
   mode: z.enum(["upsert", "replace"]).default("upsert"),
-  passphrase: z.string().min(1).optional(),
+  passphrase: z.string().trim().min(1).optional(),
   bundle: z.unknown(),
 })
 
@@ -94,9 +100,14 @@ export async function POST(request: NextRequest) {
     })
 
     if (error) {
-      console.error("[backup-restore] RPC failed", error)
+      console.error("[backup-restore] RPC failed", {
+        userId: auth.userId,
+        mode: parsedRequest.data.mode,
+        encrypted: unwrapped.wasEncrypted,
+        error,
+      })
       return NextResponse.json(
-        { error: "BACKUP_RESTORE_FAILED", detail: error.message },
+        { error: "BACKUP_RESTORE_FAILED" },
         { status: 500, headers: NO_STORE_HEADERS }
       )
     }
@@ -104,6 +115,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        mode: parsedRequest.data.mode,
         encrypted: unwrapped.wasEncrypted,
         restored_by: auth.userId,
         result: data,

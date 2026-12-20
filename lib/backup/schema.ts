@@ -1,3 +1,5 @@
+// lib/backup/schema.ts
+
 import { z } from "zod"
 
 export const BACKUP_SCHEMA_VERSION = 2
@@ -77,10 +79,27 @@ export type VerifyBackupResult =
   | { ok: true; bundle: BackupBundle }
   | { ok: false; error: BackupVerifyError }
 
+function canonicalizeForChecksum(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeForChecksum)
+  }
+  if (value !== null && typeof value === "object") {
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      sorted[key] = canonicalizeForChecksum(
+        (value as Record<string, unknown>)[key]
+      )
+    }
+    return sorted
+  }
+  return value
+}
+
 export async function computeBackupChecksum(
   data: BackupData
 ): Promise<string> {
-  const encoded = new TextEncoder().encode(JSON.stringify(data))
+  const canonicalData = canonicalizeForChecksum(data)
+  const encoded = new TextEncoder().encode(JSON.stringify(canonicalData))
   const digest = await crypto.subtle.digest("SHA-256", encoded)
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))

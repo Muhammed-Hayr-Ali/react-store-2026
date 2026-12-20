@@ -1,3 +1,5 @@
+// lib/backup/server.ts
+
 import { NextResponse } from "next/server"
 import { createClient as createSupabaseAdmin } from "@supabase/supabase-js"
 import { hasPermission } from "@/lib/actions/role"
@@ -5,8 +7,10 @@ import { PERMISSIONS, type AppPermission } from "@/lib/actions/role/types"
 import { createClient as createServerSupabase } from "@/lib/database/supabase/server"
 import { BACKUP_TABLES, type BackupTableName } from "@/lib/backup/schema"
 
-export const BACKUP_MAX_PAYLOAD_BYTES = 25 * 1024 * 1024 // 25 MB
-export const BACKUP_CONFIRM_PHRASE = "RESTORE_MARKETNA"
+export {
+  BACKUP_CONFIRM_PHRASE,
+  BACKUP_MAX_PAYLOAD_BYTES,
+} from "@/lib/backup/constants"
 
 export function createBackupAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -66,7 +70,7 @@ export async function getBackupTableCounts(): Promise<
 
       if (error) {
         console.error(`[backup-counts] failed for table "${table}"`, error)
-        return [table, 0] as const
+        throw new Error(`BACKUP_COUNTS_FAILED:${table}`)
       }
 
       return [table, count ?? 0] as const

@@ -1,117 +1,123 @@
+// app/api/v1/backup/export/route.ts
+
 import { NextRequest, NextResponse } from "next/server"
 import { PERMISSIONS } from "@/lib/actions/role/types"
-import {
-  BACKUP_SCHEMA_VERSION,
-  BACKUP_TABLES,
-  computeBackupChecksum,
-  type BackupBundle,
-  type BackupTableName,
-} from "@/lib/backup/schema"
+import { authorizeBackupRequest, createBackupAdminClient } from "@/lib/backup/server"
+import { buildBackupBundle } from "@/lib/backup/bundle"
 import { encryptBackupBundle } from "@/lib/backup/crypto"
-import {
-  authorizeBackupRequest,
-  createBackupAdminClient,
-} from "@/lib/backup/server"
 
-const PAGE_SIZE = 1000
+export type ExportFormat = "env" | "passphrase" | "plain"
 
-async function fetchAllTableRows(
-  admin: ReturnType<typeof createBackupAdminClient>,
-  table: BackupTableName
-): Promise<Record<string, unknown>[]> {
-  const rows: Record<string, unknown>[] = []
-  let from = 0
-
-  while (true) {
-    const to = from + PAGE_SIZE - 1
-    const { data, error } = await admin
-      .from(table)
-      .select("*")
-      .order("id", { ascending: true })
-      .range(from, to)
-
-    if (error) {
-      throw new Error(`Failed to export table "${table}": ${error.message}`)
-    }
-
-    if (!data || data.length === 0) break
-    rows.push(...(data as Record<string, unknown>[]))
-
-    if (data.length < PAGE_SIZE) break
-    from += PAGE_SIZE
-  }
-
-  return rows
+const EXPORT_HEADERS_BASE = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow",
 }
 
-export async function GET(request: NextRequest) {
-  const auth = await authorizeBackupRequest(PERMISSIONS.EXPORT_BACKUP)
+function buildTimestampSlug(): string {
+  return new Date().toISOString().replace(/[:.]/g, "-")
+}
+
+function normalizeFormat(value: unknown): ExportFormat {
+  if (value === "passphrase" || value === "plain" || value === "env") {
+    return value
+  }
+  return "env"
+}
+
+async function handleExport(options?: {
+  format?: ExportFormat
+  passphrase?: string
+}) {
+  const auth = await authorizeBackupRequest(PERMISSIONS.MANAGE_BACKUPS)
   if (!auth.ok) return auth.response
 
-  try {
-    const admin = createBackupAdminClient()
-    const data = {} as BackupBundle["data"]
-    const counts: Record<string, number> = {}
+  const format = normalizeFormat(options?.format)
+  const trimmedPassphrase =
+    typeof options?.passphrase === "string" ? options.passphrase.trim() : ""
 
-    for (const table of BACKUP_TABLES) {
-      const rows = await fetchAllTableRows(admin, table)
-      data[table] = rows
-      counts[table] = rows.length
-    }
+  const admin = createBackupAdminClient()
+  const bundle = await buildBackupBundle(admin, auth.userId)
+  const stamp = buildTimestampSlug()
 
-    const checksum = await computeBackupChecksum(data)
-    const createdAt = new Date().toISOString()
-
-    const bundle: BackupBundle = {
-      meta: {
-        app: "marketna",
-        schema_version: BACKUP_SCHEMA_VERSION,
-        created_at: createdAt,
-        tables: [...BACKUP_TABLES],
-        counts,
-        checksum_sha256: checksum,
-      },
-      data,
-    }
-
-    const safeDate = createdAt.slice(0, 10).replace(/[^0-9-]/g, "")
-    const wantEncrypted = request.nextUrl.searchParams.get("encrypt") === "1"
-    const passphrase = request.headers.get("x-backup-passphrase") ?? undefined
-    const envKey = process.env.BACKUP_ENCRYPTION_KEY
-
-    if (wantEncrypted || passphrase) {
-      const envelope = await encryptBackupBundle(bundle, { passphrase, envKey })
-      const filename = `marketna-backup-${safeDate}.enc.json`
-      return new NextResponse(JSON.stringify(envelope), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}"`,
-          "Cache-Control": "no-store, no-cache, must-revalidate",
-          "X-Content-Type-Options": "nosniff",
-        },
-      })
-    }
-
-    const filename = `marketna-backup-${safeDate}.json`
-    return new NextResponse(JSON.stringify(bundle, null, 2), {
+  if (format === "plain") {
+    const body = JSON.stringify(bundle, null, 2)
+    return new NextResponse(body, {
       status: 200,
       headers: {
+        ...EXPORT_HEADERS_BASE,
         "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": `attachment; filename="marketna-backup-${stamp}.json"`,
       },
     })
-  } catch (error) {
-    console.error("[backup-export]", error)
-    const code =
-      error instanceof Error && error.message === "ENCRYPTION_KEY_MISSING"
-        ? "ENCRYPTION_KEY_MISSING"
-        : "BACKUP_EXPORT_FAILED"
+  }
+
+  if (format === "passphrase") {
+    if (trimmedPassphrase.length < 8) {
+      return NextResponse.json(
+        { error: "PASSPHRASE_TOO_SHORT" },
+        { status: 400, headers: EXPORT_HEADERS_BASE }
+      )
+    }
+
+    const envelope = await encryptBackupBundle(bundle, {
+      passphrase: trimmedPassphrase,
+    })
+    return new NextResponse(JSON.stringify(envelope), {
+      status: 200,
+      headers: {
+        ...EXPORT_HEADERS_BASE,
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename="marketna-backup-protected-${stamp}.enc"`,
+      },
+    })
+  }
+
+  const envKey = process.env.BACKUP_ENCRYPTION_KEY
+  if (!envKey) {
     return NextResponse.json(
-      { error: code },
-      { status: code === "ENCRYPTION_KEY_MISSING" ? 400 : 500 }
+      { error: "ENCRYPTION_KEY_MISSING" },
+      { status: 500, headers: EXPORT_HEADERS_BASE }
     )
   }
+
+  const envelope = await encryptBackupBundle(bundle, { envKey })
+  return new NextResponse(JSON.stringify(envelope), {
+    status: 200,
+    headers: {
+      ...EXPORT_HEADERS_BASE,
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename="marketna-backup-${stamp}.enc"`,
+    },
+  })
+}
+
+export async function GET() {
+  return handleExport({ format: "env" })
+}
+
+export async function POST(request: NextRequest) {
+  let format: ExportFormat = "env"
+  let passphrase: string | undefined
+
+  try {
+    const raw = await request.text()
+    if (raw.trim().length > 0) {
+      const parsed = JSON.parse(raw) as {
+        format?: unknown
+        passphrase?: unknown
+      }
+      format = normalizeFormat(parsed?.format)
+      if (typeof parsed?.passphrase === "string") {
+        passphrase = parsed.passphrase
+      }
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "INVALID_JSON" },
+      { status: 400, headers: EXPORT_HEADERS_BASE }
+    )
+  }
+
+  return handleExport({ format, passphrase })
 }

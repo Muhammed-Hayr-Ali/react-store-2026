@@ -18,20 +18,28 @@ import {
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import type { BackupBundle } from "@/lib/backup/schema"
-
-const CONFIRM_PHRASE = "RESTORE_MARKETNA"
+import { BACKUP_CONFIRM_PHRASE } from "@/lib/backup/constants"
 
 interface RestoreConfirmDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  bundle: BackupBundle | null
+  bundle: unknown
   mode: "upsert" | "replace"
-  onRestored: (result: unknown) => void
+  passphrase?: string
+  onRestored: (result?: unknown) => void
 }
 
 interface ConfirmFormValues {
   phrase: string
+}
+
+async function readJsonSafe(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text()
+  try {
+    return JSON.parse(text) as Record<string, unknown>
+  } catch {
+    throw new Error(`HTTP_${response.status}_NON_JSON`)
+  }
 }
 
 export function RestoreConfirmDialog({
@@ -39,6 +47,7 @@ export function RestoreConfirmDialog({
   onOpenChange,
   bundle,
   mode,
+  passphrase,
   onRestored,
 }: RestoreConfirmDialogProps) {
   const t = useTranslations("BackupsManagement")
@@ -60,19 +69,24 @@ export function RestoreConfirmDialog({
 
     startTransition(async () => {
       try {
+        const trimmedPassphrase = passphrase?.trim()
         const response = await fetch("/api/v1/backup/restore", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          cache: "no-store",
           body: JSON.stringify({
             confirm: form.getValues("phrase"),
             mode,
             bundle,
+            ...(trimmedPassphrase ? { passphrase: trimmedPassphrase } : {}),
           }),
         })
-        const data = await response.json()
+        const data = await readJsonSafe(response)
 
         if (!response.ok || !data.ok) {
-          throw new Error(data.error || "RESTORE_FAILED")
+          const errorCode =
+            typeof data.error === "string" ? data.error : "RESTORE_FAILED"
+          throw new Error(errorCode)
         }
 
         form.reset({ phrase: "" })
@@ -114,7 +128,7 @@ export function RestoreConfirmDialog({
           rules={{
             required: t("CONFIRM_PHRASE_REQUIRED"),
             validate: (value) =>
-              value === CONFIRM_PHRASE || t("CONFIRM_PHRASE_MISMATCH"),
+              value === BACKUP_CONFIRM_PHRASE || t("CONFIRM_PHRASE_MISMATCH"),
           }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
@@ -124,14 +138,14 @@ export function RestoreConfirmDialog({
               >
                 {t("TYPE_PHRASE_TO_CONFIRM")}{" "}
                 <span className="font-mono font-semibold text-foreground select-all">
-                  {CONFIRM_PHRASE}
+                  {BACKUP_CONFIRM_PHRASE}
                 </span>
               </FieldLabel>
               <Input
                 {...field}
                 id="confirm-restore-phrase"
                 disabled={isPending}
-                placeholder={CONFIRM_PHRASE}
+                placeholder={BACKUP_CONFIRM_PHRASE}
                 autoComplete="off"
                 className="h-9 font-mono text-xs"
                 aria-invalid={fieldState.invalid}
