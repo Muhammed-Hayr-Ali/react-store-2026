@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { verifyBackupBundle } from "@/lib/backup/schema"
+import { unwrapBackupPayload } from "@/lib/backup/unwrap"
 import {
   authorizeBackupRequest,
   BACKUP_CONFIRM_PHRASE,
@@ -10,14 +11,14 @@ import {
 } from "@/lib/backup/server"
 
 const textEncoder = new TextEncoder()
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" }
 
 const restoreRequestSchema = z.object({
   confirm: z.literal(BACKUP_CONFIRM_PHRASE),
   mode: z.enum(["upsert", "replace"]).default("upsert"),
+  passphrase: z.string().min(1).optional(),
   bundle: z.unknown(),
 })
-
-const NO_STORE_HEADERS = { "Cache-Control": "no-store" }
 
 export async function POST(request: NextRequest) {
   const auth = await authorizeBackupRequest(PERMISSIONS.RESTORE_BACKUP)
@@ -66,7 +67,18 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const verified = await verifyBackupBundle(parsedRequest.data.bundle)
+  const unwrapped = await unwrapBackupPayload(
+    parsedRequest.data.bundle,
+    parsedRequest.data.passphrase
+  )
+  if (!unwrapped.ok) {
+    return NextResponse.json(
+      { error: unwrapped.error },
+      { status: unwrapped.status, headers: NO_STORE_HEADERS }
+    )
+  }
+
+  const verified = await verifyBackupBundle(unwrapped.payload)
   if (!verified.ok) {
     return NextResponse.json(
       { error: verified.error },
@@ -92,6 +104,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        encrypted: unwrapped.wasEncrypted,
         restored_by: auth.userId,
         result: data,
       },
