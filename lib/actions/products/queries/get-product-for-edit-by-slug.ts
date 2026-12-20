@@ -9,7 +9,7 @@
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
-import { ApiResult } from "../../types/utils"
+import type { ApiResult } from "../../types/utils"
 import {
   isStringAttributes,
   type ProductVariantItem,
@@ -20,16 +20,51 @@ interface GetProductOptions {
   activeOnly?: boolean
 }
 
+const PRODUCT_EDIT_SELECT = `
+  *,
+  category:categories!products_category_id_fkey (
+    id,
+    name,
+    name_ar,
+    slug,
+    parent_id
+  ),
+  brand:brands!products_brand_id_fkey (
+    id,
+    name,
+    name_ar,
+    slug,
+    image_url
+  ),
+  product_variants (
+    id,
+    sku,
+    name,
+    image_url,
+    barcode,
+    price,
+    compare_at_price,
+    stock_quantity,
+    track_inventory,
+    low_stock_threshold,
+    expiration_date,
+    is_active,
+    sort_order,
+    attributes
+  )
+` as const
+
 export async function getProductForEditBySlug(
   slug: string,
   options: GetProductOptions = {}
 ): Promise<ApiResult<ProductWithRelations>> {
-  const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
+  const denied = await requirePermission(PERMISSIONS.UPDATE_PRODUCT)
   if (denied) return denied
 
   const { activeOnly = false } = options
+  const normalizedSlug = typeof slug === "string" ? slug.trim() : ""
 
-  if (!slug || typeof slug !== "string") {
+  if (!normalizedSlug) {
     return {
       success: false,
       error: "INVALID_SLUG",
@@ -41,42 +76,12 @@ export async function getProductForEditBySlug(
 
   let query = supabase
     .from("products")
-    .select(
-      `
-      *,
-      category:categories!products_category_id_fkey (
-        id,
-        name,
-        name_ar,
-        slug,
-        parent_id
-      ),
-      brand:brands!products_brand_id_fkey (
-        id,
-        name,
-        name_ar,
-        slug,
-        image_url
-      ),
-      product_variants (
-        id,
-        sku,
-        name,
-        image_url,
-        barcode,
-        price,
-        compare_at_price,
-        stock_quantity,
-        track_inventory,
-        low_stock_threshold,
-        expiration_date,
-        is_active,
-        sort_order,
-        attributes
-      )
-    `
-    )
-    .eq("slug", slug)
+    .select(PRODUCT_EDIT_SELECT)
+    .eq("slug", normalizedSlug)
+    .order("sort_order", {
+      referencedTable: "product_variants",
+      ascending: true,
+    })
 
   if (activeOnly) {
     query = query.eq("is_active", true)
@@ -86,7 +91,7 @@ export async function getProductForEditBySlug(
 
   if (error) {
     console.error("[getProductForEditBySlug] Database query failed", {
-      slug,
+      slug: normalizedSlug,
       code: error.code,
       message: error.message,
       pgDetails: error.details,
@@ -102,12 +107,18 @@ export async function getProductForEditBySlug(
     return {
       success: false,
       error: "PRODUCT_NOT_FOUND",
-      fieldErrors: { database: [`No product found for slug: ${slug}`] },
+      fieldErrors: {
+        database: [`No product found for slug: ${normalizedSlug}`],
+      },
     }
   }
 
+  const rawVariants = Array.isArray(productData.product_variants)
+    ? productData.product_variants
+    : []
+
   const productVariants: ProductVariantItem[] = []
-  for (const variant of productData.product_variants) {
+  for (const variant of rawVariants) {
     if (
       variant.attributes !== null &&
       !isStringAttributes(variant.attributes)
@@ -129,8 +140,10 @@ export async function getProductForEditBySlug(
     })
   }
 
+  productVariants.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+
   const product: ProductWithRelations = {
-    ...productData,
+    ...(productData as Omit<ProductWithRelations, "product_variants">),
     product_variants: productVariants,
   }
 

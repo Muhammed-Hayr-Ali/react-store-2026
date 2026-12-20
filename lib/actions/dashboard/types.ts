@@ -83,6 +83,13 @@ export interface MonthlyMetricComparison {
   changePercent: number | null
 }
 
+export interface SupportTicketsOverviewStats {
+  total: number
+  open: number
+  answered: number
+  closed: number
+}
+
 export interface UserOverviewStats {
   totalOrders: number
   activeDeliveries: number
@@ -95,8 +102,11 @@ export interface AdminOverviewStats {
   totalOrdersCount: number
   pendingVerificationCount: number
   activeOrdersCount: number
+  cancelledOrdersCount: number
   salesMonthly: MonthlyMetricComparison
   cancelledMonthly: MonthlyMetricComparison
+
+  supportTickets: SupportTicketsOverviewStats
 
   salesLast30Days: DailySalesPoint[]
   totalSales30DaysUsd: number

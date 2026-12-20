@@ -97,7 +97,9 @@ function computeChangePercent(
   if (previousTotal <= 0) {
     return currentTotal > 0 ? 100 : null
   }
-  return Number((((currentTotal - previousTotal) / previousTotal) * 100).toFixed(1))
+  return Number(
+    (((currentTotal - previousTotal) / previousTotal) * 100).toFixed(1)
+  )
 }
 
 function buildMonthlyComparison(
@@ -362,11 +364,13 @@ export async function getDashboardOverviewData(
     allOrdersCountRes,
     paidOrdersWindowRes,
     cancelledOrdersWindowRes,
+    cancelledOrdersCountRes,
     allWindowOrdersCountRes,
     pendingOrdersRes,
     activeStoreOrdersRes,
     pendingReviewsRes,
     usersCountRes,
+    supportTicketsRes,
     productsStockRes,
     recentStoreOrdersRes,
     exchangeRatesRes,
@@ -386,6 +390,10 @@ export async function getDashboardOverviewData(
       .gte("created_at", lookbackStartIso),
     supabase
       .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "cancelled"),
+    supabase
+      .from("orders")
       .select("id, payment_status", { count: "exact" })
       .gte("created_at", thirtyOneDaysAgoIso),
     supabase
@@ -401,6 +409,7 @@ export async function getDashboardOverviewData(
       .select("id", { count: "exact", head: true })
       .eq("is_approved", false),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
+    supabase.from("support_tickets").select("status"),
     supabase
       .from("products")
       .select(LOW_STOCK_PRODUCT_COLUMNS)
@@ -439,6 +448,16 @@ export async function getDashboardOverviewData(
     cancelledOrdersWindowRes.data ?? [],
     now
   )
+
+  const ticketRows = supportTicketsRes.data ?? []
+  let openTickets = 0
+  let answeredTickets = 0
+  let closedTickets = 0
+  for (const row of ticketRows) {
+    if (row.status === "open") openTickets += 1
+    else if (row.status === "answered") answeredTickets += 1
+    else if (row.status === "closed") closedTickets += 1
+  }
 
   const { points, totalUsd, totalSyp } = buildLast30DaysSales(
     paidRows,
@@ -501,8 +520,16 @@ export async function getDashboardOverviewData(
     totalOrdersCount: allOrdersCountRes.count ?? 0,
     pendingVerificationCount: pendingOrdersRes.count ?? 0,
     activeOrdersCount: activeStoreOrdersRes.count ?? 0,
+    cancelledOrdersCount: cancelledOrdersCountRes.count ?? 0,
     salesMonthly,
     cancelledMonthly,
+
+    supportTickets: {
+      total: ticketRows.length,
+      open: openTickets,
+      answered: answeredTickets,
+      closed: closedTickets,
+    },
 
     salesLast30Days: points,
     totalSales30DaysUsd: totalUsd,

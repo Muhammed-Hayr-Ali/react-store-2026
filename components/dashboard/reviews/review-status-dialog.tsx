@@ -15,6 +15,8 @@ import { z } from "zod"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
+  CheckIcon,
+  CopyIcon,
   ExternalLinkIcon,
   LoaderCircleIcon,
   ShieldCheckIcon,
@@ -38,7 +40,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { updateReviewStatus } from "@/lib/actions/reviews/mutations/update-review-status"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
@@ -64,6 +65,9 @@ function makeFormState(review: ReviewWithUser | null): ReviewStatusFormState {
   }
 }
 
+const commentBoxClassName =
+  "flex min-h-9 w-full min-w-0 items-center rounded-3xl border border-transparent bg-input/50 px-3 py-1.5 text-base transition-[color,box-shadow,background-color] outline-none break-words whitespace-pre-wrap text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 md:text-sm"
+
 export function ReviewStatusDialog({
   open,
   review,
@@ -74,11 +78,13 @@ export function ReviewStatusDialog({
   const t = useTranslations("ReviewsManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
+  const [copied, setCopied] = React.useState(false)
 
   const reviewerName = review?.user?.first_name
     ? `${review.user.first_name} ${review.user.last_name || ""}`.trim()
     : t("ANONYMOUS")
   const product = review?.product
+  const reviewContent = review?.content ?? ""
 
   const formSchema = React.useMemo(
     () =>
@@ -101,7 +107,22 @@ export function ReviewStatusDialog({
   }, [review, open, reset])
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!isPending) onOpenChange(nextOpen)
+    if (!isPending) {
+      if (!nextOpen) setCopied(false)
+      onOpenChange(nextOpen)
+    }
+  }
+
+  const handleCopyContent = async () => {
+    if (!reviewContent) return
+    try {
+      await navigator.clipboard.writeText(reviewContent)
+      setCopied(true)
+      toast.success(t("COPY_SUCCESS"))
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      toast.error(t("COPY_ERROR"))
+    }
   }
 
   const handleSubmit = (formValues: ReviewStatusFormState) => {
@@ -126,6 +147,7 @@ export function ReviewStatusDialog({
 
         const updatedReview = { ...review, is_approved: formValues.is_approved }
         onSaved(updatedReview)
+        setCopied(false)
         onOpenChange(false)
         toast.success(t("UPDATE_SUCCESS"))
       } catch {
@@ -144,7 +166,7 @@ export function ReviewStatusDialog({
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
+        className="flex h-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
         <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -219,15 +241,32 @@ export function ReviewStatusDialog({
               )}
 
               <Field>
-                <FieldLabel htmlFor="review-content" className="text-xs">
-                  {t("CONTENT_LABEL")}
-                </FieldLabel>
-                <Textarea
-                  id="review-content"
-                  value={review?.content ?? ""}
-                  readOnly
-                  className="min-h-18 resize-y text-xs"
-                />
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel className="text-xs">
+                    {t("CONTENT_LABEL")}
+                  </FieldLabel>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopyContent}
+                    disabled={!reviewContent}
+                    className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {copied ? (
+                      <>
+                        <CheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>{t("COPIED_BUTTON")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CopyIcon className="size-3.5" />
+                        <span>{t("COPY_BUTTON")}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className={commentBoxClassName}>{reviewContent}</div>
               </Field>
 
               <Controller

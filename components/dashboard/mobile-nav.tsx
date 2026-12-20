@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/mobile-menu"
 import { SIDEBAR_CONFIG, SIDEBAR_SECTIONS } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 const ROW_CLASS =
   "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-normal text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground active:bg-muted"
@@ -79,7 +80,7 @@ function PreferenceSegmentedRow({
               aria-pressed={selected}
               onClick={() => onSelect(opt.value)}
               className={cn(
-                "inline-flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium leading-none transition-colors",
+                "inline-flex h-6 shrink-0 items-center justify-center rounded-full px-2.5 text-xs leading-none font-medium transition-colors",
                 selected
                   ? "bg-background text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -208,21 +209,23 @@ export function MobileNav() {
         onOpenChange={setOpenMobile}
         className="top-14 md:hidden"
       >
-        <MobileMenuHeader showCloseButton={false} className="pe-4">
-          <Avatar className="size-10 shrink-0 after:border-0 after:content-none">
-            <AvatarImage src={user.avatar} alt={user.name} />
-            <AvatarFallback className="text-xs font-medium text-foreground">
-              {user.name?.charAt(0)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1 text-start">
-            <p className="truncate text-sm font-medium text-foreground">
-              {user.name}
-            </p>
-            <p className="truncate text-xs font-normal text-muted-foreground">
-              {user.email}
-            </p>
-          </div>
+        <MobileMenuHeader showCloseButton={false}>
+          <Link href={APP_ROUTES.ACCOUNT}>
+            <Avatar className="size-10 shrink-0 after:border-0 after:content-none">
+              <AvatarImage src={user.avatar} alt={user.name} />
+              <AvatarFallback className="text-xs font-medium text-foreground">
+                {user.name?.charAt(0)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1 text-start">
+              <p className="truncate text-sm font-medium text-foreground">
+                {user.name}
+              </p>
+              <p className="truncate text-xs font-normal text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+          </Link>
         </MobileMenuHeader>
 
         <MobileMenuBody dir={dir} className="px-2">

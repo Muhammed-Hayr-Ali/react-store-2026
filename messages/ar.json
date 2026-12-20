@@ -780,6 +780,9 @@
     "BRANDS": "العلامات التجارية",
     "PROMO_BANNERS": "البانرات الترويجية",
     "ORDERS": "الطلبات",
+    "MEDIA": "الوسائط",
+    "REVIEWS": "التقييمات",
+    "SUPPORT": "الدعم الفني",
     "ROLES": "الأدوار",
     "STAFF_ACCESS": "صلاحيات الموظفين",
     "BACKUPS_MANAGEMENT": "النسخ الاحتياطي والاستعادة",
@@ -787,7 +790,11 @@
     "USERS": "المستخدمون",
     "NEWSLETTER_SUBSCRIBERS": "مشتركو النشرة البريدية",
     "CREATE": "إنشاء",
-    "EDIT": "تعديل"
+    "EDIT": "تعديل",
+    "CREATE_PRODUCT": "إنشاء منتج جديد",
+    "EDIT_PRODUCT": "تعديل المنتج",
+    "CREATE_ROLE": "إنشاء دور جديد",
+    "EDIT_ROLE": "تعديل الدور"
   },
   "DashboardPage": {
     "META_TITLE": "لوحة التحكم — نظرة عامة",
@@ -798,7 +805,7 @@
     "ORDERS_CARD_TITLE": "الطلبات",
     "ALL_RECORDED_ORDERS_HINT": "إجمالي الطلبات المسجلة",
     "PENDING_ORDERS_KPI": "بانتظار التأكيد",
-    "ACTIVE_IN_PIPELINE": "{count} طلبات قيد التجهيز والتوصيل",
+    "ACTIVE_IN_PIPELINE": "{count}  قيد التجهيز والتوصيل",
     "SALES_CARD_TITLE": "المبيعات",
     "CANCELLED_ORDERS_CARD_TITLE": "الطلبات التي تم إلغاؤها",
     "PREVIOUS_MONTH_LABEL": "السابق:",
@@ -843,7 +850,13 @@
     "RECENT_ACTIVITIES": "آخر طلباتي",
     "NO_USER_ORDERS_YET": "لم تقم بأي طلب بعد.",
     "BUY_RATE_SERIES_LABEL": "سعر الشراء",
-    "LAST_UPDATED_LABEL": "آخر تحديث"
+    "LAST_UPDATED_LABEL": "آخر تحديث",
+    "CANCELLED_ORDERS_KPI": "ملغاة",
+    "SUPPORT_TICKETS_CARD_TITLE": "تذاكر الدعم",
+    "SUPPORT_TICKETS_HINT": "إجمالي تذاكر دعم العملاء",
+    "TICKETS_OPEN_KPI": "مفتوحة",
+    "TICKETS_ANSWERED_KPI": "مجابة",
+    "TICKETS_CLOSED_COUNT": "مغلقة: {count}"
   },
   "DashboardSidebar": {
     "STORE": "المتجر",
@@ -1492,7 +1505,11 @@
     "PENDING": "قيد المراجعة",
     "COLUMN_PRODUCT": "المنتج",
     "VIEW_PRODUCT_ACTION": "عرض المنتج",
-    "PRODUCT_LABEL": "المنتج"
+    "PRODUCT_LABEL": "المنتج",
+    "COPY_BUTTON": "نسخ",
+    "COPIED_BUTTON": "تم النسخ",
+    "COPY_SUCCESS": "تم نسخ نص التقييم",
+    "COPY_ERROR": "تعذّر نسخ نص التقييم"
   },
   "RolesManagement": {
     "CREATE_PAGE_TITLE": "إنشاء دور جديد",

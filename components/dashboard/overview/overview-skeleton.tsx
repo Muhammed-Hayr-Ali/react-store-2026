@@ -21,29 +21,63 @@ export function OverviewSkeleton() {
           <Skeleton className="h-8 w-28 rounded-md" />
         </div>
 
-        {/* Row 1: 3 بطاقات KPI (الطلبات، المبيعات، الطلبات الملغاة) */}
+        {/* Row 1: 3 بطاقات KPI (الطلبات مع الملغاة، المبيعات، تذاكر الدعم) */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <Skeleton className="h-3.5 w-28" />
-                <Skeleton className="size-8 rounded-lg" />
-              </div>
-
-              <div className="space-y-1.5">
-                <Skeleton className="h-7 w-32" />
-                <Skeleton className="h-4 w-24" />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <Skeleton className="h-5 w-24 rounded-full" />
-                <Skeleton className="h-3.5 w-28" />
-              </div>
+          {/* بطاقة الطلبات */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="size-8 rounded-lg" />
             </div>
-          ))}
+
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-24" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="ms-auto h-3.5 w-20" />
+            </div>
+          </div>
+
+          {/* بطاقة المبيعات */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="size-8 rounded-lg" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-32" />
+              <Skeleton className="h-4 w-24" />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-3.5 w-28" />
+            </div>
+          </div>
+
+          {/* بطاقة تذاكر الدعم */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="size-8 rounded-lg" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-20" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="ms-auto h-3.5 w-16" />
+            </div>
+          </div>
         </div>
 
         {/* Row 2: مخطط المبيعات 30 يوم + مخطط سعر الصرف */}

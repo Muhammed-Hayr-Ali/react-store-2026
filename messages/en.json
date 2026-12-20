@@ -778,16 +778,23 @@
     "PRODUCTS": "Products",
     "CATEGORIES": "Categories",
     "BRANDS": "Brands",
-    "PROMO_BANNERS": "Promo banners",
+    "PROMO_BANNERS": "Promo Banners",
     "ORDERS": "Orders",
+    "MEDIA": "Media",
+    "REVIEWS": "Reviews",
+    "SUPPORT": "Support",
     "ROLES": "Roles",
     "STAFF_ACCESS": "Staff Access",
-    "BACKUPS_MANAGEMENT": "Backup & Restore",
+    "BACKUPS_MANAGEMENT": "Backups & Restore",
     "REPORTS": "Reports",
     "USERS": "Users",
     "NEWSLETTER_SUBSCRIBERS": "Newsletter Subscribers",
     "CREATE": "Create",
-    "EDIT": "Edit"
+    "EDIT": "Edit",
+    "CREATE_PRODUCT": "Create New Product",
+    "EDIT_PRODUCT": "Edit Product",
+    "CREATE_ROLE": "Create New Role",
+    "EDIT_ROLE": "Edit Role"
   },
   "DashboardPage": {
     "META_TITLE": "Dashboard — Overview",
@@ -798,7 +805,7 @@
     "ORDERS_CARD_TITLE": "Orders",
     "ALL_RECORDED_ORDERS_HINT": "All recorded orders",
     "PENDING_ORDERS_KPI": "Pending Confirmation",
-    "ACTIVE_IN_PIPELINE": "{count} orders in processing & delivery",
+    "ACTIVE_IN_PIPELINE": "{count} in processing & delivery",
     "SALES_CARD_TITLE": "Sales",
     "CANCELLED_ORDERS_CARD_TITLE": "Cancelled Orders",
     "PREVIOUS_MONTH_LABEL": "Previous:",
@@ -843,7 +850,13 @@
     "RECENT_ACTIVITIES": "My Recent Orders",
     "NO_USER_ORDERS_YET": "You haven't placed any orders yet.",
     "BUY_RATE_SERIES_LABEL": "Buy Rate",
-    "LAST_UPDATED_LABEL": "Last updated"
+    "LAST_UPDATED_LABEL": "Last updated",
+    "CANCELLED_ORDERS_KPI": "Cancelled",
+    "SUPPORT_TICKETS_CARD_TITLE": "Support Tickets",
+    "SUPPORT_TICKETS_HINT": "Total customer support tickets",
+    "TICKETS_OPEN_KPI": "Open",
+    "TICKETS_ANSWERED_KPI": "Answered",
+    "TICKETS_CLOSED_COUNT": "Closed: {count}"
   },
   "DashboardSidebar": {
     "STORE": "Store",
@@ -1492,7 +1505,11 @@
     "PENDING": "Pending",
     "COLUMN_PRODUCT": "Product",
     "VIEW_PRODUCT_ACTION": "View Product",
-    "PRODUCT_LABEL": "Product"
+    "PRODUCT_LABEL": "Product",
+    "COPY_BUTTON": "Copy",
+    "COPIED_BUTTON": "Copied",
+    "COPY_SUCCESS": "Review text copied",
+    "COPY_ERROR": "Failed to copy review text"
   },
   "RolesManagement": {
     "CREATE_PAGE_TITLE": "Create New Role",

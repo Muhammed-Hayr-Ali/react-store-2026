@@ -23,14 +23,32 @@ const routeLabelKeys: Record<string, string> = {
   products: "PRODUCTS",
   categories: "CATEGORIES",
   brands: "BRANDS",
+  "promo-banners": "PROMO_BANNERS",
   orders: "ORDERS",
+  media: "MEDIA",
+  reviews: "REVIEWS",
+  support: "SUPPORT",
   roles: "ROLES",
   "staff-access": "STAFF_ACCESS",
+  backups: "BACKUPS_MANAGEMENT",
   reports: "REPORTS",
   users: "USERS",
+  newsletter: "NEWSLETTER_SUBSCRIBERS",
   "newsletter-subscribers": "NEWSLETTER_SUBSCRIBERS",
   create: "CREATE",
   edit: "EDIT",
+}
+
+// Contextual translation keys for nested action routes (e.g., products/create).
+const nestedRouteLabelKeys: Record<string, Record<string, string>> = {
+  products: {
+    create: "CREATE_PRODUCT",
+    edit: "EDIT_PRODUCT",
+  },
+  roles: {
+    create: "CREATE_ROLE",
+    edit: "EDIT_ROLE",
+  },
 }
 
 export default function DashboardBreadcrumb() {
@@ -68,8 +86,13 @@ export default function DashboardBreadcrumb() {
         )
 
       if (!HIDDEN_SEGMENTS.has(segment) && !isUUID) {
+        const prevSegment = rawSegments[idx - 1]
+        const labelKey =
+          (prevSegment && nestedRouteLabelKeys[prevSegment]?.[segment]) ||
+          routeLabelKeys[segment]
+
         const label =
-          (routeLabelKeys[segment] ? t(routeLabelKeys[segment]) : null) ||
+          (labelKey ? t(labelKey) : null) ||
           segment.charAt(0).toUpperCase() +
             segment.slice(1).replace(/-/g, " ")
 
@@ -85,8 +108,11 @@ export default function DashboardBreadcrumb() {
   }, [pathname, locale, t])
 
   return (
-    <Breadcrumb dir={isRtl ? "rtl" : "ltr"} className="flex min-w-0 items-center">
-      <BreadcrumbList className="flex-nowrap items-center gap-1.5 text-xs sm:text-sm">
+    <Breadcrumb
+      dir={isRtl ? "rtl" : "ltr"}
+      className="flex min-w-0 items-center overflow-visible"
+    >
+      <BreadcrumbList className="flex-nowrap items-center gap-1.5 overflow-visible py-0.5 text-xs sm:text-sm">
         {items.map((item, index) => {
           const isLast = index === items.length - 1
           const isAlwaysVisible = index === 0 || isLast
@@ -101,22 +127,24 @@ export default function DashboardBreadcrumb() {
                       : "hidden shrink-0 items-center md:flex"
                   }
                 >
-                  <ChevronRight className="size-3.5 rtl:-scale-100"  />
+                  <ChevronRight className="size-3.5 rtl:-scale-100" />
                 </BreadcrumbSeparator>
               )}
               <BreadcrumbItem
                 className={
                   isAlwaysVisible
-                    ? "flex min-w-0 items-center"
-                    : "hidden items-center md:flex"
+                    ? "flex min-w-0 items-center overflow-visible"
+                    : "hidden items-center overflow-visible md:flex"
                 }
               >
                 {isLast ? (
-                  <BreadcrumbPage className="truncate leading-none">
-                    {item.label}
+                  <BreadcrumbPage className="py-0.5 leading-[1.45] whitespace-nowrap">
+                    <span className="block max-w-44 truncate sm:max-w-72">
+                      {item.label}
+                    </span>
                   </BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink asChild className="leading-none">
+                  <BreadcrumbLink asChild className="py-0.5 leading-[1.45]">
                     <Link href={item.href}>{item.label}</Link>
                   </BreadcrumbLink>
                 )}

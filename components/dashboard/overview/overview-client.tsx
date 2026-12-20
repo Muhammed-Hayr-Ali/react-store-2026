@@ -29,6 +29,7 @@ import {
   DollarSignIcon,
   GaugeIcon,
   HeartIcon,
+  LifeBuoyIcon,
   MapPinIcon,
   MessageSquareWarningIcon,
   PackageIcon,
@@ -68,6 +69,8 @@ interface OverviewClientProps {
   data: DashboardOverviewData
   locale: string
 }
+
+const NUMBER_LOCALE = "en-US"
 
 const ORDER_STATUS_DOT: Record<OrderStatus, string> = {
   pending: "bg-amber-500 ring-amber-500/20",
@@ -180,10 +183,10 @@ function MonthlyDualCurrencyCard({
 
       <div className="space-y-1 tabular-nums">
         <div className="text-xl font-bold tracking-tight text-foreground">
-          <bdi>{formatOrderAmount(metric.currentUsd, "USD", locale)}</bdi>
+          <bdi>{formatOrderAmount(metric.currentUsd, "USD", NUMBER_LOCALE)}</bdi>
         </div>
         <div className="text-base font-semibold text-foreground/90">
-          <bdi>{formatOrderAmount(metric.currentSyp, "SYP", locale)}</bdi>
+          <bdi>{formatOrderAmount(metric.currentSyp, "SYP", NUMBER_LOCALE)}</bdi>
         </div>
       </div>
 
@@ -194,8 +197,8 @@ function MonthlyDualCurrencyCard({
         />
         <span className="text-[11px] text-muted-foreground tabular-nums">
           {t("PREVIOUS_MONTH_LABEL")}{" "}
-          <bdi>{formatOrderAmount(metric.previousUsd, "USD", locale)}</bdi> •{" "}
-          <bdi>{formatOrderAmount(metric.previousSyp, "SYP", locale)}</bdi>
+          <bdi>{formatOrderAmount(metric.previousUsd, "USD", NUMBER_LOCALE)}</bdi> •{" "}
+          <bdi>{formatOrderAmount(metric.previousSyp, "SYP", NUMBER_LOCALE)}</bdi>
         </span>
       </div>
     </div>
@@ -206,7 +209,6 @@ function Sales30DaysChart({
   points,
   totalUsd,
   totalSyp,
-  locale,
 }: {
   points: DailySalesPoint[]
   totalUsd: number
@@ -245,7 +247,7 @@ function Sales30DaysChart({
                 style={{ backgroundColor: "var(--color-usd)" }}
               />
               <bdi className="text-lg font-bold text-foreground">
-                {formatOrderAmount(totalUsd, "USD", locale)}
+                {formatOrderAmount(totalUsd, "USD", NUMBER_LOCALE)}
               </bdi>
             </div>
 
@@ -257,7 +259,7 @@ function Sales30DaysChart({
                 style={{ backgroundColor: "var(--color-syp)" }}
               />
               <bdi className="text-lg font-bold text-foreground">
-                {formatOrderAmount(totalSyp, "SYP", locale)}
+                {formatOrderAmount(totalSyp, "SYP", NUMBER_LOCALE)}
               </bdi>
             </div>
           </div>
@@ -328,7 +330,7 @@ function Sales30DaysChart({
                     const code = name === "usd" ? "USD" : "SYP"
                     return (
                       <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
-                        {formatOrderAmount(Number(value ?? 0), code, locale)}
+                        {formatOrderAmount(Number(value ?? 0), code, NUMBER_LOCALE)}
                       </bdi>
                     )
                   }}
@@ -401,7 +403,7 @@ function Sales30DaysChart({
                     const code = name === "usd" ? "USD" : "SYP"
                     return (
                       <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
-                        {formatOrderAmount(Number(value ?? 0), code, locale)}
+                        {formatOrderAmount(Number(value ?? 0), code, NUMBER_LOCALE)}
                       </bdi>
                     )
                   }}
@@ -436,7 +438,6 @@ function ExchangeRate30DaysCard({
   latestStoreRate,
   latestRawSell,
   latestRawBuy,
-  locale,
 }: {
   points: DailyExchangeRatePoint[]
   latestStoreRate: number | null
@@ -457,6 +458,7 @@ function ExchangeRate30DaysCard({
     return format.dateTime(parsed, {
       dateStyle: "short",
       timeStyle: "short",
+      numberingSystem: "latn",
     })
   }, [points, format])
 
@@ -504,10 +506,15 @@ function ExchangeRate30DaysCard({
           ? new Date(String(res.updated_at))
           : new Date()
       const formattedTime = Number.isNaN(refreshedDate.getTime())
-        ? format.dateTime(new Date(), { dateStyle: "short", timeStyle: "short" })
+        ? format.dateTime(new Date(), {
+            dateStyle: "short",
+            timeStyle: "short",
+            numberingSystem: "latn",
+          })
         : format.dateTime(refreshedDate, {
             dateStyle: "short",
             timeStyle: "short",
+            numberingSystem: "latn",
           })
 
       setManualLastUpdated(formattedTime)
@@ -531,7 +538,7 @@ function ExchangeRate30DaysCard({
             <div className="flex items-baseline gap-2 tabular-nums">
               <bdi className="text-xl font-bold text-foreground">
                 {displayStoreRate > 0
-                  ? displayStoreRate.toLocaleString(locale)
+                  ? displayStoreRate.toLocaleString(NUMBER_LOCALE)
                   : "—"}
               </bdi>
               {displayStoreRate > 0 && (
@@ -571,7 +578,7 @@ function ExchangeRate30DaysCard({
               {t("SELL_RATE_SERIES_LABEL")}:{" "}
               <bdi className="font-semibold text-foreground">
                 {displaySellRate > 0
-                  ? displaySellRate.toLocaleString(locale)
+                  ? displaySellRate.toLocaleString(NUMBER_LOCALE)
                   : "—"}
               </bdi>
             </span>
@@ -584,7 +591,7 @@ function ExchangeRate30DaysCard({
               {t("BUY_RATE_SERIES_LABEL")}:{" "}
               <bdi className="font-semibold text-foreground">
                 {displayBuyRate > 0
-                  ? displayBuyRate.toLocaleString(locale)
+                  ? displayBuyRate.toLocaleString(NUMBER_LOCALE)
                   : "—"}
               </bdi>
             </span>
@@ -630,7 +637,7 @@ function ExchangeRate30DaysCard({
                   }
                   formatter={(value) => (
                     <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
-                      {Number(value ?? 0).toLocaleString(locale)} SYP
+                      {Number(value ?? 0).toLocaleString(NUMBER_LOCALE)} SYP
                     </bdi>
                   )}
                 />
@@ -685,7 +692,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </Button>
           </div>
 
-          {/* Row 1: 3 بطاقات (الطلبات، المبيعات $، الطلبات التي تم إلغاؤها) */}
+          {/* Row 1: 3 بطاقات (الطلبات مع الملغاة، المبيعات، تذاكر الدعم) */}
           <MotionStaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <MotionCard interactive>
               <Link
@@ -705,7 +712,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                   <div className="text-2xl font-bold text-foreground">
                     <AnimatedNumber
                       value={adminStats.totalOrdersCount}
-                      locale={locale}
+                      locale={NUMBER_LOCALE}
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -713,19 +720,34 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <Badge
                     variant="outline"
-                    className="inline-flex items-center gap-1 rounded-full border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 tabular-nums"
+                    className="inline-flex items-center gap-1 rounded-full border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 tabular-nums dark:text-amber-400"
                   >
                     <ClockIcon className="size-3" />
                     <span>
                       {t("PENDING_ORDERS_KPI")}:{" "}
-                      {adminStats.pendingVerificationCount.toLocaleString(locale)}
+                      {adminStats.pendingVerificationCount.toLocaleString(
+                        NUMBER_LOCALE
+                      )}
                     </span>
                   </Badge>
 
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <Badge
+                    variant="outline"
+                    className="inline-flex items-center gap-1 rounded-full border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive tabular-nums"
+                  >
+                    <XCircleIcon className="size-3" />
+                    <span>
+                      {t("CANCELLED_ORDERS_KPI")}:{" "}
+                      {adminStats.cancelledOrdersCount.toLocaleString(
+                        NUMBER_LOCALE
+                      )}
+                    </span>
+                  </Badge>
+
+                  <span className="ms-auto text-[11px] text-muted-foreground tabular-nums">
                     {t("ACTIVE_IN_PIPELINE", {
                       count: adminStats.activeOrdersCount,
                     })}
@@ -744,14 +766,66 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
               />
             </MotionCard>
 
-            <MotionCard>
-              <MonthlyDualCurrencyCard
-                title={t("CANCELLED_ORDERS_CARD_TITLE")}
-                metric={adminStats.cancelledMonthly}
-                icon={<XCircleIcon className="size-4" />}
-                positiveWhenHigher={false}
-                locale={locale}
-              />
+            <MotionCard interactive>
+              <Link
+                href={`/${locale}/dashboard/support`}
+                className="group flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t("SUPPORT_TICKETS_CARD_TITLE")}
+                  </span>
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <LifeBuoyIcon className="size-4" />
+                  </div>
+                </div>
+
+                <div className="space-y-1 tabular-nums">
+                  <div className="text-2xl font-bold text-foreground">
+                    <AnimatedNumber
+                      value={adminStats.supportTickets.total}
+                      locale={NUMBER_LOCALE}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("SUPPORT_TICKETS_HINT")}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <Badge
+                    variant="outline"
+                    className="inline-flex items-center gap-1 rounded-full border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 tabular-nums dark:text-amber-400"
+                  >
+                    <ClockIcon className="size-3" />
+                    <span>
+                      {t("TICKETS_OPEN_KPI")}:{" "}
+                      {adminStats.supportTickets.open.toLocaleString(
+                        NUMBER_LOCALE
+                      )}
+                    </span>
+                  </Badge>
+
+                  <Badge
+                    variant="outline"
+                    className="inline-flex items-center gap-1 rounded-full border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-400"
+                  >
+                    <CheckCircle2Icon className="size-3" />
+                    <span>
+                      {t("TICKETS_ANSWERED_KPI")}:{" "}
+                      {adminStats.supportTickets.answered.toLocaleString(
+                        NUMBER_LOCALE
+                      )}
+                    </span>
+                  </Badge>
+
+                  <span className="ms-auto text-[11px] text-muted-foreground tabular-nums">
+                    {t("TICKETS_CLOSED_COUNT", {
+                      count: adminStats.supportTickets.closed,
+                    })}
+                  </span>
+                </div>
+              </Link>
             </MotionCard>
           </MotionStaggerGroup>
 
@@ -858,7 +932,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                                   {formatOrderAmount(
                                     order.total_amount,
                                     order.currency_code,
-                                    locale
+                                    NUMBER_LOCALE
                                   )}
                                 </bdi>
                               </td>
@@ -887,6 +961,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                                 {format.dateTime(new Date(order.created_at), {
                                   dateStyle: "short",
                                   timeStyle: "short",
+                                  numberingSystem: "latn",
                                 })}
                               </td>
                             </tr>
@@ -941,7 +1016,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                   <span className="text-2xl font-bold text-foreground tabular-nums">
                     <AnimatedNumber
                       value={adminStats.pendingReviewsCount}
-                      locale={locale}
+                      locale={NUMBER_LOCALE}
                     />
                   </span>
                   <span className="text-[11px] text-muted-foreground">
@@ -1002,7 +1077,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                 <span className="text-2xl font-bold text-foreground tabular-nums">
                   <AnimatedNumber
                     value={adminStats.totalUsersCount}
-                    locale={locale}
+                    locale={NUMBER_LOCALE}
                   />
                 </span>
                 <span className="text-[11px] text-muted-foreground">
@@ -1034,12 +1109,20 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                 <div>
                   {t("AVG_ORDER_VALUE_LABEL")}{" "}
                   <bdi className="font-medium text-foreground">
-                    {formatOrderAmount(adminStats.avgOrderValueUsd, "USD", locale)}
+                    {formatOrderAmount(
+                      adminStats.avgOrderValueUsd,
+                      "USD",
+                      NUMBER_LOCALE
+                    )}
                   </bdi>
                 </div>
                 <div>
                   <bdi className="font-medium text-foreground">
-                    {formatOrderAmount(adminStats.avgOrderValueSyp, "SYP", locale)}
+                    {formatOrderAmount(
+                      adminStats.avgOrderValueSyp,
+                      "SYP",
+                      NUMBER_LOCALE
+                    )}
                   </bdi>
                 </div>
               </div>
@@ -1070,7 +1153,10 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
               <PackageIcon className="size-4 text-primary" />
             </div>
             <span className="text-2xl font-bold text-foreground tabular-nums">
-              <AnimatedNumber value={userStats.totalOrders} locale={locale} />
+              <AnimatedNumber
+                value={userStats.totalOrders}
+                locale={NUMBER_LOCALE}
+              />
             </span>
           </MotionCard>
 
@@ -1084,7 +1170,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             <span className="text-2xl font-bold text-foreground tabular-nums">
               <AnimatedNumber
                 value={userStats.activeDeliveries}
-                locale={locale}
+                locale={NUMBER_LOCALE}
               />
             </span>
           </MotionCard>
@@ -1099,7 +1185,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             <span className="text-2xl font-bold text-foreground tabular-nums">
               <AnimatedNumber
                 value={userStats.savedAddresses}
-                locale={locale}
+                locale={NUMBER_LOCALE}
               />
             </span>
           </MotionCard>
@@ -1112,7 +1198,10 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
               <HeartIcon className="size-4 text-rose-500" />
             </div>
             <span className="text-2xl font-bold text-foreground tabular-nums">
-              <AnimatedNumber value={userStats.wishlistCount} locale={locale} />
+              <AnimatedNumber
+                value={userStats.wishlistCount}
+                locale={NUMBER_LOCALE}
+              />
             </span>
           </MotionCard>
         </MotionStaggerGroup>
@@ -1149,6 +1238,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                         {format.dateTime(new Date(order.created_at), {
                           dateStyle: "medium",
                           timeStyle: "short",
+                          numberingSystem: "latn",
                         })}
                       </span>
                     </div>
@@ -1166,7 +1256,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                         {formatOrderAmount(
                           order.total_amount,
                           order.currency_code,
-                          locale
+                          NUMBER_LOCALE
                         )}
                       </bdi>
                     </div>
