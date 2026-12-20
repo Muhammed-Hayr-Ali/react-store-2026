@@ -69,9 +69,11 @@ import {
 } from "./backup-restore-dialog"
 import { RestoreConfirmDialog } from "./restore-confirm-dialog"
 
+export type BackupTableGroup = "auth" | "catalog" | "sales" | "support"
+
 export interface BackupTableRow {
   table: BackupTableName
-  group: "auth" | "catalog" | "sales"
+  group: BackupTableGroup
   sortOrder: number
   rowsInBundle: number
   metaCount: number
@@ -79,7 +81,14 @@ export interface BackupTableRow {
   status: "ready" | "previewed" | "restored"
 }
 
-type GroupFilter = "all" | "auth" | "catalog" | "sales"
+type GroupFilter = "all" | BackupTableGroup
+const GROUP_FILTERS: readonly GroupFilter[] = [
+  "all",
+  "catalog",
+  "sales",
+  "support",
+  "auth",
+]
 const HIDEABLE_COLUMNS = ["group", "rowsInBundle", "status"]
 
 function SortableHeader({
@@ -267,11 +276,11 @@ export function BackupsTable({
           const { rowsInBundle, metaCount, status } = row.original
           return (
             <div className="flex flex-col">
-              <span className="text-xs font-medium tabular-nums text-foreground">
+              <span className="text-xs font-medium text-foreground tabular-nums">
                 {rowsInBundle}
               </span>
               {status !== "ready" && (
-                <span className="text-[10px] tabular-nums text-muted-foreground">
+                <span className="text-[10px] text-muted-foreground tabular-nums">
                   meta: {metaCount}
                 </span>
               )}
@@ -388,7 +397,7 @@ export function BackupsTable({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-36 text-xs">
-                {(["all", "catalog", "sales", "auth"] as const).map((g) => (
+                {GROUP_FILTERS.map((g) => (
                   <DropdownMenuItem key={g} onClick={() => setFilter(g)}>
                     {t(`FILTER_${g.toUpperCase()}`)}
                   </DropdownMenuItem>
@@ -398,7 +407,7 @@ export function BackupsTable({
           </div>
 
           <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(["all", "catalog", "sales", "auth"] as const).map((g) => (
+            {GROUP_FILTERS.map((g) => (
               <button
                 key={g}
                 type="button"

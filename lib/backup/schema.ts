@@ -20,6 +20,8 @@ export const BACKUP_TABLES = [
   "addresses",
   "orders",
   "order_items",
+  "support_tickets",
+  "support_messages",
 ] as const
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number]
@@ -53,6 +55,8 @@ export const backupDataSchema = z.object({
   addresses: z.array(backupRowSchema).default([]),
   orders: z.array(backupRowSchema).default([]),
   order_items: z.array(backupRowSchema).default([]),
+  support_tickets: z.array(backupRowSchema).default([]),
+  support_messages: z.array(backupRowSchema).default([]),
 })
 
 export const backupBundleSchema = z.object({

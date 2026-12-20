@@ -23,7 +23,11 @@ async function fetchAllTableRows(
 
   while (true) {
     const to = from + PAGE_SIZE - 1
-    const { data, error } = await admin.from(table).select("*").range(from, to)
+    const { data, error } = await admin
+      .from(table)
+      .select("*")
+      .order("id", { ascending: true })
+      .range(from, to)
 
     if (error) {
       throw new Error(`Failed to export table "${table}": ${error.message}`)
@@ -69,7 +73,8 @@ export async function GET() {
       data,
     }
 
-    const filename = `marketna-backup-${createdAt.slice(0, 10)}.json`
+    const safeDate = createdAt.slice(0, 10).replace(/[^0-9-]/g, "")
+    const filename = `marketna-backup-${safeDate}.json`
 
     return new NextResponse(JSON.stringify(bundle, null, 2), {
       status: 200,
@@ -77,6 +82,7 @@ export async function GET() {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
         "Cache-Control": "no-store, no-cache, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
       },
     })
   } catch (error) {

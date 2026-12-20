@@ -22,7 +22,7 @@ interface PageProps {
   params: Promise<{ locale: string }>
 }
 
-const TABLE_GROUPS: Record<string, "auth" | "catalog" | "sales"> = {
+const TABLE_GROUPS: Record<string, "auth" | "catalog" | "sales" | "support"> = {
   roles: "auth",
   profiles: "auth",
   user_roles: "auth",
@@ -40,6 +40,8 @@ const TABLE_GROUPS: Record<string, "auth" | "catalog" | "sales"> = {
   addresses: "sales",
   orders: "sales",
   order_items: "sales",
+  support_tickets: "support",
+  support_messages: "support",
 }
 
 export async function generateMetadata({ params }: PageProps) {
@@ -78,6 +80,7 @@ export default async function Page({ params }: PageProps) {
   const authCount = initialRows.filter((r) => r.group === "auth").length
   const catalogCount = initialRows.filter((r) => r.group === "catalog").length
   const salesCount = initialRows.filter((r) => r.group === "sales").length
+  const supportCount = initialRows.filter((r) => r.group === "support").length
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
@@ -100,7 +103,7 @@ export default async function Page({ params }: PageProps) {
       <BackupsSummary
         totalTables={initialRows.length}
         catalogTables={catalogCount}
-        salesAndAuthTables={authCount + salesCount}
+        salesAndAuthTables={authCount + salesCount + supportCount}
         totalLabel={t("TOTAL_TABLES")}
         catalogLabel={t("CATALOG_TABLES")}
         operationalLabel={t("OPERATIONAL_TABLES")}

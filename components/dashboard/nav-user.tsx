@@ -291,7 +291,7 @@ export function NavUser() {
           )}
         >
           <LogOutIcon
-            className={cn("shrink-0 text-destructive", isMobile ? "size-[18px]" : "size-4")}
+            className={cn("shrink-0 text-destructive", isMobile ? "size-4.5" : "size-4")}
           />
           <span>{t("log_out")}</span>
         </button>

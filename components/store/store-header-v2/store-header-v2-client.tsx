@@ -30,6 +30,7 @@ import { StoreSearchInput } from "../store-header/store-search-input"
 import { AccountMenuV2 } from "./account-menu-v2"
 import { CartPillButton } from "./cart-pill-button"
 import { StoreCategories } from "./store-categories"
+import { StoreSearchOverlay } from "./store-search-overlay"
 
 interface StoreHeaderV2ClientProps {
   categoriesWithSubcategories: SimplifiedRootCategory[]
@@ -247,15 +248,10 @@ export function StoreHeaderV2Client({
         </div>
       </header>
 
-      {/* نافذة البحث المنبثقة بدون زر إغلاق علوي */}
-      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent className="top-[18%] translate-y-0 gap-3 rounded-3xl border-border/70 p-4 sm:max-w-xl [&>button]:hidden">
-          <DialogHeader className="sr-only">
-            <DialogTitle>{t("search")}</DialogTitle>
-          </DialogHeader>
-          <StoreSearchInput variant="default" inputClassName="rounded-full" />
-        </DialogContent>
-      </Dialog>
+ 
+
+
+      <StoreSearchOverlay open={searchOpen} onOpenChange={setSearchOpen} />
     </>
   )
 }

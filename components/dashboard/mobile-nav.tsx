@@ -11,7 +11,6 @@ import { useSidebar } from "@/components/ui/sidebar"
 import {
   MobileMenu,
   MobileMenuBody,
-  MobileMenuHeader,
 } from "@/components/ui/mobile-menu"
 import { SIDEBAR_CONFIG, SIDEBAR_SECTIONS } from "./sidebar-config"
 import { useNavItems } from "./use-nav-items"
