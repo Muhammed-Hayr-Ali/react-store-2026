@@ -17,6 +17,12 @@ import {
 // Route segments omitted from the dashboard breadcrumb.
 const HIDDEN_SEGMENTS = new Set(["x9k2-panel", "team", "dashboard"])
 
+// Parent segments whose immediate next segment is a dynamic param (id / slug)
+// unless it's a known static action segment like "create".
+const DYNAMIC_PARENT_SEGMENTS = new Set(["products", "roles"])
+
+const STATIC_CHILD_SEGMENTS = new Set(["create", "edit"])
+
 // Translation keys for known route segments.
 const routeLabelKeys: Record<string, string> = {
   dashboard: "DASHBOARD",
@@ -51,6 +57,9 @@ const nestedRouteLabelKeys: Record<string, Record<string, string>> = {
   },
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export default function DashboardBreadcrumb() {
   const t = useTranslations("DashboardBreadcrumb")
   const pathname = usePathname()
@@ -78,30 +87,40 @@ export default function DashboardBreadcrumb() {
       },
     ]
 
+    let lastParentSegment: string | null = null
+
     rawSegments.forEach((segment, idx) => {
       const fullHref = `/${locale}/${rawSegments.slice(0, idx + 1).join("/")}`
-      const isUUID =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          segment
-        )
 
-      if (!HIDDEN_SEGMENTS.has(segment) && !isUUID) {
-        const prevSegment = rawSegments[idx - 1]
-        const labelKey =
-          (prevSegment && nestedRouteLabelKeys[prevSegment]?.[segment]) ||
-          routeLabelKeys[segment]
+      if (HIDDEN_SEGMENTS.has(segment)) return
 
-        const label =
-          (labelKey ? t(labelKey) : null) ||
-          segment.charAt(0).toUpperCase() +
-            segment.slice(1).replace(/-/g, " ")
+      const isUUID = UUID_REGEX.test(segment)
+      const isDynamicChild =
+        lastParentSegment !== null &&
+        DYNAMIC_PARENT_SEGMENTS.has(lastParentSegment) &&
+        !STATIC_CHILD_SEGMENTS.has(segment) &&
+        !(segment in routeLabelKeys)
 
-        list.push({
-          key: `${segment}-${idx}`,
-          label,
-          href: fullHref,
-        })
-      }
+      // Skip UUIDs and dynamic slugs (e.g. /products/[slug]/edit, /roles/[id]/edit)
+      // while keeping lastParentSegment pointing to "products" or "roles".
+      if (isUUID || isDynamicChild) return
+
+      const labelKey =
+        (lastParentSegment && nestedRouteLabelKeys[lastParentSegment]?.[segment]) ||
+        routeLabelKeys[segment]
+
+      const label =
+        (labelKey ? t(labelKey) : null) ||
+        segment.charAt(0).toUpperCase() +
+          segment.slice(1).replace(/-/g, " ")
+
+      list.push({
+        key: `${segment}-${idx}`,
+        label,
+        href: fullHref,
+      })
+
+      lastParentSegment = segment
     })
 
     return list
