@@ -1,42 +1,38 @@
 /**
  * @file lib/actions/authentication/password-reset-otp.ts
- * @role Shared helpers for the password-reset OTP flow: hashing, constant-time comparison and the throttle constants. The OTP itself is never stored. `password_reset...
- * @inputs email: string
- * @outputs string
+ * @role Shared helpers for the password-reset OTP flow: hashing, constant-time comparison and throttle constants.
  */
 import "server-only"
 
 import crypto from "node:crypto"
 
-/** نسخة منتهية الصلاحية */
 export const OTP_TTL_MINUTES = 15
-
-/** أقصى عدد محاولات تحقق خاطئة قبل قفل الرمز */
 export const OTP_MAX_ATTEMPTS = 5
-
-/** مدة القفل بعد استنفاد المحاولات */
 export const OTP_LOCK_MINUTES = 15
-
-/** أقصى عدد رموز نشطة لكل مستخدم */
 export const OTP_MAX_ACTIVE_CODES = 5
 
 export function normalizeOtpEmail(email: string): string {
   return email.trim().toLowerCase()
 }
 
-/**
- * يحسب بصمة الرمز. يُربط البريد بالرمز حتى لا يصلح رمز مستخدم لبريد آخر.
- */
-export function hashOtp(email: string, otpCode: string): string {
-  return crypto
-    .createHash("sha256")
-    .update(`${normalizeOtpEmail(email)}:${otpCode.trim()}`)
-    .digest("hex")
+function getOtpPepper(): string {
+  return process.env.OTP_HASH_SECRET || process.env.BACKUP_ENCRYPTION_KEY || ""
 }
 
 /**
- * مقارنة ثابتة الزمن بين الرمز المُدخل والبصمة المخزّنة.
+ * يحسب بصمة الرمز باستخدام HMAC-SHA256 عند توفر مفتاح سري، أو SHA-256 كاحتياط.
  */
+export function hashOtp(email: string, otpCode: string): string {
+  const payload = `${normalizeOtpEmail(email)}:${otpCode.trim()}`
+  const secret = getOtpPepper()
+
+  if (secret) {
+    return crypto.createHmac("sha256", secret).update(payload).digest("hex")
+  }
+
+  return crypto.createHash("sha256").update(payload).digest("hex")
+}
+
 export function otpMatches(
   email: string,
   otpCode: string,

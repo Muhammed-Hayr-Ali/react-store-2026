@@ -1,10 +1,7 @@
+
 /**
  * @file components/authentication/signup/sign-up-form.tsx
- * @role Customer registration form with client validation,
- * @inputs None (no props).
- * @outputs Rendered JSX.
- *
- * inline field bindings, and Section 12 destructive alert management.
+ * @role Customer registration form with unified AuthErrors translation.
  */
 
 "use client"
@@ -33,11 +30,11 @@ import {
   type SignUpWithPasswordInput,
 } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 
 export function SignUpForm() {
-  const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("SignUp")
+  const translateAuthError = useAuthErrorTranslator("auth")
   const locale = useLocale()
   const router = useRouter()
 
@@ -61,7 +58,15 @@ export function SignUpForm() {
 
   async function onSubmit(data: SignUpWithPasswordInput) {
     setErrorMessage(null)
-    const result = await signUpWithPassword({ ...data, locale })
+
+    let result: Awaited<ReturnType<typeof signUpWithPassword>>
+    try {
+      result = await signUpWithPassword({ ...data, locale })
+    } catch (error) {
+      console.error("Password sign-up failed:", error)
+      setErrorMessage(translateAuthError("SIGN_UP_USER_ERROR"))
+      return
+    }
 
     if (result.success) {
       router.refresh()
@@ -71,22 +76,16 @@ export function SignUpForm() {
 
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
-        form.setError(field as keyof SignUpWithPasswordInput, {
-          message: msgs[0],
-        })
+        if (msgs[0]) {
+          form.setError(field as keyof SignUpWithPasswordInput, {
+            message: msgs[0],
+          })
+        }
       })
       return
     }
 
-    if (result.error === "EMAIL_ALREADY_EXISTS") {
-      setErrorMessage(tErrors("EMAIL_ALREADY_EXISTS_ERROR"))
-    } else {
-      setErrorMessage(
-        result.error
-          ? tErrors(getActionErrorKey(result.error))
-          : tErrors("GENERIC_ERROR")
-      )
-    }
+    setErrorMessage(translateAuthError(result.error, "SIGN_UP_USER_ERROR"))
   }
 
   const isBusy = isSubmitting || googleLoading

@@ -6,6 +6,7 @@
  */
 "use server"
 
+import crypto from "crypto"
 import React from "react"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
@@ -34,6 +35,7 @@ export async function requestPasswordReset(
   }
 
   const { email } = validation.data
+  const normalizedEmail = email.trim().toLowerCase()
 
   try {
     const supabaseAdmin = createAdminClient()
@@ -41,22 +43,22 @@ export async function requestPasswordReset(
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
       .select("id, first_name, email")
-      .eq("email", email)
+      .eq("email", normalizedEmail)
       .single()
 
-    // Timing Attack Mitigation: Return success even if email is not found
     if (profileError || !profile) {
       return { success: true, data: null }
     }
 
     const token = crypto.randomUUID()
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000) // 15 minutes
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000)
 
     const { error: dbError } = await supabaseAdmin
       .from("password_reset_tokens")
       .insert({
         user_id: profile.id,
-        token: token,
+        email: profile.email ?? normalizedEmail,
+        token,
         expires_at: expiresAt.toISOString(),
       })
 
@@ -73,7 +75,7 @@ export async function requestPasswordReset(
     const emailLocale = resolveEmailLocale(validation.data.locale)
 
     await sendEmail({
-      to: email,
+      to: normalizedEmail,
       subject:
         emailLocale === "ar"
           ? "استعادة كلمة المرور 🔒"
@@ -82,7 +84,7 @@ export async function requestPasswordReset(
         locale: emailLocale,
         firstName:
           profile.first_name || (emailLocale === "ar" ? "عميلنا" : "Customer"),
-        resetUrl: resetUrl,
+        resetUrl,
       }),
     })
 

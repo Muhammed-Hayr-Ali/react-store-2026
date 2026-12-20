@@ -51,6 +51,7 @@ export async function handleAuthCallback(
     if (!existingUser) {
       if (error) {
         console.error("[handleAuthCallback] OAuth code exchange failed", {
+          code: error.code,
           message: error.message,
         })
         return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
@@ -69,7 +70,6 @@ export async function handleAuthCallback(
   }
 
   const cookieStore = await cookies()
-
   cookieStore.set(COOKIES_KEYS.LOGIN_METHOD, LOGIN_METHODS.GOOGLE)
 
   revalidatePath("/", "layout")

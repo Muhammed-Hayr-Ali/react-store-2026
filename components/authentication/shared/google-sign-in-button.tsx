@@ -1,10 +1,7 @@
+
 /**
  * @file components/authentication/shared/google-sign-in-button.tsx
- * @role Accessible Google OAuth action button with non-blocking transition,
- * @inputs lastLoginMethod, disabled, onLoading
- * @outputs Rendered JSX.
- *
- * localized states, and logical RTL badge positioning.
+ * @role Accessible Google OAuth action button with early disabled guard and unified AuthErrors.
  */
 
 "use client"
@@ -16,7 +13,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { signInWithGoogle } from "@/lib/actions/authentication"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
 import LastUsedBadge from "./last-used-badge"
 
@@ -32,11 +29,13 @@ export function GoogleSignInButton({
   onLoading,
 }: GoogleSignInButtonProps) {
   const t = useTranslations("GoogleSignInButton")
-  const translateActionError = useActionErrorTranslator()
+  const translateAuthError = useAuthErrorTranslator("oauth")
 
   const [isLoading, setIsLoading] = React.useState<boolean>(false)
 
   const handleGoogleSignIn = async () => {
+    if (disabled || isLoading) return
+
     if (onLoading) onLoading(true)
     setIsLoading(true)
     let result: Awaited<ReturnType<typeof signInWithGoogle>>
@@ -44,7 +43,7 @@ export function GoogleSignInButton({
       result = await signInWithGoogle()
     } catch (error) {
       console.error("Google OAuth initiation failed:", error)
-      toast.error(t("SIGN_IN_FAILED_FALLBACK"))
+      toast.error(translateAuthError("SIGN_IN_GOOGLE_ERROR"))
       if (onLoading) onLoading(false)
       setIsLoading(false)
       return
@@ -56,10 +55,7 @@ export function GoogleSignInButton({
         result.error,
         result.fieldErrors
       )
-      const errorMessage = result.error
-        ? translateActionError(result.error)
-        : t("SIGN_IN_FAILED_FALLBACK")
-      toast.error(errorMessage)
+      toast.error(translateAuthError(result.error, "SIGN_IN_GOOGLE_ERROR"))
       if (onLoading) onLoading(false)
       setIsLoading(false)
       return

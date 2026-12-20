@@ -7,9 +7,11 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { COOKIES_KEYS } from "@/lib/config/app_config"
 
 /**
  * تنهي جلسة المستخدم وتحذف ملف تعريف طريقة تسجيل الدخول.
@@ -26,6 +28,9 @@ export async function signOut(): Promise<ApiResult<null>> {
       })
       return { success: false, error: "SIGN_OUT_USER_ERROR" }
     }
+
+    const cookieStore = await cookies()
+    cookieStore.delete(COOKIES_KEYS.LOGIN_METHOD)
 
     revalidatePath("/", "layout")
 

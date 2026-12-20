@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { mergeGuestCartToUser } from "@/lib/actions/cart"
@@ -43,15 +44,22 @@ export async function signInWithPassword(
 
   if (error) {
     console.error("[signInWithPassword] Authentication failed", {
+      code: error.code,
       status: error.status,
       message: error.message,
     })
 
-    const errorCode = error.message.includes("Invalid login credentials")
-      ? "INVALID_CREDENTIALS"
-      : error.message.includes("Email not confirmed")
-        ? "EMAIL_NOT_CONFIRMED"
-        : "SIGN_IN_USER_ERROR"
+    const normalizedCode = (error.code ?? "").toLowerCase()
+    const normalizedMessage = error.message.toLowerCase()
+
+    const errorCode: ActionErrorKey =
+      normalizedCode === "invalid_credentials" ||
+      normalizedMessage.includes("invalid login credentials")
+        ? "INVALID_CREDENTIALS"
+        : normalizedCode === "email_not_confirmed" ||
+            normalizedMessage.includes("email not confirmed")
+          ? "EMAIL_NOT_CONFIRMED"
+          : "SIGN_IN_USER_ERROR"
 
     return { success: false, error: errorCode }
   }

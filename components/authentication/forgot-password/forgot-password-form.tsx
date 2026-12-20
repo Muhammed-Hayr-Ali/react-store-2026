@@ -1,8 +1,7 @@
+
 /**
  * @file components/authentication/forgot-password/forgot-password-form.tsx
- * @role Accessible password reset request form adhering to Section 12 feedback standards.
- * @inputs None (no props).
- * @outputs Rendered JSX.
+ * @role Accessible password reset request form with unified AuthErrors translation.
  */
 
 "use client"
@@ -26,12 +25,12 @@ import {
   requestPasswordResetSchema,
   type RequestPasswordResetInput,
 } from "@/lib/actions/authentication"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 
 export function ForgotPasswordForm() {
   const t = useTranslations("ForgotPassword")
-  const translateActionError = useActionErrorTranslator()
+  const translateAuthError = useAuthErrorTranslator("reset")
   const locale = useLocale()
 
   const [submittedEmail, setSubmittedEmail] = React.useState<string | null>(
@@ -52,7 +51,15 @@ export function ForgotPasswordForm() {
 
   async function onSubmit(data: RequestPasswordResetInput) {
     setErrorMessage(null)
-    const result = await requestPasswordReset({ ...data, locale })
+
+    let result: Awaited<ReturnType<typeof requestPasswordReset>>
+    try {
+      result = await requestPasswordReset({ ...data, locale })
+    } catch (error) {
+      console.error("Password reset request failed:", error)
+      setErrorMessage(translateAuthError("REQUEST_PASSWORD_RESET_ERROR"))
+      return
+    }
 
     if (result.success) {
       setSubmittedEmail(data.email)
@@ -61,15 +68,17 @@ export function ForgotPasswordForm() {
 
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
-        form.setError(field as keyof RequestPasswordResetInput, {
-          message: msgs[0],
-        })
+        if (msgs[0]) {
+          form.setError(field as keyof RequestPasswordResetInput, {
+            message: msgs[0],
+          })
+        }
       })
       return
     }
 
     setErrorMessage(
-      result.error ? translateActionError(result.error) : t("GENERIC_ERROR")
+      translateAuthError(result.error, "REQUEST_PASSWORD_RESET_ERROR")
     )
   }
 

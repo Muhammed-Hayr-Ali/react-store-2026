@@ -1,8 +1,7 @@
+
 /**
  * @file components/authentication/mfa-verify/mfa-challenge-card.tsx
- * @role Client card for verifying a 6-digit TOTP code with seamless success redirect state.
- * @inputs factors: MfaFactorSummary[], redirectTo: string
- * @outputs Rendered JSX.
+ * @role Client card for verifying a 6-digit TOTP code with unified error handling.
  */
 
 "use client"
@@ -23,7 +22,7 @@ import { useRouter } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { verifyMfaCode, type MfaFactorSummary } from "@/lib/actions/mfa"
 import { signOut } from "@/lib/actions/authentication/mutations/sign-out"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 import { Button } from "@/components/ui/button"
 import {
   InputOTP,
@@ -44,8 +43,8 @@ export function MfaChallengeCard({
   factors,
   redirectTo,
 }: MfaChallengeCardProps) {
-  const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("MfaChallenge")
+  const translateAuthError = useAuthErrorTranslator("otp")
   const router = useRouter()
 
   const [selectedFactorId, setSelectedFactorId] = React.useState<string>(
@@ -62,7 +61,7 @@ export function MfaChallengeCard({
 
       const cleanCode = otpValue.replace(/\D/g, "")
       if (cleanCode.length !== 6) {
-        toast.error(tErrors("INVALID_OTP_CODE"))
+        toast.error(translateAuthError("INVALID_OTP_CODE"))
         return
       }
 
@@ -74,22 +73,33 @@ export function MfaChallengeCard({
         })
 
         if (!result.success) {
-          toast.error(tErrors(getActionErrorKey(result.error)))
+          toast.error(
+            translateAuthError(result.error, "INVALID_OR_EXPIRED_OTP")
+          )
           setCode("")
           setIsVerifying(false)
           return
         }
 
-        // إبقاء واجهة الانتقال نشطة ومنع العودة للحقول حتى تكتمل إعادة التوجيه
         setIsRedirecting(true)
         setIsVerifying(false)
         router.replace(redirectTo)
         router.refresh()
-      } catch {
+      } catch (error) {
+        console.error("MFA verification failed:", error)
+        toast.error(translateAuthError("GENERIC_ERROR"))
+        setCode("")
         setIsVerifying(false)
       }
     },
-    [selectedFactorId, isVerifying, isRedirecting, tErrors, router, redirectTo]
+    [
+      selectedFactorId,
+      isVerifying,
+      isRedirecting,
+      translateAuthError,
+      router,
+      redirectTo,
+    ]
   )
 
   const handleFormSubmit = async (event: React.FormEvent) => {
@@ -116,7 +126,6 @@ export function MfaChallengeCard({
     }
   }
 
-  // عرض واجهة تأكيد النجاح والانتقال بدلاً من الحقول فور نجاح التحقق
   if (isRedirecting) {
     return (
       <>
@@ -263,3 +272,4 @@ export function MfaChallengeCard({
     </>
   )
 }
+

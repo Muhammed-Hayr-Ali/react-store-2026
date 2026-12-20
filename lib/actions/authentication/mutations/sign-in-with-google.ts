@@ -2,7 +2,7 @@
  * @file lib/actions/authentication/mutations/sign-in-with-google.ts
  * @role Initiates Google OAuth authentication flow.
  * @inputs None (no parameters).
- * @outputs Promise< ApiResult<AuthSignInResult> >
+ * @outputs Promise<ApiResult<AuthSignInResult>>
  */
 "use server"
 

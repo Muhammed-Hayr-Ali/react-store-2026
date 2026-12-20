@@ -1,8 +1,7 @@
+
 /**
  * @file components/authentication/callback/auth-callback-view.tsx
- * @role Client-side view orchestrating OAuth code exchange with consistent UI states and delayed success transitions.
- * @inputs code, error, errorDescription
- * @outputs Rendered JSX.
+ * @role Client-side view orchestrating OAuth code exchange without leaking raw errors.
  */
 
 "use client"
@@ -18,8 +17,8 @@ import {
   type ProcessStatus,
 } from "@/components/shared/loading-states-animation"
 import { handleAuthCallback } from "@/lib/actions/authentication"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 
 export type ResponserStatus = ProcessStatus
 
@@ -31,7 +30,6 @@ interface AuthCallbackViewProps {
   errorDescription: string | undefined
 }
 
-// تتبع الأكواد التي تمت معالجتها على مستوى الجلسة لمنع تكرار الاستبدال في Strict Mode
 const processedCodes = new Set<string>()
 
 function AuthCallbackView({
@@ -45,8 +43,8 @@ function AuthCallbackView({
     React.useState<ResponserStatus>(() =>
       error || !code ? "error" : "loading"
     )
-  const [errorMessage, setErrorMessage] = React.useState<string | undefined>(
-    () => error || (!code ? "MISSING_AUTH_CODE" : undefined)
+  const [errorCode, setErrorCode] = React.useState<string | undefined>(() =>
+    error ? error : !code ? "MISSING_AUTH_CODE" : undefined
   )
 
   React.useEffect(() => {
@@ -57,7 +55,7 @@ function AuthCallbackView({
     handleAuthCallback({ code })
       .then((result) => {
         if (!result.success) {
-          setErrorMessage(result.fieldErrors?.auth?.[0] ?? result.error)
+          setErrorCode(result.error ?? "EXCHANGE_FAILED")
           setResponserStatus("error")
           return
         }
@@ -75,9 +73,7 @@ function AuthCallbackView({
       })
       .catch((err: unknown) => {
         console.error("OAuth callback failed:", err)
-        setErrorMessage(
-          err instanceof Error ? err.message : "EXCHANGE_FAILED"
-        )
+        setErrorCode("EXCHANGE_FAILED")
         setResponserStatus("error")
       })
   }, [code, error, router])
@@ -97,7 +93,7 @@ function AuthCallbackView({
   return (
     <AuthCallbackPanel
       status={status}
-      error={error ?? errorMessage}
+      error={error ?? errorCode}
       errorDescription={errorDescription}
     />
   )
@@ -114,10 +110,10 @@ function AuthCallbackPanel({
   error,
   errorDescription,
 }: AuthCallbackPanelProps) {
-  const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("AuthCallback")
+  const translateAuthError = useAuthErrorTranslator("oauth")
 
-  const errorKey = error ? getActionErrorKey(error) : "EXCHANGE_FAILED"
+  const normalizedError = error === "access_denied" ? "ACCESS_DENIED" : error
 
   return (
     <div
@@ -155,9 +151,7 @@ function AuthCallbackPanel({
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {errorDescription ||
-              (error === "access_denied"
-                ? tErrors("ACCESS_DENIED")
-                : tErrors(errorKey))}
+              translateAuthError(normalizedError, "EXCHANGE_FAILED")}
           </p>
           <Button
             variant="outline"

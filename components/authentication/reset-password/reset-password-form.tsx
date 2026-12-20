@@ -1,8 +1,7 @@
+
 /**
  * @file components/authentication/reset-password/reset-password-form.tsx
- * @role Password update form verifying token credentials with Section 12 error handling.
- * @inputs token
- * @outputs Rendered JSX.
+ * @role Password update form with min(8) aligned to server schema and unified AuthErrors.
  */
 
 "use client"
@@ -23,11 +22,11 @@ import { SubmitButton } from "@/components/authentication/shared/submit-button"
 
 import { confirmPasswordReset } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 
 const clientResetSchema = z
   .object({
-    password: z.string().min(6, "PASSWORD_TOO_SHORT"),
+    password: z.string().min(8, "PASSWORD_TOO_SHORT"),
     confirmPassword: z.string().min(1, "CONFIRM_PASSWORD_REQUIRED"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -43,7 +42,7 @@ interface ResetPasswordFormProps {
 
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const t = useTranslations("ResetPassword")
-  const translateActionError = useActionErrorTranslator()
+  const translateAuthError = useAuthErrorTranslator("reset")
   const router = useRouter()
 
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
@@ -63,11 +62,18 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   async function onSubmit(data: ClientResetFormValues) {
     setErrorMessage(null)
 
-    const result = await confirmPasswordReset({
-      token,
-      password: data.password,
-      confirmPassword: data.confirmPassword,
-    })
+    let result: Awaited<ReturnType<typeof confirmPasswordReset>>
+    try {
+      result = await confirmPasswordReset({
+        token,
+        password: data.password,
+        confirmPassword: data.confirmPassword,
+      })
+    } catch (error) {
+      console.error("Confirm password reset failed:", error)
+      setErrorMessage(translateAuthError("CONFIRM_PASSWORD_RESET_ERROR"))
+      return
+    }
 
     if (result.success) {
       toast.success(t("PASSWORD_UPDATED_TOAST"))
@@ -78,20 +84,18 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
-        form.setError(field as keyof ClientResetFormValues, {
-          message: msgs[0],
-        })
+        if (msgs[0]) {
+          form.setError(field as keyof ClientResetFormValues, {
+            message: msgs[0],
+          })
+        }
       })
       return
     }
 
-    if (result.error === "VERIFY_RESET_TOKEN_ERROR") {
-      setErrorMessage(t("INVALID_OR_EXPIRED_TOKEN_ERROR"))
-    } else {
-      setErrorMessage(
-        result.error ? translateActionError(result.error) : t("GENERIC_ERROR")
-      )
-    }
+    setErrorMessage(
+      translateAuthError(result.error, "CONFIRM_PASSWORD_RESET_ERROR")
+    )
   }
 
   return (

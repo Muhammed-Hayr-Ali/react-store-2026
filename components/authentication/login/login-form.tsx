@@ -1,10 +1,7 @@
+
 /**
  * @file components/authentication/login/login-form.tsx
- * @role Accessible, client-side login form adhering to Section 12 Alert feedback standards,
- * @inputs None (no props).
- * @outputs Rendered JSX.
- *
- * logical RTL layout tokens, and automated server validation binding.
+ * @role Accessible, client-side login form adhering to unified AuthErrors translation.
  */
 
 "use client"
@@ -33,17 +30,17 @@ import {
   type SignInWithPasswordInput,
 } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { LOGIN_METHODS } from "@/lib/config/app_config"
 import { resolveSafeRedirect } from "@/lib/actions/authentication/safe-redirect"
+import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 
 export function LoginForm({
   lastLoginMethod,
 }: {
   lastLoginMethod?: string | undefined
 }) {
-  const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("LoginForm")
+  const translateAuthError = useAuthErrorTranslator("auth")
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectTarget = resolveSafeRedirect(searchParams.get("redirect"))
@@ -65,12 +62,13 @@ export function LoginForm({
 
   async function onSubmit(data: SignInWithPasswordInput) {
     setErrorMessage(null)
+
     let result: Awaited<ReturnType<typeof signInWithPassword>>
     try {
       result = await signInWithPassword(data)
     } catch (error) {
       console.error("Password sign-in failed:", error)
-      setErrorMessage(tErrors("SIGN_IN_USER_ERROR"))
+      setErrorMessage(translateAuthError("SIGN_IN_USER_ERROR"))
       return
     }
 
@@ -82,24 +80,16 @@ export function LoginForm({
 
     if (result.error === "VALIDATION_ERROR" && result.fieldErrors) {
       Object.entries(result.fieldErrors).forEach(([field, msgs]) => {
-        form.setError(field as keyof SignInWithPasswordInput, {
-          message: msgs[0],
-        })
+        if (msgs[0]) {
+          form.setError(field as keyof SignInWithPasswordInput, {
+            message: msgs[0],
+          })
+        }
       })
       return
     }
 
-    if (result.error === "INVALID_CREDENTIALS") {
-      setErrorMessage(tErrors("INVALID_CREDENTIALS_ERROR"))
-    } else if (result.error === "EMAIL_NOT_CONFIRMED") {
-      setErrorMessage(tErrors("EMAIL_NOT_CONFIRMED_ERROR"))
-    } else {
-      setErrorMessage(
-        result.error
-          ? tErrors(getActionErrorKey(result.error))
-          : tErrors("GENERIC_ERROR")
-      )
-    }
+    setErrorMessage(translateAuthError(result.error, "SIGN_IN_USER_ERROR"))
   }
 
   const isLastUsed = lastLoginMethod === LOGIN_METHODS.EMAIL

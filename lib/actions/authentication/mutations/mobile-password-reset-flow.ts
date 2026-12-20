@@ -1,12 +1,10 @@
 /**
  * @file lib/actions/authentication/mutations/mobile-password-reset-flow.ts
- * @role Verifies a password-reset OTP and consumes it atomically. Hardening applied here: * only the SHA-256 hash of the code is stored, compared in constant time; *...
+ * @role Verifies a password-reset OTP and consumes it atomically.
  * @inputs input: unknown
- * @outputs Promise<ApiResult<
+ * @outputs Promise<ApiResult<unknown>>
  */
 "use server"
-
-
 
 import { z } from "zod"
 
@@ -34,7 +32,6 @@ const verifyOtpSchema = z.object({
 const confirmResetSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
   otpCode: otpCodeField,
-  // نفس حد سياسة كلمة المرور في بقية المسارات
   password: z.string().min(8, "PASSWORD_TOO_SHORT"),
 })
 
@@ -51,9 +48,6 @@ type TokenLookup =
   | { status: "locked"; lockedUntil: string }
   | { status: "found"; token: ActiveTokenRow }
 
-/**
- * يجلب أحدث رمز نشط للبريد ويتحقق من حالة القفل.
- */
 async function findActiveToken(
   email: string
 ): Promise<{ lookup: TokenLookup } | { error: ActionErrorKey }> {
@@ -90,10 +84,7 @@ async function findActiveToken(
   return { lookup: { status: "found", token } }
 }
 
-/**
- * يسجّل محاولة فاشلة ويعيد قفل الرمز عند تجاوز الحد.
- */
-async function registerFailedAttempt(token: ActiveTokenRow): Promise<void> {
+async function registerFailedAttempt(token: ActiveTokenRow): Promise<boolean> {
   const supabaseAdmin = createAdminClient()
   const nextAttempts = token.attempts + 1
   const shouldLock = nextAttempts >= OTP_MAX_ATTEMPTS
@@ -118,11 +109,10 @@ async function registerFailedAttempt(token: ActiveTokenRow): Promise<void> {
       message: error.message,
     })
   }
+
+  return shouldLock
 }
 
-/**
- * تتحقق من صحة البريد الإلكتروني ورمز التحقق (6 أرقام) دون استهلاك الرمز.
- */
 export async function verifyResetOtp(
   input: unknown
 ): Promise<ApiResult<{ valid: true }>> {
@@ -151,17 +141,13 @@ export async function verifyResetOtp(
     const { token } = result.lookup
 
     if (!otpMatches(email, otpCode, token.otp_hash)) {
-      await registerFailedAttempt(token)
+      const locked = await registerFailedAttempt(token)
       return {
         success: false,
-        error:
-          token.attempts + 1 >= OTP_MAX_ATTEMPTS
-            ? "OTP_LOCKED"
-            : "INVALID_OR_EXPIRED_OTP",
+        error: locked ? "OTP_LOCKED" : "INVALID_OR_EXPIRED_OTP",
       }
     }
 
-    // نجاح التحقق المبدئي: تصفير العدّاد فقط، دون استهلاك الرمز
     if (token.attempts > 0) {
       await createAdminClient()
         .from("password_reset_tokens")
@@ -176,9 +162,6 @@ export async function verifyResetOtp(
   }
 }
 
-/**
- * تتحقق من البريد والرمز، تستهلك الرمز، ثم تحدث كلمة المرور.
- */
 export async function confirmMobilePasswordReset(
   input: unknown
 ): Promise<ApiResult<null>> {
@@ -215,19 +198,15 @@ export async function confirmMobilePasswordReset(
     const { token } = result.lookup
 
     if (!otpMatches(email, otpCode, token.otp_hash)) {
-      await registerFailedAttempt(token)
+      const locked = await registerFailedAttempt(token)
       return {
         success: false,
-        error:
-          token.attempts + 1 >= OTP_MAX_ATTEMPTS
-            ? "OTP_LOCKED"
-            : "INVALID_OR_EXPIRED_OTP",
+        error: locked ? "OTP_LOCKED" : "INVALID_OR_EXPIRED_OTP",
       }
     }
 
     const supabaseAdmin = createAdminClient()
 
-    // 1. استهلاك الرمز ذرّياً أولاً: أي محاولة متزامنة ثانية لن تجد صفاً
     const { data: claimed, error: claimError } = await supabaseAdmin
       .from("password_reset_tokens")
       .update({ used_at: new Date().toISOString() })
@@ -245,11 +224,9 @@ export async function confirmMobilePasswordReset(
     }
 
     if (!claimed) {
-      // استُهلك الرمز بين القراءة والكتابة
       return { success: false, error: "INVALID_OR_EXPIRED_OTP" }
     }
 
-    // 2. تحديث كلمة المرور
     const { error: updateAuthError } =
       await supabaseAdmin.auth.admin.updateUserById(token.user_id, {
         password,
@@ -260,7 +237,6 @@ export async function confirmMobilePasswordReset(
         message: updateAuthError.message,
       })
 
-      // 3. إطلاق الرمز مرة أخرى كي لا يخسر المستخدم محاولته
       const { error: releaseError } = await supabaseAdmin
         .from("password_reset_tokens")
         .update({ used_at: null })

@@ -1,12 +1,10 @@
 /**
  * @file lib/actions/authentication/mutations/request-mobile-password-reset-otp.ts
- * @role Issues a password-reset OTP for a registered email address. The code is sent by email and only its hash is persisted. The endpoint is intentionally rate limi...
+ * @role Issues a password-reset OTP for a registered email address.
  * @inputs input: unknown
  * @outputs Promise<ApiResult<RequestMobileOtpResult>>
  */
 "use server"
-
-
 
 import crypto from "crypto"
 import React from "react"
@@ -58,14 +56,12 @@ export async function requestMobilePasswordResetOtp(
       .eq("email", normalizedEmail)
       .single()
 
-    // تجنب كشف وجود البريد الإلكتروني في النظام
     if (profileError || !profile) {
       return { success: true, data: {} }
     }
 
     const nowIso = new Date().toISOString()
 
-    // جلب الأكواد غير المستخدمة وغير المنتهية للمستخدم
     const { data: activeTokens, error: activeError } = await supabaseAdmin
       .from("password_reset_tokens")
       .select("id, expires_at, created_at")
@@ -106,7 +102,6 @@ export async function requestMobilePasswordResetOtp(
       .insert({
         user_id: profile.id,
         email: profile.email ?? normalizedEmail,
-        // لا يُخزَّن الرمز نصاً صريحاً — فقط بصمته
         otp_code: null,
         otp_hash: hashOtp(normalizedEmail, otpCode),
         attempts: 0,
