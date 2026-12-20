@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import { useUser } from "@/lib/context/user-context"
+import { useIsMobile } from "@/hooks/use-mobile"
 import {
   useLanguagePreference,
   useThemePreference,
@@ -17,10 +18,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import {
+  BottomSheet,
+  BottomSheetBody,
+  BottomSheetContent,
+  BottomSheetHeader,
+  BottomSheetTitle,
+  BottomSheetTrigger,
+} from "@/components/shared/bottom-sheet"
 import { Can } from "@/components/shared/can"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
 import { SIDEBAR_CONFIG } from "./sidebar-config"
+
+const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
 
 function getRoleBadgeStyle(role?: string | null): string {
   switch (role?.toLowerCase()) {
@@ -39,7 +50,7 @@ function getRoleBadgeStyle(role?: string | null): string {
   }
 }
 
-function HeaderInlinePreferences() {
+function HeaderInlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const t = useTranslations("Navigation.preferences")
   const {
     optimisticLocale,
@@ -54,28 +65,44 @@ function HeaderInlinePreferences() {
   } = useThemePreference()
 
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
-  const rowClass = "flex h-9 items-center justify-between gap-2 px-2.5"
-  const labelWrapClass =
-    "flex min-w-0 items-center gap-2.5 text-sm font-normal text-foreground/85"
-  const trackClass =
-    "inline-flex h-7 w-fit shrink-0 items-center rounded-full bg-muted p-0.5"
+
+  const rowClass = cn(
+    "flex items-center justify-between gap-3 rounded-xl px-2",
+    isMobile ? "min-h-11 py-1.5" : "min-h-9 py-1"
+  )
+  const labelWrapClass = cn(
+    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/90",
+    isMobile ? "text-[14px]" : "text-[12.5px]"
+  )
+  const iconClass = cn(
+    "shrink-0 text-muted-foreground",
+    isMobile ? "size-[18px]" : "size-4"
+  )
+  const trackClass = cn(
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/80 p-0.5 ring-1 ring-border/50",
+    isMobile ? "h-8.5" : "h-7.5"
+  )
 
   const getOptionClass = (selected: boolean) =>
     cn(
-      "h-6 shrink-0 rounded-full px-2.5 text-xs font-medium transition-colors",
+      "shrink-0 rounded-full font-medium transition-all duration-200",
+      isMobile ? "h-7.5 px-3 text-xs" : "h-6.5 px-2.5 text-[11px]",
       selected
-        ? "bg-background text-foreground shadow-2xs"
+        ? "bg-foreground text-background shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
 
   return (
-    <div className="space-y-0.5 py-0.5">
+    <div
+      className={cn(
+        "rounded-2xl bg-muted/40 p-1.5",
+        isMobile ? "space-y-1" : "space-y-0.5"
+      )}
+    >
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <LanguagesIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate">
-            {t(PREFERENCES_CONFIG.language.name)}
-          </span>
+          <LanguagesIcon className={iconClass} />
+          <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
         </div>
 
         <div
@@ -104,7 +131,7 @@ function HeaderInlinePreferences() {
 
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <SunMoonIcon className="size-4 shrink-0 text-muted-foreground" />
+          <SunMoonIcon className={iconClass} />
           <span className="truncate">
             {t(PREFERENCES_CONFIG.appearance.name)}
           </span>
@@ -143,130 +170,187 @@ export function NavUser() {
   const t = useTranslations("StoreHeader")
   const { user } = useUser()
   const locale = useLocale()
-  const isRtl = locale === "ar"
-  const dir: "rtl" | "ltr" = isRtl ? "rtl" : "ltr"
+  const isMobile = useIsMobile()
   const [open, setOpen] = React.useState(false)
 
   if (!user) return null
 
-  const itemClass =
-    "group flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm font-normal text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground"
-  const iconClass =
-    "size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+  const baseLocale = locale.split("-")[0]?.toLowerCase() ?? ""
+  const dir: "rtl" | "ltr" = RTL_LOCALES.has(baseLocale) ? "rtl" : "ltr"
+
+  const itemClass = cn(
+    "group flex w-full items-center gap-2.5 rounded-xl text-start font-medium text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted",
+    isMobile
+      ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+      : "min-h-9 px-2.5 py-2 text-[13px]"
+  )
+  const iconClass = cn(
+    "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
+    isMobile ? "size-[18px]" : "size-4"
+  )
+
+  const menuBody = (
+    <div className={cn("space-y-1", isMobile && "space-y-2.5")}>
+      <div
+        className={cn(
+          "flex items-center gap-2.5 rounded-2xl bg-muted/45",
+          isMobile ? "px-3.5 py-3" : "px-2.5 py-2"
+        )}
+      >
+        <Avatar
+          className={cn(
+            "shrink-0 rounded-full after:border-0 after:content-none",
+            isMobile ? "size-11" : "size-9"
+          )}
+        >
+          <AvatarImage
+            src={user.avatar}
+            alt={user.name}
+            className="object-cover"
+          />
+          <AvatarFallback className="rounded-full bg-background text-xs font-semibold text-foreground ring-1 ring-border/60">
+            {user.initials}
+          </AvatarFallback>
+        </Avatar>
+
+        <div className="min-w-0 flex-1 text-start">
+          <p
+            className={cn(
+              "truncate font-semibold text-foreground",
+              isMobile ? "text-[15px]" : "text-[13px]"
+            )}
+          >
+            {user.name}
+          </p>
+          {user.username && (
+            <p
+              dir={dir}
+              className={cn(
+                "mt-0.5 truncate text-start font-mono font-normal text-muted-foreground",
+                isMobile ? "text-xs" : "text-[11px]"
+              )}
+            >
+              <bdi>{user.username}</bdi>
+            </p>
+          )}
+        </div>
+
+        {user.role && (
+          <span
+            className={cn(
+              "ms-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium tracking-wide capitalize",
+              getRoleBadgeStyle(user.role)
+            )}
+          >
+            {user.role}
+          </span>
+        )}
+      </div>
+
+      <div className="my-1 border-t border-border/60" />
+
+      <nav className="space-y-0.5">
+        {SIDEBAR_CONFIG.NAV_USER.map((item) => {
+          const Icon = item.icon
+          const link = (
+            <Link
+              key={item.key}
+              href={item.url}
+              onClick={() => setOpen(false)}
+              className={itemClass}
+            >
+              <Icon className={iconClass} />
+              <span className="truncate">{t(item.label)}</span>
+            </Link>
+          )
+
+          return item.requiredPermissions ? (
+            <Can key={item.key} permission={item.requiredPermissions}>
+              {link}
+            </Can>
+          ) : (
+            link
+          )
+        })}
+      </nav>
+
+      <div className="my-1 border-t border-border/60" />
+
+      <HeaderInlinePreferences isMobile={isMobile} />
+
+      <div className="my-1 border-t border-border/60" />
+
+      <LogoutAlertDialog onSuccess={() => setOpen(false)}>
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+            isMobile
+              ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+              : "min-h-9 px-2.5 py-2 text-[13px]"
+          )}
+        >
+          <LogOutIcon
+            className={cn("shrink-0 text-destructive", isMobile ? "size-[18px]" : "size-4")}
+          />
+          <span>{t("log_out")}</span>
+        </button>
+      </LogoutAlertDialog>
+    </div>
+  )
+
+  const triggerButton = (
+    <button
+      type="button"
+      aria-label={t("accountMenu")}
+      title={user.name}
+      className={cn(
+        "relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
+      )}
+    >
+      <Avatar className="size-9 rounded-full after:border-0 after:content-none">
+        <AvatarImage
+          src={user.avatar}
+          alt={user.name}
+          className="object-cover"
+        />
+        <AvatarFallback className="bg-muted text-xs font-medium text-foreground">
+          {user.initials}
+        </AvatarFallback>
+      </Avatar>
+    </button>
+  )
+
+  if (isMobile) {
+    return (
+      <BottomSheet open={open} onOpenChange={setOpen}>
+        <BottomSheetTrigger asChild>{triggerButton}</BottomSheetTrigger>
+        <BottomSheetContent dir={dir} ariaLabel={t("accountMenu")}>
+          <BottomSheetHeader className="pb-1">
+            <BottomSheetTitle className="text-base font-semibold">
+              {t("accountMenu")}
+            </BottomSheetTitle>
+          </BottomSheetHeader>
+          <BottomSheetBody className="px-3.5 pt-2 pb-4">
+            {menuBody}
+          </BottomSheetBody>
+        </BottomSheetContent>
+      </BottomSheet>
+    )
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={user.name}
-          className={cn(
-            "group relative flex size-9.5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-linear-to-br from-sky-400 via-blue-500 to-indigo-600 p-[2px] ring-0 ring-zinc-400/0 transition-[box-shadow,ring-color] duration-500 ease-in-out",
-            "hover:ring-4 hover:ring-zinc-400/25 dark:hover:ring-zinc-500/25",
-            "focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
-            open && "ring-4 ring-zinc-400/30 dark:ring-zinc-500/30"
-          )}
-        >
-          <Avatar className="size-full rounded-full border-2 border-background bg-background after:border-0 after:content-none">
-            <AvatarImage
-              src={user.avatar}
-              alt={user.name}
-              className="object-cover"
-            />
-            <AvatarFallback className="rounded-full bg-muted text-xs font-medium text-foreground">
-              {user.initials}
-            </AvatarFallback>
-          </Avatar>
-        </button>
-      </PopoverTrigger>
-
+      <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
       <PopoverContent
         dir={dir}
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-68 rounded-2xl border-border/70 bg-background p-2 shadow-xl"
+        className="w-72 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
       >
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-            <Avatar className="size-9 shrink-0 rounded-full after:border-0 after:content-none">
-              <AvatarImage
-                src={user.avatar}
-                alt={user.name}
-                className="object-cover"
-              />
-              <AvatarFallback className="rounded-full bg-muted text-xs font-medium text-foreground">
-                {user.initials}
-              </AvatarFallback>
-            </Avatar>
-
-            <div className="min-w-0 flex-1 text-start">
-              <p className="truncate text-sm font-medium text-foreground">
-                {user.name}
-              </p>
-              {user.username && (
-                <p
-                  dir={dir}
-                  className="mt-0.5 truncate text-start font-mono text-xs font-normal text-muted-foreground"
-                >
-                  <bdi>{user.username}</bdi>
-                </p>
-              )}
-            </div>
-
-            {user.role && (
-              <span
-                className={cn(
-                  "ms-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium tracking-wide capitalize",
-                  getRoleBadgeStyle(user.role)
-                )}
-              >
-                {user.role}
-              </span>
-            )}
-          </div>
-
-          <div className="my-1 border-t border-border/60" />
-
-          {SIDEBAR_CONFIG.NAV_USER.map((item) => {
-            const Icon = item.icon
-            const link = (
-              <Link
-                key={item.key}
-                href={item.url}
-                onClick={() => setOpen(false)}
-                className={itemClass}
-              >
-                <Icon className={iconClass} />
-                <span>{t(item.label)}</span>
-              </Link>
-            )
-
-            return item.requiredPermissions ? (
-              <Can key={item.key} permission={item.requiredPermissions}>
-                {link}
-              </Can>
-            ) : (
-              link
-            )
-          })}
-
-          <div className="my-1 border-t border-border/60" />
-
-          <HeaderInlinePreferences />
-
-          <div className="my-1 border-t border-border/60" />
-
-          <LogoutAlertDialog onSuccess={() => setOpen(false)}>
-            <button
-              type="button"
-              className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
-            >
-              <LogOutIcon className="size-4 shrink-0 text-destructive" />
-              <span>{t("log_out")}</span>
-            </button>
-          </LogoutAlertDialog>
-        </div>
+        {menuBody}
       </PopoverContent>
     </Popover>
   )

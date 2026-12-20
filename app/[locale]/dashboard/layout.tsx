@@ -70,7 +70,7 @@ export default async function DashboardLayout({
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
         <header
           dir={dir}
-          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background px-4"
+          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 sm:gap-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-2">
             <MobileMenuTrigger />
@@ -82,23 +82,38 @@ export default async function DashboardLayout({
             <DashboardBreadcrumb />
           </div>
 
-          <div className="ms-auto hidden items-center gap-4 md:flex">
+          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3 md:gap-4">
             {showQuickNote && (
               <>
-                <QuickNotePopover />
-                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+                <div className="hidden md:flex">
+                  <QuickNotePopover />
+                </div>
+                <div
+                  aria-hidden
+                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
+                />
               </>
-            )}{" "}
+            )}
             {showCalendar && (
               <>
-                <CalendarPopover />
-                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+                <div className="hidden md:flex">
+                  <CalendarPopover />
+                </div>
+                <div
+                  aria-hidden
+                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
+                />
               </>
             )}
             {showCalculator && (
               <>
-                <CalculatorDialog />
-                <div aria-hidden className="h-4 w-px shrink-0 bg-border/70" />
+                <div className="hidden md:flex">
+                  <CalculatorDialog />
+                </div>
+                <div
+                  aria-hidden
+                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
+                />
               </>
             )}
             <NavUser />
