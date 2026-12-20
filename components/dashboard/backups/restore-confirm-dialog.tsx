@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { BACKUP_CONFIRM_PHRASE } from "@/lib/backup/constants"
+import { getBackupErrorMessage } from "@/lib/backup/errors"
 
 interface RestoreConfirmDialogProps {
   open: boolean
@@ -94,9 +96,7 @@ export function RestoreConfirmDialog({
         onRestored(data.result)
         toast.success(t("RESTORE_SUCCESS"))
       } catch (error) {
-        toast.error(
-          error instanceof Error ? error.message : t("RESTORE_ERROR")
-        )
+        toast.error(getBackupErrorMessage(error, t, "RESTORE_ERROR"))
       }
     })
   }

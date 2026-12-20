@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { getBackupErrorMessage } from "@/lib/backup/errors"
 import type { BackupBundle } from "@/lib/backup/schema"
 
 export interface PreviewTableResult {
@@ -176,8 +177,7 @@ export function BackupRestoreDialog({
         onBundlePreviewed(parsedPayload, payload)
         toast.success(t("PREVIEW_SUCCESS"))
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : t("PREVIEW_ERROR")
+        const message = getBackupErrorMessage(error, t, "PREVIEW_ERROR")
         setPreview(null)
         setPreviewError(message)
         toast.error(message)
@@ -351,7 +351,7 @@ export function BackupRestoreDialog({
 
                   {previewError && selectedFile && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
-                      <span className="font-mono">{previewError}</span>
+                      <span>{previewError}</span>
                       <Button
                         type="button"
                         variant="outline"

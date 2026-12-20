@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { getBackupErrorMessage } from "@/lib/backup/errors"
 
 type ExportFormat = "env" | "passphrase" | "plain"
 
@@ -141,8 +142,7 @@ export function BackupExportDialog({
       resetForm()
       onOpenChange(false)
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : t("EXPORT_ERROR")
+      const message = getBackupErrorMessage(error, t, "EXPORT_ERROR")
       setErrorMessage(message)
       toast.error(message)
     } finally {

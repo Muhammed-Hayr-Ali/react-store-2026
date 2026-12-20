@@ -1,0 +1,37 @@
+// lib/backup/errors.ts
+
+export const BACKUP_ERROR_KEY_MAP = {
+  DECRYPTION_FAILED: "ERROR_DECRYPTION_FAILED",
+  PASSPHRASE_REQUIRED: "ERROR_PASSPHRASE_REQUIRED",
+  PASSPHRASE_TOO_SHORT: "ERROR_PASSPHRASE_TOO_SHORT",
+  ENCRYPTION_KEY_MISSING: "ERROR_ENCRYPTION_KEY_MISSING",
+  INVALID_BACKUP: "ERROR_INVALID_BACKUP",
+  INVALID_BACKUP_SCHEMA: "ERROR_INVALID_BACKUP_SCHEMA",
+  UNSUPPORTED_SCHEMA_VERSION: "ERROR_UNSUPPORTED_SCHEMA_VERSION",
+  CHECKSUM_MISMATCH: "ERROR_CHECKSUM_MISMATCH",
+  INVALID_JSON: "ERROR_INVALID_JSON",
+  INVALID_BODY: "ERROR_INVALID_BODY",
+  PAYLOAD_TOO_LARGE: "ERROR_PAYLOAD_TOO_LARGE",
+  UNAUTHORIZED: "ERROR_UNAUTHORIZED",
+  FORBIDDEN: "ERROR_FORBIDDEN",
+  EXPORT_FAILED: "ERROR_EXPORT_FAILED",
+  RESTORE_FAILED: "ERROR_RESTORE_FAILED",
+} as const
+
+export function getBackupErrorMessage(
+  error: unknown,
+  t: (key: string) => string,
+  fallbackKey: string
+): string {
+  const code = error instanceof Error ? error.message : String(error ?? "")
+
+  if (code in BACKUP_ERROR_KEY_MAP) {
+    return t(BACKUP_ERROR_KEY_MAP[code as keyof typeof BACKUP_ERROR_KEY_MAP])
+  }
+
+  if (code.startsWith("HTTP_404")) return t("ERROR_ENDPOINT_NOT_FOUND")
+  if (code.startsWith("HTTP_500")) return t("ERROR_SERVER_ERROR")
+  if (code.startsWith("HTTP_")) return t("ERROR_NETWORK_RESPONSE")
+
+  return t(fallbackKey)
+}
