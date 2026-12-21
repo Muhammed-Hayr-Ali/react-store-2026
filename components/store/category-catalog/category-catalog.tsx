@@ -1,17 +1,11 @@
 /**
- * @file components/store/category-products/category-products.tsx
- * @role Server Component: loads one category (and its whole subtree) and renders
- * @inputs slug: string, locale: string, page?: number (from the route params).
- * @outputs Rendered <section> with category header, product grid, pagination;
- *
- *       the canonical storefront product grid with pagination.
- *          calls notFound() for unknown categories.
+ * @file components/store/category-catalog/category-catalog.tsx
+ * @role Server Component: يجلب التصنيف ومنتجاته عبر getCategoryCatalog ويعرض الشبكة والترقيم.
  */
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { Link } from "@/i18n/navigation"
-import { getCategoryBySlug } from "@/lib/actions/store/queries/get_category_by_slug"
-import { getCategoryTreeProducts } from "@/lib/actions/store/queries/get_category_tree_products"
+import { getCategoryCatalog } from "@/lib/actions/store/category-catalog"
 import { ProductCard } from "./product-card"
 
 function Message({
@@ -35,39 +29,36 @@ function Message({
   )
 }
 
-// ==================== المكوّن الرئيسي ====================
-
-interface CategoryProductsProps {
+interface CategoryCatalogProps {
   slug: string
   locale: string
   page?: number
 }
 
-export async function CategoryProducts({ slug, locale, page = 1 }: CategoryProductsProps) {
+export async function CategoryCatalog({
+  slug,
+  locale,
+  page = 1,
+}: CategoryCatalogProps) {
   const t = await getTranslations({
     locale,
-    namespace: "CategoryProducts",
+    namespace: "CategoryCatalog",
   })
   const isArabic = locale === "ar"
   const basePath = `/categories/${slug}`
   const retryHref = `/${locale}${basePath}?page=${page}`
 
-  const errorMessage = (
-    <Message href={retryHref} action={t("retry")}>
-      {t("error")}
-    </Message>
-  )
+  const catalogResult = await getCategoryCatalog(slug, page)
+  if (!catalogResult.success) {
+    return (
+      <Message href={retryHref} action={t("retry")}>
+        {t("error")}
+      </Message>
+    )
+  }
 
-  const categoryResult = await getCategoryBySlug(slug)
-  if (!categoryResult.success) return errorMessage
-
-  const category = categoryResult.data
+  const { category, products, hasNext, page: currentPage } = catalogResult.data
   if (!category) notFound()
-
-  const productsResult = await getCategoryTreeProducts(category.id, page)
-  if (!productsResult.success) return errorMessage
-
-  const result = productsResult.data
 
   const name = (isArabic && category.name_ar) || category.name
   const description =
@@ -82,11 +73,11 @@ export async function CategoryProducts({ slug, locale, page = 1 }: CategoryProdu
         )}
       </header>
 
-      {result.products.length === 0 ? (
+      {products.length === 0 ? (
         <Message>{t("empty")}</Message>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
-          {result.products.map((product) => (
+          {products.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
@@ -96,23 +87,23 @@ export async function CategoryProducts({ slug, locale, page = 1 }: CategoryProdu
         </div>
       )}
 
-      {(page > 1 || result.hasNext) && (
+      {(currentPage > 1 || hasNext) && (
         <nav
           aria-label={t("pagination")}
           className="flex items-center justify-center gap-4 py-6 text-sm"
         >
-          {page > 1 && (
+          {currentPage > 1 && (
             <Link
-              href={`${basePath}?page=${page - 1}`}
+              href={`${basePath}?page=${currentPage - 1}`}
               className="rounded-full border px-4 py-2"
             >
               {t("previous")}
             </Link>
           )}
-          <span className="text-muted-foreground">{page}</span>
-          {result.hasNext && (
+          <span className="text-muted-foreground">{currentPage}</span>
+          {hasNext && (
             <Link
-              href={`${basePath}?page=${page + 1}`}
+              href={`${basePath}?page=${currentPage + 1}`}
               className="rounded-full border px-4 py-2"
             >
               {t("next")}

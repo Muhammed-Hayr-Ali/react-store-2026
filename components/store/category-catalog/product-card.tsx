@@ -1,8 +1,6 @@
 /**
- * @file components/store/category-products/product-card.tsx
+ * @file components/store/category-catalog/product-card.tsx
  * @role بطاقة المنتج: الصورة والخصم والاسم والتقييم، مع السعر المحلي وزري المفضلة والسلة.
- * @inputs product, noImageText
- * @outputs Rendered JSX.
  */
 
 import { StarIcon } from "lucide-react"
@@ -18,7 +16,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, noImageText }: ProductCardProps) {
-  const { priceInCents, compareAtPriceInCents } = product
+  const { priceInCents, compareAtPriceInCents, pricingCurrency } = product
 
   const discount = compareAtPriceInCents
     ? Math.round(
@@ -60,7 +58,6 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
       <div className="flex flex-1 flex-col justify-between gap-2 px-1">
         <div className="flex items-center justify-between gap-2">
           <h2 className="line-clamp-1 text-sm font-semibold text-foreground group-hover:text-primary">
-            {/* الرابط يغطي البطاقة كاملة، دون وضع الأزرار داخله */}
             <Link
               href={`/product/${product.slug}`}
               className="after:absolute after:inset-0"
@@ -78,15 +75,10 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
         </div>
 
         <div className="flex items-center justify-between gap-2">
-         <ProductPrice
+          <ProductPrice
             priceInCents={priceInCents}
             compareAtPriceInCents={compareAtPriceInCents}
-            pricingCurrency={
-              (product as CategoryProduct & { pricing_currency?: unknown })
-                .pricing_currency === "USD"
-                ? "USD"
-                : "SYP"
-            }
+            pricingCurrency={pricingCurrency}
           />
           <div className="relative z-10">
             <AddToCartButton

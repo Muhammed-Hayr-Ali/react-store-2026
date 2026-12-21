@@ -306,7 +306,9 @@
     "TOO_MANY_VARIANTS": "تم تجاوز الحد الأقصى لعدد المتغيرات.",
     "IMAGE_LINK_INVALID": "رابط الصورة غير صالح.",
     "IMAGE_URL_TOO_LONG": "رابط الصورة طويل جداً.",
-    "INVALID_IMAGE_URL": "صيغة رابط الصورة غير صالحة."
+    "INVALID_IMAGE_URL": "صيغة رابط الصورة غير صالحة.",
+    "INVALID_CATEGORY_SLUG": "رابط التصنيف غير صالح.",
+    "GET_CATEGORY_CATALOG_ERROR": "تعذّر تحميل منتجات التصنيف الآن، يرجى المحاولة لاحقاً."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
@@ -528,7 +530,7 @@
     "PAGE_DESC": "استعرض جميع المنتجات المتوفرة في {category}",
     "NO_PRODUCTS": "لا توجد منتجات متوفرة في هذا التصنيف."
   },
-  "CategoryProducts": {
+  "CategoryCatalog": {
     "empty": "لم يتم العثور على منتجات",
     "error": "تعذّر تحميل المنتجات، يرجى المحاولة مرة أخرى",
     "retry": "إعادة المحاولة",

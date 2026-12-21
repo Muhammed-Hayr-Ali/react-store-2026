@@ -6,8 +6,8 @@
  */
 
 import type { Metadata } from "next"
-import { CategoryProducts } from "@/components/store/category-products/category-products"
-import { getCategoryBySlug } from "@/lib/actions/store/queries/get_category_by_slug"
+import { CategoryCatalog } from "@/components/store/category-catalog/category-catalog"
+import { getCategoryCatalog } from "@/lib/actions/store/category-catalog"
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
@@ -18,11 +18,10 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { slug, locale } = await params
-  const result = await getCategoryBySlug(slug)
-  if (!result.success || !result.data) return {}
+  const result = await getCategoryCatalog(slug)
+  if (!result.success || !result.data.category) return {}
 
-  const category = result.data
-
+  const category = result.data.category
   const isArabic = locale === "ar"
 
   return {
@@ -46,5 +45,5 @@ export default async function CategoriesPage({
   const currentPage =
     Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : 1
 
-  return <CategoryProducts slug={slug} locale={locale} page={currentPage} />
+  return <CategoryCatalog slug={slug} locale={locale} page={currentPage} />
 }

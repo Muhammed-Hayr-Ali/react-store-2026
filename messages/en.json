@@ -306,7 +306,9 @@
     "TOO_MANY_VARIANTS": "Too many variants.",
     "IMAGE_LINK_INVALID": "Invalid image link.",
     "IMAGE_URL_TOO_LONG": "Image URL is too long.",
-    "INVALID_IMAGE_URL": "Invalid image URL format."
+    "INVALID_IMAGE_URL": "Invalid image URL format.",
+    "INVALID_CATEGORY_SLUG": "Invalid category link.",
+    "GET_CATEGORY_CATALOG_ERROR": "Couldn't load category products right now. Please try again later."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -3291,5 +3293,14 @@
     "TIME_MINUTES_AGO": "{count, plural, =1 {1 minute ago} other {{count} minutes ago}}",
     "TIME_HOURS_AGO": "{count, plural, =1 {1 hour ago} other {{count} hours ago}}",
     "TIME_DAYS_AGO": "{count, plural, =1 {1 day ago} other {{count} days ago}}"
+  },
+  "CategoryCatalog": {
+    "error": "Unable to load products; please try again.",
+    "retry": "Retry",
+    "empty": "No products found",
+    "noImage": "No image",
+    "pagination": "Navigating between pages",
+    "previous": "previous",
+    "next": "next"
   }
 }
