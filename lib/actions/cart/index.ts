@@ -11,13 +11,19 @@ export {
   type UpdateCartItemInput,
   type RemoveCartItemInput,
 } from "./schemas"
+
 export type {
   CartRow,
   CartInsert,
   CartUpdate,
+  CartItemRow,
+  CartItemInsert,
+  CartItemUpdate,
   CartDisplayItem,
   CartQueryResult,
 } from "./types"
+
+export type { GuestCartItem } from "./cookie-cart"
 
 export { getCart } from "./queries/get-cart"
 

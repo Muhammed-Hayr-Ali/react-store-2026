@@ -15,13 +15,12 @@ import {
   removeCartItem,
   getCart,
   type AddToCartInput,
+  type CartDisplayItem,
+  type CartQueryResult,
 } from "@/lib/actions/cart"
 import type { ApiResult } from "../actions/types/utils"
 
-export type ActiveCartData = Extract<
-  Awaited<ReturnType<typeof getCart>>,
-  { success: true }
->["data"]
+export type ActiveCartData = CartQueryResult
 
 interface CartContextType {
   cart: ActiveCartData | null
@@ -42,6 +41,12 @@ const CartContext = React.createContext<CartContextType | undefined>(undefined)
 
 const REFRESH_DEBOUNCE_MS = 180
 
+function recalculateTotals(items: CartDisplayItem[]) {
+  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0)
+  const subtotal = items.reduce((sum, item) => sum + item.line_total, 0)
+  return { totalQuantity, subtotal }
+}
+
 export function CartProvider({
   initialCart,
   children,
@@ -54,8 +59,8 @@ export function CartProvider({
   const [cart, setCart] = React.useState<ActiveCartData | null>(initialCart)
   const [isPending, startTransition] = React.useTransition()
 
-  // مزامنة السلة عند تغيّر الجلسة/الخادم (مثل تسجيل الدخول أو الخروج)
-  const [prevInitialCart, setPrevInitialCart] = React.useState(initialCart)
+  const [prevInitialCart, setPrevInitialCart] =
+    React.useState<ActiveCartData | null>(initialCart)
   if (prevInitialCart !== initialCart) {
     setPrevInitialCart(initialCart)
     setCart(initialCart)
@@ -77,7 +82,7 @@ export function CartProvider({
       try {
         const result = await getCart()
         if (result.success && refreshId === refreshIdRef.current) {
-          setCart(result.data as ActiveCartData)
+          setCart(result.data)
         }
       } catch (error) {
         console.error("[cart] refresh failed", error)
@@ -116,26 +121,26 @@ export function CartProvider({
     }
   }, [])
 
-  const applyOptimisticAdd = React.useCallback(
-    (input: AddToCartInput) => {
-      const qty = Math.max(1, input.quantity)
-      setCart((prev) => {
-        if (!prev) return prev
-        const targetVariantId = input.variant_id ?? null
-        const idx = prev.items.findIndex(
-          (item) =>
-            item.product_id === input.product_id &&
-            (item.variant_id ?? null) === targetVariantId
-        )
+  const applyOptimisticAdd = React.useCallback((input: AddToCartInput) => {
+    const qty = Math.max(1, input.quantity)
+    setCart((prev: ActiveCartData | null) => {
+      if (!prev) return prev
+      const targetVariantId = input.variant_id ?? null
+      const idx = prev.items.findIndex(
+        (item: CartDisplayItem) =>
+          item.product_id === input.product_id &&
+          (item.variant_id ?? null) === targetVariantId
+      )
 
-        if (idx === -1) {
-          return {
-            ...prev,
-            total_quantity: prev.total_quantity + qty,
-          }
+      if (idx === -1) {
+        return {
+          ...prev,
+          total_quantity: prev.total_quantity + qty,
         }
+      }
 
-        const nextItems = prev.items.map((item, i) => {
+      const nextItems: CartDisplayItem[] = prev.items.map(
+        (item: CartDisplayItem, i: number) => {
           if (i !== idx) return item
           const nextQty = item.track_inventory
             ? Math.min(item.quantity + qty, Math.max(0, item.stock_quantity))
@@ -145,17 +150,40 @@ export function CartProvider({
             quantity: nextQty,
             line_total: item.price * nextQty,
           }
-        })
+        }
+      )
 
-        const totalQuantity = nextItems.reduce(
-          (sum, item) => sum + item.quantity,
-          0
-        )
-        const subtotal = nextItems.reduce(
-          (sum, item) => sum + item.line_total,
-          0
-        )
+      const { totalQuantity, subtotal } = recalculateTotals(nextItems)
 
+      return {
+        ...prev,
+        items: nextItems,
+        total_quantity: totalQuantity,
+        subtotal,
+      }
+    })
+  }, [])
+
+  const applyOptimisticUpdate = React.useCallback(
+    (itemId: string, quantity: number) => {
+      setCart((prev: ActiveCartData | null) => {
+        if (!prev) return prev
+        const nextItems: CartDisplayItem[] =
+          quantity <= 0
+            ? prev.items.filter((item: CartDisplayItem) => item.id !== itemId)
+            : prev.items.map((item: CartDisplayItem) => {
+                if (item.id !== itemId) return item
+                const clampedQty = item.track_inventory
+                  ? Math.min(quantity, Math.max(0, item.stock_quantity))
+                  : quantity
+                return {
+                  ...item,
+                  quantity: clampedQty,
+                  line_total: item.price * clampedQty,
+                }
+              })
+
+        const { totalQuantity, subtotal } = recalculateTotals(nextItems)
         return {
           ...prev,
           items: nextItems,
@@ -214,12 +242,7 @@ export function CartProvider({
   const addItem = React.useCallback(
     (input: AddToCartInput) =>
       runCartAction(
-        () =>
-          addToCart({
-            product_id: input.product_id,
-            variant_id: input.variant_id,
-            quantity: input.quantity,
-          }),
+        () => addToCart(input),
         "ADD_ERROR",
         {
           successKey: "ITEM_ADDED",
@@ -235,22 +258,29 @@ export function CartProvider({
       runCartAction(
         () => updateCartItem({ item_id: itemId, quantity }),
         "UPDATE_ERROR",
-        { refreshServer: false }
+        {
+          refreshServer: false,
+          optimisticUpdate: () => applyOptimisticUpdate(itemId, quantity),
+        }
       ),
-    [runCartAction]
+    [applyOptimisticUpdate, runCartAction]
   )
 
   const removeItem = React.useCallback(
     (itemId: string) =>
       runCartAction(() => removeCartItem({ item_id: itemId }), "REMOVE_ERROR", {
         refreshServer: false,
+        optimisticUpdate: () => applyOptimisticUpdate(itemId, 0),
       }),
-    [runCartAction]
+    [applyOptimisticUpdate, runCartAction]
   )
 
   const totalItemsCount = React.useMemo(
     () =>
-      cart?.items?.reduce((acc, item) => acc + Number(item.quantity), 0) ?? 0,
+      cart?.items?.reduce(
+        (acc: number, item: CartDisplayItem) => acc + Number(item.quantity),
+        0
+      ) ?? 0,
     [cart]
   )
 

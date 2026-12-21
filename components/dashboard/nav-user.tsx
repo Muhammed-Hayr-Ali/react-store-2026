@@ -28,7 +28,7 @@ import {
 } from "@/components/shared/bottom-sheet"
 import { Can } from "@/components/shared/can"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
-import { PREFERENCES_CONFIG } from "@/components/store/store-header/store-header-config"
+import { PREFERENCES_CONFIG } from "@/components/store/store-header-v2/store-header-config"
 import { SIDEBAR_CONFIG } from "./sidebar-config"
 
 const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])

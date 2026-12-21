@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/categories/category-form.tsx
- * @description Provides the create and edit dialog form for storefront categories.
+ * @description Create and edit dialog form for storefront categories.
  */
 
 import * as React from "react"
@@ -26,12 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -40,7 +35,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
 import { createCategory, updateCategory } from "@/lib/actions/categories"
 import type { Category } from "@/lib/actions/categories"
 import {
@@ -62,8 +56,6 @@ interface CategoryFormState {
   name: string
   name_ar: string
   slug: string
-  description: string
-  description_ar: string
   parent_id: string
   image_url: string
   image_alt: string
@@ -75,8 +67,6 @@ const emptyFormState: CategoryFormState = {
   name: "",
   name_ar: "",
   slug: "",
-  description: "",
-  description_ar: "",
   parent_id: "none",
   image_url: "",
   image_alt: "",
@@ -89,8 +79,6 @@ function makeFormState(category: Category | null): CategoryFormState {
     name: category?.name ?? "",
     name_ar: category?.name_ar ?? "",
     slug: category?.slug ?? "",
-    description: category?.description ?? "",
-    description_ar: category?.description_ar ?? "",
     parent_id: category?.parent_id ?? "none",
     image_url: category?.image_url ?? "",
     image_alt: category?.image_alt ?? "",
@@ -125,8 +113,6 @@ export function CategoryForm({
           .trim()
           .min(1, t("CATEGORY_SLUG_REQUIRED_ERROR"))
           .max(255, t("CATEGORY_SLUG_TOO_LONG_ERROR")),
-        description: z.string(),
-        description_ar: z.string(),
         parent_id: z.string(),
         image_url: z
           .string()
@@ -166,60 +152,38 @@ export function CategoryForm({
   }, [category, open, reset])
 
   const handleNameChange = (name: string) => {
-    const generatedValue = slugify(name, { lower: true, strict: true })
+    const generated = slugify(name, { lower: true, strict: true })
     setValue("name", name, { shouldValidate: true, shouldDirty: true })
     if (!editedFields.current.slug) {
-      setValue("slug", generatedValue, {
-        shouldValidate: true,
-        shouldDirty: true,
-      })
+      setValue("slug", generated, { shouldValidate: true, shouldDirty: true })
     }
     if (!editedFields.current.imageAlt) {
-      setValue("image_alt", generatedValue, {
-        shouldValidate: true,
-        shouldDirty: true,
-      })
+      setValue("image_alt", generated, { shouldValidate: true, shouldDirty: true })
     }
   }
 
-  const handleImageChange = (nextUrl: string | null) => {
-    setValue("image_url", nextUrl ?? "", {
-      shouldValidate: true,
-      shouldDirty: true,
+  const allowedParents = React.useMemo(() => {
+    if (!category) return categories
+    return categories.filter((candidate) => {
+      if (candidate.id === category.id) return false
+      let current: Category | undefined = candidate
+      const visited = new Set<string>()
+      while (current?.parent_id && !visited.has(current.id)) {
+        if (current.parent_id === category.id) return false
+        visited.add(current.id)
+        current = categories.find((item) => item.id === current?.parent_id)
+      }
+      return true
     })
-  }
+  }, [categories, category])
 
-  const handlePickerError = React.useCallback(
-    (_errorCode: string, translatedMessage: string) => {
-      toast.error(translatedMessage)
-    },
-    []
-  )
-
-  const allowedParents = categories.filter((candidate) => {
-    if (!category) return true
-    if (candidate.id === category.id) return false
-
-    let current = candidate
-    const visited = new Set<string>()
-    while (current.parent_id && !visited.has(current.id)) {
-      if (current.parent_id === category.id) return false
-      visited.add(current.id)
-      const parent = categories.find((item) => item.id === current.parent_id)
-      if (!parent) break
-      current = parent
-    }
-
-    return true
-  })
-
-  const handleSubmit = (formValues: CategoryFormState) => {
-    const input: CategoryInput = {
+  const onSubmit = (formValues: CategoryFormState) => {
+    const payload: CategoryInput = {
       name: formValues.name,
       name_ar: formValues.name_ar || null,
       slug: formValues.slug,
-      description: formValues.description.trim() || null,
-      description_ar: formValues.description_ar.trim() || null,
+      description: null,
+      description_ar: null,
       parent_id: formValues.parent_id === "none" ? null : formValues.parent_id,
       image_url: formValues.image_url || null,
       image_alt: formValues.image_alt || null,
@@ -232,8 +196,8 @@ export function CategoryForm({
       try {
         const result =
           category && isEditing
-            ? await updateCategory({ ...input, id: category.id })
-            : await createCategory(input)
+            ? await updateCategory({ ...payload, id: category.id })
+            : await createCategory(payload)
 
         if (!result.success) {
           const message =
@@ -258,10 +222,6 @@ export function CategoryForm({
     })
   }
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!isPending) onOpenChange(nextOpen)
-  }
-
   const imagePrefix = values.slug?.trim() || values.name?.trim() || "category"
 
   const defaultTrigger = (
@@ -272,16 +232,12 @@ export function CategoryForm({
   )
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !isPending && onOpenChange(next)}>
       <DialogTrigger asChild>{trigger ?? defaultTrigger}</DialogTrigger>
       <DialogContent
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        onInteractOutside={(event) => {
-          if (isPending) event.preventDefault()
-        }}
-        onEscapeKeyDown={(event) => {
-          if (isPending) event.preventDefault()
-        }}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => isPending && e.preventDefault()}
+        onEscapeKeyDown={(e) => isPending && e.preventDefault()}
         className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
       >
         <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
@@ -292,39 +248,115 @@ export function CategoryForm({
             {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {isEditing
-              ? t("FORM_EDIT_DESCRIPTION")
-              : t("FORM_CREATE_DESCRIPTION")}
+            {isEditing ? t("FORM_EDIT_DESCRIPTION") : t("FORM_CREATE_DESCRIPTION")}
           </DialogDescription>
         </DialogHeader>
 
-        <div
-       
+        <form
+          onSubmit={handleFormSubmit(onSubmit)}
           className="flex min-h-0 flex-1 flex-col overflow-hidden"
         >
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             <FieldGroup className="space-y-4">
-             <div className="w-full space-y-6">
-                <BucketImagePicker
-                  bucket="public"
-                  folder="categories"
-                  value={values.image_url || null}
-                  onChange={handleImageChange}
-                  prefix={imagePrefix}
-                  cropOptions={{
-                    width: 256,
-                    height: 256,
-                    maxSize: 256,
-                    quality: 0.82,
-                    fileNamePrefix: imagePrefix,
-                  }}
-                  label={t("IMAGE_SECTION")}
-                  onError={handlePickerError}
+              <BucketImagePicker
+                bucket="public"
+                folder="categories"
+                value={values.image_url || null}
+                onChange={(url) =>
+                  setValue("image_url", url ?? "", {
+                    shouldValidate: true,
+                    shouldDirty: true,
+                  })
+                }
+                prefix={imagePrefix}
+                cropOptions={{
+                  width: 256,
+                  height: 256,
+                  maxSize: 256,
+                  quality: 0.82,
+                  fileNamePrefix: imagePrefix,
+                }}
+                label={t("IMAGE_SECTION")}
+                onError={(_code, msg) => toast.error(msg)}
+              />
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Controller
+                  control={control}
+                  name="name"
+                  render={({ field, fieldState }) => (
+                    <Field>
+                      <FieldLabel htmlFor="cat-name">{t("NAME_LABEL")}</FieldLabel>
+                      <Input
+                        id="cat-name"
+                        value={field.value}
+                        onChange={(e) => handleNameChange(e.target.value)}
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
                 />
 
-              
+                <Controller
+                  control={control}
+                  name="slug"
+                  render={({ field, fieldState }) => (
+                    <Field>
+                      <FieldLabel htmlFor="cat-slug">{t("SLUG_LABEL")}</FieldLabel>
+                      <Input
+                        id="cat-slug"
+                        {...field}
+                        onChange={(e) => {
+                          editedFields.current.slug = true
+                          field.onChange(e)
+                        }}
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
               </div>
-      
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Controller
+                  control={control}
+                  name="parent_id"
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel>{t("PARENT_LABEL")}</FieldLabel>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("NO_PARENT")}</SelectItem>
+                          {allowedParents.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name_ar || item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  control={control}
+                  name="is_active"
+                  render={({ field }) => (
+                    <Field className="justify-end">
+                      <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/60 px-3 text-xs font-medium">
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={(v) => field.onChange(Boolean(v))}
+                        />
+                        <span>{t("IS_ACTIVE_LABEL")}</span>
+                      </label>
+                    </Field>
+                  )}
+                />
+              </div>
             </FieldGroup>
           </div>
 
@@ -332,16 +364,22 @@ export function CategoryForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleOpenChange(false)}
+              onClick={() => onOpenChange(false)}
               disabled={isPending}
               className="h-9 w-full text-xs sm:w-auto"
             >
               {t("CANCEL_BUTTON")}
             </Button>
-       
-       
+            <Button
+              type="submit"
+              disabled={isPending}
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+            >
+              {isPending && <LoaderCircleIcon className="size-3.5 animate-spin" />}
+              {isEditing ? t("SAVE_BUTTON") : t("CREATE_BUTTON")}
+            </Button>
           </DialogFooter>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   )

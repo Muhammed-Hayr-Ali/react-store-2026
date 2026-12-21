@@ -1,11 +1,9 @@
+"use client"
+
 /**
  * @file components/store/store-header-v2/store-header-v2-client.tsx
- * @role هيدر متجر بخلفية الصفحة الثابتة: كبسولة وسطى بإطار يتلاشى تدريجياً أثناء التمرير بالتزامن مع ظهور البوردر السفلي، وتكيّف كامل للجوال (شعار فقط + كبسولة مدمجة متمركزة + أيقونات دخول/تسجيل + سلة دائرية).
- * @inputs categoriesWithSubcategories: SimplifiedRootCategory[]
- * @outputs Rendered JSX (<header>).
+ * @role هيدر متجر متجاوب بكبسولة وسطى تتكيف مع التمرير واختصار البحث (⌘K / Ctrl+K).
  */
-
-"use client"
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
@@ -13,20 +11,12 @@ import { Flame, LogInIcon, SearchIcon, UserPlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname } from "@/i18n/navigation"
-import { APP_CONFIG, STORE_CONTAINER } from "@/lib/config/app_config"
+import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useUser } from "@/lib/context/user-context"
 import { useCart } from "@/lib/context/cart-context"
 import type { SimplifiedRootCategory } from "@/lib/actions/store/get-all-categories/types"
-import { AppLogo } from "@/components/shared/app-logo"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { focusRing } from "../store-header/store-header-shared"
-import { StoreSearchInput } from "../store-header/store-search-input"
+import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
 import { AccountMenuV2 } from "./account-menu-v2"
 import { CartPillButton } from "./cart-pill-button"
 import { StoreCategories } from "./store-categories"
@@ -51,6 +41,7 @@ export function StoreHeaderV2Client({
   const pathname = usePathname()
   const { user } = useUser()
   const { totalItemsCount } = useCart()
+
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [scrollProgress, setScrollProgress] = React.useState(0)
 
@@ -58,15 +49,25 @@ export function StoreHeaderV2Client({
     pathname === href || pathname.startsWith(`${href}/`)
 
   React.useEffect(() => {
-    const handleScroll = () => {
+    let rafId = 0
+
+    const updateScroll = () => {
+      rafId = 0
       const linear = Math.min(1, Math.max(0, window.scrollY / SCROLL_DISTANCE))
       const eased = linear * linear * (3 - 2 * linear)
       setScrollProgress(eased)
     }
 
-    handleScroll()
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll)
+    }
+
+    updateScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+    }
   }, [])
 
   React.useEffect(() => {
@@ -82,7 +83,7 @@ export function StoreHeaderV2Client({
 
   const headerBorderPercent = Math.round(scrollProgress * 75)
   const pillBorderPercent = Math.round((1 - scrollProgress) * 80)
-  const pillBorderStyle = {
+  const pillBorderStyle: React.CSSProperties = {
     borderColor: `color-mix(in oklab, var(--border) ${pillBorderPercent}%, transparent)`,
   }
 
@@ -92,32 +93,28 @@ export function StoreHeaderV2Client({
         style={{
           borderBottomColor: `color-mix(in oklab, var(--border) ${headerBorderPercent}%, transparent)`,
         }}
-        className="sticky top-0 z-50 w-full border-b border-transparent bg-background font-normal"
+        className="sticky top-0 z-50 w-full border-b border-transparent bg-background/95 backdrop-blur-md"
       >
         <div className={STORE_CONTAINER}>
           <div className="relative flex h-18 items-center justify-between gap-2 sm:gap-3">
-            {/* 1. اليمين: الشعار فقط على الجوال، والشعار + اسم التطبيق على الشاشات الأكبر */}
             <SiteLogoButton />
 
-            {/* 2. المنتصف (الجوال < lg): كبسولة مدمجة متمركزة تضم زر التصنيفات وزر البحث */}
             <div
               style={pillBorderStyle}
-              className="absolute left-1/2 inline-flex h-8.5 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent p-0.5 lg:hidden"
+              className="absolute left-1/2 inline-flex h-8.5 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent bg-muted/30 p-0.5 lg:hidden"
             >
               <StoreCategories
                 compact
                 categories={categoriesWithSubcategories}
-                className="h-7.5 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap text-foreground/85 hover:bg-muted/60 hover:text-foreground min-[380px]:text-xs"
+                className="h-7.5 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap text-foreground/85 hover:bg-muted/70 hover:text-foreground min-[380px]:text-xs"
               />
-
               <span aria-hidden="true" className="h-3.5 w-px bg-border/80" />
-
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label={t("search")}
                 className={cn(
-                  "inline-flex size-7.5 shrink-0 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground",
+                  "inline-flex size-7.5 shrink-0 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground",
                   focusRing
                 )}
               >
@@ -125,44 +122,32 @@ export function StoreHeaderV2Client({
               </button>
             </div>
 
-            {/* 2. المنتصف (سطح المكتب >= lg): الكبسولة الكاملة */}
             <nav
               aria-label={t("categories")}
               style={pillBorderStyle}
-              className="absolute left-1/2 hidden h-10 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent p-1 lg:inline-flex"
+              className="absolute left-1/2 hidden h-10 -translate-x-1/2 items-center gap-0.5 rounded-full border border-transparent bg-muted/30 p-1 lg:inline-flex"
             >
               <StoreCategories
                 categories={categoriesWithSubcategories}
-                className="h-8 rounded-full px-3 text-xs font-medium text-foreground/85 hover:bg-muted/60 hover:text-foreground"
+                className="h-8 rounded-full px-3 text-xs font-medium text-foreground/85 hover:bg-muted/70 hover:text-foreground"
               />
-
               <Link
                 href={APP_ROUTES.COLLECTIONS.NEWEST}
-                aria-current={
-                  isCurrent(APP_ROUTES.COLLECTIONS.NEWEST) ? "page" : undefined
-                }
+                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.NEWEST) ? "page" : undefined}
                 className={pillLinkClass}
               >
                 {t("newest")}
               </Link>
-
               <Link
                 href={APP_ROUTES.COLLECTIONS.FEATURED}
-                aria-current={
-                  isCurrent(APP_ROUTES.COLLECTIONS.FEATURED)
-                    ? "page"
-                    : undefined
-                }
+                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.FEATURED) ? "page" : undefined}
                 className={pillLinkClass}
               >
                 {t("featured")}
               </Link>
-
               <Link
                 href={APP_ROUTES.COLLECTIONS.OFFERS}
-                aria-current={
-                  isCurrent(APP_ROUTES.COLLECTIONS.OFFERS) ? "page" : undefined
-                }
+                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.OFFERS) ? "page" : undefined}
                 className={cn(
                   pillLinkClass,
                   "text-primary hover:text-primary aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"
@@ -171,19 +156,14 @@ export function StoreHeaderV2Client({
                 <Flame aria-hidden="true" className="size-3.5" />
                 <span>{t("offers")}</span>
               </Link>
-
-              <span
-                aria-hidden="true"
-                className="mx-0.5 h-4 w-px bg-border/80"
-              />
-
+              <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border/80" />
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label={t("search")}
                 title={`${t("search")} (⌘K)`}
                 className={cn(
-                  "inline-flex size-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground",
+                  "inline-flex size-8 items-center justify-center rounded-full text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground",
                   focusRing
                 )}
               >
@@ -191,7 +171,6 @@ export function StoreHeaderV2Client({
               </button>
             </nav>
 
-            {/* 3. اليسار: أزرار الزائر (أيقونات على الجوال ونص على الشاشات الأكبر) أو حساب المستخدم + السلة */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               {user ? (
                 <>
@@ -201,36 +180,28 @@ export function StoreHeaderV2Client({
               ) : (
                 <>
                   {totalItemsCount > 0 && <CartPillButton />}
-
                   <Link
                     href={APP_ROUTES.AUTH.LOGIN}
                     aria-label={t("signIn")}
                     title={t("signIn")}
                     className={cn(
-                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground sm:h-9 sm:w-auto sm:px-3",
+                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground sm:w-auto sm:px-3",
                       focusRing
                     )}
                   >
-                    <LogInIcon
-                      aria-hidden="true"
-                      className="size-4 sm:hidden"
-                    />
+                    <LogInIcon aria-hidden="true" className="size-4 sm:hidden" />
                     <span className="hidden sm:inline">{t("signIn")}</span>
                   </Link>
-
                   <Link
                     href={APP_ROUTES.AUTH.SIGNUP}
                     aria-label={t("signUp")}
                     title={t("signUp")}
                     className={cn(
-                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:h-9 sm:w-auto sm:px-4",
+                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:w-auto sm:px-4",
                       focusRing
                     )}
                   >
-                    <UserPlusIcon
-                      aria-hidden="true"
-                      className="size-4 sm:hidden"
-                    />
+                    <UserPlusIcon aria-hidden="true" className="size-4 sm:hidden" />
                     <span className="hidden sm:inline">{t("signUp")}</span>
                   </Link>
                 </>

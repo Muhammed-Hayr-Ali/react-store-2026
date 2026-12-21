@@ -1,7 +1,8 @@
 /**
  * @file lib/actions/cart/types.ts
- * @role Domain and database types for the cart feature.
+ * @role Domain, database, and currency-normalized display types for the cart feature.
  */
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import type {
   Tables,
   TablesInsert,
@@ -25,7 +26,14 @@ export interface CartDisplayItem {
   product_slug: string
   variant_name: string | null
   sku: string | null
+  /** السعر الموحّد للعرض (SYP بعد التحويل إن كان المصدر USD) */
   price: number
+  /** عملة التسعير الأصلية في الكتالوج */
+  pricing_currency: PricingCurrency
+  /** السعر الأصلي قبل التحويل */
+  source_price: number
+  /** سعر الصرف المستخدم عند التحويل، أو null إذا كانت العملة SYP */
+  exchange_rate_used: number | null
   compare_at_price: number | null
   stock_quantity: number
   track_inventory: boolean

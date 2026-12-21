@@ -1,8 +1,6 @@
 /**
  * @file lib/actions/cart/mutations/update-cart-item.ts
  * @role Sets the quantity of a cart item; zero or less deletes it.
- * @inputs input: UpdateCartItemInput
- * @outputs Promise<ApiResult<boolean>>
  */
 "use server"
 
@@ -14,9 +12,37 @@ import { createClient } from "@/lib/database/supabase/server"
 
 import { getGuestCartFromCookie, setGuestCartCookie } from "../cookie-cart"
 import { updateCartItemSchema, type UpdateCartItemInput } from "../schemas"
-import { parseGuestItemId, resolveValidVariant } from "../utils"
+import {
+  parseGuestItemId,
+  resolveValidVariant,
+  type ResolvedVariantResult,
+} from "../utils"
 
 const POSTGRES_INT32_MAX = 2_147_483_647
+
+type CartMutationErrorCode = "VARIANT_UNAVAILABLE" | "OUT_OF_STOCK"
+
+function resolveClampedQuantity(
+  nextQty: number,
+  resolved: ResolvedVariantResult | null,
+  expectedVariantId: string | null
+):
+  | { ok: true; quantity: number }
+  | { ok: false; error: CartMutationErrorCode } {
+  if (!resolved || resolved.variantId !== expectedVariantId) {
+    return { ok: false, error: "VARIANT_UNAVAILABLE" }
+  }
+
+  const maxStock = resolved.trackInventory
+    ? Math.max(0, resolved.stockQuantity)
+    : POSTGRES_INT32_MAX
+
+  if (resolved.trackInventory && maxStock <= 0) {
+    return { ok: false, error: "OUT_OF_STOCK" }
+  }
+
+  return { ok: true, quantity: Math.min(nextQty, maxStock) }
+}
 
 export async function updateCartItem(
   input: UpdateCartItemInput
@@ -64,22 +90,14 @@ export async function updateCartItem(
         parsed.productId,
         parsed.variantId
       )
-      if (!resolved || resolved.variantId !== parsed.variantId) {
-        return { success: false, error: "VARIANT_UNAVAILABLE" }
+      const clamped = resolveClampedQuantity(nextQty, resolved, parsed.variantId)
+      if (!clamped.ok) {
+        return { success: false, error: clamped.error }
       }
 
-      const maxStock = resolved.trackInventory
-        ? Math.max(0, resolved.stockQuantity)
-        : POSTGRES_INT32_MAX
-
-      if (resolved.trackInventory && maxStock <= 0) {
-        return { success: false, error: "OUT_OF_STOCK" }
-      }
-
-      const clampedQty = Math.min(nextQty, maxStock)
       const updated = current.map((i) =>
         i.productId === parsed.productId && i.variantId === parsed.variantId
-          ? { ...i, quantity: clampedQty }
+          ? { ...i, quantity: clamped.quantity }
           : i
       )
 
@@ -143,23 +161,18 @@ export async function updateCartItem(
       targetItem.product_id,
       targetItem.variant_id
     )
-    if (!resolved || resolved.variantId !== targetItem.variant_id) {
-      return { success: false, error: "VARIANT_UNAVAILABLE" }
+    const clamped = resolveClampedQuantity(
+      nextQty,
+      resolved,
+      targetItem.variant_id
+    )
+    if (!clamped.ok) {
+      return { success: false, error: clamped.error }
     }
-
-    const maxStock = resolved.trackInventory
-      ? Math.max(0, resolved.stockQuantity)
-      : POSTGRES_INT32_MAX
-
-    if (resolved.trackInventory && maxStock <= 0) {
-      return { success: false, error: "OUT_OF_STOCK" }
-    }
-
-    const clampedQty = Math.min(nextQty, maxStock)
 
     const { error: updErr } = await supabase
       .from("cart_items")
-      .update({ quantity: clampedQty, updated_at: nowIso })
+      .update({ quantity: clamped.quantity, updated_at: nowIso })
       .eq("id", targetItem.id)
       .eq("cart_id", cart.id)
 

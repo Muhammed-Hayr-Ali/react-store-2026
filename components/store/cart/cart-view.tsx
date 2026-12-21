@@ -14,18 +14,12 @@ import {
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
-import type { PricingCurrency } from "@/lib/actions/products/types"
 import { Button } from "@/components/ui/button"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
-
-function normalizeCurrency(value: unknown): PricingCurrency {
-  return value === "USD" ? "USD" : "SYP"
-}
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
@@ -125,18 +119,9 @@ function CartItemRow({
 }: CartItemRowProps) {
   const t = useTranslations("Cart")
   const locale = useLocale()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
-  const itemCurrency = normalizeCurrency(
-    (item as CartDisplayItem & { pricing_currency?: unknown }).pricing_currency
-  )
-  const rawPrice = Number(item.price) || 0
-  const unitPriceSyp =
-    itemCurrency === "USD" && hasValidRate
-      ? convertUsdToSyp(rawPrice)
-      : Math.round(rawPrice)
-
+  const unitPriceSyp = Math.round(Number(item.price) || 0)
   const maxStock = item.track_inventory ? item.stock_quantity : Infinity
   const lineTotal = unitPriceSyp * qty
   const productHref = item.product_slug
@@ -263,7 +248,6 @@ export function CartView() {
   const t = useTranslations("Cart")
   const locale = useLocale()
   const { cart, updateItemQuantity, removeItem, isPending } = useCart()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
 
   const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
@@ -281,46 +265,19 @@ export function CartView() {
   )
   const isCheckoutDisabled = isPending || hasPendingChanges
 
-  const subtotalsByCurrency = items.reduce<Record<PricingCurrency, number>>(
-    (acc, item) => {
-      const currency = normalizeCurrency(
-        (item as CartDisplayItem & { pricing_currency?: unknown })
-          .pricing_currency
-      )
-      const qty = drafts[item.id] ?? item.quantity
-      const rawPrice = Number(item.price) || 0
-      const unitSyp =
-        currency === "USD" && hasValidRate
-          ? convertUsdToSyp(rawPrice)
-          : Math.round(rawPrice)
-      acc[currency] += unitSyp * qty
-      return acc
-    },
-    { SYP: 0, USD: 0 }
-  )
-
-  const activeCurrencies = (["SYP", "USD"] as const).filter(
-    (currency) => subtotalsByCurrency[currency] > 0
-  )
-
-  const renderTotals = (className: string) => {
-    if (activeCurrencies.length === 0) {
-      return (
-        <bdi className={className}>
-          {`${formatSypAmount(0, locale)} ${currencySymbol}`}
-        </bdi>
-      )
+  const subtotalSyp = React.useMemo(() => {
+    if (items.length === 0) return 0
+    if (!hasPendingChanges && typeof cart?.subtotal === "number") {
+      return Math.round(cart.subtotal)
     }
-    return (
-      <div className="flex flex-col items-end gap-0.5">
-        {activeCurrencies.map((currency) => (
-          <bdi key={currency} className={className}>
-            {`${formatSypAmount(subtotalsByCurrency[currency], locale)} ${currencySymbol}`}
-          </bdi>
-        ))}
-      </div>
-    )
-  }
+    return items.reduce((sum, item) => {
+      const qty = drafts[item.id] ?? item.quantity
+      const unitSyp = Math.round(Number(item.price) || 0)
+      return sum + unitSyp * qty
+    }, 0)
+  }, [cart?.subtotal, drafts, hasPendingChanges, items])
+
+  const formattedTotal = `${formatSypAmount(subtotalSyp, locale)} ${currencySymbol}`
 
   if (items.length === 0) {
     return (
@@ -364,17 +321,19 @@ export function CartView() {
           ))}
         </ul>
 
-        <aside className="rounded-md bg-muted p-4 sm:p-5 lg:sticky lg:top-22 lg:col-span-4">
+        <aside className="rounded-2xl bg-muted/60 p-4 sm:p-5 lg:sticky lg:top-22 lg:col-span-4">
           <h2 className="text-sm font-semibold tracking-tight text-foreground">
             {t("ORDER_SUMMARY")}
           </h2>
 
-          <dl className="mt-4 space-y-2 text-xs">
-            <div className="flex items-start justify-between gap-2">
+          <dl className="mt-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">{t("SUBTOTAL")}</dt>
-              <dd>{renderTotals("text-foreground tabular-nums")}</dd>
+              <dd className="font-medium text-foreground tabular-nums">
+                <bdi>{formattedTotal}</bdi>
+              </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">{t("DELIVERY")}</dt>
               <dd className="text-muted-foreground">
                 {t("DELIVERY_BY_ADDRESS")}
@@ -382,20 +341,22 @@ export function CartView() {
             </div>
           </dl>
 
-          <div className="mt-4 flex items-start justify-between gap-2 border-t border-border/60 pt-3">
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3.5">
             <span className="text-sm font-semibold text-foreground">
               {t("TOTAL")}
             </span>
-            {renderTotals("text-base font-semibold text-foreground tabular-nums")}
+            <bdi className="text-base font-semibold text-foreground tabular-nums">
+              {formattedTotal}
+            </bdi>
           </div>
 
-          <div className="mt-5 space-y-2">
+          <div className="mt-5">
             {isCheckoutDisabled ? (
               <Button
                 type="button"
                 disabled
                 aria-busy="true"
-                className="h-10 w-full gap-1.5 text-sm font-normal disabled:opacity-60"
+                className="h-10 w-full gap-1.5 rounded-full text-sm font-normal disabled:opacity-60"
               >
                 <Loader2Icon
                   aria-hidden="true"
@@ -407,9 +368,11 @@ export function CartView() {
               <Button
                 asChild
                 onClick={() => flush()}
-                className="h-10 w-full text-sm font-normal"
+                className="h-10 w-full rounded-full text-sm font-normal"
               >
-                <Link href={APP_ROUTES.CHECKOUT}>{t("PROCEED_TO_CHECKOUT")}</Link>
+                <Link href={APP_ROUTES.CHECKOUT}>
+                  {t("PROCEED_TO_CHECKOUT")}
+                </Link>
               </Button>
             )}
           </div>

@@ -1,15 +1,14 @@
+"use client"
+
 /**
  * @file components/store/store-header-v2/account-menu-v2.tsx
- * @role قائمة الحساب المدمجة للمستخدم المسجل في الهيدر التجريبي، تستخدم صورة المستخدم الدائرية كزر فتح مباشر وتضم بيانات المستخدم والملف الشخصي وطلباتي والمفضلة وتأكيد التسليم ولوحة التحكم (للمخولين) ومبدلات اللغة والعملة والمظهر.
- * @inputs None (reads user, permissions, locale, and store preferences from context/hooks).
- * @outputs Rendered JSX.
+ * @role قائمة الحساب المدمجة للمستخدم المسجل في الهيدر، تعرض الهوية والروابط السريعة ومبدلات اللغة والمظهر وتسجيل الخروج.
  */
-"use client"
+
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   ChevronLeftIcon,
-  // CoinsIcon,
   HeartIcon,
   LanguagesIcon,
   LayoutDashboard,
@@ -19,14 +18,14 @@ import {
   SunMoonIcon,
   UserIcon,
 } from "lucide-react"
+
 import { cn } from "@/lib/utils"
-import { Link } from "@/i18n/navigation"
+import { Link, usePathname } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import { Can } from "@/components/shared/can"
 import {
-  // useCurrencyPreference,
   useLanguagePreference,
   useThemePreference,
 } from "@/lib/hooks/use-store-preferences"
@@ -46,12 +45,11 @@ import {
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
+import { PREFERENCES_CONFIG } from "@/components/store/store-header-v2/store-header-config"
 import {
-  PREFERENCES_CONFIG,
-  // SUPPORTED_CURRENCIES,
-} from "../store-header/store-header-config"
-
-const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
+  focusRing,
+  isRtlLocale,
+} from "@/components/store/store-header-v2/store-header-shared"
 
 function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const t = useTranslations("Navigation.preferences")
@@ -60,21 +58,13 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isPending: langPending,
     handleLanguageChange,
   } = useLanguagePreference()
-  // const {
-  //   currentCurrency,
-  //   isMounted: currMounted,
-  //   isPending: currPending,
-  //   handleCurrencyChange,
-  // } = useCurrencyPreference()
   const {
     theme,
     isMounted: themeMounted,
     isPending: themePending,
     handleThemeChange,
   } = useThemePreference()
-  // const activeCurrency = currMounted
-  //   ? currentCurrency.code
-  //   : SUPPORTED_CURRENCIES.SYP.code
+
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   const rowClass = cn(
@@ -90,31 +80,30 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isMobile ? "size-[18px]" : "size-4"
   )
   const trackClass = cn(
-    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/80 p-0.5 ring-1 ring-border/50",
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/90 p-0.5 ring-1 ring-border/60",
     isMobile ? "h-8.5" : "h-7.5"
   )
+
   const getOptionClass = (selected: boolean) =>
     cn(
       "shrink-0 rounded-full font-medium transition-all duration-200",
+      focusRing,
       isMobile ? "h-7.5 px-3 text-xs" : "h-6.5 px-2.5 text-[11px]",
       selected
         ? "bg-foreground text-background shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
-  // const currencies = SUPPORTED_CURRENCIES
-  //   ? Object.values(SUPPORTED_CURRENCIES)
-  //   : []
+
   return (
     <div
       className={cn(
-        "rounded-2xl bg-muted/40 p-1.5",
+        "rounded-2xl border border-border/40 bg-muted/40 p-1.5",
         isMobile ? "space-y-1" : "space-y-0.5"
       )}
     >
-      {/* اللغة */}
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <LanguagesIcon className={iconClass} />
+          <LanguagesIcon aria-hidden="true" className={iconClass} />
           <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
         </div>
         <div
@@ -140,10 +129,10 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
           })}
         </div>
       </div>
-      {/* المظهر */}
+
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <SunMoonIcon className={iconClass} />
+          <SunMoonIcon aria-hidden="true" className={iconClass} />
           <span className="truncate">
             {t(PREFERENCES_CONFIG.appearance.name)}
           </span>
@@ -162,49 +151,14 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
                 disabled={themePending}
                 aria-pressed={selected}
                 onClick={() => handleThemeChange(value)}
-                className={cn(
-                  "inline-flex items-center justify-center gap-1",
-                  getOptionClass(selected)
-                )}
+                className={getOptionClass(selected)}
               >
-                <span>{t(key)}</span>
+                {t(key)}
               </button>
             )
           })}
         </div>
       </div>
-      {/* العملة إن وجدت */}
-      {/* {currencies.length > 0 && (
-        <div className={rowClass}>
-          <div className={labelWrapClass}>
-            <CoinsIcon className={iconClass} />
-            <span className="truncate">
-              {t(PREFERENCES_CONFIG.currency.name)}
-            </span>
-          </div>
-          <div
-            role="group"
-            aria-label={t(PREFERENCES_CONFIG.currency.name)}
-            className={trackClass}
-          >
-            {currencies.map((curr) => {
-              const selected = activeCurrency === curr.code
-              return (
-                <button
-                  key={curr.code}
-                  type="button"
-                  disabled={currPending}
-                  aria-pressed={selected}
-                  onClick={() => handleCurrencyChange(curr.code)}
-                  className={getOptionClass(selected)}
-                >
-                  {curr.symbol}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )} */}
     </div>
   )
 }
@@ -212,52 +166,74 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
 export function AccountMenuV2() {
   const { user } = useUser()
   const locale = useLocale()
+  const pathname = usePathname()
   const t = useTranslations("StoreHeader")
   const isMobile = useIsMobile()
   const [open, setOpen] = React.useState(false)
 
   if (!user) return null
 
-  const baseLocale = locale.split("-")[0]?.toLowerCase() ?? ""
-  const dir: "rtl" | "ltr" = RTL_LOCALES.has(baseLocale) ? "rtl" : "ltr"
+  const dir: "rtl" | "ltr" = isRtlLocale(locale) ? "rtl" : "ltr"
 
-  const itemClass = cn(
-    "group flex w-full items-center justify-between rounded-xl text-start font-medium text-foreground transition-colors hover:bg-muted/70 active:bg-muted",
-    isMobile
-      ? "min-h-12 px-3.5 py-2.5 text-[15px]"
-      : "min-h-10 px-3 py-2 text-[13px]"
-  )
-  const itemLeadingClass = cn(
-    "flex min-w-0 items-center",
-    isMobile ? "gap-3.5" : "gap-3"
-  )
+  const navItems = [
+    {
+      href: APP_ROUTES.ACCOUNT,
+      label: t("account"),
+      icon: UserIcon,
+      match: pathname === APP_ROUTES.ACCOUNT,
+    },
+    {
+      href: APP_ROUTES.ACCOUNT_SECTIONS.ORDERS,
+      label: t("orders"),
+      icon: ShoppingBagIcon,
+      match: pathname.startsWith(APP_ROUTES.ACCOUNT_SECTIONS.ORDERS),
+    },
+    {
+      href: APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS,
+      label: t("wishlist"),
+      icon: HeartIcon,
+      match: pathname.startsWith(APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS),
+    },
+  ]
+
+  const itemClass = (active: boolean) =>
+    cn(
+      "group flex w-full items-center justify-between rounded-xl text-start font-medium transition-colors",
+      focusRing,
+      isMobile
+        ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+        : "min-h-10 px-3 py-2 text-[13px]",
+      active
+        ? "bg-primary/10 text-primary"
+        : "text-foreground hover:bg-muted/70 active:bg-muted"
+    )
+
   const iconClass = cn(
-    "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
+    "shrink-0 transition-colors",
     isMobile ? "size-[18px]" : "size-4"
   )
   const chevronClass = cn(
-    "shrink-0 text-muted-foreground/45 transition-transform duration-200 group-hover:text-muted-foreground ltr:rotate-180",
+    "shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 ltr:rotate-180",
     isMobile ? "size-4" : "size-3.5"
   )
 
   const menuBody = (
     <div className={cn(isMobile ? "space-y-2.5" : "space-y-2")}>
-      {/* بطاقة هوية المستخدم */}
       <div
         className={cn(
-          "flex items-center gap-3 rounded-2xl bg-muted/45",
+          "flex items-center gap-3 rounded-2xl border border-border/50 bg-muted/45",
           isMobile ? "px-3.5 py-3" : "px-3 py-2.5"
         )}
       >
         <Avatar
-          className={cn("shrink-0 border-0 ring-0", isMobile ? "size-11" : "size-9")}
+          className={cn("shrink-0 ring-1 ring-border/60", isMobile ? "size-11" : "size-9")}
         >
           <AvatarImage
             src={user.avatar}
             alt={user.name}
             className="object-cover"
           />
-          <AvatarFallback className="bg-primary text-xs font-semibold text-background">
+          <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
             {user.initials}
           </AvatarFallback>
         </Avatar>
@@ -282,87 +258,77 @@ export function AccountMenuV2() {
         </div>
       </div>
 
-      {/* روابط الحساب */}
-      <nav className="space-y-0.5">
-        <Link
-          href={APP_ROUTES.ACCOUNT}
-          onClick={() => setOpen(false)}
-          className={itemClass}
-        >
-          <span className={itemLeadingClass}>
-            <UserIcon className={iconClass} />
-            <span className="truncate">{t("account")}</span>
-          </span>
-          <ChevronLeftIcon className={chevronClass} />
-        </Link>
-        <Link
-          href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}
-          onClick={() => setOpen(false)}
-          className={itemClass}
-        >
-          <span className={itemLeadingClass}>
-            <ShoppingBagIcon className={iconClass} />
-            <span className="truncate">{t("orders")}</span>
-          </span>
-          <ChevronLeftIcon className={chevronClass} />
-        </Link>
-        <Link
-          href={APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS}
-          onClick={() => setOpen(false)}
-          className={itemClass}
-        >
-          <span className={itemLeadingClass}>
-            <HeartIcon className={iconClass} />
-            <span className="truncate">{t("wishlist")}</span>
-          </span>
-          <ChevronLeftIcon className={chevronClass} />
-        </Link>
+      <nav aria-label={t("accountMenu")} className="space-y-0.5">
+        {navItems.map(({ href, label, icon: Icon, match }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={match ? "page" : undefined}
+            onClick={() => setOpen(false)}
+            className={itemClass(match)}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <Icon
+                aria-hidden="true"
+                className={cn(
+                  iconClass,
+                  match ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                )}
+              />
+              <span className="truncate">{label}</span>
+            </span>
+            <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
+          </Link>
+        ))}
+
         <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
           <Link
             href="/delivery/confirm"
+            aria-current={pathname === "/delivery/confirm" ? "page" : undefined}
             onClick={() => setOpen(false)}
-            className={itemClass}
+            className={itemClass(pathname === "/delivery/confirm")}
           >
-            <span className={itemLeadingClass}>
-              <PackageCheckIcon className={iconClass} />
+            <span className="flex min-w-0 items-center gap-3">
+              <PackageCheckIcon aria-hidden="true" className={iconClass} />
               <span className="truncate">{t("deliveryConfirm")}</span>
             </span>
-            <ChevronLeftIcon className={chevronClass} />
+            <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
           </Link>
         </Can>
+
         <Can permission={PERMISSIONS.VIEW_DASHBOARD}>
           <Link
             href={APP_ROUTES.DASHBOARD.OVERVIEW}
+            aria-current={
+              pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW) ? "page" : undefined
+            }
             onClick={() => setOpen(false)}
-            className={itemClass}
+            className={itemClass(pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW))}
           >
-            <span className={itemLeadingClass}>
-              <LayoutDashboard className={iconClass} />
+            <span className="flex min-w-0 items-center gap-3">
+              <LayoutDashboard aria-hidden="true" className={iconClass} />
               <span className="truncate">{t("dashboard")}</span>
             </span>
-            <ChevronLeftIcon className={chevronClass} />
+            <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
           </Link>
         </Can>
       </nav>
 
-      {/* مبدلات التفضيلات */}
       <InlinePreferences isMobile={isMobile} />
 
-      {/* تسجيل الخروج */}
       <div className="pt-0.5">
         <LogoutAlertDialog onSuccess={() => setOpen(false)}>
           <button
             type="button"
             className={cn(
-              "flex w-full items-center rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+              "flex w-full items-center gap-3 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+              focusRing,
               isMobile
-                ? "min-h-12 gap-3.5 px-3.5 py-2.5 text-[15px]"
-                : "min-h-10 gap-3 px-3 py-2 text-[13px]"
+                ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+                : "min-h-10 px-3 py-2 text-[13px]"
             )}
           >
-            <LogOutIcon
-              className={cn("shrink-0", isMobile ? "size-[18px]" : "size-4")}
-            />
+            <LogOutIcon aria-hidden="true" className={iconClass} />
             <span>{t("log_out")}</span>
           </button>
         </LogoutAlertDialog>
@@ -376,17 +342,18 @@ export function AccountMenuV2() {
       aria-label={t("accountMenu")}
       title={user.name}
       className={cn(
-        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-200",
+        focusRing,
         open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
       )}
     >
-      <Avatar className="size-9 border-0 ring-0">
+      <Avatar className="size-9">
         <AvatarImage
           src={user.avatar}
           alt={user.name}
           className="object-cover"
         />
-        <AvatarFallback className="bg-primary text-xs font-medium text-background">
+        <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
           {user.initials}
         </AvatarFallback>
       </Avatar>
@@ -418,7 +385,7 @@ export function AccountMenuV2() {
         dir={dir}
         align="end"
         sideOffset={8}
-        className="w-72 rounded-2xl border-border/70 bg-background p-3 shadow-xl"
+        className="w-72 rounded-2xl border-border/70 bg-background/95 p-3 shadow-xl backdrop-blur-md"
       >
         {menuBody}
       </PopoverContent>

@@ -1,8 +1,6 @@
 /**
  * @file lib/actions/cart/mutations/merge-guest-cart.ts
  * @role Merges the guest cookie cart into the signed-in user cart.
- * @inputs None (no parameters).
- * @outputs Promise<ApiResult<{ mergedCount: number }>>
  */
 "use server"
 
@@ -38,7 +36,6 @@ export async function mergeGuestCartToUser(): Promise<
     return { success: false, error: "AUTH_REQUIRED" }
   }
 
-  // 1. جلب سلة المستخدم أو إنشاؤها إن لم توجد
   const { data: existingCart, error: cartSelectError } = await supabase
     .from("carts")
     .select("id")
@@ -76,26 +73,26 @@ export async function mergeGuestCartToUser(): Promise<
   let mergedCount = 0
   const nowIso = new Date().toISOString()
 
-  // 2. التحقق من كل عنصر ودمجه داخل cart_items
   for (const item of guestItems) {
     const normalizedVariantId = item.variantId ?? null
 
     const { data: product, error: productError } = await supabase
       .from("products")
-      .select("id, is_active, stock_quantity, track_inventory")
+      .select("id, is_active, stock_quantity, track_inventory, pricing_currency")
       .eq("id", item.productId)
       .eq("is_active", true)
       .maybeSingle()
 
     if (productError || !product) continue
 
-    // مصدر المخزون: المتغير المحدد، أو المنتج نفسه إن كان بلا متغيرات
     let stockSource: { stock_quantity: number; track_inventory: boolean }
 
     if (normalizedVariantId !== null) {
       const { data: variant, error: variantError } = await supabase
         .from("product_variants")
-        .select("id, product_id, stock_quantity, track_inventory, is_active")
+        .select(
+          "id, product_id, stock_quantity, track_inventory, is_active, pricing_currency"
+        )
         .eq("id", normalizedVariantId)
         .eq("product_id", item.productId)
         .eq("is_active", true)
@@ -162,7 +159,6 @@ export async function mergeGuestCartToUser(): Promise<
     }
   }
 
-  // 3. تحديث وقت السلة ثم حذف كوكي الزائر وإعادة التحقق
   await supabase
     .from("carts")
     .update({ updated_at: nowIso })

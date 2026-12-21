@@ -1,8 +1,6 @@
 /**
  * @file lib/actions/cart/mutations/add-to-cart.ts
  * @role Adds a product or variant to the guest or user cart.
- * @inputs input: AddToCartInput
- * @outputs Promise<ApiResult<boolean>>
  */
 "use server"
 
@@ -34,7 +32,6 @@ export async function addToCart(
   const { product_id, variant_id, quantity: qty } = validation.data
   const supabase = await createClient()
 
-  // موازاة التحقق من المنتج/المتغير وجلب الجلسة
   const [resolved, authResult] = await Promise.all([
     resolveValidVariant(supabase, product_id, variant_id),
     supabase.auth.getUser(),
@@ -55,7 +52,6 @@ export async function addToCart(
 
   const user = authResult.data.user
 
-  // غير المسجّل: إضافة مباشرة إلى الكوكي
   if (!user) {
     try {
       const current = await getGuestCartFromCookie()
@@ -91,7 +87,6 @@ export async function addToCart(
     }
   }
 
-  // المسجّل: تنفيذ منطق السلة والعناصر في رحلة واحدة عبر RPC
   const { error: rpcErr } = await supabase.rpc("add_to_user_cart", {
     p_product_id: product_id,
     p_quantity: qty,

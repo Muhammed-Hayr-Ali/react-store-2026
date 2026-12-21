@@ -1,11 +1,9 @@
+"use client"
+
 /**
  * @file components/store/store-header-v2/cart-pill-button.tsx
- * @role زر سلة التسوق: دائري دائماً مع شارة العدد في الزاوية العلوية المتجاوبة مع اتجاه اللغة، ويظهر كمعاينة سريعة (Popover) على سطح المكتب.
- * @inputs None (reads cart state from context).
- * @outputs Rendered JSX.
+ * @role زر سلة التسوق الدائري مع شارة العدد ومعاينة سريعة (Popover) على سطح المكتب.
  */
-
-"use client"
 
 import * as React from "react"
 import Image from "next/image"
@@ -24,16 +22,16 @@ import {
 } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { CartIcon, XIcon } from "@/components/shared/icons"
+import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
+import { cn } from "@/lib/utils"
+
 
 const MAX_PREVIEW_ITEMS = 5
-const SYP_SYMBOL_AR = "ل.س"
-const SYP_SYMBOL_EN = "SYP"
+const FALLBACK_IMAGE_SRC = "/images/placeholder-product.png"
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0,
-  }).format(safe)
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(safe)
 }
 
 export function CartPillButton() {
@@ -45,15 +43,20 @@ export function CartPillButton() {
   const tCart = useTranslations("Cart")
   const { cart, totalItemsCount: count, removeItem, isPending } = useCart()
 
-  const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
-
+  const currencySymbol = locale.startsWith("ar") ? "ل.س" : "SYP"
   const [open, setOpen] = React.useState(false)
+
   const isOnCartPage = pathname === APP_ROUTES.CART
   const items: CartDisplayItem[] = cart?.items ?? []
   const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
-  const subtotal = items.reduce(
-    (sum, item) => sum + (Number(item.price) || 0) * item.quantity,
-    0
+
+  const subtotal = React.useMemo(
+    () =>
+      items.reduce(
+        (sum, item) => sum + (Number(item.price) || 0) * item.quantity,
+        0
+      ),
+    [items]
   )
 
   const badgeLabel = count > 99 ? "99+" : count
@@ -64,18 +67,19 @@ export function CartPillButton() {
       aria-label={tHeader("cart")}
       onClick={
         isOnCartPage || isMobile
-          ? () => !isOnCartPage && router.push(APP_ROUTES.CART)
+          ? () => {
+              if (!isOnCartPage) router.push(APP_ROUTES.CART)
+            }
           : undefined
       }
-      className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs transition-all outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary/60"
+      className={cn(
+        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs transition-transform active:scale-95 hover:bg-primary/90",
+        focusRing
+      )}
     >
-      <CartIcon
-        aria-hidden="true"
-        className="size-4.5 shrink-0 text-background"
-      />
-
+      <CartIcon aria-hidden="true" className="size-4.5 shrink-0 text-background" />
       {count > 0 && (
-        <span className="absolute -end-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
+        <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
           {badgeLabel}
         </span>
       )}
@@ -90,39 +94,46 @@ export function CartPillButton() {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-88 rounded-2xl border-border/70 bg-background p-4 text-start shadow-xl"
+        className="w-88 rounded-2xl border-border/70 bg-background/95 p-4 text-start shadow-xl backdrop-blur-md"
       >
-        <h3 className="text-sm font-medium text-foreground">
-          {tCart("CART_TITLE")}
-        </h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-foreground">
+            {tCart("CART_TITLE")}
+          </h3>
+          {count > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+              {count}
+            </span>
+          )}
+        </div>
 
         {recentItems.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <CartIcon className="size-8 text-muted-foreground/45" />
-            <p className="text-xs text-muted-foreground">
-              {tCart("EMPTY_CART")}
-            </p>
+          <div className="flex flex-col items-center gap-2 py-7 text-center">
+            <CartIcon aria-hidden="true" className="size-8 text-muted-foreground/45" />
+            <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
           </div>
         ) : (
-          <ul className="mt-3 flex flex-col gap-3">
+          <ul className="mt-3 flex max-h-72 flex-col gap-3 overflow-y-auto pe-0.5">
             {recentItems.map((item) => {
               const href = item.product_slug
                 ? `/product/${item.product_slug}`
                 : APP_ROUTES.HOME
               const unitPrice = Number(item.price) || 0
+              const imageSrc = item.image_url?.trim() || FALLBACK_IMAGE_SRC
+
               return (
                 <li key={item.id} className="flex items-center gap-3">
                   <Link
                     href={href}
                     onClick={() => setOpen(false)}
-                    className="group size-14 shrink-0 overflow-hidden rounded-xl border border-border/50"
+                    className="group relative size-14 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/25"
                   >
                     <Image
-                      width={100}
-                      height={100}
-                      src={item.image_url ?? undefined}
+                      fill
+                      sizes="56px"
+                      src={imageSrc}
                       alt={item.product_name}
-                      className="object-contain transition-transform duration-200 group-hover:scale-105"
+                      className="object-contain p-1 transition-transform duration-200 group-hover:scale-105"
                     />
                   </Link>
                   <div className="min-w-0 flex-1 text-xs">
@@ -136,8 +147,8 @@ export function CartPillButton() {
                     {unitPrice > 0 && (
                       <p className="mt-0.5 text-muted-foreground tabular-nums">
                         <bdi>
-                          {item.quantity} &times;{" "}
-                          {formatSypAmount(unitPrice, locale)} {currencySymbol}
+                          {item.quantity} &times; {formatSypAmount(unitPrice, locale)}{" "}
+                          {currencySymbol}
                         </bdi>
                       </p>
                     )}
@@ -149,9 +160,9 @@ export function CartPillButton() {
                     disabled={isPending}
                     aria-label={tCart("REMOVE_ITEM")}
                     onClick={() => removeItem(item.id)}
-                    className="shrink-0 rounded-full text-foreground/80 hover:text-destructive"
+                    className="shrink-0 rounded-full text-foreground/75 hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <XIcon className="size-4" />
+                    <XIcon aria-hidden="true" className="size-4" />
                   </Button>
                 </li>
               )
@@ -165,7 +176,7 @@ export function CartPillButton() {
             {subtotal > 0 && (
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="font-medium text-foreground tabular-nums">
+                <bdi className="font-semibold text-foreground tabular-nums">
                   {formatSypAmount(subtotal, locale)} {currencySymbol}
                 </bdi>
               </div>
