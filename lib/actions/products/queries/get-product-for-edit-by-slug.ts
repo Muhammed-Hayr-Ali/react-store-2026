@@ -58,7 +58,9 @@ const PRODUCT_EDIT_SELECT = `
     expiration_date,
     is_active,
     sort_order,
-    attributes
+    attributes,
+    is_imported,
+    import_price_usd
   )
 ` as const
 
