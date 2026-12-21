@@ -1,6 +1,6 @@
 /**
  * @file components/store/store-header-v2/cart-pill-button.tsx
- * @role زر سلة التسوق: دائري على الجوال مع شارة العدد في الزاوية العلوية المتجاوبة مع اتجاه اللغة، وكبسولي على سطح المكتب مع معاينة سريعة.
+ * @role زر سلة التسوق: دائري دائماً مع شارة العدد في الزاوية العلوية المتجاوبة مع اتجاه اللغة، ويظهر كمعاينة سريعة (Popover) على سطح المكتب.
  * @inputs None (reads cart state from context).
  * @outputs Rendered JSX.
  */
@@ -67,26 +67,17 @@ export function CartPillButton() {
           ? () => !isOnCartPage && router.push(APP_ROUTES.CART)
           : undefined
       }
-      className="relative inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary p-0 text-xs font-medium text-primary-foreground shadow-xs transition-all outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary/60 sm:h-9 sm:w-auto sm:px-4"
+      className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs transition-all outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary/60"
     >
       <CartIcon
         aria-hidden="true"
         className="size-4.5 shrink-0 text-background"
       />
-      <span className="hidden sm:inline">{tHeader("cart")}</span>
 
       {count > 0 && (
-        <>
-          {/* شارة الجوال: في الزاوية العلوية المتجاوبة مع اتجاه اللغة (RTL/LTR) */}
-          <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums sm:hidden">
-            {badgeLabel}
-          </span>
-
-          {/* شارة سطح المكتب: داخل الزر الكبسولي */}
-          <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary-foreground px-1 text-[10px] leading-none font-bold text-primary tabular-nums sm:inline-flex">
-            {badgeLabel}
-          </span>
-        </>
+        <span className="absolute -end-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
+          {badgeLabel}
+        </span>
       )}
     </button>
   )

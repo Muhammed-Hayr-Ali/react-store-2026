@@ -23,19 +23,20 @@ export type FeaturedProductVariant = Pick<
   | "image_url"
 >
 
-export interface FeaturedProductItem
-  extends Pick<
-    ProductRow,
-    | "id"
-    | "name"
-    | "slug"
-    | "is_featured"
-    | "default_image_url"
-    | "price"
-    | "compare_at_price"
-    | "stock_quantity"
-    | "track_inventory"
-  > {
+export interface FeaturedProductItem extends Pick<
+  ProductRow,
+  | "id"
+  | "name"
+  | "slug"
+  | "is_featured"
+  | "default_image_url"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "track_inventory"
+  | "import_price_usd"
+  | "is_imported"
+> {
   // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
   product_variants: FeaturedProductVariant[]
 }
@@ -53,5 +54,4 @@ export type GetFeaturedProductsFailure = Extract<
 >
 
 export type GetFeaturedProductsResult =
-  | GetFeaturedProductsSuccess
-  | GetFeaturedProductsFailure
+  GetFeaturedProductsSuccess | GetFeaturedProductsFailure

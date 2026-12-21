@@ -31,6 +31,7 @@ import { AccountMenuV2 } from "./account-menu-v2"
 import { CartPillButton } from "./cart-pill-button"
 import { StoreCategories } from "./store-categories"
 import { StoreSearchOverlay } from "./store-search-overlay"
+import { SiteLogoButton } from "./site-logo-button"
 
 interface StoreHeaderV2ClientProps {
   categoriesWithSubcategories: SimplifiedRootCategory[]
@@ -96,22 +97,7 @@ export function StoreHeaderV2Client({
         <div className={STORE_CONTAINER}>
           <div className="relative flex h-18 items-center justify-between gap-2 sm:gap-3">
             {/* 1. اليمين: الشعار فقط على الجوال، والشعار + اسم التطبيق على الشاشات الأكبر */}
-            <Link
-              href={APP_ROUTES.HOME}
-              aria-label={t("home")}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-2.5 rounded-full py-1 text-foreground transition-opacity hover:opacity-85",
-                focusRing
-              )}
-            >
-              <AppLogo
-                aria-hidden="true"
-                className="size-7 text-foreground md:size-7.5"
-              />
-              <span className="hidden text-base font-bold tracking-tight lg:inline">
-                {APP_CONFIG.NAME}
-              </span>
-            </Link>
+            <SiteLogoButton />
 
             {/* 2. المنتصف (الجوال < lg): كبسولة مدمجة متمركزة تضم زر التصنيفات وزر البحث */}
             <div
@@ -186,7 +172,10 @@ export function StoreHeaderV2Client({
                 <span>{t("offers")}</span>
               </Link>
 
-              <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-border/80" />
+              <span
+                aria-hidden="true"
+                className="mx-0.5 h-4 w-px bg-border/80"
+              />
 
               <button
                 type="button"
@@ -222,7 +211,10 @@ export function StoreHeaderV2Client({
                       focusRing
                     )}
                   >
-                    <LogInIcon aria-hidden="true" className="size-4 sm:hidden" />
+                    <LogInIcon
+                      aria-hidden="true"
+                      className="size-4 sm:hidden"
+                    />
                     <span className="hidden sm:inline">{t("signIn")}</span>
                   </Link>
 
@@ -247,9 +239,6 @@ export function StoreHeaderV2Client({
           </div>
         </div>
       </header>
-
- 
-
 
       <StoreSearchOverlay open={searchOpen} onOpenChange={setSearchOpen} />
     </>

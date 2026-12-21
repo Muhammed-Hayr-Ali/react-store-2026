@@ -174,6 +174,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "cart_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "cart_items_variant_id_fkey"
             columns: ["variant_id"]
             isOneToOne: false
@@ -392,6 +399,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "order_items_variant_id_fkey"
             columns: ["variant_id"]
             isOneToOne: false
@@ -593,6 +607,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_variants: {
@@ -603,7 +624,9 @@ export type Database = {
           expiration_date: string | null
           id: string
           image_url: string | null
+          import_price_usd: number | null
           is_active: boolean
+          is_imported: boolean
           low_stock_threshold: number
           name: string | null
           pack_cost: number | null
@@ -624,7 +647,9 @@ export type Database = {
           expiration_date?: string | null
           id?: string
           image_url?: string | null
+          import_price_usd?: number | null
           is_active?: boolean
+          is_imported?: boolean
           low_stock_threshold?: number
           name?: string | null
           pack_cost?: number | null
@@ -644,7 +669,9 @@ export type Database = {
           expiration_date?: string | null
           id?: string
           image_url?: string | null
+          import_price_usd?: number | null
           is_active?: boolean
+          is_imported?: boolean
           low_stock_threshold?: number
           name?: string | null
           pack_cost?: number | null
@@ -665,6 +692,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
         ]
       }
       products: {
@@ -678,8 +712,10 @@ export type Database = {
           description: string | null
           expiration_date: string | null
           id: string
+          import_price_usd: number | null
           is_active: boolean
           is_featured: boolean
+          is_imported: boolean
           low_stock_threshold: number
           meta_description: string | null
           meta_title: string | null
@@ -705,8 +741,10 @@ export type Database = {
           description?: string | null
           expiration_date?: string | null
           id?: string
+          import_price_usd?: number | null
           is_active?: boolean
           is_featured?: boolean
+          is_imported?: boolean
           low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
@@ -731,8 +769,10 @@ export type Database = {
           description?: string | null
           expiration_date?: string | null
           id?: string
+          import_price_usd?: number | null
           is_active?: boolean
           is_featured?: boolean
+          is_imported?: boolean
           low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
@@ -1044,11 +1084,30 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "wishlists_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
     Views: {
-      [_ in never]: never
+      products_effective_pricing: {
+        Row: {
+          applied_store_rate: number | null
+          base_price: number | null
+          effective_pack_cost: number | null
+          effective_price: number | null
+          id: string | null
+          import_price_usd: number | null
+          is_imported: boolean | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       add_to_user_cart: {
@@ -1184,6 +1243,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      resolve_import_price_syp: {
+        Args: {
+          p_fallback_price: number
+          p_import_price_usd: number
+          p_is_imported: boolean
+          p_store_rate: number
+        }
+        Returns: number
       }
       restore_marketna_backup: {
         Args: { p_bundle: Json; p_mode?: string }

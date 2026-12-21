@@ -58,6 +58,7 @@ export async function getAdminProductsList(): Promise<
         expiration_date,
         pack_cost,
         units_per_pack,
+        is_imported,
         category:categories!products_category_id_fkey (
           name,
           name_ar
@@ -171,11 +172,12 @@ export async function getAdminProductsList(): Promise<
         ? Math.trunc(Number(rawUnitsPerPack))
         : 1
 
-    return {
+   return {
       id: prod.id,
       name: prod.name,
       slug: prod.slug,
       is_active: Boolean(prod.is_active),
+      is_imported: Boolean(prod.is_imported),
       category_name: prod.category?.name || prod.category?.name_ar || null,
       brand_name: prod.brand?.name || prod.brand?.name_ar || null,
       nearest_expiration_date: nearestExpirationDate,

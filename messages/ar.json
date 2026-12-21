@@ -282,7 +282,6 @@
     "REPLY_SUPPORT_TICKET_ERROR": "تعذر إرسال الرد على التذكرة.",
     "CLOSE_SUPPORT_TICKET_ERROR": "تعذر إغلاق تذكرة الدعم."
   },
-
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
     "INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
@@ -366,20 +365,17 @@
     "PAGE_DESC": "استعرض جميع المنتجات المتوفرة من {brand}",
     "NO_PRODUCTS": "لا توجد منتجات متوفرة من هذه العلامة التجارية حالياً."
   },
-
   "BrandsManagement": {
     "META_TITLE": "العلامات التجارية",
     "META_DESCRIPTION": "إدارة العلامات التجارية والصور وحالات التفعيل في المتجر.",
     "PAGE_TITLE": "العلامات التجارية",
     "PAGE_DESCRIPTION": "تنظيم العلامات التجارية وعرضها وتحديث حالاتها.",
-
     "TOTAL_COUNT": "إجمالي العلامات",
     "ACTIVE_COUNT": "النشطة",
     "INACTIVE_COUNT": "غير النشطة",
     "TOTAL_BRANDS_LEGEND": "جميع العلامات المسجلة",
     "STATUS_LEGEND_ACTIVE": "ظاهرة في المتجر",
     "STATUS_LEGEND_INACTIVE": "مخفية عن المتجر",
-
     "SEARCH_PLACEHOLDER": "بحث بالاسم أو الرابط...",
     "CLEAR_SEARCH": "مسح البحث",
     "FILTER_BUTTON": "تصفية",
@@ -388,7 +384,6 @@
     "FILTER_INACTIVE": "غير نشطة",
     "TOGGLE_COLUMNS": "الأعمدة",
     "CREATE_BRAND": "إضافة علامة",
-
     "COLUMN_BRAND": "العلامة التجارية",
     "COLUMN_SORT_ORDER": "الترتيب",
     "COLUMN_STATUS": "الحالة",
@@ -397,7 +392,6 @@
     "ACTIONS_LABEL": "الإجراءات",
     "EDIT_ACTION": "تعديل",
     "DELETE_ACTION": "حذف",
-
     "NO_BRANDS_FOUND": "لا توجد علامات تجارية بعد.",
     "NO_BRANDS_MATCH": "لا توجد نتائج مطابقة للبحث أو التصفية.",
     "ROWS_PER_PAGE": "عدد الصفوف",
@@ -406,7 +400,6 @@
     "PREVIOUS_PAGE": "الصفحة السابقة",
     "NEXT_PAGE": "الصفحة التالية",
     "LAST_PAGE": "الصفحة الأخيرة",
-
     "FORM_CREATE_TITLE": "إضافة علامة تجارية",
     "FORM_CREATE_DESCRIPTION": "أدخل بيانات العلامة التجارية الجديدة ورابط أو صورة الشعار.",
     "FORM_EDIT_TITLE": "تعديل العلامة التجارية",
@@ -432,12 +425,10 @@
     "CANCEL_BUTTON": "إلغاء",
     "SAVE_BUTTON": "حفظ",
     "SAVING_BUTTON": "جاري الحفظ...",
-
     "CREATE_SUCCESS": "تمت إضافة العلامة التجارية بنجاح.",
     "UPDATE_SUCCESS": "تم تحديث العلامة التجارية بنجاح.",
     "SAVE_ERROR": "تعذر حفظ العلامة التجارية.",
     "SLUG_ALREADY_EXISTS": "الرابط المختصر مستخدم بالفعل لعلامة تجارية أخرى.",
-
     "DELETE_DIALOG_TITLE": "حذف العلامة التجارية",
     "DELETE_DIALOG_DESCRIPTION": "أنت على وشك حذف العلامة التجارية",
     "DELETE_DIALOG_WARNING": "لا يمكن التراجع عن هذا الإجراء.",
@@ -448,7 +439,6 @@
     "DELETING_BUTTON": "جاري الحذف...",
     "DELETE_SUCCESS": "تم حذف العلامة التجارية بنجاح.",
     "DELETE_ERROR": "تعذر حذف العلامة التجارية.",
-
     "validation": {
       "BRAND_NAME_REQUIRED_ERROR": "اسم العلامة التجارية مطلوب.",
       "BRAND_NAME_TOO_LONG_ERROR": "اسم العلامة التجارية طويل جداً.",
@@ -461,7 +451,6 @@
       "BRAND_NAME_CONFIRMATION_REQUIRED": "يرجى إدخال اسم العلامة التجارية للتأكيد.",
       "BRAND_NAME_CONFIRMATION_MISMATCH": "اسم العلامة التجارية غير مطابق."
     },
-
     "errors": {
       "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
       "BRAND_NOT_FOUND": "العلامة التجارية غير موجودة.",
@@ -1376,7 +1365,12 @@
     "INVALID_IMAGE_URL": "رابط صورة غير صالح.",
     "IMAGE_URL_TOO_LONG": "رابط الصورة طويل جداً.",
     "INVALID_ATTRIBUTES": "خصائص المتغير غير صالحة.",
-    "TOO_MANY_VARIANTS": "تم تجاوز الحد الأقصى لعدد المتغيرات."
+    "TOO_MANY_VARIANTS": "تم تجاوز الحد الأقصى لعدد المتغيرات.",
+    "IS_IMPORTED": "منتج مستورد (تسعير بالدولار)",
+    "IMPORT_PRICE_USD": "سعر الوحدة بالدولار",
+    "EXCHANGE_RATE_USED": "سعر الصرف المعتمد",
+    "NO_EXCHANGE_RATE": "غير متوفر",
+    "IMPORT_PACK_USD_PREVIEW": "سعر الطرد بالدولار"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",
@@ -1494,7 +1488,11 @@
     "PRODUCT_NAME_CONFIRMATION_REQUIRED": "يرجى كتابة اسم المنتج للتأكيد",
     "PRODUCT_NAME_CONFIRMATION_MISMATCH": "اسم المنتج غير متطابق",
     "TYPE_PRODUCT_NAME_TO_CONFIRM": "اكتب",
-    "TO_CONFIRM": "للتأكيد"
+    "TO_CONFIRM": "للتأكيد",
+    "is_imported": "المصدر",
+    "COLUMN_IS_IMPPORTED": "المصدر",
+    "STATUS_IMPPORTED": "مستورد",
+    "STATUS_LOCAL": "محلي"
   },
   "ResetPassword": {
     "TITLE": "إعادة تعيين كلمة المرور",

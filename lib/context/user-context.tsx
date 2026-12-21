@@ -32,7 +32,7 @@ export type FormattedUser = {
   emailVerified: boolean
   /** حالة توثيق رقم الهاتف. */
   phoneVerified: boolean
-  /** مسار الصورة الشخصية أو الصورة الافتراضية. */
+  /** مسار الصورة الشخصية (نص فارغ إذا لم توجد صورة). */
   avatar: string
   /** دور المستخدم. */
   role: string
@@ -58,8 +58,6 @@ const UserContext = React.createContext<UserContextType | undefined>(undefined)
 
 // مرجع ثابت: القيمة الافتراضية [] تنشئ مصفوفة جديدة في كل رندر
 const NO_PERMISSIONS: string[] = []
-
-const DEFAULT_AVATAR = "/images/user.png"
 
 function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
@@ -152,7 +150,8 @@ export function UserProvider({
       status: rawUser.status ?? null,
       emailVerified: Boolean(rawUser.email_verified),
       phoneVerified: Boolean(rawUser.phone_verified),
-      avatar: rawUser.avatar?.trim() || DEFAULT_AVATAR,
+      // ✅ تم إزالة الصورة الافتراضية، الآن ترجع نصاً فارغاً إذا لم توجد صورة
+      avatar: rawUser.avatar?.trim() ?? undefined,
       role: rawUser.role,
     }
   }, [rawUser])

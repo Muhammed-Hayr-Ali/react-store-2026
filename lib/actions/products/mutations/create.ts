@@ -25,6 +25,14 @@ function normalizeSku(sku: string | null | undefined): string | null {
   return trimmed ? trimmed : null
 }
 
+function normalizeImportPriceUsd(
+  isImported: boolean,
+  importPriceUsd: number | null | undefined
+): number | null {
+  if (!isImported) return null
+  return importPriceUsd ?? null
+}
+
 export async function createProduct(
   input: CreateProductFormInput
 ): Promise<CreateProductResult> {
@@ -107,6 +115,8 @@ export async function createProduct(
       }
     }
 
+    const isProductImported = Boolean(productData.is_imported)
+
     const { data: newProduct, error: productInsertError } = await supabase
       .from("products")
       .insert({
@@ -115,6 +125,11 @@ export async function createProduct(
         barcode: productData.barcode?.trim() || null,
         compare_at_price: productData.compare_at_price ?? null,
         expiration_date: productData.expiration_date || null,
+        is_imported: isProductImported,
+        import_price_usd: normalizeImportPriceUsd(
+          isProductImported,
+          productData.import_price_usd
+        ),
       })
       .select()
       .single()
@@ -133,14 +148,22 @@ export async function createProduct(
     }
 
     if (variants.length > 0) {
-      const variantsToInsert = variants.map(({ id: _id, ...variant }) => ({
-        ...variant,
-        sku: normalizeSku(variant.sku),
-        product_id: newProduct.id,
-        image_url: variant.image_url?.trim() || null,
-        barcode: variant.barcode?.trim() || null,
-        expiration_date: variant.expiration_date || null,
-      }))
+      const variantsToInsert = variants.map(({ id: _id, ...variant }) => {
+        const isVariantImported = Boolean(variant.is_imported)
+        return {
+          ...variant,
+          sku: normalizeSku(variant.sku),
+          product_id: newProduct.id,
+          image_url: variant.image_url?.trim() || null,
+          barcode: variant.barcode?.trim() || null,
+          expiration_date: variant.expiration_date || null,
+          is_imported: isVariantImported,
+          import_price_usd: normalizeImportPriceUsd(
+            isVariantImported,
+            variant.import_price_usd
+          ),
+        }
+      })
 
       const { data: insertedVariants, error: variantsError } = await supabase
         .from("product_variants")

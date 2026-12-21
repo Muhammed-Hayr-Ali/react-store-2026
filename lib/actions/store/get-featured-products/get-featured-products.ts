@@ -13,10 +13,7 @@ import {
   getFeaturedProductsSchema,
   type GetFeaturedProductsInput,
 } from "./schemas"
-import type {
-  FeaturedProductItem,
-  GetFeaturedProductsResult,
-} from "./types"
+import type { FeaturedProductItem, GetFeaturedProductsResult } from "./types"
 
 /**
  * عميل عام بدون cookies ليكون آمناً داخل unstable_cache.
@@ -58,6 +55,8 @@ const getCachedFeaturedProducts = unstable_cache(
           compare_at_price,
           stock_quantity,
           track_inventory,
+          import_price_usd,
+          is_imported,
           product_variants (
             id,
             name,
@@ -91,6 +90,8 @@ const getCachedFeaturedProducts = unstable_cache(
       stock_quantity: row.stock_quantity,
       track_inventory: row.track_inventory,
       product_variants: row.product_variants ?? [],
+      is_imported: row.is_imported,
+      import_price_usd: row.import_price_usd,
     }))
   },
   ["featured-products"],

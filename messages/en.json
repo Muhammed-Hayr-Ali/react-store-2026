@@ -282,7 +282,6 @@
     "REPLY_SUPPORT_TICKET_ERROR": "Failed to send reply.",
     "CLOSE_SUPPORT_TICKET_ERROR": "Failed to close support ticket."
   },
-
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
     "INVALID_CREDENTIALS": "Invalid email or password.",
@@ -366,20 +365,17 @@
     "PAGE_DESC": "Explore all available products from {brand}",
     "NO_PRODUCTS": "No products available from this brand right now."
   },
-
   "BrandsManagement": {
     "META_TITLE": "Brands",
     "META_DESCRIPTION": "Manage storefront brands, logos, and active statuses.",
     "PAGE_TITLE": "Brands",
     "PAGE_DESCRIPTION": "Organize brands, visibility, and catalog ordering.",
-
     "TOTAL_COUNT": "Total Brands",
     "ACTIVE_COUNT": "Active",
     "INACTIVE_COUNT": "Inactive",
     "TOTAL_BRANDS_LEGEND": "All registered brands",
     "STATUS_LEGEND_ACTIVE": "Visible in storefront",
     "STATUS_LEGEND_INACTIVE": "Hidden from storefront",
-
     "SEARCH_PLACEHOLDER": "Search by name or slug...",
     "CLEAR_SEARCH": "Clear search",
     "FILTER_BUTTON": "Filter",
@@ -388,7 +384,6 @@
     "FILTER_INACTIVE": "Inactive",
     "TOGGLE_COLUMNS": "Columns",
     "CREATE_BRAND": "Add Brand",
-
     "COLUMN_BRAND": "Brand",
     "COLUMN_SORT_ORDER": "Sort Order",
     "COLUMN_STATUS": "Status",
@@ -397,7 +392,6 @@
     "ACTIONS_LABEL": "Actions",
     "EDIT_ACTION": "Edit",
     "DELETE_ACTION": "Delete",
-
     "NO_BRANDS_FOUND": "No brands found yet.",
     "NO_BRANDS_MATCH": "No brands match your search or filter.",
     "ROWS_PER_PAGE": "Rows per page",
@@ -406,7 +400,6 @@
     "PREVIOUS_PAGE": "Previous page",
     "NEXT_PAGE": "Next page",
     "LAST_PAGE": "Last page",
-
     "FORM_CREATE_TITLE": "Create Brand",
     "FORM_CREATE_DESCRIPTION": "Enter brand details and upload or link a logo.",
     "FORM_EDIT_TITLE": "Edit Brand",
@@ -432,12 +425,10 @@
     "CANCEL_BUTTON": "Cancel",
     "SAVE_BUTTON": "Save",
     "SAVING_BUTTON": "Saving...",
-
     "CREATE_SUCCESS": "Brand created successfully.",
     "UPDATE_SUCCESS": "Brand updated successfully.",
     "SAVE_ERROR": "Failed to save brand.",
     "SLUG_ALREADY_EXISTS": "This slug is already used by another brand.",
-
     "DELETE_DIALOG_TITLE": "Delete Brand",
     "DELETE_DIALOG_DESCRIPTION": "You are about to delete",
     "DELETE_DIALOG_WARNING": "This action cannot be undone.",
@@ -448,7 +439,6 @@
     "DELETING_BUTTON": "Deleting...",
     "DELETE_SUCCESS": "Brand deleted successfully.",
     "DELETE_ERROR": "Failed to delete brand.",
-
     "validation": {
       "BRAND_NAME_REQUIRED_ERROR": "Brand name is required.",
       "BRAND_NAME_TOO_LONG_ERROR": "Brand name is too long.",
@@ -461,7 +451,6 @@
       "BRAND_NAME_CONFIRMATION_REQUIRED": "Please enter the brand name to confirm.",
       "BRAND_NAME_CONFIRMATION_MISMATCH": "Brand name does not match."
     },
-
     "errors": {
       "VALIDATION_ERROR": "Please check the submitted fields.",
       "BRAND_NOT_FOUND": "Brand not found.",
@@ -473,7 +462,6 @@
       "UNEXPECTED_ERROR": "An unexpected error occurred."
     }
   },
-
   "Cart": {
     "TITLE": "Shopping Cart",
     "EMPTY": "Your cart is empty",
@@ -1377,7 +1365,12 @@
     "INVALID_IMAGE_URL": "Invalid image URL.",
     "IMAGE_URL_TOO_LONG": "Image URL is too long.",
     "INVALID_ATTRIBUTES": "Invalid variant attributes.",
-    "TOO_MANY_VARIANTS": "Maximum number of variants exceeded."
+    "TOO_MANY_VARIANTS": "Maximum number of variants exceeded.",
+    "IS_IMPORTED": "Imported product (USD pricing)",
+    "IMPORT_PRICE_USD": "Unit price in USD",
+    "EXCHANGE_RATE_USED": "Applied exchange rate",
+    "NO_EXCHANGE_RATE": "Unavailable",
+    "IMPORT_PACK_USD_PREVIEW": "Pack price in USD"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
@@ -1495,7 +1488,10 @@
     "PRODUCT_NAME_CONFIRMATION_REQUIRED": "Please type the product name to confirm",
     "PRODUCT_NAME_CONFIRMATION_MISMATCH": "The product name does not match",
     "TYPE_PRODUCT_NAME_TO_CONFIRM": "Type",
-    "TO_CONFIRM": "to confirm"
+    "TO_CONFIRM": "to confirm",
+    "COLUMN_IS_IMPPORTED": "Source",
+    "STATUS_IMPPORTED": "Imported",
+    "STATUS_LOCAL": "Local"
   },
   "ResetPassword": {
     "TITLE": "Reset Password",

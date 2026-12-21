@@ -30,6 +30,7 @@ import {
   ArrowUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  GlobeIcon,
   InfinityIcon,
   MoreHorizontalIcon,
   Columns3Icon,
@@ -44,6 +45,7 @@ import {
   LinkIcon,
   RotateCcwIcon,
   SearchIcon,
+  StoreIcon,
   XIcon,
   FilterIcon,
   PlusIcon,
@@ -86,14 +88,26 @@ import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { DeleteProductDialog } from "./delete-product-dialog"
 
-const HIDEABLE_COLUMNS = [
+const DEFAULT_HIDDEN_COLUMNS = ["nearest_expiration_date", "total_stock"]
+
+const MOBILE_HIDDEN_COLUMNS = [
   "category_name",
   "brand_name",
-  "nearest_expiration_date",
-  "total_stock",
   "pack_cost",
+  "is_imported",
   "is_active",
 ]
+
+function buildColumnVisibility(isMobileView: boolean): VisibilityState {
+  const visibility: VisibilityState = {}
+  DEFAULT_HIDDEN_COLUMNS.forEach((colId) => {
+    visibility[colId] = false
+  })
+  MOBILE_HIDDEN_COLUMNS.forEach((colId) => {
+    visibility[colId] = !isMobileView
+  })
+  return visibility
+}
 
 function SortableHeader({
   column,
@@ -184,13 +198,7 @@ export function ProductsTable({
   )
 
   const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>(() => {
-      const initialVisibility: VisibilityState = {}
-      HIDEABLE_COLUMNS.forEach((colId) => {
-        initialVisibility[colId] = !initialIsMobile
-      })
-      return initialVisibility
-    })
+    React.useState<VisibilityState>(() => buildColumnVisibility(initialIsMobile))
 
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
@@ -204,7 +212,7 @@ export function ProductsTable({
   React.useEffect(() => {
     setColumnVisibility((prev) => {
       const nextVisibility: VisibilityState = { ...prev }
-      HIDEABLE_COLUMNS.forEach((colId) => {
+      MOBILE_HIDDEN_COLUMNS.forEach((colId) => {
         nextVisibility[colId] = !isMobile
       })
       return nextVisibility
@@ -398,6 +406,37 @@ export function ProductsTable({
         },
       },
       {
+        id: "is_imported",
+        accessorFn: (row) => (row.is_imported ? 1 : 0),
+        enableHiding: true,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_IS_IMPPORTED")} />
+        ),
+        cell: ({ row }) => {
+          const isImported = Boolean(row.original.is_imported)
+          return (
+            <Badge
+              variant="outline"
+              className={cn(
+                "gap-1.5 truncate rounded-full px-2.5 py-0.5 text-xs leading-tight font-normal",
+                isImported
+                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                  : "border-border bg-muted/60 text-foreground/80"
+              )}
+            >
+              {isImported ? (
+                <GlobeIcon className="size-3 shrink-0" aria-hidden="true" />
+              ) : (
+                <StoreIcon className="size-3 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {isImported ? t("STATUS_IMPPORTED") : t("STATUS_LOCAL")}
+              </span>
+            </Badge>
+          )
+        },
+      },
+      {
         id: "is_active",
         accessorFn: (row) => (row.is_active ? 1 : 0),
         enableHiding: true,
@@ -564,6 +603,7 @@ export function ProductsTable({
     nearest_expiration_date: t("COLUMN_EXPIRATION_DATE"),
     total_stock: t("COLUMN_STOCK"),
     pack_cost: t("COLUMN_PACK_COST"),
+    is_imported: t("COLUMN_IS_IMPPORTED"),
     is_active: t("COLUMN_STATUS"),
   }
 

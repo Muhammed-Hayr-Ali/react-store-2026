@@ -23,6 +23,16 @@ function baseSku(sku: string): string {
   return sku.replace(/(-COPY-[0-9A-F]+)+$/i, "")
 }
 
+function normalizeImportPriceUsd(
+  isImported: boolean,
+  importPriceUsd: number | string | null | undefined
+): number | null {
+  if (!isImported) return null
+  if (importPriceUsd === null || importPriceUsd === undefined) return null
+  const parsed = Number(importPriceUsd)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
 export async function duplicateProduct(
   productId: string
 ): Promise<DuplicateProductResult> {
@@ -63,6 +73,7 @@ export async function duplicateProduct(
     }
 
     const uniqueSuffix = crypto.randomUUID().slice(0, 8)
+    const isProductImported = Boolean(originalProduct.is_imported)
 
     const newProductData = {
       brand_id: originalProduct.brand_id,
@@ -79,6 +90,11 @@ export async function duplicateProduct(
       compare_at_price: originalProduct.compare_at_price,
       pack_cost: originalProduct.pack_cost,
       units_per_pack: originalProduct.units_per_pack,
+      is_imported: isProductImported,
+      import_price_usd: normalizeImportPriceUsd(
+        isProductImported,
+        originalProduct.import_price_usd
+      ),
       stock_quantity: originalProduct.stock_quantity,
       low_stock_threshold: originalProduct.low_stock_threshold,
       track_inventory: originalProduct.track_inventory,
@@ -104,26 +120,34 @@ export async function duplicateProduct(
 
     if (originalProduct.product_variants.length > 0) {
       const variantsToInsert = originalProduct.product_variants.map(
-        (variant) => ({
-          product_id: newProduct.id,
-          sku: variant.sku
-            ? `${baseSku(variant.sku)}-COPY-${uniqueSuffix.toUpperCase()}`
-            : null,
-          barcode: null,
-          name: variant.name,
-          attributes: variant.attributes,
-          image_url: variant.image_url,
-          price: variant.price,
-          compare_at_price: variant.compare_at_price,
-          pack_cost: variant.pack_cost,
-          units_per_pack: variant.units_per_pack,
-          stock_quantity: variant.stock_quantity,
-          track_inventory: variant.track_inventory,
-          low_stock_threshold: variant.low_stock_threshold,
-          expiration_date: variant.expiration_date,
-          is_active: variant.is_active,
-          sort_order: variant.sort_order,
-        })
+        (variant) => {
+          const isVariantImported = Boolean(variant.is_imported)
+          return {
+            product_id: newProduct.id,
+            sku: variant.sku
+              ? `${baseSku(variant.sku)}-COPY-${uniqueSuffix.toUpperCase()}`
+              : null,
+            barcode: null,
+            name: variant.name,
+            attributes: variant.attributes,
+            image_url: variant.image_url,
+            price: variant.price,
+            compare_at_price: variant.compare_at_price,
+            pack_cost: variant.pack_cost,
+            units_per_pack: variant.units_per_pack,
+            is_imported: isVariantImported,
+            import_price_usd: normalizeImportPriceUsd(
+              isVariantImported,
+              variant.import_price_usd
+            ),
+            stock_quantity: variant.stock_quantity,
+            track_inventory: variant.track_inventory,
+            low_stock_threshold: variant.low_stock_threshold,
+            expiration_date: variant.expiration_date,
+            is_active: variant.is_active,
+            sort_order: variant.sort_order,
+          }
+        }
       )
 
       const { data: insertedVariants, error: variantsError } = await supabase

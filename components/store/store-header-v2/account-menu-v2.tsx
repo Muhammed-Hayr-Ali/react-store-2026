@@ -4,9 +4,7 @@
  * @inputs None (reads user, permissions, locale, and store preferences from context/hooks).
  * @outputs Rendered JSX.
  */
-
 "use client"
-
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
@@ -21,7 +19,6 @@ import {
   SunMoonIcon,
   UserIcon,
 } from "lucide-react"
-
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -75,7 +72,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isPending: themePending,
     handleThemeChange,
   } = useThemePreference()
-
   // const activeCurrency = currMounted
   //   ? currentCurrency.code
   //   : SUPPORTED_CURRENCIES.SYP.code
@@ -97,7 +93,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     "inline-flex w-fit shrink-0 items-center rounded-full bg-background/80 p-0.5 ring-1 ring-border/50",
     isMobile ? "h-8.5" : "h-7.5"
   )
-
   const getOptionClass = (selected: boolean) =>
     cn(
       "shrink-0 rounded-full font-medium transition-all duration-200",
@@ -106,11 +101,9 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
         ? "bg-foreground text-background shadow-2xs"
         : "text-muted-foreground hover:text-foreground"
     )
-
   // const currencies = SUPPORTED_CURRENCIES
   //   ? Object.values(SUPPORTED_CURRENCIES)
   //   : []
-
   return (
     <div
       className={cn(
@@ -124,7 +117,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
           <LanguagesIcon className={iconClass} />
           <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
         </div>
-
         <div
           role="group"
           aria-label={t(PREFERENCES_CONFIG.language.name)}
@@ -148,7 +140,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
           })}
         </div>
       </div>
-
       {/* المظهر */}
       <div className={rowClass}>
         <div className={labelWrapClass}>
@@ -157,7 +148,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
             {t(PREFERENCES_CONFIG.appearance.name)}
           </span>
         </div>
-
         <div
           role="group"
           aria-label={t(PREFERENCES_CONFIG.appearance.name)}
@@ -183,7 +173,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
           })}
         </div>
       </div>
-
       {/* العملة إن وجدت */}
       {/* {currencies.length > 0 && (
         <div className={rowClass}>
@@ -193,7 +182,6 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
               {t(PREFERENCES_CONFIG.currency.name)}
             </span>
           </div>
-
           <div
             role="group"
             aria-label={t(PREFERENCES_CONFIG.currency.name)}
@@ -226,7 +214,6 @@ export function AccountMenuV2() {
   const locale = useLocale()
   const t = useTranslations("StoreHeader")
   const isMobile = useIsMobile()
-
   const [open, setOpen] = React.useState(false)
 
   if (!user) return null
@@ -240,17 +227,14 @@ export function AccountMenuV2() {
       ? "min-h-12 px-3.5 py-2.5 text-[15px]"
       : "min-h-10 px-3 py-2 text-[13px]"
   )
-
   const itemLeadingClass = cn(
     "flex min-w-0 items-center",
     isMobile ? "gap-3.5" : "gap-3"
   )
-
   const iconClass = cn(
     "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
     isMobile ? "size-[18px]" : "size-4"
   )
-
   const chevronClass = cn(
     "shrink-0 text-muted-foreground/45 transition-transform duration-200 group-hover:text-muted-foreground ltr:rotate-180",
     isMobile ? "size-4" : "size-3.5"
@@ -265,13 +249,15 @@ export function AccountMenuV2() {
           isMobile ? "px-3.5 py-3" : "px-3 py-2.5"
         )}
       >
-        <Avatar className={cn("shrink-0", isMobile ? "size-11" : "size-9")}>
+        <Avatar
+          className={cn("shrink-0 border-0 ring-0", isMobile ? "size-11" : "size-9")}
+        >
           <AvatarImage
             src={user.avatar}
             alt={user.name}
             className="object-cover"
           />
-          <AvatarFallback className="bg-background text-xs font-semibold text-foreground ring-1 ring-border/60">
+          <AvatarFallback className="bg-primary text-xs font-semibold text-background">
             {user.initials}
           </AvatarFallback>
         </Avatar>
@@ -291,7 +277,7 @@ export function AccountMenuV2() {
               isMobile ? "text-xs" : "text-[11px]"
             )}
           >
-            <bdi>{user.role}</bdi>/<bdi>{user.username}</bdi>
+            <bdi>{user.role}</bdi> / <bdi>{user.username}</bdi>
           </p>
         </div>
       </div>
@@ -309,7 +295,6 @@ export function AccountMenuV2() {
           </span>
           <ChevronLeftIcon className={chevronClass} />
         </Link>
-
         <Link
           href={APP_ROUTES.ACCOUNT_SECTIONS.ORDERS}
           onClick={() => setOpen(false)}
@@ -321,7 +306,6 @@ export function AccountMenuV2() {
           </span>
           <ChevronLeftIcon className={chevronClass} />
         </Link>
-
         <Link
           href={APP_ROUTES.ACCOUNT_SECTIONS.WISHLISTS}
           onClick={() => setOpen(false)}
@@ -333,7 +317,6 @@ export function AccountMenuV2() {
           </span>
           <ChevronLeftIcon className={chevronClass} />
         </Link>
-
         <Can permission={[PERMISSIONS.UPDATE_ORDER, PERMISSIONS.MANAGE_ORDERS]}>
           <Link
             href="/delivery/confirm"
@@ -347,7 +330,6 @@ export function AccountMenuV2() {
             <ChevronLeftIcon className={chevronClass} />
           </Link>
         </Can>
-
         <Can permission={PERMISSIONS.VIEW_DASHBOARD}>
           <Link
             href={APP_ROUTES.DASHBOARD.OVERVIEW}
@@ -398,13 +380,13 @@ export function AccountMenuV2() {
         open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
       )}
     >
-      <Avatar className="size-9">
+      <Avatar className="size-9 border-0 ring-0">
         <AvatarImage
           src={user.avatar}
           alt={user.name}
           className="object-cover"
         />
-        <AvatarFallback className="bg-muted text-xs font-medium text-foreground">
+        <AvatarFallback className="bg-primary text-xs font-medium text-background">
           {user.initials}
         </AvatarFallback>
       </Avatar>

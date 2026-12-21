@@ -71,6 +71,8 @@ type ProductVariantColumns = Pick<
   | "low_stock_threshold"
   | "expiration_date"
   | "is_active"
+  |"import_price_usd"
+  | "is_imported"
   | "sort_order"
 >
 
@@ -121,6 +123,7 @@ export type AdminProductSummary = Pick<
   pack_cost?: number | null
   units_per_pack?: number
   unit_cost?: number | null
+  is_imported?: boolean | null
 }
 
 export function isStringAttributes(
