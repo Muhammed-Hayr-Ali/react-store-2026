@@ -98,7 +98,7 @@ const CurrencyContext = React.createContext<CurrencyContextType | undefined>(
 interface CurrencyProviderProps {
   children: React.ReactNode
   exchangeRateData: ExchangeRateRow | null
-  defaultCurrencyCode?: string
+  defaultCurrencyCode?: SupportedCurrencyCode
   locale: AppLocale
 }
 

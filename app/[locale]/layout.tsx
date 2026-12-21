@@ -126,7 +126,7 @@ export default async function LocaleLayout({
     ? exchangeRateResult.data
     : null
 
-  const savedCurrency = cookieStore.get(COOKIES_KEYS.CURRENCY)?.value || "USD"
+  // const savedCurrency = cookieStore.get(COOKIES_KEYS.CURRENCY)?.value || "USD"
 
   const wishlistIds = wishlistResult.success ? wishlistResult.data : []
 
@@ -154,7 +154,7 @@ export default async function LocaleLayout({
                 >
                   <CurrencyProvider
                     exchangeRateData={exchangeRateData}
-                    defaultCurrencyCode={savedCurrency}
+                    defaultCurrencyCode={"SYP"}
                     locale={typedLocale}
                   >
                     <WishlistProvider
