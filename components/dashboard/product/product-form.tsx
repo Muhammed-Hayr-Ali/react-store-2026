@@ -242,6 +242,39 @@ function normalizeSypAmount(
   return rounded === 0 ? 0 : rounded
 }
 
+function buildInitialVariants(
+  product?: ProductWithRelations | null
+): NonNullable<FormInputValues["variants"]> {
+  const rawVariants = (product?.product_variants ??
+    []) as ProductVariantRecord[]
+
+  if (rawVariants.length === 0) return []
+
+  const sortedVariants = [...rawVariants].sort(
+    (a: ProductVariantRecord, b: ProductVariantRecord) =>
+      (a.sort_order ?? 0) - (b.sort_order ?? 0)
+  )
+
+  return sortedVariants.map((v: ProductVariantRecord, idx: number) => ({
+    id: v.id,
+    sku: v.sku ? String(v.sku).toUpperCase() : "",
+    barcode: v.barcode ?? "",
+    name: v.name || "",
+    attributes: (v.attributes ?? {}) as Record<string, string>,
+    image_url: v.image_url ?? "",
+    price: normalizeSypAmount(v.price) ?? 0,
+    compare_at_price: normalizeSypAmount(v.compare_at_price),
+    pack_cost: normalizeSypAmount(v.pack_cost),
+    units_per_pack: Number(v.units_per_pack ?? 1) || 1,
+    stock_quantity: Number(v.stock_quantity ?? 0),
+    track_inventory: Boolean(v.track_inventory),
+    low_stock_threshold: Number(v.low_stock_threshold ?? 5),
+    expiration_date: v.expiration_date ?? "",
+    is_active: Boolean(v.is_active),
+    sort_order: v.sort_order || idx + 1,
+  }))
+}
+
 function generateSlug(name: string): string {
   return slugify(name, {
     lower: true,
@@ -325,36 +358,10 @@ export default function ProductForm({
     data: Category | null
   }>({ type: null, data: null })
 
-  const rawVariants = (product?.product_variants ??
-    []) as ProductVariantRecord[]
-
-  const initialVariants: NonNullable<FormInputValues["variants"]> =
-    rawVariants.length === 0
-      ? []
-      : (() => {
-          const sortedVariants = [...rawVariants].sort(
-            (a: ProductVariantRecord, b: ProductVariantRecord) =>
-              (a.sort_order ?? 0) - (b.sort_order ?? 0)
-          )
-          return sortedVariants.map((v: ProductVariantRecord, idx: number) => ({
-            id: v.id,
-            sku: v.sku ? String(v.sku).toUpperCase() : "",
-            barcode: v.barcode ?? "",
-            name: v.name || "",
-            attributes: (v.attributes ?? {}) as Record<string, string>,
-            image_url: v.image_url ?? "",
-            price: normalizeSypAmount(v.price) ?? 0,
-            compare_at_price: normalizeSypAmount(v.compare_at_price),
-            pack_cost: normalizeSypAmount(v.pack_cost),
-            units_per_pack: Number(v.units_per_pack ?? 1) || 1,
-            stock_quantity: Number(v.stock_quantity ?? 0),
-            track_inventory: Boolean(v.track_inventory),
-            low_stock_threshold: Number(v.low_stock_threshold ?? 5),
-            expiration_date: v.expiration_date ?? "",
-            is_active: Boolean(v.is_active),
-            sort_order: v.sort_order || idx + 1,
-          }))
-        })()
+  const initialVariants = React.useMemo(
+    () => buildInitialVariants(product),
+    [product]
+  )
 
   const form = useForm<FormInputValues, unknown, FormOutputValues>({
     resolver: zodResolver(createProductSchema),
@@ -368,7 +375,6 @@ export default function ProductForm({
       default_image_url: product?.default_image_url || "",
       barcode: product?.barcode || "",
       sku: product?.sku ? String(product.sku).toUpperCase() : "",
-      default_price: normalizeSypAmount(product?.default_price),
       price: normalizeSypAmount(product?.price) ?? 0,
       compare_at_price: normalizeSypAmount(product?.compare_at_price),
       pack_cost: normalizeSypAmount(product?.pack_cost),
@@ -582,11 +588,10 @@ export default function ProductForm({
   async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
 
-    const payload: CreateProductInput = {
+    const payload = {
       ...data,
       barcode: data.barcode?.trim() || null,
       sku: data.sku?.trim() || null,
-      default_price: normalizeSypAmount(data.default_price),
       price: normalizeSypAmount(data.price) ?? 0,
       compare_at_price: normalizeSypAmount(data.compare_at_price),
       pack_cost: normalizeSypAmount(data.pack_cost),
@@ -609,7 +614,7 @@ export default function ProductForm({
         units_per_pack: Math.max(1, Number(v.units_per_pack) || 1),
         expiration_date: v.expiration_date || null,
       })),
-    }
+    } as CreateProductInput
 
     const showError = (message: string) => {
       setErrorMessage(message)
@@ -845,7 +850,11 @@ export default function ProductForm({
       changed.has("price") ||
       (changed.has("variants") && draft.price === null)
     ) {
-      setValue("price", productPrice != null ? Math.round(productPrice) : 0, options)
+      setValue(
+        "price",
+        productPrice != null ? Math.round(productPrice) : 0,
+        options
+      )
     }
     write(
       "pack_cost",
@@ -1594,7 +1603,9 @@ export default function ProductForm({
                             : String(field.value)
                         }
                         onChange={(e) => {
-                          field.onChange(parseIntegerFieldValue(e.target.value, 0))
+                          field.onChange(
+                            parseIntegerFieldValue(e.target.value, 0)
+                          )
                           void trigger("compare_at_price")
                         }}
                         onFocus={(e) => e.target.select()}
@@ -1709,7 +1720,9 @@ export default function ProductForm({
                             : String(field.value)
                         }
                         onChange={(e) =>
-                          field.onChange(parseIntegerFieldValue(e.target.value, 1))
+                          field.onChange(
+                            parseIntegerFieldValue(e.target.value, 1)
+                          )
                         }
                         onFocus={(e) => e.target.select()}
                         onWheel={(e) => e.currentTarget.blur()}

@@ -76,7 +76,6 @@ export async function duplicateProduct(
         : null,
       barcode: null,
       price: originalProduct.price,
-      default_price: originalProduct.default_price,
       compare_at_price: originalProduct.compare_at_price,
       pack_cost: originalProduct.pack_cost,
       units_per_pack: originalProduct.units_per_pack,

@@ -349,7 +349,6 @@ export const productBaseSchema = z.object({
   default_image_url: requiredImageUrl,
   barcode: nullableText(LIMITS.barcode, err("BARCODE_TOO_LONG")).optional(),
   sku: nullableSku.optional(),
-  default_price: nullableSafeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
   price: safeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
   compare_at_price: nullableSafeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
   pack_cost: nullableSafeNonNegativeInt(err("INVALID_PACK_COST")),

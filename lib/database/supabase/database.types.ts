@@ -675,7 +675,6 @@ export type Database = {
           compare_at_price: number | null
           created_at: string
           default_image_url: string
-          default_price: number | null
           description: string | null
           expiration_date: string | null
           id: string
@@ -703,7 +702,6 @@ export type Database = {
           compare_at_price?: number | null
           created_at?: string
           default_image_url: string
-          default_price?: number | null
           description?: string | null
           expiration_date?: string | null
           id?: string
@@ -730,7 +728,6 @@ export type Database = {
           compare_at_price?: number | null
           created_at?: string
           default_image_url?: string
-          default_price?: number | null
           description?: string | null
           expiration_date?: string | null
           id?: string

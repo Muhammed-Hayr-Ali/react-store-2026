@@ -82,7 +82,6 @@ export type ProductCostSummary = Pick<
   ProductRecord,
   | "id"
   | "price"
-  | "default_price"
   | "compare_at_price"
   | "pack_cost"
   | "units_per_pack"
