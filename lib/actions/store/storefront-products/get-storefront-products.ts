@@ -26,6 +26,8 @@ const PRODUCT_SELECT = `
   stock_quantity,
   track_inventory,
   description,
+  import_price_usd,
+  is_imported,
   product_variants (
     id,
     name,
@@ -83,9 +85,7 @@ export async function getStorefrontProducts(
       .eq("is_active", true)
 
     if (searchTerm) {
-      query = query.or(
-        `name.ilike.%${searchTerm}%,sku.ilike.%${searchTerm}%`
-      )
+      query = query.or(`name.ilike.%${searchTerm}%,sku.ilike.%${searchTerm}%`)
     }
 
     if (featuredOnly) {
@@ -128,6 +128,8 @@ export async function getStorefrontProducts(
       track_inventory: row.track_inventory,
       description: row.description,
       product_variants: row.product_variants ?? [],
+      is_imported: row.is_imported,
+      import_price_usd: row.import_price_usd,
     }))
 
     const total = count ?? items.length
