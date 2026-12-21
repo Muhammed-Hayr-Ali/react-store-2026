@@ -22,6 +22,7 @@ export type FeaturedProductVariant = Pick<
   | "stock_quantity"
   | "track_inventory"
   | "image_url"
+  | "pricing_currency"
 > & {
   pricing_currency?: PricingCurrency
 }

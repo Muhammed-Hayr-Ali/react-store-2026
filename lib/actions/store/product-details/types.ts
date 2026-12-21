@@ -5,6 +5,7 @@
  * @outputs ProductAttributeValue, ProductAttributesMap, ProductVariantDetail, CategoryDetail, BrandDetail, FullProductDetails
  */
 import type { Tables } from "@/lib/database/supabase/database.types"
+import type { PricingCurrency } from "../../products/types"
 
 export type ProductAttributeValue = string | number | boolean
 export type ProductAttributesMap = Record<string, ProductAttributeValue>
@@ -27,6 +28,7 @@ export type ProductVariantDetail = Omit<
   >,
   "attributes"
 > & {
+  pricing_currency?: PricingCurrency | null
   attributes: ProductAttributesMap | null
 }
 
@@ -62,6 +64,7 @@ export type FullProductDetails = Pick<
   category: CategoryDetail | null
   parent_category: CategoryDetail | null
   brand: BrandDetail | null
+  pricing_currency?: PricingCurrency | null
   /** المتغيرات المفعّلة فقط */
   product_variants: ProductVariantDetail[]
   /** true إذا كان للمنتج متغيرات في الجدول حتى لو كانت غير مفعّلة */

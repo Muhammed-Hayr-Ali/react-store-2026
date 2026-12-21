@@ -7,6 +7,8 @@
 import { z } from "zod"
 import type { ProductAttributeValue, ProductAttributesMap } from "./types"
 
+export const pricingCurrencySchema = z.enum(["SYP", "USD"]).nullable().optional()
+
 export const productSlugSchema = z
   .string()
   .trim()
@@ -68,6 +70,7 @@ export const rawProductVariantSchema = z.object({
   low_stock_threshold: z.coerce.number().int().nonnegative(),
   sort_order: z.coerce.number().int(),
   image_url: z.string().nullable(),
+  pricing_currency: pricingCurrencySchema,
 })
 
 export function normalizeProductVariant(
@@ -75,6 +78,7 @@ export function normalizeProductVariant(
 ) {
   return {
     ...raw,
+    pricing_currency: raw.pricing_currency ?? null,
     attributes: parseAttributesMap(raw.attributes),
   }
 }
@@ -96,6 +100,7 @@ export const rawProductRowSchema = z.object({
   stock_quantity: z.coerce.number().int(),
   low_stock_threshold: z.coerce.number().int().nonnegative(),
   track_inventory: z.boolean(),
+  pricing_currency: pricingCurrencySchema,
 })
 
 export const fullProductDetailsSchema = z.object({
@@ -115,6 +120,7 @@ export const fullProductDetailsSchema = z.object({
   stock_quantity: z.number().int(),
   low_stock_threshold: z.number().int().nonnegative(),
   track_inventory: z.boolean(),
+  pricing_currency: pricingCurrencySchema,
   category: categoryDetailSchema.nullable(),
   parent_category: categoryDetailSchema.nullable(),
   brand: brandDetailSchema.nullable(),
@@ -132,6 +138,7 @@ export const fullProductDetailsSchema = z.object({
       low_stock_threshold: z.number().int().nonnegative(),
       sort_order: z.number().int(),
       image_url: z.string().nullable(),
+      pricing_currency: pricingCurrencySchema,
     })
   ),
   has_variants: z.boolean(),

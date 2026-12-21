@@ -62,6 +62,7 @@ const getCachedProductDetails = unstable_cache(
         stock_quantity,
         low_stock_threshold,
         track_inventory,
+        pricing_currency,
         category:categories!products_category_id_fkey (
           id,
           name,
@@ -91,7 +92,8 @@ const getCachedProductDetails = unstable_cache(
           attributes,
           low_stock_threshold,
           sort_order,
-          image_url
+          image_url,
+          pricing_currency
         )
       `
       )
@@ -147,6 +149,7 @@ const getCachedProductDetails = unstable_cache(
 
     return fullProductDetailsSchema.parse({
       ...parsedProduct,
+      pricing_currency: parsedProduct.pricing_currency ?? null,
       category,
       parent_category: parentCategory,
       brand,
@@ -154,7 +157,7 @@ const getCachedProductDetails = unstable_cache(
       has_variants: allVariants.length > 0,
     })
   },
-  ["product-details-cache-v4"],
+  ["product-details-cache-v5"],
   {
     revalidate: 3600,
     tags: [CACHE_TAG.PRODUCTS],
