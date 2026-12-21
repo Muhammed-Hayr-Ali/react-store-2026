@@ -530,7 +530,7 @@
     "PAGE_DESC": "Explore all available products in {category}",
     "NO_PRODUCTS": "No products available in this category."
   },
-  "CategoryProducts": {
+  "categoryCatalog": {
     "empty": "No products found",
     "error": "Could not load products, please try again",
     "retry": "Retry",
