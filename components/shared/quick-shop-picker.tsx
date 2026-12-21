@@ -24,16 +24,38 @@ import {
   BottomSheetTitle,
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
-import type {
-  FeaturedProductItem,
-  FeaturedProductVariant,
-} from "@/lib/actions/store/get-featured-products/types"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import { SCROLL_AREA } from "@/lib/config/app_config"
 import { CartIcon } from "./icons"
 
+export interface QuickShopVariant {
+  id: string
+  name?: string | null
+  sku?: string | null
+  attributes?: unknown
+  price: number | string | null
+  compare_at_price?: number | string | null
+  stock_quantity: number
+  track_inventory: boolean
+  image_url?: string | null
+  pricing_currency?: PricingCurrency | string | null
+}
+
+export interface QuickShopProduct {
+  id: string
+  name: string
+  slug: string
+  default_image_url?: string | null
+  price: number | string | null
+  compare_at_price?: number | string | null
+  stock_quantity: number
+  track_inventory: boolean
+  pricing_currency?: PricingCurrency | string | null
+  product_variants: readonly QuickShopVariant[]
+}
+
 interface QuickShopPickerProps {
-  product: FeaturedProductItem
+  product: QuickShopProduct
   onOpenChange?: (open: boolean) => void
   children: React.ReactElement
 }
@@ -127,10 +149,7 @@ function isColorAttributeKey(key: string): boolean {
   )
 }
 
-type StockInfo = Pick<
-  FeaturedProductVariant,
-  "track_inventory" | "stock_quantity"
->
+type StockInfo = Pick<QuickShopVariant, "track_inventory" | "stock_quantity">
 
 const isOut = (item: StockInfo) =>
   item.track_inventory && item.stock_quantity <= 0
@@ -147,7 +166,7 @@ interface VariantPresentation {
 }
 
 function getVariantPresentation(
-  variant: FeaturedProductVariant,
+  variant: QuickShopVariant,
   fallbackLabel: string,
   formattedPrice: string,
   stockLabel: string
@@ -156,7 +175,7 @@ function getVariantPresentation(
     variant.attributes &&
     typeof variant.attributes === "object" &&
     !Array.isArray(variant.attributes)
-      ? variant.attributes
+      ? (variant.attributes as Record<string, unknown>)
       : null
 
   const attributeValues: string[] = []
@@ -193,7 +212,7 @@ function getVariantPresentation(
   }
 }
 
-function getInitialVariantId(variants: FeaturedProductVariant[]): string {
+function getInitialVariantId(variants: readonly QuickShopVariant[]): string {
   return variants.find((v) => !isOut(v))?.id ?? variants[0]?.id ?? ""
 }
 
@@ -277,7 +296,7 @@ export function QuickShopPicker({
     if (!nextOpen) setQuantity(1)
   }
 
-  const handleSelectVariant = (variant: FeaturedProductVariant) => {
+  const handleSelectVariant = (variant: QuickShopVariant) => {
     setSelectedId(variant.id)
     setQuantity((prev) => Math.min(prev, getMaxQuantity(variant)))
   }
@@ -577,3 +596,5 @@ export function QuickShopPicker({
     </BottomSheet>
   )
 }
+
+

@@ -1,6 +1,5 @@
 /**
  * @file components/store/category-products/wishlist-button.tsx
- * @role زر إضافة المنتج إلى المفضلة أو إزالته عبر WishlistProvider.
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */
@@ -18,7 +17,6 @@ export function WishlistButton({ productId }: { productId: string }) {
 
   const isActive = isInWishlist(productId)
 
-  // الأيقونة تتغير فوراً، والـ provider يتراجع عند الفشل
   const handleClick = async () => {
     const result = await toggleWishlist(productId)
     if (result.success) return
