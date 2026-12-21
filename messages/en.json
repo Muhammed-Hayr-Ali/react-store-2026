@@ -3293,14 +3293,5 @@
     "TIME_MINUTES_AGO": "{count, plural, =1 {1 minute ago} other {{count} minutes ago}}",
     "TIME_HOURS_AGO": "{count, plural, =1 {1 hour ago} other {{count} hours ago}}",
     "TIME_DAYS_AGO": "{count, plural, =1 {1 day ago} other {{count} days ago}}"
-  },
-  "CategoryCatalog": {
-    "error": "Unable to load products; please try again.",
-    "retry": "Retry",
-    "empty": "No products found",
-    "noImage": "No image",
-    "pagination": "Navigating between pages",
-    "previous": "previous",
-    "next": "next"
   }
 }

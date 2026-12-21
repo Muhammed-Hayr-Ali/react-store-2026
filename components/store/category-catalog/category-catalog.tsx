@@ -42,7 +42,7 @@ export async function CategoryCatalog({
 }: CategoryCatalogProps) {
   const t = await getTranslations({
     locale,
-    namespace: "CategoryCatalog",
+    namespace: "CategoryProducts",
   })
   const isArabic = locale === "ar"
   const basePath = `/categories/${slug}`
