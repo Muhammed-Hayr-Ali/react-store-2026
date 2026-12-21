@@ -11,7 +11,7 @@ import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   ChevronLeftIcon,
-  CoinsIcon,
+  // CoinsIcon,
   HeartIcon,
   LanguagesIcon,
   LayoutDashboard,
@@ -29,7 +29,7 @@ import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import { Can } from "@/components/shared/can"
 import {
-  useCurrencyPreference,
+  // useCurrencyPreference,
   useLanguagePreference,
   useThemePreference,
 } from "@/lib/hooks/use-store-preferences"
@@ -51,7 +51,7 @@ import {
 import { LogoutAlertDialog } from "@/components/shared/logout-alert-dialog"
 import {
   PREFERENCES_CONFIG,
-  SUPPORTED_CURRENCIES,
+  // SUPPORTED_CURRENCIES,
 } from "../store-header/store-header-config"
 
 const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"])
@@ -63,12 +63,12 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isPending: langPending,
     handleLanguageChange,
   } = useLanguagePreference()
-  const {
-    currentCurrency,
-    isMounted: currMounted,
-    isPending: currPending,
-    handleCurrencyChange,
-  } = useCurrencyPreference()
+  // const {
+  //   currentCurrency,
+  //   isMounted: currMounted,
+  //   isPending: currPending,
+  //   handleCurrencyChange,
+  // } = useCurrencyPreference()
   const {
     theme,
     isMounted: themeMounted,
@@ -76,9 +76,9 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     handleThemeChange,
   } = useThemePreference()
 
-  const activeCurrency = currMounted
-    ? currentCurrency.code
-    : SUPPORTED_CURRENCIES.SYP.code
+  // const activeCurrency = currMounted
+  //   ? currentCurrency.code
+  //   : SUPPORTED_CURRENCIES.SYP.code
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   const rowClass = cn(
@@ -107,9 +107,9 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
         : "text-muted-foreground hover:text-foreground"
     )
 
-  const currencies = SUPPORTED_CURRENCIES
-    ? Object.values(SUPPORTED_CURRENCIES)
-    : []
+  // const currencies = SUPPORTED_CURRENCIES
+  //   ? Object.values(SUPPORTED_CURRENCIES)
+  //   : []
 
   return (
     <div
@@ -185,7 +185,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
       </div>
 
       {/* العملة إن وجدت */}
-      {currencies.length > 0 && (
+      {/* {currencies.length > 0 && (
         <div className={rowClass}>
           <div className={labelWrapClass}>
             <CoinsIcon className={iconClass} />
@@ -216,7 +216,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
             })}
           </div>
         </div>
-      )}
+      )} */}
     </div>
   )
 }
@@ -241,7 +241,10 @@ export function AccountMenuV2() {
       : "min-h-10 px-3 py-2 text-[13px]"
   )
 
-  const itemLeadingClass = cn("flex min-w-0 items-center", isMobile ? "gap-3.5" : "gap-3")
+  const itemLeadingClass = cn(
+    "flex min-w-0 items-center",
+    isMobile ? "gap-3.5" : "gap-3"
+  )
 
   const iconClass = cn(
     "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
@@ -375,7 +378,9 @@ export function AccountMenuV2() {
                 : "min-h-10 gap-3 px-3 py-2 text-[13px]"
             )}
           >
-            <LogOutIcon className={cn("shrink-0", isMobile ? "size-[18px]" : "size-4")} />
+            <LogOutIcon
+              className={cn("shrink-0", isMobile ? "size-[18px]" : "size-4")}
+            />
             <span>{t("log_out")}</span>
           </button>
         </LogoutAlertDialog>
@@ -416,7 +421,9 @@ export function AccountMenuV2() {
               {t("accountMenu")}
             </BottomSheetTitle>
           </BottomSheetHeader>
-          <BottomSheetBody className="px-3.5 pt-2 pb-4">{menuBody}</BottomSheetBody>
+          <BottomSheetBody className="px-3.5 pt-2 pb-4">
+            {menuBody}
+          </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
     )

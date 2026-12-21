@@ -85,7 +85,7 @@ export const brandSchema = z.object({
     .trim()
     .min(1, "SLUG_REQUIRED")
     .max(255)
-    .regex(/^[a-z0-9-]+\$/, "SLUG_INVALID_FORMAT"),
+    .regex(/^[a-z0-9-]+$/, "SLUG_INVALID_FORMAT"),
   description: nullableTrimmedString(5000),
   description_ar: nullableTrimmedString(5000),
   image_url: nullableImageUrl,

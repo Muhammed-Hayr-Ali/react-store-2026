@@ -16,7 +16,6 @@ export type UserRecentOrder = Pick<
   | "status"
   | "payment_status"
   | "total_amount"
-  | "currency_code"
   | "created_at"
 >
 
@@ -30,7 +29,6 @@ export type AdminRecentOrder = Pick<
   | "status"
   | "payment_status"
   | "total_amount"
-  | "currency_code"
   | "created_at"
 > & {
   customer_full_name: string

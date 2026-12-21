@@ -24,16 +24,16 @@ import type {
 const STORE_TIME_ZONE = "Asia/Damascus"
 
 const USER_RECENT_ORDER_COLUMNS =
-  "id, order_number, status, payment_status, total_amount, currency_code, created_at" as const
+  "id, order_number, status, payment_status, total_amount, created_at" as const
 
 const ADMIN_RECENT_ORDER_COLUMNS =
-  "id, order_number, user_id, customer_name, city, status, payment_status, total_amount, currency_code, created_at, profiles!orders_user_id_fkey(first_name, last_name, avatar)" as const
+  "id, order_number, user_id, customer_name, city, status, payment_status, total_amount, created_at, profiles!orders_user_id_fkey(first_name, last_name, avatar)" as const
 
 const LOW_STOCK_PRODUCT_COLUMNS =
   "id, name, stock_quantity, low_stock_threshold" as const
 
 const EXCHANGE_RATE_COLUMNS =
-  "currency_code, store_rate, raw_sell, updated_at" as const
+  "currency_code, store_rate, raw_sell, updated_at, source_updated_at" as const
 
 const EXCHANGE_RATE_HISTORY_COLUMNS =
   "id, currency_code, city, unit, raw_buy, raw_sell, store_rate, fetched_at, updated_at" as const
@@ -48,7 +48,6 @@ type AdminRecentOrderQueryRow = Pick<
   | "status"
   | "payment_status"
   | "total_amount"
-  | "currency_code"
   | "created_at"
 > & {
   profiles: {
@@ -105,7 +104,6 @@ function computeChangePercent(
 function buildMonthlyComparison(
   rows: Array<{
     total_amount: number | string | null
-    currency_code: string | null
     created_at: string
   }>,
   now: Date
@@ -113,9 +111,9 @@ function buildMonthlyComparison(
   const currentMonthKey = getStoreMonthKey(now)
   const previousMonthKey = getPreviousMonthKey(currentMonthKey)
 
-  let currentUsd = 0
+  const currentUsd = 0
   let currentSyp = 0
-  let previousUsd = 0
+  const previousUsd = 0
   let previousSyp = 0
 
   for (const row of rows) {
@@ -123,33 +121,26 @@ function buildMonthlyComparison(
     if (Number.isNaN(d.getTime())) continue
     const monthKey = getStoreMonthKey(d)
     const amount = Number(row.total_amount || 0)
-    const code = (row.currency_code || "SYP").toUpperCase()
 
     if (monthKey === currentMonthKey) {
-      if (code === "USD") currentUsd += amount
-      else currentSyp += amount
+      currentSyp += amount
     } else if (monthKey === previousMonthKey) {
-      if (code === "USD") previousUsd += amount
-      else previousSyp += amount
+      previousSyp += amount
     }
   }
-
-  const currentCombined = currentUsd + currentSyp / 150
-  const previousCombined = previousUsd + previousSyp / 150
 
   return {
     currentUsd,
     currentSyp,
     previousUsd,
     previousSyp,
-    changePercent: computeChangePercent(currentCombined, previousCombined),
+    changePercent: computeChangePercent(currentSyp, previousSyp),
   }
 }
 
 function buildLast30DaysSales(
   rows: Array<{
     total_amount: number | string | null
-    currency_code: string | null
     created_at: string
   }>,
   locale: string,
@@ -184,16 +175,10 @@ function buildLast30DaysSales(
     if (!entry) continue
 
     const amount = Number(row.total_amount || 0)
-    const code = (row.currency_code || "SYP").toUpperCase()
-
-    if (code === "USD") {
-      entry.usd += amount
-    } else {
-      entry.syp += amount
-    }
+    entry.syp += amount
   }
 
-  let totalUsd = 0
+  const totalUsd = 0
   let totalSyp = 0
 
   const points: DailySalesPoint[] = orderedKeys.map((key) => {
@@ -202,7 +187,6 @@ function buildLast30DaysSales(
       usd: 0,
       syp: 0,
     }
-    totalUsd += usd
     totalSyp += syp
 
     return { date: key, label, usd, syp }
@@ -379,13 +363,13 @@ export async function getDashboardOverviewData(
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase
       .from("orders")
-      .select("total_amount, currency_code, created_at")
+      .select("total_amount, created_at")
       .eq("payment_status", "paid")
       .neq("status", "cancelled")
       .gte("created_at", lookbackStartIso),
     supabase
       .from("orders")
-      .select("total_amount, currency_code, created_at")
+      .select("total_amount, created_at")
       .eq("status", "cancelled")
       .gte("created_at", lookbackStartIso),
     supabase
@@ -500,19 +484,11 @@ export async function getDashboardOverviewData(
       ? Number(((paidCountInWindow / windowOrders.length) * 100).toFixed(1))
       : 0
 
-  const usdOrdersInWindow = paidRows.filter(
-    (r) =>
-      new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso) &&
-      (r.currency_code || "SYP").toUpperCase() === "USD"
-  )
   const sypOrdersInWindow = paidRows.filter(
-    (r) =>
-      new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso) &&
-      (r.currency_code || "SYP").toUpperCase() !== "USD"
+    (r) => new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso)
   )
 
-  const avgOrderValueUsd =
-    usdOrdersInWindow.length > 0 ? totalUsd / usdOrdersInWindow.length : 0
+  const avgOrderValueUsd = 0
   const avgOrderValueSyp =
     sypOrdersInWindow.length > 0 ? totalSyp / sypOrdersInWindow.length : 0
 

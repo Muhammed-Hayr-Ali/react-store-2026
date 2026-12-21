@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/overview/overview-client.tsx
- * @role Client view rendering User & Admin dashboard KPI cards, dual-currency 30-day sales chart, exchange rate bar chart with manual refresh, responsive recent orders table, stock alerts, and Motion animations.
+ * @role Client view rendering User & Admin dashboard KPI cards, 30-day SYP sales chart, exchange rate bar chart with manual refresh, responsive recent orders table, stock alerts, and Motion animations.
  */
 
 import * as React from "react"
@@ -71,6 +71,7 @@ interface OverviewClientProps {
 }
 
 const NUMBER_LOCALE = "en-US"
+const DEFAULT_ORDER_CURRENCY = "SYP" as const
 
 const ORDER_STATUS_DOT: Record<OrderStatus, string> = {
   pending: "bg-amber-500 ring-amber-500/20",
@@ -155,12 +156,11 @@ function ComparisonBadge({
   )
 }
 
-function MonthlyDualCurrencyCard({
+function MonthlySalesCard({
   title,
   metric,
   icon,
   positiveWhenHigher,
-  locale,
 }: {
   title: string
   metric: MonthlyMetricComparison
@@ -183,10 +183,9 @@ function MonthlyDualCurrencyCard({
 
       <div className="space-y-1 tabular-nums">
         <div className="text-xl font-bold tracking-tight text-foreground">
-          <bdi>{formatOrderAmount(metric.currentUsd, "USD", NUMBER_LOCALE)}</bdi>
-        </div>
-        <div className="text-base font-semibold text-foreground/90">
-          <bdi>{formatOrderAmount(metric.currentSyp, "SYP", NUMBER_LOCALE)}</bdi>
+          <bdi>
+            {formatOrderAmount(metric.currentSyp, "SYP", NUMBER_LOCALE)}
+          </bdi>
         </div>
       </div>
 
@@ -197,8 +196,9 @@ function MonthlyDualCurrencyCard({
         />
         <span className="text-[11px] text-muted-foreground tabular-nums">
           {t("PREVIOUS_MONTH_LABEL")}{" "}
-          <bdi>{formatOrderAmount(metric.previousUsd, "USD", NUMBER_LOCALE)}</bdi> •{" "}
-          <bdi>{formatOrderAmount(metric.previousSyp, "SYP", NUMBER_LOCALE)}</bdi>
+          <bdi>
+            {formatOrderAmount(metric.previousSyp, "SYP", NUMBER_LOCALE)}
+          </bdi>
         </span>
       </div>
     </div>
@@ -207,11 +207,9 @@ function MonthlyDualCurrencyCard({
 
 function Sales30DaysChart({
   points,
-  totalUsd,
   totalSyp,
 }: {
   points: DailySalesPoint[]
-  totalUsd: number
   totalSyp: number
   locale: string
 }) {
@@ -220,10 +218,6 @@ function Sales30DaysChart({
 
   const chartConfig = React.useMemo<ChartConfig>(
     () => ({
-      usd: {
-        label: t("CURRENCY_USD_LABEL"),
-        color: "var(--chart-1, #10b981)",
-      },
       syp: {
         label: t("CURRENCY_SYP_LABEL"),
         color: "var(--chart-2, hsl(var(--primary)))",
@@ -241,18 +235,6 @@ function Sales30DaysChart({
           </span>
 
           <div className="flex flex-wrap items-center gap-3 pt-0.5 tabular-nums">
-            <div className="flex items-center gap-1.5">
-              <span
-                className="size-2.5 rounded-full"
-                style={{ backgroundColor: "var(--color-usd)" }}
-              />
-              <bdi className="text-lg font-bold text-foreground">
-                {formatOrderAmount(totalUsd, "USD", NUMBER_LOCALE)}
-              </bdi>
-            </div>
-
-            <span className="text-border">|</span>
-
             <div className="flex items-center gap-1.5">
               <span
                 className="size-2.5 rounded-full"
@@ -306,7 +288,6 @@ function Sales30DaysChart({
           <BarChart
             data={points}
             margin={{ top: 8, right: 6, left: 6, bottom: 0 }}
-            barGap={2}
           >
             <CartesianGrid vertical={false} strokeDasharray="3 3" />
             <XAxis
@@ -316,8 +297,7 @@ function Sales30DaysChart({
               tickMargin={8}
               interval={6}
             />
-            <YAxis yAxisId="usd" hide domain={[0, "auto"]} />
-            <YAxis yAxisId="syp" hide domain={[0, "auto"]} />
+            <YAxis hide domain={[0, "auto"]} />
             <ChartTooltip
               cursor={{ fill: "hsl(var(--muted) / 0.45)" }}
               content={
@@ -326,29 +306,15 @@ function Sales30DaysChart({
                   labelFormatter={(_, payload) =>
                     payload?.[0]?.payload?.label ?? ""
                   }
-                  formatter={(value, name) => {
-                    const code = name === "usd" ? "USD" : "SYP"
-                    return (
-                      <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
-                        {formatOrderAmount(Number(value ?? 0), code, NUMBER_LOCALE)}
-                      </bdi>
-                    )
-                  }}
+                  formatter={(value) => (
+                    <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
+                      {formatOrderAmount(Number(value ?? 0), "SYP", NUMBER_LOCALE)}
+                    </bdi>
+                  )}
                 />
               }
             />
-            <Bar
-              yAxisId="usd"
-              dataKey="usd"
-              fill="var(--color-usd)"
-              radius={[3, 3, 0, 0]}
-            />
-            <Bar
-              yAxisId="syp"
-              dataKey="syp"
-              fill="var(--color-syp)"
-              radius={[3, 3, 0, 0]}
-            />
+            <Bar dataKey="syp" fill="var(--color-syp)" radius={[3, 3, 0, 0]} />
           </BarChart>
         ) : (
           <AreaChart
@@ -356,18 +322,6 @@ function Sales30DaysChart({
             margin={{ top: 8, right: 6, left: 6, bottom: 0 }}
           >
             <defs>
-              <linearGradient id="fillUsd30d" x1="0" y1="0" x2="0" y2="1">
-                <stop
-                  offset="5%"
-                  stopColor="var(--color-usd)"
-                  stopOpacity={0.28}
-                />
-                <stop
-                  offset="95%"
-                  stopColor="var(--color-usd)"
-                  stopOpacity={0.02}
-                />
-              </linearGradient>
               <linearGradient id="fillSyp30d" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
@@ -389,8 +343,7 @@ function Sales30DaysChart({
               tickMargin={8}
               interval={6}
             />
-            <YAxis yAxisId="usd" hide domain={[0, "auto"]} />
-            <YAxis yAxisId="syp" hide domain={[0, "auto"]} />
+            <YAxis hide domain={[0, "auto"]} />
             <ChartTooltip
               cursor={false}
               content={
@@ -399,27 +352,15 @@ function Sales30DaysChart({
                   labelFormatter={(_, payload) =>
                     payload?.[0]?.payload?.label ?? ""
                   }
-                  formatter={(value, name) => {
-                    const code = name === "usd" ? "USD" : "SYP"
-                    return (
-                      <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
-                        {formatOrderAmount(Number(value ?? 0), code, NUMBER_LOCALE)}
-                      </bdi>
-                    )
-                  }}
+                  formatter={(value) => (
+                    <bdi className="font-sans text-xs font-semibold text-foreground tabular-nums">
+                      {formatOrderAmount(Number(value ?? 0), "SYP", NUMBER_LOCALE)}
+                    </bdi>
+                  )}
                 />
               }
             />
             <Area
-              yAxisId="usd"
-              dataKey="usd"
-              type="monotone"
-              fill="url(#fillUsd30d)"
-              stroke="var(--color-usd)"
-              strokeWidth={2}
-            />
-            <Area
-              yAxisId="syp"
               dataKey="syp"
               type="monotone"
               fill="url(#fillSyp30d)"
@@ -669,9 +610,6 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8 px-2 py-4 md:px-4 md:py-6">
-      {/* ===================================================================
-          1. قسم الإدارة (يظهر للمدير / المشرفين)
-         =================================================================== */}
       {isAdmin && adminStats && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
@@ -692,7 +630,6 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </Button>
           </div>
 
-          {/* Row 1: 3 بطاقات (الطلبات مع الملغاة، المبيعات، تذاكر الدعم) */}
           <MotionStaggerGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <MotionCard interactive>
               <Link
@@ -757,7 +694,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </MotionCard>
 
             <MotionCard>
-              <MonthlyDualCurrencyCard
+              <MonthlySalesCard
                 title={t("SALES_CARD_TITLE")}
                 metric={adminStats.salesMonthly}
                 icon={<DollarSignIcon className="size-4" />}
@@ -829,12 +766,10 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </MotionCard>
           </MotionStaggerGroup>
 
-          {/* Row 2: المبيعات خلال 30 يوم + سعر الصرف المعتمد بنفس السطر */}
           <MotionStaggerGroup className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <MotionCard>
               <Sales30DaysChart
                 points={adminStats.salesLast30Days}
-                totalUsd={adminStats.totalSales30DaysUsd}
                 totalSyp={adminStats.totalSales30DaysSyp}
                 locale={locale}
               />
@@ -851,7 +786,6 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </MotionCard>
           </MotionStaggerGroup>
 
-          {/* Row 3: أحدث طلبات المتجر بسطر واحد */}
           <MotionStaggerGroup className="grid grid-cols-1 gap-4">
             <MotionCard className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-xs">
               <div className="mb-3 flex items-center justify-between">
@@ -931,7 +865,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                                 <bdi className="font-semibold text-foreground">
                                   {formatOrderAmount(
                                     order.total_amount,
-                                    order.currency_code,
+                                    DEFAULT_ORDER_CURRENCY,
                                     NUMBER_LOCALE
                                   )}
                                 </bdi>
@@ -971,7 +905,6 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                     </table>
                   </div>
 
-                  {/* دليل ألوان حالات الطلب أسفل الجدول */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
                     {LEGEND_ORDER_STATUSES.map((statusKey) => (
                       <div
@@ -997,7 +930,6 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
             </MotionCard>
           </MotionStaggerGroup>
 
-          {/* Row 4: 4 بطاقات */}
           <MotionStaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MotionCard interactive>
               <Link
@@ -1105,35 +1037,21 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                 </span>
               </div>
 
-              <div className="space-y-0.5 text-[11px] text-muted-foreground tabular-nums">
-                <div>
-                  {t("AVG_ORDER_VALUE_LABEL")}{" "}
-                  <bdi className="font-medium text-foreground">
-                    {formatOrderAmount(
-                      adminStats.avgOrderValueUsd,
-                      "USD",
-                      NUMBER_LOCALE
-                    )}
-                  </bdi>
-                </div>
-                <div>
-                  <bdi className="font-medium text-foreground">
-                    {formatOrderAmount(
-                      adminStats.avgOrderValueSyp,
-                      "SYP",
-                      NUMBER_LOCALE
-                    )}
-                  </bdi>
-                </div>
+              <div className="text-[11px] text-muted-foreground tabular-nums">
+                {t("AVG_ORDER_VALUE_LABEL")}{" "}
+                <bdi className="font-medium text-foreground">
+                  {formatOrderAmount(
+                    adminStats.avgOrderValueSyp,
+                    "SYP",
+                    NUMBER_LOCALE
+                  )}
+                </bdi>
               </div>
             </MotionCard>
           </MotionStaggerGroup>
         </section>
       )}
 
-      {/* ===================================================================
-          2. قسم نظرة عامة لحساب المستخدم
-         =================================================================== */}
       <section className="space-y-4">
         <div className="border-b border-border/40 pb-3">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
@@ -1255,7 +1173,7 @@ export function OverviewClient({ data, locale }: OverviewClientProps) {
                       <bdi className="font-semibold text-foreground tabular-nums">
                         {formatOrderAmount(
                           order.total_amount,
-                          order.currency_code,
+                          DEFAULT_ORDER_CURRENCY,
                           NUMBER_LOCALE
                         )}
                       </bdi>

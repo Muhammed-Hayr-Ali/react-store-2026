@@ -100,6 +100,7 @@ import {
 } from "@/lib/actions/products/assistant/draft-helpers"
 import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant/schemas"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -220,14 +221,25 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
 
 const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
 
-function parseNumericFieldValue(
+function parseIntegerFieldValue(
   raw: string,
   emptyValue: number | null
 ): number | null {
   const trimmed = raw.trim()
   if (trimmed === "") return emptyValue
   const parsed = Number(trimmed)
-  return Number.isFinite(parsed) ? parsed : emptyValue
+  return Number.isFinite(parsed) ? Math.round(parsed) : emptyValue
+}
+
+function normalizeSypAmount(
+  value: number | string | bigint | null | undefined
+): number | null {
+  if (value === null || value === undefined) return null
+  const parsed =
+    typeof value === "bigint" ? Number(value) : Number(String(value).trim())
+  if (!Number.isFinite(parsed)) return null
+  const rounded = Math.round(parsed)
+  return rounded === 0 ? 0 : rounded
 }
 
 function generateSlug(name: string): string {
@@ -331,13 +343,9 @@ export default function ProductForm({
             name: v.name || "",
             attributes: (v.attributes ?? {}) as Record<string, string>,
             image_url: v.image_url ?? "",
-            price: Number(v.price) / 100,
-            compare_at_price:
-              v.compare_at_price != null
-                ? Number(v.compare_at_price) / 100
-                : null,
-            pack_cost:
-              v.pack_cost != null ? Number(v.pack_cost) / 100 : null,
+            price: normalizeSypAmount(v.price) ?? 0,
+            compare_at_price: normalizeSypAmount(v.compare_at_price),
+            pack_cost: normalizeSypAmount(v.pack_cost),
             units_per_pack: Number(v.units_per_pack ?? 1) || 1,
             stock_quantity: Number(v.stock_quantity ?? 0),
             track_inventory: Boolean(v.track_inventory),
@@ -360,17 +368,10 @@ export default function ProductForm({
       default_image_url: product?.default_image_url || "",
       barcode: product?.barcode || "",
       sku: product?.sku ? String(product.sku).toUpperCase() : "",
-      default_price:
-        product?.default_price != null
-          ? Number(product.default_price) / 100
-          : null,
-      price: product?.price != null ? Number(product.price) / 100 : 0,
-      compare_at_price:
-        product?.compare_at_price != null
-          ? Number(product.compare_at_price) / 100
-          : null,
-      pack_cost:
-        product?.pack_cost != null ? Number(product.pack_cost) / 100 : null,
+      default_price: normalizeSypAmount(product?.default_price),
+      price: normalizeSypAmount(product?.price) ?? 0,
+      compare_at_price: normalizeSypAmount(product?.compare_at_price),
+      pack_cost: normalizeSypAmount(product?.pack_cost),
       units_per_pack: Number(product?.units_per_pack ?? 1) || 1,
       stock_quantity: Number(product?.stock_quantity ?? 0),
       low_stock_threshold: Number(product?.low_stock_threshold ?? 5),
@@ -578,19 +579,8 @@ export default function ProductForm({
     })
   }
 
-async function onSubmit(data: FormOutputValues) {
+  async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
-
-    const normalizeSypAmount = (
-      value: number | string | bigint | null | undefined
-    ): number | null => {
-      if (value === null || value === undefined) return null
-      const parsed =
-        typeof value === "bigint" ? Number(value) : Number(String(value).trim())
-      if (!Number.isFinite(parsed)) return null
-      const rounded = Math.round(parsed)
-      return rounded === 0 ? 0 : rounded
-    }
 
     const payload: CreateProductInput = {
       ...data,
@@ -733,7 +723,7 @@ async function onSubmit(data: FormOutputValues) {
     const text = (value: string | null | undefined) => value || null
     const number = (value: unknown) =>
       typeof value === "number" && Number.isFinite(value) && value >= 0
-        ? value
+        ? Math.round(value)
         : null
     const variants = values.variants ?? []
 
@@ -855,9 +845,13 @@ async function onSubmit(data: FormOutputValues) {
       changed.has("price") ||
       (changed.has("variants") && draft.price === null)
     ) {
-      setValue("price", productPrice ?? 0, options)
+      setValue("price", productPrice != null ? Math.round(productPrice) : 0, options)
     }
-    write("pack_cost", "pack_cost", draft.pack_cost ?? null)
+    write(
+      "pack_cost",
+      "pack_cost",
+      draft.pack_cost != null ? Math.round(draft.pack_cost) : null
+    )
     write("units_per_pack", "units_per_pack", draft.units_per_pack ?? 1)
     write("stock_quantity", "stock_quantity", draft.stock_quantity ?? 0)
     write("track_inventory", "track_inventory", draft.track_inventory ?? false)
@@ -881,7 +875,7 @@ async function onSubmit(data: FormOutputValues) {
         "compare_at_price",
         draft.compare_at_price !== null &&
           draft.compare_at_price > effectivePrice
-          ? draft.compare_at_price
+          ? Math.round(draft.compare_at_price)
           : null,
         options
       )
@@ -914,7 +908,7 @@ async function onSubmit(data: FormOutputValues) {
 
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
-          const price = variant.price ?? productPrice ?? 0
+          const price = Math.round(variant.price ?? productPrice ?? 0)
           return {
             ...DEFAULT_VARIANT,
             id: takeId(
@@ -930,9 +924,10 @@ async function onSubmit(data: FormOutputValues) {
             compare_at_price:
               variant.compare_at_price !== null &&
               variant.compare_at_price > price
-                ? variant.compare_at_price
+                ? Math.round(variant.compare_at_price)
                 : null,
-            pack_cost: variant.pack_cost ?? null,
+            pack_cost:
+              variant.pack_cost != null ? Math.round(variant.pack_cost) : null,
             units_per_pack: variant.units_per_pack ?? 1,
             stock_quantity: variant.stock_quantity ?? 0,
             track_inventory:
@@ -1589,9 +1584,9 @@ async function onSubmit(data: FormOutputValues) {
                       <Input
                         id="product-price"
                         type="number"
-                        step="0.01"
+                        step="1"
                         min="0"
-                        inputMode="decimal"
+                        inputMode="numeric"
                         className="h-8 text-xs tabular-nums"
                         value={
                           field.value === null || field.value === undefined
@@ -1599,7 +1594,7 @@ async function onSubmit(data: FormOutputValues) {
                             : String(field.value)
                         }
                         onChange={(e) => {
-                          field.onChange(parseNumericFieldValue(e.target.value, 0))
+                          field.onChange(parseIntegerFieldValue(e.target.value, 0))
                           void trigger("compare_at_price")
                         }}
                         onFocus={(e) => e.target.select()}
@@ -1626,9 +1621,9 @@ async function onSubmit(data: FormOutputValues) {
                       <Input
                         id="product-compare-at-price"
                         type="number"
-                        step="0.01"
+                        step="1"
                         min="0"
-                        inputMode="decimal"
+                        inputMode="numeric"
                         placeholder={t("OPTIONAL")}
                         className="h-8 text-xs tabular-nums"
                         value={
@@ -1638,7 +1633,7 @@ async function onSubmit(data: FormOutputValues) {
                         }
                         onChange={(e) =>
                           field.onChange(
-                            parseNumericFieldValue(e.target.value, null)
+                            parseIntegerFieldValue(e.target.value, null)
                           )
                         }
                         onFocus={(e) => e.target.select()}
@@ -1665,9 +1660,9 @@ async function onSubmit(data: FormOutputValues) {
                       <Input
                         id="product-pack-cost"
                         type="number"
-                        step="0.01"
+                        step="1"
                         min="0"
-                        inputMode="decimal"
+                        inputMode="numeric"
                         placeholder={t("OPTIONAL")}
                         className="h-8 text-xs tabular-nums"
                         value={
@@ -1677,7 +1672,7 @@ async function onSubmit(data: FormOutputValues) {
                         }
                         onChange={(e) =>
                           field.onChange(
-                            parseNumericFieldValue(e.target.value, null)
+                            parseIntegerFieldValue(e.target.value, null)
                           )
                         }
                         onFocus={(e) => e.target.select()}
@@ -1714,7 +1709,7 @@ async function onSubmit(data: FormOutputValues) {
                             : String(field.value)
                         }
                         onChange={(e) =>
-                          field.onChange(parseNumericFieldValue(e.target.value, 1))
+                          field.onChange(parseIntegerFieldValue(e.target.value, 1))
                         }
                         onFocus={(e) => e.target.select()}
                         onWheel={(e) => e.currentTarget.blur()}
@@ -1729,8 +1724,10 @@ async function onSubmit(data: FormOutputValues) {
 
               {isEditing && product?.unit_cost != null && (
                 <p className="mt-3 text-[11px] text-muted-foreground tabular-nums">
-                  {t("UNIT_COST_READONLY")}: $
-                  {(Number(product.unit_cost) / 100).toFixed(2)}
+                  {t("UNIT_COST_READONLY")}:{" "}
+                  <bdi>
+                    {formatOrderAmount(Number(product.unit_cost), "SYP", locale)}
+                  </bdi>
                 </p>
               )}
             </div>
@@ -1878,7 +1875,7 @@ async function onSubmit(data: FormOutputValues) {
                               }
                               onChange={(e) =>
                                 field.onChange(
-                                  parseNumericFieldValue(e.target.value, 0)
+                                  parseIntegerFieldValue(e.target.value, 0)
                                 )
                               }
                               onFocus={(e) => e.target.select()}
@@ -1916,7 +1913,7 @@ async function onSubmit(data: FormOutputValues) {
                               }
                               onChange={(e) =>
                                 field.onChange(
-                                  parseNumericFieldValue(e.target.value, 0)
+                                  parseIntegerFieldValue(e.target.value, 0)
                                 )
                               }
                               onFocus={(e) => e.target.select()}
@@ -2562,9 +2559,9 @@ function VariantCard({
               </FieldLabel>
               <Input
                 type="number"
-                step="0.01"
+                step="1"
                 min="0"
-                inputMode="decimal"
+                inputMode="numeric"
                 className="h-8 text-xs tabular-nums"
                 value={
                   field.value === null || field.value === undefined
@@ -2572,7 +2569,7 @@ function VariantCard({
                     : String(field.value)
                 }
                 onChange={(e) => {
-                  field.onChange(parseNumericFieldValue(e.target.value, 0))
+                  field.onChange(parseIntegerFieldValue(e.target.value, 0))
                   void trigger(`variants.${index}.compare_at_price`)
                 }}
                 onFocus={(e) => e.target.select()}
@@ -2595,9 +2592,9 @@ function VariantCard({
               </FieldLabel>
               <Input
                 type="number"
-                step="0.01"
+                step="1"
                 min="0"
-                inputMode="decimal"
+                inputMode="numeric"
                 placeholder={t("OPTIONAL")}
                 className="h-8 text-xs tabular-nums"
                 value={
@@ -2606,7 +2603,7 @@ function VariantCard({
                     : String(field.value)
                 }
                 onChange={(e) =>
-                  field.onChange(parseNumericFieldValue(e.target.value, null))
+                  field.onChange(parseIntegerFieldValue(e.target.value, null))
                 }
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -2628,9 +2625,9 @@ function VariantCard({
               </FieldLabel>
               <Input
                 type="number"
-                step="0.01"
+                step="1"
                 min="0"
-                inputMode="decimal"
+                inputMode="numeric"
                 placeholder={t("OPTIONAL")}
                 className="h-8 text-xs tabular-nums"
                 value={
@@ -2639,7 +2636,7 @@ function VariantCard({
                     : String(field.value)
                 }
                 onChange={(e) =>
-                  field.onChange(parseNumericFieldValue(e.target.value, null))
+                  field.onChange(parseIntegerFieldValue(e.target.value, null))
                 }
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -2669,7 +2666,7 @@ function VariantCard({
                     : String(field.value)
                 }
                 onChange={(e) =>
-                  field.onChange(parseNumericFieldValue(e.target.value, 1))
+                  field.onChange(parseIntegerFieldValue(e.target.value, 1))
                 }
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -2743,7 +2740,7 @@ function VariantCard({
                         : String(field.value)
                     }
                     onChange={(e) =>
-                      field.onChange(parseNumericFieldValue(e.target.value, 0))
+                      field.onChange(parseIntegerFieldValue(e.target.value, 0))
                     }
                     onFocus={(e) => e.target.select()}
                     onWheel={(e) => e.currentTarget.blur()}
@@ -2775,7 +2772,7 @@ function VariantCard({
                         : String(field.value)
                     }
                     onChange={(e) =>
-                      field.onChange(parseNumericFieldValue(e.target.value, 0))
+                      field.onChange(parseIntegerFieldValue(e.target.value, 0))
                     }
                     onFocus={(e) => e.target.select()}
                     onWheel={(e) => e.currentTarget.blur()}
