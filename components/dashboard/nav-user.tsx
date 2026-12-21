@@ -190,7 +190,7 @@ export function NavUser() {
   )
 
   const menuBody = (
-    <div className={cn("space-y-1", isMobile && "space-y-2.5")}>
+    <div className={cn("space-y-1.5", isMobile && "space-y-2.5")}>
       <div
         className={cn(
           "flex items-center gap-2.5 rounded-2xl bg-muted/45",
@@ -247,8 +247,6 @@ export function NavUser() {
         )}
       </div>
 
-      <div className="my-1 border-t border-border/60" />
-
       <nav className="space-y-0.5">
         {SIDEBAR_CONFIG.NAV_USER.map((item) => {
           const Icon = item.icon
@@ -274,11 +272,7 @@ export function NavUser() {
         })}
       </nav>
 
-      <div className="my-1 border-t border-border/60" />
-
       <HeaderInlinePreferences isMobile={isMobile} />
-
-      <div className="my-1 border-t border-border/60" />
 
       <LogoutAlertDialog onSuccess={() => setOpen(false)}>
         <button
@@ -291,7 +285,10 @@ export function NavUser() {
           )}
         >
           <LogOutIcon
-            className={cn("shrink-0 text-destructive", isMobile ? "size-4.5" : "size-4")}
+            className={cn(
+              "shrink-0 text-destructive",
+              isMobile ? "size-4.5" : "size-4"
+            )}
           />
           <span>{t("log_out")}</span>
         </button>
