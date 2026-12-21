@@ -9,7 +9,7 @@
 
 import * as React from "react"
 import Image from "next/image"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { ShoppingBag, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -36,14 +36,34 @@ export function WishlistProductCard({
   const t = useTranslations("Wishlists")
   const tProduct = useTranslations("LatestProducts")
   const tErrors = useTranslations("ActionErrors")
+  const locale = useLocale()
   const router = useRouter()
-  const { formatPrice } = useCurrency()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { addItem } = useCart()
   const [isRemoving, startRemoveTransition] = React.useTransition()
   const [isAddingToCart, setIsAddingToCart] = React.useState(false)
 
   const product = item.product
   if (!product) return null
+
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const isUsd =
+    (product as WishlistProductItem["product"] & { pricing_currency?: unknown })
+      ?.pricing_currency === "USD"
+
+  const toDisplaySyp = (amount: number): number => {
+    if (!Number.isFinite(amount) || amount <= 0) return 0
+    if (!isUsd) return Math.round(amount)
+    return hasValidRate ? convertUsdToSyp(amount) : Math.round(amount)
+  }
+
+  const formatSyp = (amount: number): string => {
+    const formatted = new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
+      maximumFractionDigits: 0,
+    }).format(toDisplaySyp(amount))
+    return `${formatted} ${currencySymbol}`
+  }
 
   const trimmedName = product.name.trim()
   const productHref = product.slug
@@ -54,12 +74,16 @@ export function WishlistProductCard({
     (!product.track_inventory ||
       (typeof product.stock_quantity === "number" &&
         product.stock_quantity > 0))
-  const oldPrice =
-    product.compare_at_price && product.compare_at_price > product.price
-      ? product.compare_at_price
+
+  const displayPrice = toDisplaySyp(product.price)
+  const displayCompareAt =
+    product.compare_at_price != null
+      ? toDisplaySyp(product.compare_at_price)
       : null
-  const discount = oldPrice
-    ? Math.round((1 - product.price / oldPrice) * 100)
+  const hasDiscount =
+    displayCompareAt != null && displayCompareAt > displayPrice
+  const discount = hasDiscount
+    ? Math.round((1 - displayPrice / displayCompareAt) * 100)
     : 0
 
   const handleAddToCart = async () => {
@@ -159,12 +183,12 @@ export function WishlistProductCard({
         <div className="mt-auto flex min-h-5 flex-wrap items-baseline gap-x-2">
           {product.price > 0 && (
             <p className="text-sm font-bold text-foreground tabular-nums">
-              <bdi>{formatPrice(product.price)}</bdi>
+              <bdi>{formatSyp(product.price)}</bdi>
             </p>
           )}
-          {oldPrice && (
+          {hasDiscount && product.compare_at_price != null && (
             <p className="text-xs text-muted-foreground line-through tabular-nums">
-              <bdi>{formatPrice(oldPrice)}</bdi>
+              <bdi>{formatSyp(product.compare_at_price)}</bdi>
             </p>
           )}
         </div>

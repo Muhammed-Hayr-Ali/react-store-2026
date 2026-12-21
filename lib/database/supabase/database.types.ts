@@ -336,6 +336,7 @@ export type Database = {
       order_items: {
         Row: {
           created_at: string
+          exchange_rate_used: number | null
           id: string
           image_url: string | null
           line_profit: number | null
@@ -345,6 +346,8 @@ export type Database = {
           product_name: string
           quantity: number
           sku: string | null
+          source_currency: string
+          source_unit_price: number | null
           unit_cost: number
           unit_price: number
           variant_id: string | null
@@ -353,6 +356,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          exchange_rate_used?: number | null
           id?: string
           image_url?: string | null
           line_profit?: never
@@ -362,6 +366,8 @@ export type Database = {
           product_name: string
           quantity: number
           sku?: string | null
+          source_currency?: string
+          source_unit_price?: number | null
           unit_cost?: number
           unit_price: number
           variant_id?: string | null
@@ -369,6 +375,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          exchange_rate_used?: number | null
           id?: string
           image_url?: string | null
           line_profit?: never
@@ -378,6 +385,8 @@ export type Database = {
           product_name?: string
           quantity?: number
           sku?: string | null
+          source_currency?: string
+          source_unit_price?: number | null
           unit_cost?: number
           unit_price?: number
           variant_id?: string | null
@@ -427,6 +436,7 @@ export type Database = {
           delivery_fee: number
           delivery_notes: string | null
           discount_amount: number
+          exchange_rate_used: number | null
           id: string
           latitude: number | null
           longitude: number | null
@@ -455,6 +465,7 @@ export type Database = {
           delivery_fee?: number
           delivery_notes?: string | null
           discount_amount?: number
+          exchange_rate_used?: number | null
           id?: string
           latitude?: number | null
           longitude?: number | null
@@ -482,6 +493,7 @@ export type Database = {
           delivery_fee?: number
           delivery_notes?: string | null
           discount_amount?: number
+          exchange_rate_used?: number | null
           id?: string
           latitude?: number | null
           longitude?: number | null
@@ -1150,6 +1162,27 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      create_order_from_cart_atomic: {
+        Args: {
+          p_address_id?: string
+          p_area?: string
+          p_building_details?: string
+          p_city?: string
+          p_country?: string
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_delivery_fee?: number
+          p_delivery_notes?: string
+          p_discount_amount?: number
+          p_latitude?: number
+          p_longitude?: number
+          p_payment_method?: string
+          p_payment_receipt_url?: string
+          p_payment_reference?: string
+          p_street_address?: string
+        }
+        Returns: string
       }
       create_support_ticket: {
         Args: { p_body: string; p_order_id?: string; p_subject: string }

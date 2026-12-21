@@ -14,12 +14,18 @@ import {
 import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import { Button } from "@/components/ui/button"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
+
+function normalizeCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
@@ -119,10 +125,20 @@ function CartItemRow({
 }: CartItemRowProps) {
   const t = useTranslations("Cart")
   const locale = useLocale()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
+  const itemCurrency = normalizeCurrency(
+    (item as CartDisplayItem & { pricing_currency?: unknown }).pricing_currency
+  )
+  const rawPrice = Number(item.price) || 0
+  const unitPriceSyp =
+    itemCurrency === "USD" && hasValidRate
+      ? convertUsdToSyp(rawPrice)
+      : Math.round(rawPrice)
+
   const maxStock = item.track_inventory ? item.stock_quantity : Infinity
-  const lineTotal = (Number(item.price) || 0) * qty
+  const lineTotal = unitPriceSyp * qty
   const productHref = item.product_slug
     ? `/product/${item.product_slug}`
     : APP_ROUTES.HOME
@@ -247,6 +263,7 @@ export function CartView() {
   const t = useTranslations("Cart")
   const locale = useLocale()
   const { cart, updateItemQuantity, removeItem, isPending } = useCart()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
 
   const currencySymbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
 
@@ -264,12 +281,46 @@ export function CartView() {
   )
   const isCheckoutDisabled = isPending || hasPendingChanges
 
-  const subtotal = items.reduce((acc, item) => {
-    const qty = drafts[item.id] ?? item.quantity
-    return acc + (Number(item.price) || 0) * qty
-  }, 0)
+  const subtotalsByCurrency = items.reduce<Record<PricingCurrency, number>>(
+    (acc, item) => {
+      const currency = normalizeCurrency(
+        (item as CartDisplayItem & { pricing_currency?: unknown })
+          .pricing_currency
+      )
+      const qty = drafts[item.id] ?? item.quantity
+      const rawPrice = Number(item.price) || 0
+      const unitSyp =
+        currency === "USD" && hasValidRate
+          ? convertUsdToSyp(rawPrice)
+          : Math.round(rawPrice)
+      acc[currency] += unitSyp * qty
+      return acc
+    },
+    { SYP: 0, USD: 0 }
+  )
 
-  const formattedSubtotal = `${formatSypAmount(subtotal, locale)} ${currencySymbol}`
+  const activeCurrencies = (["SYP", "USD"] as const).filter(
+    (currency) => subtotalsByCurrency[currency] > 0
+  )
+
+  const renderTotals = (className: string) => {
+    if (activeCurrencies.length === 0) {
+      return (
+        <bdi className={className}>
+          {`${formatSypAmount(0, locale)} ${currencySymbol}`}
+        </bdi>
+      )
+    }
+    return (
+      <div className="flex flex-col items-end gap-0.5">
+        {activeCurrencies.map((currency) => (
+          <bdi key={currency} className={className}>
+            {`${formatSypAmount(subtotalsByCurrency[currency], locale)} ${currencySymbol}`}
+          </bdi>
+        ))}
+      </div>
+    )
+  }
 
   if (items.length === 0) {
     return (
@@ -319,13 +370,9 @@ export function CartView() {
           </h2>
 
           <dl className="mt-4 space-y-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
               <dt className="text-muted-foreground">{t("SUBTOTAL")}</dt>
-              <dd>
-                <bdi className="text-foreground tabular-nums">
-                  {formattedSubtotal}
-                </bdi>
-              </dd>
+              <dd>{renderTotals("text-foreground tabular-nums")}</dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">{t("DELIVERY")}</dt>
@@ -335,13 +382,11 @@ export function CartView() {
             </div>
           </dl>
 
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+          <div className="mt-4 flex items-start justify-between gap-2 border-t border-border/60 pt-3">
             <span className="text-sm font-semibold text-foreground">
               {t("TOTAL")}
             </span>
-            <bdi className="text-base font-semibold text-foreground tabular-nums">
-              {formattedSubtotal}
-            </bdi>
+            {renderTotals("text-base font-semibold text-foreground tabular-nums")}
           </div>
 
           <div className="mt-5 space-y-2">

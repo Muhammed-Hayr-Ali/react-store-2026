@@ -78,9 +78,15 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <ProductPrice
+         <ProductPrice
             priceInCents={priceInCents}
             compareAtPriceInCents={compareAtPriceInCents}
+            pricingCurrency={
+              (product as CategoryProduct & { pricing_currency?: unknown })
+                .pricing_currency === "USD"
+                ? "USD"
+                : "SYP"
+            }
           />
           <div className="relative z-10">
             <AddToCartButton

@@ -1,3 +1,4 @@
+
 "use client"
 
 /**
@@ -5,8 +6,9 @@
  * @description Apple-inspired minimalist price, inventory status, and SKU display with full localization.
  */
 
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { useCurrency } from "@/lib/context/currency-context"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import { cn } from "@/lib/utils"
 import {
   getDiscountPercentage,
@@ -15,19 +17,45 @@ import {
 } from "./variant-utils"
 
 interface ProductPriceStockProps {
-  variant: SellableItem
+  variant: SellableItem & { pricing_currency?: PricingCurrency | null }
 }
 
 export function ProductPriceStock({ variant }: ProductPriceStockProps) {
   const t = useTranslations("ProductDetails")
-  const { formatRawPrice, currentCurrency } = useCurrency()
+  const locale = useLocale()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
+
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const isUsd = variant.pricing_currency === "USD"
+
+  const toDisplaySyp = (amount: number): number => {
+    if (!Number.isFinite(amount) || amount <= 0) return 0
+    if (!isUsd) return Math.round(amount)
+    return hasValidRate ? convertUsdToSyp(amount) : Math.round(amount)
+  }
+
+  const displayPrice = toDisplaySyp(variant.price)
+  const displayCompareAtPrice =
+    variant.compare_at_price !== null
+      ? toDisplaySyp(variant.compare_at_price)
+      : null
+
+  const formatNumber = (value: number) =>
+    new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
+      maximumFractionDigits: 0,
+    }).format(value)
 
   const isOutOfStock = isVariantOutOfStock(variant)
   const isLowStock =
     !isOutOfStock &&
     variant.track_inventory &&
     variant.stock_quantity <= variant.low_stock_threshold
-  const discount = getDiscountPercentage(variant)
+  const discount = getDiscountPercentage({
+    ...variant,
+    price: displayPrice,
+    compare_at_price: displayCompareAtPrice,
+  })
 
   const status = isOutOfStock
     ? {
@@ -52,18 +80,17 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-1.5">
           <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
-            {formatRawPrice(variant.price)}
+            {formatNumber(displayPrice)}
           </span>
           <span className="text-sm font-medium text-muted-foreground">
-            {currentCurrency.symbol}
+            {currencySymbol}
           </span>
         </div>
 
-        {discount !== null && variant.compare_at_price !== null && (
+        {discount !== null && displayCompareAtPrice !== null && (
           <>
             <del className="text-base text-muted-foreground/70 tabular-nums">
-              {formatRawPrice(variant.compare_at_price)}{" "}
-              {currentCurrency.symbol}
+              {formatNumber(displayCompareAtPrice)} {currencySymbol}
             </del>
             <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
               {discount}% {t("OFF")}
@@ -98,3 +125,6 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
     </div>
   )
 }
+
+
+

@@ -104,7 +104,6 @@ function parseAssistantMessageKey(content: string): string | null {
   return match?.[1] ?? null
 }
 
-/** Encodes a deterministic translation key + JSON params for client `next-intl` resolution. */
 function encodeAssistantMessageKey(
   key: string,
   params?: Record<string, string | number>
@@ -159,7 +158,6 @@ function resolveNumberedCategoryReply(
   return categories[index] ?? null
 }
 
-/** Sends "1. name" lines instead of id objects: far fewer prompt tokens. */
 function toNumberedLines(items: readonly { name: string }[]): string {
   return items
     .slice(0, MAX_REFERENCE_ITEMS)
@@ -167,7 +165,6 @@ function toNumberedLines(items: readonly { name: string }[]): string {
     .join("\n")
 }
 
-/** Maps list numbers returned by the model back to real ids (UUIDs pass through). */
 function resolveReferenceNumbers(
   raw: unknown,
   categories: readonly { id: string }[],
@@ -212,10 +209,11 @@ function buildProductAssistantPrompts(
 
   const system = [
     "You extract structured product draft fields into a single JSON object. Return ONLY valid JSON without markdown or prose.",
-    "Keys: name, slug, sku, barcode, image_url, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, description, category_id, brand_id, new_category_name, new_category_parent_id, new_brand_name, is_featured, is_active, expiration_date, meta_title, meta_description, variants, cleared_fields, declined_fields, uncertain_fields, quick_replies, assistant_reply, intent ('ask'|'apply'|'reset'|'undo'), next_step ('continue'|'select_category').",
-    "Variant keys: key, name, attributes, sku, barcode, image_url, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
+    "Keys: name, slug, sku, barcode, image_url, pricing_currency, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, description, category_id, brand_id, new_category_name, new_category_parent_id, new_brand_name, is_featured, is_active, expiration_date, meta_title, meta_description, variants, cleared_fields, declined_fields, uncertain_fields, quick_replies, assistant_reply, intent ('ask'|'apply'|'reset'|'undo'), next_step ('continue'|'select_category').",
+    "Variant keys: key, name, attributes, sku, barcode, image_url, pricing_currency, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
     `Rules:
 - store_rate=${storeRate}. Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts; unknown=null.
+- pricing_currency: use 'USD' or 'SYP' only when explicitly mentioned (e.g. دولار/USD -> 'USD', ليرة/SYP -> 'SYP'); otherwise keep existing or null.
 - CATEGORY AUTO-INFERENCE: Always keep next_step='continue'. As soon as the product name is known and category_id is null, infer and select the best matching category from the numbered categories list (category_id = that item's NUMBER, an integer) based on the product name (preferring the most specific subcategory). Once category_id is set, do NOT ask about categories again unless the user explicitly asks to change it.
 - NUMBERED CATEGORY FALLBACK: ONLY if no category in the list reasonably matches the product name, leave category_id=null and include a numbered list of the categories (e.g., "1. ...\\n2. ...") in assistant_reply asking the user to reply with the category number. If the user replies with a number to that list, set category_id to that number.
 - Match brand strictly from the numbered brands list: brand_id = that item's NUMBER (or set new_brand_name if unmatched). category_id/brand_id already present in the draft are UUIDs: keep them unchanged unless changing.
@@ -262,7 +260,6 @@ function firstFree(
   return base
 }
 
-/** products.sku and products.slug are UNIQUE: pick free values before the user saves. */
 async function ensureUniqueProductCodes(
   supabase: ProductAssistantSupabaseClient,
   draft: ProductAssistantDraft,
@@ -305,7 +302,6 @@ const storeContextCache = new Map<
   { expiresAt: number; data: ProductAssistantStoreContext }
 >()
 
-/** Rate, categories and brands are cached briefly per instance so rate updates stay fresh. */
 async function loadProductAssistantStoreContext(
   supabase: ProductAssistantSupabaseClient,
   locale: "ar" | "en"

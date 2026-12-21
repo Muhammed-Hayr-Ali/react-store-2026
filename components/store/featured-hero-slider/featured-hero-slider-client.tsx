@@ -9,7 +9,6 @@ import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import useEmblaCarousel from "embla-carousel-react"
 
-import { useCurrency } from "@/lib/context/currency-context"
 import type { ExchangeRateRow } from "@/lib/actions/store/queries/get-exchange-rate"
 import { AUTOPLAY_DELAY, type FeaturedSlide } from "./slider-utils"
 import { FeaturedSlideItem } from "./featured-slide-item"
@@ -45,8 +44,6 @@ export function FeaturedHeroSliderClient({
   const isRtl = locale === "ar"
   const count = slides.length
   const hasMultiple = count > 1
-
-  const { formatPrice } = useCurrency()
 
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: true,
@@ -197,7 +194,6 @@ export function FeaturedHeroSliderClient({
               total={count}
               isActive={index === selectedIndex}
               isRtl={isRtl}
-              formatPrice={formatPrice}
               onPickerOpenChange={setIsPickerOpen}
             />
           ))}

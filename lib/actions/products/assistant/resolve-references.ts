@@ -52,9 +52,7 @@ function createSlugBase(name: string): string {
 
 function createSlugCandidate(baseSlug: string, attempt: number): string {
   const suffix = attempt === 0 ? "" : `-${attempt + 1}`
-  const stem = baseSlug
-    .slice(0, 255 - suffix.length)
-    .replace(/-+$/g, "")
+  const stem = baseSlug.slice(0, 255 - suffix.length).replace(/-+$/g, "")
   return `${stem || "product-reference"}${suffix}`
 }
 
@@ -86,7 +84,7 @@ export async function resolveProductAssistantReferences(
     new_brand_name,
   } = validation.data
   const categoryName = new_category_name?.trim() || null
-  const categoryParentId = categoryName ? new_category_parent_id ?? null : null
+  const categoryParentId = categoryName ? (new_category_parent_id ?? null) : null
   const brandName = new_brand_name?.trim() || null
   if (!categoryName && !brandName) {
     return { success: true, data: { category: null, brand: null } }
@@ -114,7 +112,6 @@ export async function resolveProductAssistantReferences(
     const categoryMatch =
       data.find(
         (item) =>
-          // Same level only: a root category must not reuse a child of the same name.
           (item.parent_id ?? null) === categoryParentId &&
           (normalizeName(item.name) === normalizeName(categoryName) ||
             normalizeName(item.name_ar ?? "") === normalizeName(categoryName))
@@ -259,7 +256,7 @@ export async function resolveProductAssistantReferences(
       for (let attempt = 0; attempt < 100; attempt += 1) {
         if (takenSlugs.has(createSlugCandidate(baseSlug, attempt))) continue
         const slug = createSlugCandidate(baseSlug, attempt)
-       result = await createBrand({
+        result = await createBrand({
           name: brandName,
           name_ar: locale === "ar" ? brandName : null,
           slug,

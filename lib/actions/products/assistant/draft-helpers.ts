@@ -97,6 +97,7 @@ export function createEmptyProductAssistantDraft(): ProductAssistantDraft {
     sku: null,
     barcode: null,
     image_url: null,
+    pricing_currency: null,
     price: null,
     compare_at_price: null,
     pack_cost: null,
@@ -326,6 +327,7 @@ function mergeVariants(
       sku: pick("sku"),
       barcode: pick("barcode"),
       image_url: pick("image_url"),
+      pricing_currency: pick("pricing_currency"),
       price: pick("price"),
       compare_at_price: pick("compare_at_price"),
       pack_cost: pick("pack_cost"),
@@ -456,6 +458,8 @@ export function sanitizeProductAssistantDraft(
       allowed(base.new_category_parent_id, allowedCategories))
     : null
 
+  const pricingCurrency =
+    draft.pricing_currency ?? base.pricing_currency ?? null
   const price = draft.price ?? base.price ?? null
   let compareAtPrice = draft.compare_at_price ?? base.compare_at_price ?? null
   const uncertainFields = new Set(draft.uncertain_fields)
@@ -519,6 +523,7 @@ export function sanitizeProductAssistantDraft(
     sku,
     barcode: draft.barcode ?? base.barcode ?? null,
     image_url: imageUrl,
+    pricing_currency: pricingCurrency,
     price,
     compare_at_price: compareAtPrice,
     pack_cost: draft.pack_cost ?? base.pack_cost ?? null,

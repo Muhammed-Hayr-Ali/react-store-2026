@@ -280,8 +280,8 @@
     "GET_SUPPORT_TICKET_ERROR": "Failed to load ticket details and messages.",
     "CREATE_SUPPORT_TICKET_ERROR": "Failed to create support ticket. Please try again.",
     "REPLY_SUPPORT_TICKET_ERROR": "Failed to send reply.",
-    "CLOSE_SUPPORT_TICKET_ERROR": "Failed to close support ticket."
- ,"INVALID_PRICING_CURRENCY": "Invalid pricing currency.",
+    "CLOSE_SUPPORT_TICKET_ERROR": "Failed to close support ticket.",
+    "INVALID_PRICING_CURRENCY": "Invalid pricing currency.",
     "INVALID_NUMBER": "Please enter a valid number.",
     "DECIMALS_NOT_ALLOWED": "Decimal values are not allowed here.",
     "NUMBER_OUT_OF_SAFE_RANGE": "Number is outside the safe range.",
@@ -306,7 +306,8 @@
     "TOO_MANY_VARIANTS": "Too many variants.",
     "IMAGE_LINK_INVALID": "Invalid image link.",
     "IMAGE_URL_TOO_LONG": "Image URL is too long.",
-    "INVALID_IMAGE_URL": "Invalid image URL format." },
+    "INVALID_IMAGE_URL": "Invalid image URL format."
+  },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
     "INVALID_CREDENTIALS": "Invalid email or password.",
@@ -2550,7 +2551,11 @@
     "CLARIFY_IMAGE": "I couldn't identify an image link. Send a URL starting with https://, or say “skip” to leave it out.",
     "CLARIFY_DESCRIPTION": "I couldn't identify the description change. Tell me what to change, for example: make it shorter.",
     "CLARIFY_COMPARE_AT_PRICE": "I couldn't determine the compare-at price. Enter a number, such as 15.",
-    "CLARIFY_VARIANTS": "I couldn't identify the product options. Enter sizes or colors, such as black and white."
+    "CLARIFY_VARIANTS": "I couldn't identify the product options. Enter sizes or colors, such as black and white.",
+    "FIELD_PRICING_CURRENCY": "Currency",
+    "CURRENCY_SYP": "Syrian Pound (SYP)",
+    "CURRENCY_USD": "US Dollar (USD)",
+    "EDIT_PRICING_CURRENCY": "Change pricing currency to "
   },
   "Account": {
     "title": "My Account",

@@ -128,7 +128,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
       .amountRemainingForFree ?? 0
   )
 
-  // شاشة تأكيد نجاح الطلب بعد الإتمام
   if (completedOrder) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl border border-border/70 bg-card px-6 py-12 text-center shadow-xs">
@@ -180,7 +179,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
     )
   }
 
-  // حالة السلة الفارغة
   if (initialSummary.items.length === 0) {
     return (
       <div className="mx-auto flex min-h-[45vh] max-w-md flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 px-6 py-14 text-center">
@@ -295,9 +293,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
       />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-        {/* العمود الرئيسي: العنوان + طرق الدفع */}
         <div className="space-y-6 lg:col-span-8">
-          {/* قسم عنوان التوصيل مع حركة فتح وإغلاق ناعمة */}
           <motion.section
             layout="position"
             transition={addressPanelTransition}
@@ -453,7 +449,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                     })}
                   </div>
 
-                  {/* ملاحظات التوصيل */}
                   <div className="mt-4 space-y-1.5 border-t border-border/50 pt-4">
                     <Label
                       htmlFor="checkout-delivery-notes"
@@ -477,7 +472,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </AnimatePresence>
           </motion.section>
 
-          {/* قسم طرق الدفع */}
           <motion.form
             layout="position"
             transition={addressPanelTransition}
@@ -496,7 +490,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </div>
 
             <div className="divide-y divide-border/60 rounded-xl border border-border/70 bg-background">
-              {/* الطرق القادمة قريباً */}
               {comingSoonMethods.map((method) => {
                 const Icon = method.icon
                 return (
@@ -529,7 +522,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 )
               })}
 
-              {/* طريقة الدفع المعتمدة: شام كاش */}
               <div className="p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -571,7 +563,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
           </motion.form>
         </div>
 
-        {/* العمود الجانبي: ملخص الطلب */}
         <aside className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 lg:sticky lg:top-28 lg:col-span-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">
@@ -582,7 +573,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </span>
           </div>
 
-          {/* شريط التوصيل المجاني الهجين */}
           <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
             <div className="flex items-center gap-2 text-foreground">
               <TruckIcon className="size-4 shrink-0 text-primary" />
@@ -602,7 +592,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </div>
           </div>
 
-          {/* قائمة المنتجات المختصرة */}
           <ul className="max-h-64 divide-y divide-border/50 overflow-y-auto pe-1">
             {initialSummary.items.map((item) => (
               <li
@@ -642,7 +631,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             ))}
           </ul>
 
-          {/* المجاميع */}
           <dl className="space-y-2 border-t border-border/60 pt-3.5 text-xs">
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">{t("SUBTOTAL_LABEL")}</dt>

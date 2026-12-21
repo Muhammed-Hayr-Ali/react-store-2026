@@ -2,10 +2,12 @@
 
 /**
  * @file lib/actions/checkout/queries/get-checkout-summary.ts
- * @role Fetches user addresses, verified cart items in raw SYP integers, and hybrid shipping totals.
+ * @role Fetches user addresses, verified cart items normalized to SYP integers, and hybrid shipping totals.
  */
 
 import { calculateShipping } from "@/lib/config/shipping"
+import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import type {
   CheckoutActionResult,
   CheckoutAddressRow,
@@ -25,6 +27,7 @@ interface CheckoutCartItemQueryRow {
     sku: string | null
     default_image_url: string
     price: number
+    pricing_currency?: PricingCurrency | null
     stock_quantity: number
     track_inventory: boolean
     is_active: boolean
@@ -35,15 +38,24 @@ interface CheckoutCartItemQueryRow {
     sku: string | null
     image_url: string | null
     price: number
+    pricing_currency?: PricingCurrency | null
     stock_quantity: number
     track_inventory: boolean
     is_active: boolean
   } | null
 }
 
-function normalizeSypInt(value: unknown): number {
+function resolvePriceToSypInt(
+  value: unknown,
+  currency: PricingCurrency | null | undefined,
+  storeRate: number | null
+): number {
   const num = typeof value === "number" ? value : Number(value)
   if (!Number.isFinite(num) || num <= 0) return 0
+  if (currency === "USD") {
+    if (!storeRate || storeRate <= 0) return Math.round(num)
+    return Math.ceil(num * storeRate)
+  }
   return Math.round(num)
 }
 
@@ -61,7 +73,7 @@ export async function getCheckoutSummary(): Promise<
       return { success: false, error: "AUTH_REQUIRED" }
     }
 
-    const [addressesRes, cartRes] = await Promise.all([
+    const [addressesRes, cartRes, rateRes] = await Promise.all([
       supabase
         .from("addresses")
         .select("*")
@@ -74,6 +86,7 @@ export async function getCheckoutSummary(): Promise<
         .select("id")
         .eq("user_id", user.id)
         .maybeSingle<{ id: string }>(),
+      getStoreExchangeRate(),
     ])
 
     if (addressesRes.error) {
@@ -83,6 +96,9 @@ export async function getCheckoutSummary(): Promise<
     if (cartRes.error) {
       return { success: false, error: "CART_LOAD_ERROR" }
     }
+
+    const rawRate = rateRes.success ? Number(rateRes.data?.store_rate ?? 0) : 0
+    const storeRate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : null
 
     const addresses: CheckoutAddressRow[] = addressesRes.data ?? []
     const defaultAddress: CheckoutAddressRow | null =
@@ -119,6 +135,7 @@ export async function getCheckoutSummary(): Promise<
           sku,
           default_image_url,
           price,
+          pricing_currency,
           stock_quantity,
           track_inventory,
           is_active
@@ -129,6 +146,7 @@ export async function getCheckoutSummary(): Promise<
           sku,
           image_url,
           price,
+          pricing_currency,
           stock_quantity,
           track_inventory,
           is_active
@@ -153,8 +171,12 @@ export async function getCheckoutSummary(): Promise<
       if (!product || !product.is_active) continue
       if (row.variant_id && (!variant || !variant.is_active)) continue
 
-      const unitPrice = normalizeSypInt(
-        variant ? variant.price : product.price
+      const effectiveCurrency =
+        variant?.pricing_currency ?? product.pricing_currency ?? "SYP"
+      const unitPrice = resolvePriceToSypInt(
+        variant ? variant.price : product.price,
+        effectiveCurrency,
+        storeRate
       )
       const lineTotal = unitPrice * row.quantity
 
@@ -189,8 +211,10 @@ export async function getCheckoutSummary(): Promise<
     }
     const deliveryFee = shippingRecord.isFreeShipping
       ? 0
-      : normalizeSypInt(
-          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
+      : resolvePriceToSypInt(
+          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0,
+          "SYP",
+          storeRate
         )
     const total = subtotal + deliveryFee
 

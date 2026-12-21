@@ -2,232 +2,77 @@
 
 /**
  * @file lib/context/currency-context.tsx
- * @description Currency selection, conversion from base SYP amounts, and localized price formatting.
+ * @description سياق تحويل العملة من الدولار الأمريكي (USD) إلى الليرة السورية (SYP)
+ * بناءً على سعر الصرف المعتمد للمتجر (`exchangeRateData.store_rate`).
+ *
+ * آلية العمل:
+ * 1. يقرأ `CurrencyProvider` قيمة `store_rate` من `exchangeRateData` ويتحقق من صلاحيتها
+ *    (رقم منتهٍ أكبر من 0)، ويضبط `hasValidRate` و`storeRate` بناءً على ذلك.
+ * 2. يوفّر دالة `convertUsdToSyp(amountInUsd)` التي تستقبل مبلغاً بالدولار وتُعيد رقماً
+ *    مقرّباً للأعلى (`Math.ceil`) بالليرة السورية فقط دون تنسيق نصي أو رمز عملة.
+ * 3. في حال عدم صحة المدخلات (`NaN`، `Infinity`، `<= 0`) أو غياب سعر صرف صالح،
+ *    تُعيد الدالة `0` كقيمة آمنة.
+ * 4. يُستخدم `useCurrency()` داخل المكونات الفرعية للوصول إلى السياق، ويرمي خطأ واضحاً
+ *    إذا تم استدعاؤه خارج شجرة `CurrencyProvider`.
  */
 
 import * as React from "react"
-import type { AppLocale } from "@/i18n/routing"
 import type { ExchangeRateRow } from "@/lib/actions/store/queries/get-exchange-rate"
 
-export type SupportedCurrencyCode = "USD" | "SYP"
-
-/** عملة يدعمها المتجر. */
-export interface StoreCurrency {
-  /** رمز العملة: `USD` أو `SYP`. */
-  code: SupportedCurrencyCode
-  /** اسم العملة بالإنجليزية. */
-  name: string
-  /** اسم العملة بالعربية. */
-  name_ar: string
-  /** الرمز المعروض بجانب السعر، حسب لغة الواجهة. */
-  symbol: string
-}
-
-/** أجزاء السعر المنسقة بشكل منفصل. */
-export interface FormattedPriceParts {
-  /** المبلغ المنسق كرقم (بدون رمز العملة)، مثل `"12.50"` أو `"15,000"`. */
-  amount: string
-  /** رمز العملة حسب لغة الواجهة، مثل `"$"` أو `"ل.س"` أو `"SYP"`. */
-  symbol: string
-  /** اسم العملة المترجم حسب لغة الواجهة، مثل `"دولار أمريكي"` أو `"US Dollar"`. */
-  name: string
-  /** كود العملة القياسي (`"USD"` أو `"SYP"`). */
-  code: SupportedCurrencyCode
-}
-
-const USD: StoreCurrency = {
-  code: "USD",
-  name: "US Dollar",
-  name_ar: "دولار أمريكي",
-  symbol: "$",
-}
-
-const getStoreCurrencies = (locale: AppLocale): StoreCurrency[] => [
-  {
-    code: "SYP",
-    name: "Syrian Pound",
-    name_ar: "ليرة سورية",
-    symbol: locale === "ar" ? "ل.س" : "SYP",
-  },
-  USD,
-]
-
+/** الشكل العام للبيانات والدوال المتاحة عبر سياق العملة. */
 interface CurrencyContextType {
-  /**
-   * العملة المستخدمة فعلياً في العرض.
-   * تعود إلى الليرة إذا اختير الدولار ولم يتوفر سعر صرف صالح.
-   */
-  currentCurrency: StoreCurrency
-  /** اسم العملة الحالية المترجم حسب لغة الواجهة (مثل `"دولار أمريكي"` أو `"US Dollar"`). */
-  currencyName: string
-  /** رمز العملة الحالية حسب لغة الواجهة (مثل `"$"` أو `"ل.س"` أو `"SYP"`). */
-  currencySymbol: string
-  /**
-   * يغير العملة ويحفظ الاختيار في الكوكي `app_currency` لمدة سنة.
-   * الرموز غير المدعومة يتم تجاهلها.
-   */
-  setCurrency: (code: string) => void
-  /** كل العملات المتاحة، لبناء قائمة الاختيار. */
-  currencies: StoreCurrency[]
-  /** سعر الدولار بالليرة المعتمد للمتجر. قيمته `0` إذا لم يتوفر سعر؛ تحقق من `hasValidRate`. */
+  /** سعر الصرف الفعّال (SYP لكل 1 USD)، أو `0` إذا لم يكن صالحاً. */
   storeRate: number
-  /** هل يتوفر سعر صرف صالح (أكبر من صفر)؟ */
+  /** يشير إلى توفر سعر صرف صالح أكبر من الصفر. */
   hasValidRate: boolean
-  /** سجل سعر الصرف كما ورد من قاعدة البيانات، أو `null`. */
+  /** سجل سعر الصرف الخام القادم من الخادم أو قاعدة البيانات. */
   exchangeRateData: ExchangeRateRow | null
-  /**
-   * يحول المبلغ الأساسي (بالليرة السورية) إلى رقم بالعملة الحالية، دون تنسيق.
-   * - في `SYP`: يُعاد المبلغ كما هو (عدد صحيح).
-   * - في `USD`: يُقسم على `storeRate` مع تقريب لرقمين عشريين.
-   */
-  convertFromBaseSyp: (amountInSyp: number) => number
-  /** @deprecated استخدم `convertFromBaseSyp`؛ أُبقيت للتوافق المؤقت. */
-  convertFromCents: (priceInSyp: number) => number
-  /** سعر منسق **مع** رمز العملة. */
-  formatPrice: (priceInSyp: number) => string
-  /** سعر منسق **بدون** رمز العملة. */
-  formatRawPrice: (priceInSyp: number) => string
-  /** يعيد المبلغ المنسق واسم العملة ورمز العملة بشكل منفصل. */
-  formatPriceParts: (priceInSyp: number) => FormattedPriceParts
+  /** يحوّل مبلغاً بالدولار الأمريكي إلى رقم بالليرة السورية (مقرّب للأعلى). */
+  convertUsdToSyp: (amountInUsd: number) => number
 }
 
 const CurrencyContext = React.createContext<CurrencyContextType | undefined>(
   undefined
 )
 
+/** خصائص مزوّد سياق العملة. */
 interface CurrencyProviderProps {
+  /** العناصر الفرعية التي ستستهلك سياق العملة. */
   children: React.ReactNode
+  /** بيانات سعر الصرف الحالية، أو `null` عند عدم توفرها. */
   exchangeRateData: ExchangeRateRow | null
-  defaultCurrencyCode?: SupportedCurrencyCode
-  locale: AppLocale
 }
 
+/**
+ * يهيّئ سياق التحويل من الدولار إلى الليرة السورية ويحفظ الدالة المرجعية
+ * عبر `useCallback` و`useMemo` لتجنب إعادة التصيير غير الضرورية.
+ */
 export function CurrencyProvider({
   children,
   exchangeRateData,
-  defaultCurrencyCode = "SYP",
-  locale,
 }: CurrencyProviderProps) {
   const rate = Number(exchangeRateData?.store_rate ?? 0)
   const hasValidRate = Number.isFinite(rate) && rate > 0
   const storeRate = hasValidRate ? rate : 0
 
-  const [selectedCode, setSelectedCode] = React.useState(() =>
-    defaultCurrencyCode.toUpperCase()
-  )
-
-  const currencies = React.useMemo(() => getStoreCurrencies(locale), [locale])
-  const SYP = currencies[0]!
-
-  const setCurrency = React.useCallback(
-    (code: string) => {
-      const normalized = code.toUpperCase()
-      if (!currencies.some((c) => c.code === normalized)) return
-      setSelectedCode(normalized)
-      document.cookie = `app_currency=${normalized}; path=/; max-age=31536000; SameSite=Lax`
-    },
-    [currencies]
-  )
-
-  // دون سعر صرف صالح نعود إلى العملة الأساسية (الليرة) بدل عرض رقم غير صحيح كدولار
-  const selected = currencies.find((c) => c.code === selectedCode) ?? SYP
-  const currentCurrency =
-    selected.code === "USD" && !hasValidRate ? SYP : selected
-  const isSyp = currentCurrency.code === "SYP"
-
-  const currencyName =
-    locale === "ar" ? currentCurrency.name_ar : currentCurrency.name
-  const currencySymbol = currentCurrency.symbol
-
-  const convertFromBaseSyp = React.useCallback(
-    (amountInSyp: number): number => {
-      if (!Number.isFinite(amountInSyp) || amountInSyp <= 0) return 0
-
-      if (isSyp) {
-        return Math.round(amountInSyp)
+  const convertUsdToSyp = React.useCallback(
+    (amountInUsd: number): number => {
+      if (!Number.isFinite(amountInUsd) || amountInUsd <= 0 || !hasValidRate) {
+        return 0
       }
-
-      if (!hasValidRate) return 0
-      return Math.round((amountInSyp / storeRate) * 100) / 100
+      return Math.ceil(amountInUsd * storeRate)
     },
-    [isSyp, hasValidRate, storeRate]
-  )
-
-  const formatters = React.useMemo(() => {
-    const decimals = isSyp ? 0 : 2
-    const options: Intl.NumberFormatOptions = {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    }
-
-    return {
-      raw: new Intl.NumberFormat("en-US", options),
-      full: isSyp
-        ? null
-        : new Intl.NumberFormat("en-US", {
-            ...options,
-            style: "currency",
-            currency: "USD",
-          }),
-    }
-  }, [isSyp])
-
-  const formatRawPrice = React.useCallback(
-    (amountInSyp: number) =>
-      formatters.raw.format(convertFromBaseSyp(amountInSyp)),
-    [formatters, convertFromBaseSyp]
-  )
-
-  const formatPriceParts = React.useCallback(
-    (amountInSyp: number): FormattedPriceParts => ({
-      amount: formatRawPrice(amountInSyp),
-      symbol: currencySymbol,
-      name: currencyName,
-      code: currentCurrency.code,
-    }),
-    [formatRawPrice, currencySymbol, currencyName, currentCurrency.code]
-  )
-
-  const formatPrice = React.useCallback(
-    (amountInSyp: number) => {
-      const amount = convertFromBaseSyp(amountInSyp)
-      return formatters.full
-        ? formatters.full.format(amount)
-        : `${formatters.raw.format(amount)} ${currencySymbol}`
-    },
-    [formatters, convertFromBaseSyp, currencySymbol]
+    [hasValidRate, storeRate]
   )
 
   const value = React.useMemo<CurrencyContextType>(
     () => ({
-      currentCurrency,
-      currencyName,
-      currencySymbol,
-      setCurrency,
-      currencies,
       storeRate,
       hasValidRate,
       exchangeRateData,
-      convertFromBaseSyp,
-      convertFromCents: convertFromBaseSyp,
-      formatPrice,
-      formatRawPrice,
-      formatPriceParts,
+      convertUsdToSyp,
     }),
-    [
-      currentCurrency,
-      currencyName,
-      currencySymbol,
-      setCurrency,
-      currencies,
-      storeRate,
-      hasValidRate,
-      exchangeRateData,
-      convertFromBaseSyp,
-      formatPrice,
-      formatRawPrice,
-      formatPriceParts,
-    ]
+    [storeRate, hasValidRate, exchangeRateData, convertUsdToSyp]
   )
 
   return (
@@ -237,6 +82,10 @@ export function CurrencyProvider({
   )
 }
 
+/**
+ * خطاف للوصول إلى سياق العملة ودالة `convertUsdToSyp`.
+ * يجب استدعاؤه داخل مكوّن يقع ضمن `CurrencyProvider`.
+ */
 export function useCurrency(): CurrencyContextType {
   const context = React.useContext(CurrencyContext)
   if (!context) {

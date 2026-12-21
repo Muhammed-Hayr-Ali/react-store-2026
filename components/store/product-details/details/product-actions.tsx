@@ -1,3 +1,5 @@
+
+
 /**
  * @file components/product-details/details/product-actions.tsx
  * @role Apple-inspired minimalist product action bar with quantity selection, add-to-cart, and wishlist toggle.
@@ -8,7 +10,7 @@
 "use client"
 
 import * as React from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   ShoppingBagIcon,
   PlusIcon,
@@ -20,12 +22,13 @@ import { Button } from "@/components/ui/button"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import { cn } from "@/lib/utils"
 import { isVariantOutOfStock, type SellableItem } from "./variant-utils"
 
 interface ProductActionsProps {
   productId: string
-  variant: SellableItem
+  variant: SellableItem & { pricing_currency?: PricingCurrency | null }
   isProductActive: boolean
 }
 
@@ -35,13 +38,16 @@ export function ProductActions({
   isProductActive,
 }: ProductActionsProps) {
   const t = useTranslations("ProductDetails")
-  const { formatRawPrice, currentCurrency } = useCurrency()
+  const locale = useLocale()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { addItem, isPending } = useCart()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+
   const [quantity, setQuantity] = React.useState(1)
 
-  // الشريط "طافٍ" ما دام مكانه الأصلي أسفل حافة الشاشة
   const barRef = React.useRef<HTMLDivElement>(null)
   const [isFloating, setIsFloating] = React.useState(false)
 
@@ -49,7 +55,6 @@ export function ProductActions({
     const bar = barRef.current
     if (!bar) return
 
-    // 13px = مسافة bottom-3 (12px) + بكسل واحد لاكتشاف الالتصاق
     const observer = new IntersectionObserver(
       ([entry]) => {
         const rootBottom = entry.rootBounds?.bottom ?? window.innerHeight
@@ -78,10 +83,16 @@ export function ProductActions({
     ? variant.stock_quantity
     : Number.POSITIVE_INFINITY
 
-  // تقييد الكمية في حال انخفض المخزون بعد اختيارها
   const safeQuantity = isOutOfStock ? 0 : Math.min(quantity, maxQuantity)
-  // الأسعار مخزنة بالسنتات
-  const totalPriceInCents = variant.price * safeQuantity
+  const unitPriceSyp =
+    variant.pricing_currency === "USD" && hasValidRate
+      ? convertUsdToSyp(variant.price)
+      : Math.round(variant.price)
+  const totalPriceSyp = unitPriceSyp * safeQuantity
+
+  const formattedTotal = new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
+    maximumFractionDigits: 0,
+  }).format(totalPriceSyp)
 
   const wishlisted = isInWishlist(productId)
   const wishlistBusy = isWishlistPending(productId)
@@ -111,9 +122,7 @@ export function ProductActions({
     ? t("REMOVE_FROM_WISHLIST")
     : t("ADD_TO_WISHLIST")
 
-  // أنماط الحالة الطافية تطبق على الموبايل فقط (max-md)
   return (
-    // ارتفاع الحاوية ثابت في الحالتين، فلا تقفز الصفحة ولا يومض الشريط
     <div
       ref={barRef}
       className="pointer-events-none sticky bottom-3 z-30 flex h-14 items-center justify-center md:static"
@@ -153,7 +162,7 @@ export function ProductActions({
                 isFloating && "max-md:hidden"
               )}
             >
-              {formatRawPrice(totalPriceInCents)} {currentCurrency.symbol}
+              {formattedTotal} {currencySymbol}
             </span>
           )}
         </Button>

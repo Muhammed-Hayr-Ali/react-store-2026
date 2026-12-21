@@ -43,7 +43,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   const locale = useLocale()
   const format = useFormatter()
   const router = useRouter()
-  const { formatRawPrice, currencySymbol } = useCurrency()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
@@ -51,6 +51,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   )
 
   const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const productHref = `/product/${product.slug}`
   const trimmedName = product.name.trim()
 
@@ -63,7 +64,17 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
 
-  const { price, compare_at_price: compareAtPrice } = product
+  const isUsd = product.pricing_currency === "USD"
+  const toDisplaySyp = (amount: number | string | null | undefined): number | null => {
+    if (amount == null) return null
+    const numeric = Number(amount)
+    if (!Number.isFinite(numeric)) return null
+    if (!isUsd) return Math.round(numeric)
+    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
+  }
+
+  const price = toDisplaySyp(product.price)
+  const compareAtPrice = toDisplaySyp(product.compare_at_price)
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
   const discountPercent = hasDiscount
@@ -213,7 +224,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
               <>
                 <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                  <bdi>{formatRawPrice(price)}</bdi>
+                  <bdi>{format.number(price, { maximumFractionDigits: 0 })}</bdi>
                   <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
                     {currencySymbol}
                   </bdi>
@@ -221,7 +232,9 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                 {hasDiscount && (
                   <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
-                    <bdi>{formatRawPrice(compareAtPrice)}</bdi>
+                    <bdi>
+                      {format.number(compareAtPrice, { maximumFractionDigits: 0 })}
+                    </bdi>
                     <bdi className="text-[9px] sm:text-[10px]">
                       {currencySymbol}
                     </bdi>

@@ -7,17 +7,14 @@
 
 import * as React from "react"
 import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
-import {
-  focusRing,
-  revealClass,
-  type FeaturedSlide,
-} from "./slider-utils"
+import { focusRing, revealClass, type FeaturedSlide } from "./slider-utils"
 import { CartIcon } from "@/components/shared/icons"
-import { useTranslations } from "next-intl"
+import { useCurrency } from "@/lib/context/currency-context"
 
 interface FeaturedSlideItemProps {
   slide: FeaturedSlide
@@ -25,7 +22,6 @@ interface FeaturedSlideItemProps {
   total: number
   isActive: boolean
   isRtl: boolean
-  formatPrice: (value: number) => string
   onPickerOpenChange: (open: boolean) => void
 }
 
@@ -35,24 +31,41 @@ export function FeaturedSlideItem({
   total,
   isActive,
   isRtl,
-  formatPrice,
   onPickerOpenChange,
 }: FeaturedSlideItemProps) {
   const t = useTranslations("FeaturedHeroSlider")
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const imageUrl = slide.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedUrl !== imageUrl
 
   const { price, compare_at_price: compareAtPrice } = slide
+  const isUsd = slide.pricing_currency === "USD"
+
+  const toDisplaySyp = (amount: number): number => {
+    if (!isUsd) return amount
+    return hasValidRate ? convertUsdToSyp(amount) : amount
+  }
+
+  const displayPrice = price != null ? toDisplaySyp(price) : null
+  const displayCompareAtPrice =
+    compareAtPrice != null ? toDisplaySyp(compareAtPrice) : null
+
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+
   const stockSources =
     slide.product_variants.length > 0 ? slide.product_variants : [slide]
   const inStock = stockSources.some(
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
   const hasDiscount =
-    price != null && compareAtPrice != null && compareAtPrice > price
+    displayPrice != null &&
+    displayCompareAtPrice != null &&
+    displayCompareAtPrice > displayPrice
   const discount = hasDiscount
-    ? Math.floor(((compareAtPrice - price) / compareAtPrice) * 100)
+    ? Math.floor(
+        ((displayCompareAtPrice - displayPrice) / displayCompareAtPrice) * 100
+      )
     : 0
 
   const productHref = `/product/${slide.slug}`
@@ -146,15 +159,17 @@ export function FeaturedSlideItem({
               "pointer-events-none relative z-20 mt-auto flex w-full flex-wrap items-center justify-between gap-3 delay-200 md:mt-2 md:w-auto md:justify-start md:gap-6"
             )}
           >
-            {price != null && (
+            {displayPrice != null && (
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <bdi className="text-xl font-bold text-foreground md:text-2xl">
-                  {formatPrice(price)}
+                <bdi className="text-xl font-bold text-foreground tabular-nums md:text-2xl">
+                  {displayPrice} {currencySymbol}
                 </bdi>
-                {hasDiscount && (
-                  <del className="text-xs text-muted-foreground md:text-sm">
+                {hasDiscount && displayCompareAtPrice != null && (
+                  <del className="text-xs text-muted-foreground tabular-nums md:text-sm">
                     <span className="sr-only">{t("oldPrice")}: </span>
-                    <bdi>{formatPrice(compareAtPrice)}</bdi>
+                    <bdi>
+                      {displayCompareAtPrice} {currencySymbol}
+                    </bdi>
                   </del>
                 )}
               </p>

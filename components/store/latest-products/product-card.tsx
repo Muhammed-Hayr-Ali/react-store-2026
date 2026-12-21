@@ -19,6 +19,7 @@ import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
@@ -38,12 +39,16 @@ const isAuthError = (error?: string): boolean => {
   )
 }
 
+function normalizeCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
+
 export function ProductCard({ product }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
   const format = useFormatter()
   const router = useRouter()
-  const { formatRawPrice, currencySymbol } = useCurrency()
+  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
@@ -51,6 +56,7 @@ export function ProductCard({ product }: ProductCardProps) {
   )
 
   const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const productHref = `/product/${product.slug}`
   const trimmedName = product.name.trim()
 
@@ -63,7 +69,19 @@ export function ProductCard({ product }: ProductCardProps) {
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
 
-  const { price, compare_at_price: compareAtPrice } = product
+  const pricingCurrency = normalizeCurrency(product.pricing_currency)
+  const toDisplaySyp = (
+    amount: number | string | null | undefined
+  ): number | null => {
+    if (amount == null) return null
+    const numeric = Number(amount)
+    if (!Number.isFinite(numeric)) return null
+    if (pricingCurrency !== "USD") return Math.round(numeric)
+    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
+  }
+
+  const price = toDisplaySyp(product.price)
+  const compareAtPrice = toDisplaySyp(product.compare_at_price)
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
   const discountPercent = hasDiscount
@@ -211,7 +229,7 @@ export function ProductCard({ product }: ProductCardProps) {
               <>
                 <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                  <bdi>{formatRawPrice(price)}</bdi>
+                  <bdi>{format.number(price, { maximumFractionDigits: 0 })}</bdi>
                   <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
                     {currencySymbol}
                   </bdi>
@@ -219,7 +237,9 @@ export function ProductCard({ product }: ProductCardProps) {
                 {hasDiscount && (
                   <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
-                    <bdi>{formatRawPrice(compareAtPrice)}</bdi>
+                    <bdi>
+                      {format.number(compareAtPrice, { maximumFractionDigits: 0 })}
+                    </bdi>
                     <bdi className="text-[9px] sm:text-[10px]">
                       {currencySymbol}
                     </bdi>

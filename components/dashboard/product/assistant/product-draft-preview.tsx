@@ -26,6 +26,7 @@ import type {
 
 export const DRAFT_PREVIEW_FIELDS = [
   "name",
+  "pricing_currency",
   "price",
   "compare_at_price",
   "stock_quantity",
@@ -105,6 +106,11 @@ export function ProductDraftPreview({
   ): string | null => {
     if (field === "category") return categoryName(source)
     if (field === "brand") return brandName(source)
+    if (field === "pricing_currency") {
+      const currency = source.pricing_currency
+      if (!currency) return null
+      return t(currency === "USD" ? "CURRENCY_USD" : "CURRENCY_SYP")
+    }
     if (field === "variants") {
       return source.variants?.length
         ? t("PREVIEW_VARIANTS", { count: source.variants.length })
@@ -121,8 +127,10 @@ export function ProductDraftPreview({
   ) => {
     const tracked =
       (variant.track_inventory ?? source.track_inventory) !== false
+    const currency = variant.pricing_currency ?? source.pricing_currency
+    const priceLabel = variant.price ?? source.price ?? t("VALUE_REQUIRED")
     return [
-      `${t("FIELD_PRICE")}: ${variant.price ?? source.price ?? t("VALUE_REQUIRED")}`,
+      `${t("FIELD_PRICE")}: ${priceLabel}${currency ? ` (${currency})` : ""}`,
       tracked
         ? t("VARIANT_STOCK", {
             stock: String(variant.stock_quantity ?? t("VALUE_REQUIRED")),

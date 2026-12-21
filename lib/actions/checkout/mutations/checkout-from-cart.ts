@@ -2,48 +2,45 @@
 
 /**
  * @file lib/actions/checkout/mutations/checkout-from-cart.ts
- * @role Validates receipt upload, verifies cart items in raw SYP integers, creates order, decrements stock, and clears cart.
+ * @role Validates receipt upload, computes shipping fee from verified SYP subtotal,
+ *       and executes atomic order creation + stock deduction + cart clearing via Postgres RPC.
  */
 
 import { revalidatePath } from "next/cache"
 import { calculateShipping } from "@/lib/config/shipping"
 import { SHAM_CASH_CONFIG } from "@/lib/config/sham-cash"
+import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
+import type { PricingCurrency } from "@/lib/actions/products/types"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type {
-  OrderInsert,
-  OrderItemInsert,
   OrderItemRow,
   OrderRow,
   OrderWithItems,
 } from "@/lib/actions/orders"
+import type { Database } from "@/lib/database/supabase/database.types"
+import { createClient } from "@/lib/database/supabase/server"
 import { checkoutFromCartSchema } from "../schemas"
 import type { CheckoutActionResult } from "../types"
-import { createClient } from "@/lib/database/supabase/server"
 
-interface CartItemDbRow {
-  id: string
-  product_id: string
-  variant_id: string | null
+type CreateOrderRpcArgs =
+  Database["public"]["Functions"]["create_order_from_cart_atomic"]["Args"]
+
+interface CartPricingRow {
   quantity: number
   product: {
-    id: string
-    name: string
-    sku: string | null
-    default_image_url: string
     price: number
-    stock_quantity: number
-    track_inventory: boolean
+    pricing_currency?: PricingCurrency | null
     is_active: boolean
   } | null
   variant: {
-    id: string
-    name: string | null
-    sku: string | null
-    image_url: string | null
     price: number
-    stock_quantity: number
-    track_inventory: boolean
+    pricing_currency?: PricingCurrency | null
     is_active: boolean
   } | null
+}
+
+function toRpcOptional<T>(value: T | null | undefined): T | undefined {
+  return value === null ? undefined : value
 }
 
 function normalizeSypInt(value: unknown): number {
@@ -58,9 +55,26 @@ function getFileExtension(mimeType: string): string {
   return "jpg"
 }
 
+function mapRpcErrorToActionKey(message: string): ActionErrorKey {
+  if (message.includes("AUTH_REQUIRED")) return "AUTH_REQUIRED"
+  if (message.includes("ORDER_ITEMS_REQUIRED")) return "ORDER_ITEMS_REQUIRED"
+  if (message.includes("INVALID_ADDRESS_ID")) return "VALIDATION_ERROR"
+  if (message.includes("VARIANT_UNAVAILABLE")) return "VARIANT_UNAVAILABLE"
+  if (message.includes("OUT_OF_STOCK")) return "OUT_OF_STOCK"
+  if (
+    message.includes("PRODUCT_OR_VARIANT_UNAVAILABLE") ||
+    message.includes("EXCHANGE_RATE_UNAVAILABLE")
+  ) {
+    return "PRODUCT_OR_VARIANT_UNAVAILABLE"
+  }
+  return "CREATE_ORDER_FAILED"
+}
+
 export async function checkoutFromCart(
   formData: FormData
 ): Promise<CheckoutActionResult<OrderWithItems>> {
+  let receiptStoragePath: string | null = null
+
   try {
     const rawPayload = {
       address_id: formData.get("address_id") || null,
@@ -92,9 +106,8 @@ export async function checkoutFromCart(
     }
 
     const input = parsed.data
-
-    // التحقق من ملف وصل التحويل عند الدفع عبر شام كاش
     const receiptEntry = formData.get("receipt")
+
     if (input.payment_method === "sham_cash") {
       if (!(receiptEntry instanceof File) || receiptEntry.size === 0) {
         return { success: false, error: "PAYMENT_RECEIPT_REQUIRED" }
@@ -120,7 +133,6 @@ export async function checkoutFromCart(
       return { success: false, error: "AUTH_REQUIRED" }
     }
 
-    // 1. جلب سلة المستخدم الحالية
     const { data: cartRow, error: cartError } = await supabase
       .from("carts")
       .select("id")
@@ -135,111 +147,54 @@ export async function checkoutFromCart(
       return { success: false, error: "ORDER_ITEMS_REQUIRED" }
     }
 
-    // 2. جلب عناصر السلة مع بيانات المنتج والمتغير الحقيقية
-    const { data: cartItems, error: itemsFetchError } = await supabase
-      .from("cart_items")
-      .select(
+    const [itemsRes, rateRes] = await Promise.all([
+      supabase
+        .from("cart_items")
+        .select(
+          `
+          quantity,
+          product:products (price, pricing_currency, is_active),
+          variant:product_variants (price, pricing_currency, is_active)
         `
-        id,
-        product_id,
-        variant_id,
-        quantity,
-        product:products (
-          id,
-          name,
-          sku,
-          default_image_url,
-          price,
-          stock_quantity,
-          track_inventory,
-          is_active
-        ),
-        variant:product_variants (
-          id,
-          name,
-          sku,
-          image_url,
-          price,
-          stock_quantity,
-          track_inventory,
-          is_active
         )
-      `
-      )
-      .eq("cart_id", cartRow.id)
-      .returns<CartItemDbRow[]>()
+        .eq("cart_id", cartRow.id)
+        .returns<CartPricingRow[]>(),
+      getStoreExchangeRate(),
+    ])
 
-    if (itemsFetchError) {
-      return { success: false, error: "CART_LOAD_ERROR" }
-    }
-
-    if (!cartItems || cartItems.length === 0) {
+    if (itemsRes.error || !itemsRes.data || itemsRes.data.length === 0) {
       return { success: false, error: "ORDER_ITEMS_REQUIRED" }
     }
 
-    // 3. التحقق من التوفر والمخزون وحساب المبالغ الخام بالليرة السورية
-    let subtotalAmount = 0
+    const rawRate = rateRes.success ? Number(rateRes.data?.store_rate ?? 0) : 0
+    const storeRate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : null
 
-    const verifiedItems: Array<{
-      product_id: string
-      variant_id: string | null
-      product_name: string
-      variant_name: string | null
-      sku: string | null
-      image_url: string | null
-      quantity: number
-      unit_price: number
-      line_total: number
-      track_inventory: boolean
-      current_stock: number
-    }> = []
+    let estimatedSubtotal = 0
+    for (const row of itemsRes.data) {
+      if (!row.product?.is_active) continue
+      const currency =
+        row.variant?.pricing_currency ?? row.product.pricing_currency ?? "SYP"
+      const rawPrice = Number(row.variant ? row.variant.price : row.product.price)
+      if (!Number.isFinite(rawPrice) || rawPrice <= 0) continue
 
-    for (const item of cartItems) {
-      const product = item.product
-      const variant = item.variant
-
-      if (!product || !product.is_active) {
-        return { success: false, error: "PRODUCT_OR_VARIANT_UNAVAILABLE" }
-      }
-
-      if (item.variant_id && (!variant || !variant.is_active)) {
-        return { success: false, error: "VARIANT_UNAVAILABLE" }
-      }
-
-      const trackInventory = variant
-        ? variant.track_inventory
-        : product.track_inventory
-      const currentStock = variant
-        ? variant.stock_quantity
-        : product.stock_quantity
-
-      if (trackInventory && currentStock < item.quantity) {
-        return { success: false, error: "OUT_OF_STOCK" }
-      }
-
-      const unitPrice = normalizeSypInt(
-        variant ? variant.price : product.price
-      )
-      const lineTotal = unitPrice * item.quantity
-      subtotalAmount += lineTotal
-
-      verifiedItems.push({
-        product_id: product.id,
-        variant_id: variant?.id ?? null,
-        product_name: product.name,
-        variant_name: variant?.name ?? null,
-        sku: variant?.sku ?? product.sku ?? null,
-        image_url: variant?.image_url ?? product.default_image_url ?? null,
-        quantity: item.quantity,
-        unit_price: unitPrice,
-        line_total: lineTotal,
-        track_inventory: trackInventory,
-        current_stock: currentStock,
-      })
+      const unitSyp =
+        currency === "USD" && storeRate
+          ? Math.ceil(rawPrice * storeRate)
+          : Math.round(rawPrice)
+      estimatedSubtotal += unitSyp * row.quantity
     }
 
-    // 4. رفع صورة وصل التحويل إلى Supabase Storage
-    let receiptStoragePath: string | null = null
+    const shipping = calculateShipping(estimatedSubtotal)
+    const shippingRecord = shipping as {
+      isFreeShipping?: boolean
+      deliveryFee?: number
+      deliveryFeeCents?: number
+    }
+    const deliveryFee = shippingRecord.isFreeShipping
+      ? 0
+      : normalizeSypInt(
+          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
+        )
 
     if (input.payment_method === "sham_cash" && receiptEntry instanceof File) {
       const ext = getFileExtension(receiptEntry.type)
@@ -259,112 +214,58 @@ export async function checkoutFromCart(
       receiptStoragePath = filePath
     }
 
-    // 5. حساب رسوم الشحن الهجينة والإجمالي النهائي بالليرة السورية
-    const shipping = calculateShipping(subtotalAmount)
-    const shippingRecord = shipping as {
-      isFreeShipping?: boolean
-      deliveryFee?: number
-      deliveryFeeCents?: number
-    }
-    const deliveryFee = shippingRecord.isFreeShipping
-      ? 0
-      : normalizeSypInt(
-          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
-        )
-    const discountAmount = 0
-    const totalAmount = Math.max(0, subtotalAmount + deliveryFee - discountAmount)
-
-    // 6. إنشاء سجل الطلب
-    const orderPayload: OrderInsert = {
-      order_number: "",
-      user_id: user.id,
-      address_id: input.address_id ?? null,
-      status: "pending",
-      payment_status: "pending",
-      payment_method: input.payment_method,
-      payment_receipt_url: receiptStoragePath,
-      payment_reference: input.payment_reference ?? null,
-      subtotal_amount: subtotalAmount,
-      delivery_fee: deliveryFee,
-      discount_amount: discountAmount,
-      total_amount: totalAmount,
-      customer_name: input.customer_name,
-      customer_phone: input.customer_phone,
-      country: input.country,
-      city: input.city,
-      area: input.area ?? null,
-      street_address: input.street_address,
-      building_details: input.building_details ?? null,
-      latitude: input.latitude ?? null,
-      longitude: input.longitude ?? null,
-      delivery_notes: input.delivery_notes ?? null,
+    const rpcArgs: CreateOrderRpcArgs = {
+      p_address_id: toRpcOptional(input.address_id),
+      p_payment_method: input.payment_method,
+      p_payment_receipt_url: toRpcOptional(receiptStoragePath),
+      p_payment_reference: toRpcOptional(input.payment_reference),
+      p_customer_name: input.customer_name,
+      p_customer_phone: input.customer_phone,
+      p_country: input.country,
+      p_city: input.city,
+      p_area: toRpcOptional(input.area),
+      p_street_address: input.street_address,
+      p_building_details: toRpcOptional(input.building_details),
+      p_latitude: toRpcOptional(input.latitude),
+      p_longitude: toRpcOptional(input.longitude),
+      p_delivery_notes: toRpcOptional(input.delivery_notes),
+      p_delivery_fee: deliveryFee,
+      p_discount_amount: 0,
     }
 
-    const { data: orderData, error: orderError } = await supabase
-      .from("orders")
-      .insert(orderPayload)
-      .select("*")
-      .single<OrderRow>()
+    const { data: orderId, error: rpcError } = await supabase.rpc(
+      "create_order_from_cart_atomic",
+      rpcArgs
+    )
 
-    if (orderError || !orderData) {
+    if (rpcError || !orderId) {
       if (receiptStoragePath) {
         await supabase.storage
           .from("order-receipts")
           .remove([receiptStoragePath])
       }
+      return {
+        success: false,
+        error: mapRpcErrorToActionKey(rpcError?.message ?? ""),
+      }
+    }
+
+    const [orderRes, orderItemsRes] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("id", orderId)
+        .single<OrderRow>(),
+      supabase
+        .from("order_items")
+        .select("*")
+        .eq("order_id", orderId)
+        .returns<OrderItemRow[]>(),
+    ])
+
+    if (orderRes.error || !orderRes.data) {
       return { success: false, error: "CREATE_ORDER_FAILED" }
     }
-
-    // 7. إدراج عناصر الطلب
-    const itemsPayload: OrderItemInsert[] = verifiedItems.map((item) => ({
-      order_id: orderData.id,
-      product_id: item.product_id,
-      variant_id: item.variant_id,
-      product_name: item.product_name,
-      variant_name: item.variant_name,
-      sku: item.sku,
-      image_url: item.image_url,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      line_total: item.line_total,
-    }))
-
-    const { data: insertedItems, error: itemsInsertError } = await supabase
-      .from("order_items")
-      .insert(itemsPayload)
-      .select("*")
-      .returns<OrderItemRow[]>()
-
-    if (itemsInsertError) {
-      await supabase.from("orders").delete().eq("id", orderData.id)
-      if (receiptStoragePath) {
-        await supabase.storage
-          .from("order-receipts")
-          .remove([receiptStoragePath])
-      }
-      return { success: false, error: "CREATE_ORDER_ITEMS_FAILED" }
-    }
-
-    // 8. خصم المخزون
-    for (const item of verifiedItems) {
-      if (!item.track_inventory) continue
-      const nextStock = Math.max(0, item.current_stock - item.quantity)
-
-      if (item.variant_id) {
-        await supabase
-          .from("product_variants")
-          .update({ stock_quantity: nextStock })
-          .eq("id", item.variant_id)
-      } else {
-        await supabase
-          .from("products")
-          .update({ stock_quantity: nextStock })
-          .eq("id", item.product_id)
-      }
-    }
-
-    // 9. تفريغ السلة
-    await supabase.from("cart_items").delete().eq("cart_id", cartRow.id)
 
     revalidatePath("/account/orders")
     revalidatePath("/checkout")
@@ -374,11 +275,21 @@ export async function checkoutFromCart(
     return {
       success: true,
       data: {
-        ...orderData,
-        items: insertedItems ?? [],
+        ...orderRes.data,
+        items: orderItemsRes.data ?? [],
       },
     }
   } catch {
+    if (receiptStoragePath) {
+      try {
+        const supabase = await createClient()
+        await supabase.storage
+          .from("order-receipts")
+          .remove([receiptStoragePath])
+      } catch {
+        // تجاهل خطأ التنظيف الثانوي
+      }
+    }
     return { success: false, error: "UNEXPECTED_ERROR" }
   }
 }

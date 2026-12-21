@@ -4,23 +4,15 @@
  *       a sliding-window request limit per user and a per-provider circuit
  *       breaker. Pure functions over module state, with an injectable clock so
  *       they can be unit tested.
- *
- * @note State lives in the memory of one server instance. On serverless
- *       platforms each instance counts separately, so this is a safety net
- *       against loops and accidental floods, not a billing guarantee. Put a
- *       shared store (Redis, database) behind the same functions when a hard
- *       cap is needed.
  */
 
 export interface RateLimitRule {
-  /** Requests allowed inside the window. */
   limit: number
   windowMs: number
 }
 
 export interface RateLimitResult {
   allowed: boolean
-  /** Milliseconds until the next request would be allowed (0 when allowed). */
   retryAfterMs: number
 }
 
@@ -40,10 +32,6 @@ function touchHitEntry(key: string, timestamps: number[]): void {
   }
 }
 
-/**
- * Records one request for `key` and says whether it may go ahead. A rejected
- * request is not recorded, so a blocked caller does not extend its own block.
- */
 export function checkRateLimit(
   key: string,
   rules: readonly RateLimitRule[] = PRODUCT_ASSISTANT_RATE_RULES,
@@ -75,7 +63,6 @@ export function checkRateLimit(
   recent.push(now)
   touchHitEntry(key, recent)
 
-  // Keep memory bounded: drop the least recently used keys.
   while (hits.size > MAX_TRACKED_KEYS) {
     const oldestKey = hits.keys().next().value
     if (oldestKey === undefined) break
@@ -85,16 +72,11 @@ export function checkRateLimit(
   return { allowed: true, retryAfterMs: 0 }
 }
 
-// ---------------------------------------------------------------------------
-// Circuit breaker
-// ---------------------------------------------------------------------------
-
 const BREAKER_FAILURE_THRESHOLD = 3
 const BREAKER_OPEN_MS = 60_000
 
 const breakers = new Map<string, { failures: number; openUntil: number }>()
 
-/** Remaining milliseconds while circuit is open (0 when closed). */
 export function getCircuitRetryAfterMs(
   key: string,
   now: number = Date.now()
@@ -104,7 +86,6 @@ export function getCircuitRetryAfterMs(
   return state.openUntil - now
 }
 
-/** True while a provider is being skipped after repeated failures. */
 export function isCircuitOpen(key: string, now: number = Date.now()): boolean {
   return getCircuitRetryAfterMs(key, now) > 0
 }
@@ -118,7 +99,6 @@ export function recordProviderFailure(
   now: number = Date.now()
 ): void {
   const state = breakers.get(key) ?? { failures: 0, openUntil: 0 }
-  // After the open period ends, one more failure re-opens it immediately.
   const failures =
     state.openUntil && state.openUntil <= now
       ? BREAKER_FAILURE_THRESHOLD
@@ -130,7 +110,6 @@ export function recordProviderFailure(
   })
 }
 
-/** Test helper. */
 export function resetProductAssistantLimiters(): void {
   hits.clear()
   breakers.clear()

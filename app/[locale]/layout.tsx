@@ -14,7 +14,7 @@ import { NextIntlClientProvider, hasLocale } from "next-intl"
 
 import "../globals.css"
 
-import { routing, type AppLocale } from "@/i18n/routing"
+import { routing } from "@/i18n/routing"
 import { COOKIES_KEYS } from "@/lib/config/app_config"
 import { cn } from "@/lib/utils"
 
@@ -101,7 +101,6 @@ export default async function LocaleLayout({
     notFound()
   }
 
-  const typedLocale = locale as AppLocale
   const cookieStore = await cookies()
 
   const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
@@ -152,11 +151,7 @@ export default async function LocaleLayout({
                   user={currentUser}
                   permissions={permissions}
                 >
-                  <CurrencyProvider
-                    exchangeRateData={exchangeRateData}
-                    defaultCurrencyCode={"SYP"}
-                    locale={typedLocale}
-                  >
+                  <CurrencyProvider exchangeRateData={exchangeRateData}>
                     <WishlistProvider
                       key={currentUser?.id ?? "anonymous"}
                       initialWishlistIds={wishlistIds}

@@ -737,6 +737,7 @@ export default function ProductForm({
     lastKnown: ProductAssistantDraft | null
   ): ProductAssistantDraft => {
     const values = getValues()
+    const currency = normalizePricingCurrency(values.pricing_currency)
     const known = <T,>(
       formField: keyof FormInputValues,
       draftField: ProductAssistantValueField,
@@ -761,6 +762,7 @@ export default function ProductForm({
       sku: text(values.sku),
       barcode: text(values.barcode),
       image_url: text(values.default_image_url),
+      pricing_currency: currency,
       price: known("price", "price", number(values.price)),
       compare_at_price: number(values.compare_at_price),
       pack_cost: number(values.pack_cost),
@@ -799,6 +801,9 @@ export default function ProductForm({
               sku: text(variant.sku),
               barcode: text(variant.barcode),
               image_url: text(variant.image_url),
+              pricing_currency: normalizePricingCurrency(
+                variant.pricing_currency ?? currency
+              ),
               price: number(variant.price),
               compare_at_price: number(variant.compare_at_price),
               pack_cost: number(variant.pack_cost),
@@ -867,6 +872,11 @@ export default function ProductForm({
     if (changed.has("image_url")) setFailedDefaultImageUrl(null)
     write("image_url", "default_image_url", draft.image_url ?? "")
 
+    const productCurrency = normalizePricingCurrency(
+      draft.pricing_currency ?? getValues("pricing_currency")
+    )
+    write("pricing_currency", "pricing_currency", productCurrency)
+
     const productPrice = resolveProductPrice(draft)
     if (
       changed.has("price") ||
@@ -916,6 +926,7 @@ export default function ProductForm({
 
     const inheritedFields = [
       "price",
+      "pricing_currency",
       "track_inventory",
       "low_stock_threshold",
     ] as const
@@ -952,7 +963,7 @@ export default function ProductForm({
             attributes: variant.attributes,
             image_url: variant.image_url ?? "",
             pricing_currency: normalizePricingCurrency(
-              getValues("pricing_currency")
+              variant.pricing_currency ?? productCurrency
             ),
             price,
             compare_at_price:

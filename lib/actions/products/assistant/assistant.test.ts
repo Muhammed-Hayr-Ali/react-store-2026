@@ -71,6 +71,40 @@ describe("number parsing", () => {
   })
 })
 
+describe("pricing_currency", () => {
+  it("normalizes and preserves pricing_currency on draft and variants", () => {
+    const parsed = parseModel({
+      pricing_currency: "usd",
+      variants: [
+        {
+          key: "v1",
+          name: "Red",
+          pricing_currency: "syp",
+        },
+      ],
+    })
+    expect(parsed.pricing_currency).toBe("USD")
+    expect(parsed.variants?.[0].pricing_currency).toBe("SYP")
+
+    const sanitized = sanitizeProductAssistantDraft(parsed, {
+      ...lists,
+      variantsLocked: true,
+      currentDraft: {
+        ...createEmptyProductAssistantDraft(),
+        pricing_currency: "USD",
+        variants: [
+          {
+            ...baseWithVariant().variants![0],
+            pricing_currency: "USD",
+          },
+        ],
+      },
+    })
+    expect(sanitized.pricing_currency).toBe("USD")
+    expect(sanitized.variants?.[0].pricing_currency).toBe("USD")
+  })
+})
+
 describe("input schema", () => {
   const input = (message: string) =>
     parseProductAssistantInputSchema.safeParse({
@@ -109,7 +143,11 @@ describe("variant clearing", () => {
     const result = sanitizeProductAssistantDraft(
       parseModel({
         variants: [
-          { key: "v1", price: null, cleared_fields: ["price", "compare_at_price"] },
+          {
+            key: "v1",
+            price: null,
+            cleared_fields: ["price", "compare_at_price"],
+          },
         ],
       }),
       { ...lists, currentDraft: base }
@@ -251,7 +289,13 @@ describe("model context", () => {
     const context = toProductAssistantModelContext(draft)
     expect(context).toMatchObject({ name: "Shirt" })
     expect(context).toHaveProperty("declined_fields")
-    for (const key of ["cleared_fields", "quick_replies", "assistant_reply", "intent", "next_step"]) {
+    for (const key of [
+      "cleared_fields",
+      "quick_replies",
+      "assistant_reply",
+      "intent",
+      "next_step",
+    ]) {
       expect(context).not.toHaveProperty(key)
     }
   })
