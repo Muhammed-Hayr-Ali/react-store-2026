@@ -151,7 +151,7 @@ export function UserProvider({
       emailVerified: Boolean(rawUser.email_verified),
       phoneVerified: Boolean(rawUser.phone_verified),
       // ✅ تم إزالة الصورة الافتراضية، الآن ترجع نصاً فارغاً إذا لم توجد صورة
-      avatar: rawUser.avatar?.trim() ?? undefined,
+      avatar: rawUser.avatar?.trim() ?? "",
       role: rawUser.role,
     }
   }, [rawUser])

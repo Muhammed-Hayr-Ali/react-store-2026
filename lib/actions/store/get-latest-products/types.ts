@@ -23,20 +23,21 @@ export type LatestProductsVariant = Pick<
   | "image_url"
 >
 
-export interface LatestProductsItem
-  extends Pick<
-    ProductRow,
-    | "id"
-    | "name"
-    | "slug"
-    | "is_featured"
-    | "default_image_url"
-    | "price"
-    | "compare_at_price"
-    | "stock_quantity"
-    | "track_inventory"
-    | "description"
-  > {
+export interface LatestProductsItem extends Pick<
+  ProductRow,
+  | "id"
+  | "name"
+  | "slug"
+  | "is_featured"
+  | "default_image_url"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "track_inventory"
+  | "description"
+  | "import_price_usd"
+  | "is_imported"
+> {
   // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
   product_variants: LatestProductsVariant[]
 }
@@ -54,5 +55,4 @@ export type GetLatestProductssFailure = Extract<
 >
 
 export type GetLatestProductssResult =
-  | GetLatestProductssSuccess
-  | GetLatestProductssFailure
+  GetLatestProductssSuccess | GetLatestProductssFailure

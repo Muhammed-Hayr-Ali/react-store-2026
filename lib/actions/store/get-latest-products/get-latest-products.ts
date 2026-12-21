@@ -59,6 +59,8 @@ const getCachedLatestProducts = unstable_cache(
           stock_quantity,
           track_inventory,
           description,
+          import_price_usd,
+          is_imported,
           product_variants (
             id,
             name,
@@ -100,6 +102,8 @@ const getCachedLatestProducts = unstable_cache(
       track_inventory: row.track_inventory,
       description: row.description,
       product_variants: row.product_variants ?? [],
+      is_imported: row.is_imported,
+      import_price_usd: row.import_price_usd,
     }))
   },
   ["latest-products"],
