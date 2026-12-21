@@ -61,7 +61,7 @@ export async function deletePromoBanner(
 ): Promise<ApiResult<null>> {
   const canManage = await hasPermission(PERMISSIONS.MANAGE_PROMO_BANNERS)
   if (!canManage) {
-    return { success: false, error: "PROMO_BANNER_PERMISSION_DENIED" }
+    return { success: false, error: "PROMO_BANNERS_PERMISSION_DENIED" }
   }
 
   const validation = promoBannerIdSchema.safeParse(input)
