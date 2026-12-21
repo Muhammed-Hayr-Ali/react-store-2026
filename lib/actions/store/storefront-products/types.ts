@@ -23,20 +23,21 @@ export type ExploreProductVariant = Pick<
   | "image_url"
 >
 
-export interface ExploreProductItem
-  extends Pick<
-    ProductRow,
-    | "id"
-    | "name"
-    | "slug"
-    | "is_featured"
-    | "default_image_url"
-    | "price"
-    | "compare_at_price"
-    | "stock_quantity"
-    | "track_inventory"
-    | "description"
-  > {
+export interface ExploreProductItem extends Pick<
+  ProductRow,
+  | "id"
+  | "name"
+  | "slug"
+  | "is_featured"
+  | "default_image_url"
+  | "price"
+  | "compare_at_price"
+  | "stock_quantity"
+  | "track_inventory"
+  | "description"
+  | "import_price_usd"
+  | "is_imported"
+> {
   // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
   product_variants: ExploreProductVariant[]
 }
