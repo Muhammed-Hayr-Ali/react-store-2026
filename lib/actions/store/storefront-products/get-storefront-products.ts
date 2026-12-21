@@ -7,6 +7,7 @@
 import "server-only"
 
 import { createPublicServerClient } from "@/lib/database/supabase/public"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 
 import {
   storefrontProductsSchema,
@@ -15,24 +16,28 @@ import {
 } from "./schemas"
 import type { ExploreProductItem, StorefrontProductsResult } from "./types"
 
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
+
 const PRODUCT_SELECT = `
   id,
   name,
   slug,
   is_featured,
   default_image_url,
+  pricing_currency,
   price,
   compare_at_price,
   stock_quantity,
   track_inventory,
   description,
-  import_price_usd,
-  is_imported,
   product_variants (
     id,
     name,
     sku,
     attributes,
+    pricing_currency,
     price,
     compare_at_price,
     stock_quantity,
@@ -116,21 +121,37 @@ export async function getStorefrontProducts(
       return { success: false, error: "FETCH_LATEST_PRODUCTS_ERROR" }
     }
 
-    const items: ExploreProductItem[] = (data ?? []).map((row) => ({
-      id: row.id,
-      name: row.name,
-      slug: row.slug,
-      is_featured: row.is_featured,
-      default_image_url: row.default_image_url,
-      price: row.price,
-      compare_at_price: row.compare_at_price,
-      stock_quantity: row.stock_quantity,
-      track_inventory: row.track_inventory,
-      description: row.description,
-      product_variants: row.product_variants ?? [],
-      is_imported: row.is_imported,
-      import_price_usd: row.import_price_usd,
-    }))
+    const items: ExploreProductItem[] = (data ?? []).map((row) => {
+      const productRow = row as typeof row & { pricing_currency?: unknown }
+      const rawVariants = Array.isArray(row.product_variants)
+        ? row.product_variants
+        : []
+
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        is_featured: row.is_featured,
+        default_image_url: row.default_image_url,
+        pricing_currency: normalizePricingCurrency(productRow.pricing_currency),
+        price: row.price,
+        compare_at_price: row.compare_at_price,
+        stock_quantity: row.stock_quantity,
+        track_inventory: row.track_inventory,
+        description: row.description,
+        product_variants: rawVariants.map((variant) => {
+          const variantRow = variant as typeof variant & {
+            pricing_currency?: unknown
+          }
+          return {
+            ...variant,
+            pricing_currency: normalizePricingCurrency(
+              variantRow.pricing_currency
+            ),
+          }
+        }),
+      }
+    })
 
     const total = count ?? items.length
 

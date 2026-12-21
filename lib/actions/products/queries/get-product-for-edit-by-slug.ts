@@ -12,6 +12,7 @@ import { PERMISSIONS } from "@/lib/actions/role/types"
 import type { ApiResult } from "../../types/utils"
 import {
   isStringAttributes,
+  type PricingCurrency,
   type ProductVariantItem,
   type ProductWithRelations,
 } from "../types"
@@ -59,10 +60,13 @@ const PRODUCT_EDIT_SELECT = `
     is_active,
     sort_order,
     attributes,
-    is_imported,
-    import_price_usd
+    pricing_currency
   )
 ` as const
+
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
 
 export async function getProductForEditBySlug(
   slug: string,
@@ -144,16 +148,47 @@ export async function getProductForEditBySlug(
       return failure as ApiResult<ProductWithRelations>
     }
 
+    const row = variant as typeof variant & { pricing_currency?: unknown }
+    const attributes: Record<string, string> = isStringAttributes(
+      variant.attributes
+    )
+      ? variant.attributes
+      : {}
+
     productVariants.push({
-      ...variant,
-      attributes: variant.attributes ?? {},
+      id: row.id,
+      sku: row.sku,
+      name: row.name,
+      attributes,
+      image_url: row.image_url,
+      barcode: row.barcode,
+      price: row.price,
+      compare_at_price: row.compare_at_price,
+      pack_cost: row.pack_cost,
+      units_per_pack: row.units_per_pack,
+      unit_cost: row.unit_cost,
+      stock_quantity: row.stock_quantity,
+      track_inventory: row.track_inventory,
+      low_stock_threshold: row.low_stock_threshold,
+      expiration_date: row.expiration_date,
+      is_active: row.is_active,
+      sort_order: row.sort_order,
+      pricing_currency: normalizePricingCurrency(row.pricing_currency),
     })
   }
 
   productVariants.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
 
+  const productRow = productData as Omit<
+    ProductWithRelations,
+    "product_variants"
+  > & {
+    pricing_currency?: unknown
+  }
+
   const product: ProductWithRelations = {
-    ...(productData as Omit<ProductWithRelations, "product_variants">),
+    ...productRow,
+    pricing_currency: normalizePricingCurrency(productRow.pricing_currency),
     product_variants: productVariants,
   }
 

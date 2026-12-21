@@ -10,7 +10,7 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import type { ApiResult } from "../../types/utils"
-import type { AdminProductSummary } from "../types"
+import type { AdminProductSummary, PricingCurrency } from "../types"
 import { getProductActionError, type ProductActionError } from "../errors"
 
 type AdminProductVariantRow = {
@@ -27,6 +27,10 @@ type AdminProductsListResult =
   | { success: false; error: ProductActionError }
 
 const BATCH_SIZE = 1000
+
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
 
 export async function getAdminProductsList(): Promise<
   ApiResult<AdminProductSummary[]>
@@ -51,6 +55,7 @@ export async function getAdminProductsList(): Promise<
         name,
         slug,
         is_active,
+        pricing_currency,
         price,
         stock_quantity,
         low_stock_threshold,
@@ -58,7 +63,6 @@ export async function getAdminProductsList(): Promise<
         expiration_date,
         pack_cost,
         units_per_pack,
-        is_imported,
         category:categories!products_category_id_fkey (
           name,
           name_ar
@@ -172,12 +176,14 @@ export async function getAdminProductsList(): Promise<
         ? Math.trunc(Number(rawUnitsPerPack))
         : 1
 
-   return {
+    const prodRow = prod as typeof prod & { pricing_currency?: unknown }
+
+    return {
       id: prod.id,
       name: prod.name,
       slug: prod.slug,
       is_active: Boolean(prod.is_active),
-      is_imported: Boolean(prod.is_imported),
+      pricing_currency: normalizePricingCurrency(prodRow.pricing_currency),
       category_name: prod.category?.name || prod.category?.name_ar || null,
       brand_name: prod.brand?.name || prod.brand?.name_ar || null,
       nearest_expiration_date: nearestExpirationDate,

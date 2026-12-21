@@ -281,7 +281,32 @@
     "CREATE_SUPPORT_TICKET_ERROR": "Failed to create support ticket. Please try again.",
     "REPLY_SUPPORT_TICKET_ERROR": "Failed to send reply.",
     "CLOSE_SUPPORT_TICKET_ERROR": "Failed to close support ticket."
-  },
+ ,"INVALID_PRICING_CURRENCY": "Invalid pricing currency.",
+    "INVALID_NUMBER": "Please enter a valid number.",
+    "DECIMALS_NOT_ALLOWED": "Decimal values are not allowed here.",
+    "NUMBER_OUT_OF_SAFE_RANGE": "Number is outside the safe range.",
+    "VALUE_TOO_SMALL": "Value is smaller than the minimum allowed.",
+    "VALUE_TOO_LARGE": "Value exceeds the maximum allowed.",
+    "INVALID_INPUT": "Invalid input.",
+    "INVALID_VARIANT_ID": "Invalid variant ID.",
+    "INVALID_CATEGORY_ID": "Invalid category.",
+    "INVALID_BRAND_ID": "Invalid brand.",
+    "SLUG_REQUIRED": "Slug is required.",
+    "SLUG_TOO_LONG": "Slug is too long.",
+    "SLUG_INVALID_FORMAT": "Invalid slug format.",
+    "NAME_REQUIRED": "Product name is required.",
+    "NAME_TOO_LONG": "Product name is too long.",
+    "DESCRIPTION_TOO_LONG": "Description is too long.",
+    "META_TITLE_TOO_LONG": "Meta title is too long.",
+    "META_DESCRIPTION_TOO_LONG": "Meta description is too long.",
+    "SKU_TOO_LONG": "SKU is too long.",
+    "BARCODE_TOO_LONG": "Barcode is too long.",
+    "VARIANT_NAME_TOO_LONG": "Variant name is too long.",
+    "INVALID_ATTRIBUTES": "Invalid variant attributes.",
+    "TOO_MANY_VARIANTS": "Too many variants.",
+    "IMAGE_LINK_INVALID": "Invalid image link.",
+    "IMAGE_URL_TOO_LONG": "Image URL is too long.",
+    "INVALID_IMAGE_URL": "Invalid image URL format." },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
     "INVALID_CREDENTIALS": "Invalid email or password.",
@@ -1370,7 +1395,10 @@
     "IMPORT_PRICE_USD": "Unit price in USD",
     "EXCHANGE_RATE_USED": "Applied exchange rate",
     "NO_EXCHANGE_RATE": "Unavailable",
-    "IMPORT_PACK_USD_PREVIEW": "Pack price in USD"
+    "IMPORT_PACK_USD_PREVIEW": "Pack price in USD",
+    "PRICING_CURRENCY": "Pricing currency",
+    "CURRENCY_SYP": "Syrian Pound (SYP)",
+    "CURRENCY_USD": "US Dollar (USD)"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
@@ -1491,7 +1519,10 @@
     "TO_CONFIRM": "to confirm",
     "COLUMN_IS_IMPPORTED": "Source",
     "STATUS_IMPPORTED": "Imported",
-    "STATUS_LOCAL": "Local"
+    "STATUS_LOCAL": "Local",
+    "COLUMN_PRICING_CURRENCY": "Currency",
+    "CURRENCY_SYP": "SYP",
+    "CURRENCY_USD": "USD"
   },
   "ResetPassword": {
     "TITLE": "Reset Password",

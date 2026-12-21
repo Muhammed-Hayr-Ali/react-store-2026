@@ -69,11 +69,6 @@ export async function getActivePromoBanner(): Promise<
   } catch (error: unknown) {
     const errorMessage =
       error instanceof Error ? error.message : "Unknown database error"
-
-    console.error("[getActivePromoBanner] Database query failed", {
-      message: errorMessage,
-    })
-
     return {
       success: false,
       error: "GET_ACTIVE_PROMO_BANNER_ERROR",

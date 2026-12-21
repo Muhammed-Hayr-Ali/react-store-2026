@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/product/products-table.tsx
- * @role Client data table for managing store products, inventory stock, pack cost metadata, and expiration alerts.
+ * @role Client data table for managing store products, inventory stock, pricing currency, pack cost metadata, and expiration alerts.
  */
 
 import * as React from "react"
@@ -30,7 +30,8 @@ import {
   ArrowUpIcon,
   CircleAlertIcon,
   CircleCheckIcon,
-  GlobeIcon,
+  CoinsIcon,
+  DollarSignIcon,
   InfinityIcon,
   MoreHorizontalIcon,
   Columns3Icon,
@@ -45,7 +46,6 @@ import {
   LinkIcon,
   RotateCcwIcon,
   SearchIcon,
-  StoreIcon,
   XIcon,
   FilterIcon,
   PlusIcon,
@@ -83,7 +83,10 @@ import {
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 
-import type { AdminProductSummary } from "@/lib/actions/products/types"
+import type {
+  AdminProductSummary,
+  PricingCurrency,
+} from "@/lib/actions/products/types"
 import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import { DeleteProductDialog } from "./delete-product-dialog"
@@ -94,9 +97,13 @@ const MOBILE_HIDDEN_COLUMNS = [
   "category_name",
   "brand_name",
   "pack_cost",
-  "is_imported",
+  "pricing_currency",
   "is_active",
 ]
+
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
 
 function buildColumnVisibility(isMobileView: boolean): VisibilityState {
   const visibility: VisibilityState = {}
@@ -171,12 +178,16 @@ export function ProductsTable({
       const category = (item.category_name || "").toLowerCase()
       const brand = (item.brand_name || "").toLowerCase()
       const slug = (item.slug || "").toLowerCase()
+      const currency = normalizePricingCurrency(
+        item.pricing_currency
+      ).toLowerCase()
 
       return (
         name.includes(q) ||
         category.includes(q) ||
         brand.includes(q) ||
-        slug.includes(q)
+        slug.includes(q) ||
+        currency.includes(q)
       )
     })
   }, [data, currentTab, searchQuery])
@@ -392,10 +403,16 @@ export function ProductsTable({
             maximumFractionDigits: 0,
           }).format(Math.round(Number(packCost)))
           const unitsPerPack = row.original.units_per_pack
+          const currency = normalizePricingCurrency(
+            row.original.pricing_currency
+          )
 
           return (
             <div className="flex items-center gap-1.5 text-xs font-normal tabular-nums">
               <span>{formattedPackCost}</span>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {currency}
+              </span>
               {unitsPerPack && unitsPerPack > 1 && (
                 <span className="text-[11px] text-muted-foreground">
                   ({unitsPerPack})
@@ -406,32 +423,36 @@ export function ProductsTable({
         },
       },
       {
-        id: "is_imported",
-        accessorFn: (row) => (row.is_imported ? 1 : 0),
+        id: "pricing_currency",
+        accessorFn: (row) => normalizePricingCurrency(row.pricing_currency),
         enableHiding: true,
         header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_IS_IMPPORTED")} />
+          <SortableHeader
+            column={column}
+            label={t("COLUMN_PRICING_CURRENCY")}
+          />
         ),
         cell: ({ row }) => {
-          const isImported = Boolean(row.original.is_imported)
+          const currency = normalizePricingCurrency(
+            row.original.pricing_currency
+          )
+          const isUsd = currency === "USD"
           return (
             <Badge
               variant="outline"
               className={cn(
                 "gap-1.5 truncate rounded-full px-2.5 py-0.5 text-xs leading-tight font-normal",
-                isImported
-                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                isUsd
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-border bg-muted/60 text-foreground/80"
               )}
             >
-              {isImported ? (
-                <GlobeIcon className="size-3 shrink-0" aria-hidden="true" />
+              {isUsd ? (
+                <DollarSignIcon className="size-3 shrink-0" aria-hidden="true" />
               ) : (
-                <StoreIcon className="size-3 shrink-0" aria-hidden="true" />
+                <CoinsIcon className="size-3 shrink-0" aria-hidden="true" />
               )}
-              <span>
-                {isImported ? t("STATUS_IMPPORTED") : t("STATUS_LOCAL")}
-              </span>
+              <span>{isUsd ? t("CURRENCY_USD") : t("CURRENCY_SYP")}</span>
             </Badge>
           )
         },
@@ -603,7 +624,7 @@ export function ProductsTable({
     nearest_expiration_date: t("COLUMN_EXPIRATION_DATE"),
     total_stock: t("COLUMN_STOCK"),
     pack_cost: t("COLUMN_PACK_COST"),
-    is_imported: t("COLUMN_IS_IMPPORTED"),
+    pricing_currency: t("COLUMN_PRICING_CURRENCY"),
     is_active: t("COLUMN_STATUS"),
   }
 

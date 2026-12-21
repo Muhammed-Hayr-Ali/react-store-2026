@@ -28,6 +28,8 @@ import type {
   TablesUpdate,
 } from "@/lib/database/supabase/database.types"
 
+export type PricingCurrency = "SYP" | "USD"
+
 export type ProductRecord = Tables<"products">
 export type ProductInsert = TablesInsert<"products">
 export type ProductUpdate = TablesUpdate<"products">
@@ -71,13 +73,12 @@ type ProductVariantColumns = Pick<
   | "low_stock_threshold"
   | "expiration_date"
   | "is_active"
-  |"import_price_usd"
-  | "is_imported"
   | "sort_order"
 >
 
 export type ProductVariantItem = Omit<ProductVariantColumns, "attributes"> & {
   attributes: Record<string, string>
+  pricing_currency?: PricingCurrency
 }
 
 export type ProductCostSummary = Pick<
@@ -123,7 +124,7 @@ export type AdminProductSummary = Pick<
   pack_cost?: number | null
   units_per_pack?: number
   unit_cost?: number | null
-  is_imported?: boolean | null
+  pricing_currency?: PricingCurrency
 }
 
 export function isStringAttributes(

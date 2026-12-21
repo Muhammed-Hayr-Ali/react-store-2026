@@ -280,7 +280,33 @@
     "GET_SUPPORT_TICKET_ERROR": "تعذر تحميل تفاصيل ومحادثة التذكرة.",
     "CREATE_SUPPORT_TICKET_ERROR": "تعذر إنشاء تذكرة الدعم، يرجى المحاولة مرة أخرى.",
     "REPLY_SUPPORT_TICKET_ERROR": "تعذر إرسال الرد على التذكرة.",
-    "CLOSE_SUPPORT_TICKET_ERROR": "تعذر إغلاق تذكرة الدعم."
+    "CLOSE_SUPPORT_TICKET_ERROR": "تعذر إغلاق تذكرة الدعم.",
+    "INVALID_PRICING_CURRENCY": "عملة التسعير غير صالحة.",
+    "INVALID_NUMBER": "يجب إدخال رقم صحيح.",
+    "DECIMALS_NOT_ALLOWED": "الكسور العشرية غير مسموحة هنا.",
+    "NUMBER_OUT_OF_SAFE_RANGE": "الرقم خارج النطاق الآمن.",
+    "VALUE_TOO_SMALL": "القيمة أصغر من الحد المسموح.",
+    "VALUE_TOO_LARGE": "القيمة أكبر من الحد المسموح.",
+    "INVALID_INPUT": "المدخلات غير صالحة.",
+    "INVALID_VARIANT_ID": "معرّف المتغير غير صالح.",
+    "INVALID_CATEGORY_ID": "التصنيف غير صالح.",
+    "INVALID_BRAND_ID": "العلامة التجارية غير صالحة.",
+    "SLUG_REQUIRED": "الرابط المختصر مطلوب.",
+    "SLUG_TOO_LONG": "الرابط المختصر طويل جداً.",
+    "SLUG_INVALID_FORMAT": "صيغة الرابط المختصر غير صالحة.",
+    "NAME_REQUIRED": "اسم المنتج مطلوب.",
+    "NAME_TOO_LONG": "اسم المنتج طويل جداً.",
+    "DESCRIPTION_TOO_LONG": "الوصف طويل جداً.",
+    "META_TITLE_TOO_LONG": "عنوان SEO طويل جداً.",
+    "META_DESCRIPTION_TOO_LONG": "وصف SEO طويل جداً.",
+    "SKU_TOO_LONG": "رمز SKU طويل جداً.",
+    "BARCODE_TOO_LONG": "الباركود طويل جداً.",
+    "VARIANT_NAME_TOO_LONG": "اسم المتغير طويل جداً.",
+    "INVALID_ATTRIBUTES": "خصائص المتغير غير صالحة.",
+    "TOO_MANY_VARIANTS": "تم تجاوز الحد الأقصى لعدد المتغيرات.",
+    "IMAGE_LINK_INVALID": "رابط الصورة غير صالح.",
+    "IMAGE_URL_TOO_LONG": "رابط الصورة طويل جداً.",
+    "INVALID_IMAGE_URL": "صيغة رابط الصورة غير صالحة."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
@@ -1370,7 +1396,10 @@
     "IMPORT_PRICE_USD": "سعر الوحدة بالدولار",
     "EXCHANGE_RATE_USED": "سعر الصرف المعتمد",
     "NO_EXCHANGE_RATE": "غير متوفر",
-    "IMPORT_PACK_USD_PREVIEW": "سعر الطرد بالدولار"
+    "IMPORT_PACK_USD_PREVIEW": "سعر الطرد بالدولار",
+    "PRICING_CURRENCY": "عملة التسعير",
+    "CURRENCY_SYP": "ليرة سورية (SYP)",
+    "CURRENCY_USD": "دولار أمريكي (USD)"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",
@@ -1492,7 +1521,10 @@
     "is_imported": "المصدر",
     "COLUMN_IS_IMPPORTED": "المصدر",
     "STATUS_IMPPORTED": "مستورد",
-    "STATUS_LOCAL": "محلي"
+    "STATUS_LOCAL": "محلي",
+    "COLUMN_PRICING_CURRENCY": "العملة",
+    "CURRENCY_SYP": "SYP",
+    "CURRENCY_USD": "USD"
   },
   "ResetPassword": {
     "TITLE": "إعادة تعيين كلمة المرور",

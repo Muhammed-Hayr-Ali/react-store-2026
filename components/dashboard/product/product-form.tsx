@@ -1,10 +1,11 @@
+"use client"
+
 /**
  * @file components/dashboard/product/product-form.tsx
  * @role Form component for creating and updating products and optional variants
- *       with strict typing, pack/cost fields, local/remote image support, and i18n errors.
+ *       with strict typing, explicit pricing currency (SYP/USD), pack/cost fields,
+ *       local/remote image support, and i18n errors.
  */
-
-"use client"
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -88,6 +89,7 @@ import { updateProduct } from "@/lib/actions/products/mutations/update"
 
 import type {
   CreateProductInput,
+  PricingCurrency,
   ProductWithRelations,
   ProductAssistantDraft,
 } from "@/lib/actions/products/types"
@@ -100,7 +102,6 @@ import {
 } from "@/lib/actions/products/assistant/draft-helpers"
 import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant/schemas"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { useCurrency } from "@/lib/context/currency-context"
 import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 
 import { Category } from "@/lib/actions/categories"
@@ -124,13 +125,12 @@ type ProductVariantRecord = {
   name?: string | null
   attributes?: Record<string, string> | null
   image_url?: string | null
+  pricing_currency?: PricingCurrency | string | null
   price: number | string
   compare_at_price?: number | string | null
   pack_cost?: number | string | null
   units_per_pack?: number | null
   unit_cost?: number | string | null
-  is_imported?: boolean | null
-  import_price_usd?: number | string | null
   stock_quantity?: number | null
   track_inventory?: boolean | null
   low_stock_threshold?: number | null
@@ -142,6 +142,10 @@ type ProductVariantRecord = {
 interface CategoryTreeRow {
   category: Category
   depth: number
+}
+
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
 }
 
 function flattenCategoryTree(categories: Category[]): CategoryTreeRow[] {
@@ -210,12 +214,11 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   name: "",
   attributes: {},
   image_url: "",
+  pricing_currency: "SYP",
   price: 0,
   compare_at_price: null,
   pack_cost: null,
   units_per_pack: 1,
-  is_imported: false,
-  import_price_usd: null,
   stock_quantity: 0,
   track_inventory: false,
   low_stock_threshold: 5,
@@ -236,42 +239,7 @@ function parseIntegerFieldValue(
   return Number.isFinite(parsed) ? Math.round(parsed) : emptyValue
 }
 
-function parseUsdFieldValue(
-  raw: string | number | null | undefined
-): number | string | null {
-  if (raw === null || raw === undefined) return null
-  if (typeof raw === "number") {
-    return Number.isFinite(raw) && raw >= 0 ? raw : null
-  }
-  const trimmed = raw.trim()
-  return trimmed === "" ? null : trimmed
-}
-
-function toFiniteNumber(
-  value: number | string | bigint | null | undefined,
-  fallback = NaN
-): number {
-  if (value === null || value === undefined) return fallback
-  if (typeof value === "bigint") return Number(value)
-  if (typeof value === "string") {
-    const trimmed = value.trim()
-    return trimmed === "" ? fallback : Number(trimmed)
-  }
-  return value
-}
-
-function calculatePackCostFromUsd(
-  importPriceUsd: number | string | bigint | null | undefined,
-  storeRate: number
-): number | null {
-  const usd = toFiniteNumber(importPriceUsd, NaN)
-
-  if (!Number.isFinite(usd) || usd <= 0) return null
-  if (!Number.isFinite(storeRate) || storeRate <= 0) return null
-  return Math.ceil(usd * storeRate)
-}
-
-function normalizeSypAmount(
+function normalizeMoneyAmount(
   value: number | string | bigint | null | undefined
 ): number | null {
   if (value === null || value === undefined) return null
@@ -302,14 +270,11 @@ function buildInitialVariants(
     name: v.name || "",
     attributes: (v.attributes ?? {}) as Record<string, string>,
     image_url: v.image_url ?? "",
-    price: normalizeSypAmount(v.price) ?? 0,
-    compare_at_price: normalizeSypAmount(v.compare_at_price),
-    pack_cost: normalizeSypAmount(v.pack_cost),
+    pricing_currency: normalizePricingCurrency(v.pricing_currency),
+    price: normalizeMoneyAmount(v.price) ?? 0,
+    compare_at_price: normalizeMoneyAmount(v.compare_at_price),
+    pack_cost: normalizeMoneyAmount(v.pack_cost),
     units_per_pack: Number(v.units_per_pack ?? 1) || 1,
-    is_imported: Boolean(v.is_imported),
-    import_price_usd: v.is_imported
-      ? parseUsdFieldValue(v.import_price_usd)
-      : null,
     stock_quantity: Number(v.stock_quantity ?? 0),
     track_inventory: Boolean(v.track_inventory),
     low_stock_threshold: Number(v.low_stock_threshold ?? 5),
@@ -343,7 +308,6 @@ export default function ProductForm({
   const locale = useLocale()
   const t = useTranslations("ProductForm")
   const translateActionError = useActionErrorTranslator()
-  const { storeRate, hasValidRate } = useCurrency()
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
   const [isRedirecting, setIsRedirecting] = React.useState(false)
   const [isDiscardDialogOpen, setIsDiscardDialogOpen] = React.useState(false)
@@ -368,10 +332,7 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    | (ProductWithRelations & {
-        is_imported?: boolean | null
-        import_price_usd?: number | string | null
-      })
+    | (ProductWithRelations & { pricing_currency?: unknown })
     | null
     | undefined
 
@@ -427,14 +388,13 @@ export default function ProductForm({
       default_image_url: product?.default_image_url || "",
       barcode: product?.barcode || "",
       sku: product?.sku ? String(product.sku).toUpperCase() : "",
-      price: normalizeSypAmount(product?.price) ?? 0,
-      compare_at_price: normalizeSypAmount(product?.compare_at_price),
-      pack_cost: normalizeSypAmount(product?.pack_cost),
+      pricing_currency: normalizePricingCurrency(
+        productRecord?.pricing_currency
+      ),
+      price: normalizeMoneyAmount(product?.price) ?? 0,
+      compare_at_price: normalizeMoneyAmount(product?.compare_at_price),
+      pack_cost: normalizeMoneyAmount(product?.pack_cost),
       units_per_pack: Number(product?.units_per_pack ?? 1) || 1,
-      is_imported: Boolean(productRecord?.is_imported),
-      import_price_usd: productRecord?.is_imported
-        ? parseUsdFieldValue(productRecord.import_price_usd)
-        : null,
       stock_quantity: Number(product?.stock_quantity ?? 0),
       low_stock_threshold: Number(product?.low_stock_threshold ?? 5),
       track_inventory: product?.track_inventory ?? false,
@@ -460,42 +420,6 @@ export default function ProductForm({
   const isBusy = isSubmitting || isRedirecting
   const hasUnsavedWork = isDirty || hasPendingAssistantDraft
   const isSlugLockedRef = React.useRef(isEditing)
-
-  const syncProductPackCostFromImport = React.useCallback(
-    (
-      nextImported: boolean,
-      nextUsd: number | string | bigint | null | undefined,
-      shouldDirty = true
-    ) => {
-      if (!nextImported || !hasValidRate) return
-      const calculated = calculatePackCostFromUsd(nextUsd, storeRate)
-      if (calculated !== null) {
-        setValue("pack_cost", calculated, {
-          shouldValidate: true,
-          shouldDirty,
-        })
-      }
-    },
-    [hasValidRate, storeRate, setValue]
-  )
-
-  const isProductImported = useWatch({ control, name: "is_imported" }) ?? false
-
-  React.useEffect(() => {
-    if (!isProductImported || !hasValidRate) return
-    const currentImportUsd = getValues("import_price_usd")
-    const currentPackCost = getValues("pack_cost")
-    const calculated = calculatePackCostFromUsd(currentImportUsd, storeRate)
-    if (
-      calculated !== null &&
-      (currentPackCost == null || currentPackCost === 0)
-    ) {
-      setValue("pack_cost", calculated, {
-        shouldValidate: true,
-        shouldDirty: false,
-      })
-    }
-  }, [isProductImported, hasValidRate, storeRate, getValues, setValue])
 
   React.useEffect(() => {
     if (!hasUnsavedWork || isRedirecting) return
@@ -580,6 +504,9 @@ export default function ProductForm({
   const descriptionValue = useWatch({ control, name: "description" }) || ""
   const currentProductName = useWatch({ control, name: "name" }) || ""
   const defaultImageUrl = useWatch({ control, name: "default_image_url" }) || ""
+  const productPricingCurrency = normalizePricingCurrency(
+    useWatch({ control, name: "pricing_currency" })
+  )
   const productTracksInventory =
     useWatch({ control, name: "track_inventory" }) ?? false
   const selectedBrandId = useWatch({ control, name: "brand_id" })
@@ -680,42 +607,35 @@ export default function ProductForm({
   async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
 
-    const isImportedFlag = Boolean(data.is_imported)
+    const productCurrency = normalizePricingCurrency(data.pricing_currency)
     const payload = {
       ...data,
+      pricing_currency: productCurrency,
       barcode: data.barcode?.trim() || null,
       sku: data.sku?.trim() || null,
-      price: normalizeSypAmount(data.price) ?? 0,
-      compare_at_price: normalizeSypAmount(data.compare_at_price),
-      pack_cost: normalizeSypAmount(data.pack_cost),
+      price: normalizeMoneyAmount(data.price) ?? 0,
+      compare_at_price: normalizeMoneyAmount(data.compare_at_price),
+      pack_cost: normalizeMoneyAmount(data.pack_cost),
       units_per_pack: Math.max(1, Number(data.units_per_pack) || 1),
-      is_imported: isImportedFlag,
-      import_price_usd: isImportedFlag ? (data.import_price_usd ?? null) : null,
       expiration_date: data.expiration_date || null,
       description: data.description || null,
       meta_title: data.meta_title || null,
       meta_description: data.meta_description || null,
-      variants: (data.variants ?? []).map((v, idx) => {
-        const isVariantImported = Boolean(v.is_imported)
-        return {
-          ...v,
-          sku: v.sku?.trim() || null,
-          barcode: v.barcode?.trim() || null,
-          name: v.name || "",
-          attributes: v.attributes || {},
-          image_url: v.image_url?.trim() || null,
-          sort_order: idx + 1,
-          price: normalizeSypAmount(v.price) ?? 0,
-          compare_at_price: normalizeSypAmount(v.compare_at_price),
-          pack_cost: normalizeSypAmount(v.pack_cost),
-          units_per_pack: Math.max(1, Number(v.units_per_pack) || 1),
-          is_imported: isVariantImported,
-          import_price_usd: isVariantImported
-            ? (v.import_price_usd ?? null)
-            : null,
-          expiration_date: v.expiration_date || null,
-        }
-      }),
+      variants: (data.variants ?? []).map((v, idx) => ({
+        ...v,
+        pricing_currency: normalizePricingCurrency(v.pricing_currency),
+        sku: v.sku?.trim() || null,
+        barcode: v.barcode?.trim() || null,
+        name: v.name || "",
+        attributes: v.attributes || {},
+        image_url: v.image_url?.trim() || null,
+        sort_order: idx + 1,
+        price: normalizeMoneyAmount(v.price) ?? 0,
+        compare_at_price: normalizeMoneyAmount(v.compare_at_price),
+        pack_cost: normalizeMoneyAmount(v.pack_cost),
+        units_per_pack: Math.max(1, Number(v.units_per_pack) || 1),
+        expiration_date: v.expiration_date || null,
+      })),
     } as CreateProductInput
 
     const showError = (message: string) => {
@@ -1031,6 +951,9 @@ export default function ProductForm({
             name: variant.name ?? Object.values(variant.attributes).join(" / "),
             attributes: variant.attributes,
             image_url: variant.image_url ?? "",
+            pricing_currency: normalizePricingCurrency(
+              getValues("pricing_currency")
+            ),
             price,
             compare_at_price:
               variant.compare_at_price !== null &&
@@ -1685,12 +1608,54 @@ export default function ProductForm({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Controller
+                  name="pricing_currency"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="product-pricing-currency"
+                        className="text-xs"
+                      >
+                        {t("PRICING_CURRENCY")}{" "}
+                        <span className="text-destructive">*</span>
+                      </FieldLabel>
+                      <Select
+                        value={normalizePricingCurrency(field.value)}
+                        onValueChange={(val) =>
+                          field.onChange(normalizePricingCurrency(val))
+                        }
+                      >
+                        <SelectTrigger
+                          id="product-pricing-currency"
+                          aria-invalid={fieldState.invalid}
+                          className="h-8 text-xs"
+                        >
+                          <SelectValue placeholder={t("PRICING_CURRENCY")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SYP" className="text-xs">
+                            {t("CURRENCY_SYP")}
+                          </SelectItem>
+                          <SelectItem value="USD" className="text-xs">
+                            {t("CURRENCY_USD")}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
                   name="price"
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="product-price" className="text-xs">
-                        {t("PRICE")} <span className="text-destructive">*</span>
+                        {t("PRICE")} ({productPricingCurrency}){" "}
+                        <span className="text-destructive">*</span>
                       </FieldLabel>
                       <Input
                         id="product-price"
@@ -1729,7 +1694,7 @@ export default function ProductForm({
                         htmlFor="product-compare-at-price"
                         className="text-xs"
                       >
-                        {t("COMPARE_AT_PRICE")}
+                        {t("COMPARE_AT_PRICE")} ({productPricingCurrency})
                       </FieldLabel>
                       <Input
                         id="product-compare-at-price"
@@ -1768,7 +1733,7 @@ export default function ProductForm({
                         htmlFor="product-pack-cost"
                         className="text-xs"
                       >
-                        {t("PACK_COST")} ({t("OPTIONAL")})
+                        {t("PACK_COST")} ({productPricingCurrency})
                       </FieldLabel>
                       <Input
                         id="product-pack-cost"
@@ -1837,94 +1802,15 @@ export default function ProductForm({
                 />
               </div>
 
-              <div className="mt-4 space-y-3 border-t border-border/60 pt-4">
-                <Controller
-                  name="is_imported"
-                  control={control}
-                  render={({ field }) => (
-                    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/15 px-3.5 py-2.5 text-xs font-medium">
-                      <span>{t("IS_IMPORTED")}</span>
-                      <Switch
-                        checked={Boolean(field.value)}
-                        onCheckedChange={(checked) => {
-                          field.onChange(checked)
-                          if (!checked) {
-                            setValue("import_price_usd", null, {
-                              shouldValidate: true,
-                              shouldDirty: true,
-                            })
-                          } else {
-                            syncProductPackCostFromImport(
-                              true,
-                              getValues("import_price_usd"),
-                              true
-                            )
-                          }
-                        }}
-                      />
-                    </label>
-                  )}
-                />
-
-                {isProductImported && (
-                  <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-muted/10 p-3.5 sm:grid-cols-2">
-                    <Controller
-                      name="import_price_usd"
-                      control={control}
-                      render={({ field, fieldState }) => (
-                        <Field data-invalid={fieldState.invalid}>
-                          <FieldLabel
-                            htmlFor="product-import-price-usd"
-                            className="text-xs"
-                          >
-                            {t("IMPORT_PRICE_USD")}
-                          </FieldLabel>
-                          <Input
-                            id="product-import-price-usd"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            inputMode="decimal"
-                            placeholder="2.50"
-                            dir="ltr"
-                            className="h-8 font-mono text-xs tabular-nums"
-                            value={
-                              field.value === null || field.value === undefined
-                                ? ""
-                                : String(field.value)
-                            }
-                            onChange={(e) => {
-                              const nextUsd = parseUsdFieldValue(e.target.value)
-                              field.onChange(nextUsd)
-                              syncProductPackCostFromImport(true, nextUsd, true)
-                            }}
-                            onFocus={(e) => e.target.select()}
-                            onWheel={(e) => e.currentTarget.blur()}
-                          />
-                          {fieldState.invalid && (
-                            <ProductFieldError error={fieldState.error} />
-                          )}
-                        </Field>
-                      )}
-                    />
-
-                    <div className="flex flex-col justify-center rounded-md border border-border/60 bg-background/70 px-3 py-2 text-[11px] text-muted-foreground tabular-nums">
-                      <span>{t("EXCHANGE_RATE_USED")}</span>
-                      <span className="mt-0.5 font-semibold text-foreground">
-                        {hasValidRate
-                          ? `${formatOrderAmount(storeRate, "SYP", locale)} / USD`
-                          : t("NO_EXCHANGE_RATE")}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               {isEditing && product?.unit_cost != null && (
                 <p className="mt-3 text-[11px] text-muted-foreground tabular-nums">
                   {t("UNIT_COST_READONLY")}:{" "}
                   <bdi>
-                    {formatOrderAmount(Number(product.unit_cost), "SYP", locale)}
+                    {formatOrderAmount(
+                      Number(product.unit_cost),
+                      productPricingCurrency,
+                      locale
+                    )}
                   </bdi>
                 </p>
               )}
@@ -2241,6 +2127,7 @@ export default function ProductForm({
                   onClick={() =>
                     appendVariant({
                       ...DEFAULT_VARIANT,
+                      pricing_currency: productPricingCurrency,
                       price: getValues("price") ?? 0,
                       track_inventory: productTracksInventory,
                       sort_order: variantFields.length + 1,
@@ -2541,7 +2428,6 @@ function VariantCard({
 }: VariantCardProps) {
   const t = useTranslations("ProductForm")
   const locale = useLocale()
-  const { storeRate, hasValidRate } = useCurrency()
   const [isExpirationPickerOpen, setIsExpirationPickerOpen] =
     React.useState(false)
   const [failedVariantImageUrl, setFailedVariantImageUrl] = React.useState<
@@ -2560,34 +2446,13 @@ function VariantCard({
     name: "default_image_url",
   })
   const productName = useWatch({ control, name: "name" })
+  const variantCurrency = normalizePricingCurrency(
+    useWatch({ control, name: `variants.${index}.pricing_currency` })
+  )
   const tracksInventory = useWatch({
     control,
     name: `variants.${index}.track_inventory`,
   })
-  const isVariantImported =
-    useWatch({ control, name: `variants.${index}.is_imported` }) ?? false
-  const variantImportUsd = useWatch({
-    control,
-    name: `variants.${index}.import_price_usd`,
-  })
-
-  const syncVariantPackCostFromImport = React.useCallback(
-    (
-      nextImported: boolean,
-      nextUsd: number | string | bigint | null | undefined,
-      shouldDirty = true
-    ) => {
-      if (!nextImported || !hasValidRate) return
-      const calculated = calculatePackCostFromUsd(nextUsd, storeRate)
-      if (calculated !== null) {
-        setValue(`variants.${index}.pack_cost`, calculated, {
-          shouldValidate: true,
-          shouldDirty,
-        })
-      }
-    },
-    [hasValidRate, storeRate, setValue, index]
-  )
 
   const previewUrl = variantImageUrl || defaultProductImageUrl || ""
   const hasVariantImageError =
@@ -2773,12 +2638,49 @@ function VariantCard({
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Controller
+          name={`variants.${index}.pricing_currency`}
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                {t("PRICING_CURRENCY")}
+              </FieldLabel>
+              <Select
+                value={normalizePricingCurrency(field.value)}
+                onValueChange={(val) =>
+                  field.onChange(normalizePricingCurrency(val))
+                }
+              >
+                <SelectTrigger
+                  aria-invalid={fieldState.invalid}
+                  className="h-8 text-xs"
+                >
+                  <SelectValue placeholder={t("PRICING_CURRENCY")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SYP" className="text-xs">
+                    {t("CURRENCY_SYP")}
+                  </SelectItem>
+                  <SelectItem value="USD" className="text-xs">
+                    {t("CURRENCY_USD")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )}
+        />
+
+        <Controller
           name={`variants.${index}.price`}
           control={control}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
-                {t("PRICE")} <span className="text-destructive">*</span>
+                {t("PRICE")} ({variantCurrency}){" "}
+                <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
                 type="number"
@@ -2811,7 +2713,7 @@ function VariantCard({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
-                {t("COMPARE_AT_PRICE")}
+                {t("COMPARE_AT_PRICE")} ({variantCurrency})
               </FieldLabel>
               <Input
                 type="number"
@@ -2844,7 +2746,7 @@ function VariantCard({
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
-                {t("PACK_COST")} ({t("OPTIONAL")})
+                {t("PACK_COST")} ({variantCurrency})
               </FieldLabel>
               <Input
                 type="number"
@@ -2900,81 +2802,6 @@ function VariantCard({
             </Field>
           )}
         />
-      </div>
-
-      <div className="mt-3 space-y-2.5 rounded-lg border border-border/70 bg-background/60 p-3">
-        <Controller
-          name={`variants.${index}.is_imported`}
-          control={control}
-          render={({ field }) => (
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium">
-              <span>{t("IS_IMPORTED")}</span>
-              <Switch
-                checked={Boolean(field.value)}
-                onCheckedChange={(checked) => {
-                  field.onChange(checked)
-                  if (!checked) {
-                    setValue(`variants.${index}.import_price_usd`, null, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    })
-                  } else {
-                    syncVariantPackCostFromImport(true, variantImportUsd, true)
-                  }
-                }}
-              />
-            </label>
-          )}
-        />
-
-        {isVariantImported && (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <Controller
-              name={`variants.${index}.import_price_usd`}
-              control={control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel className="text-xs">
-                    {t("IMPORT_PRICE_USD")}
-                  </FieldLabel>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    inputMode="decimal"
-                    placeholder="2.50"
-                    dir="ltr"
-                    className="h-8 font-mono text-xs tabular-nums"
-                    value={
-                      field.value === null || field.value === undefined
-                        ? ""
-                        : String(field.value)
-                    }
-                    onChange={(e) => {
-                      const nextUsd = parseUsdFieldValue(e.target.value)
-                      field.onChange(nextUsd)
-                      syncVariantPackCostFromImport(true, nextUsd, true)
-                    }}
-                    onFocus={(e) => e.target.select()}
-                    onWheel={(e) => e.currentTarget.blur()}
-                  />
-                  {fieldState.invalid && (
-                    <ProductFieldError error={fieldState.error} />
-                  )}
-                </Field>
-              )}
-            />
-
-            <div className="flex flex-col justify-center rounded-md border border-border/60 bg-muted/20 px-2.5 py-1.5 text-[11px] text-muted-foreground tabular-nums">
-              <span>{t("EXCHANGE_RATE_USED")}</span>
-              <span className="font-semibold text-foreground">
-                {hasValidRate
-                  ? `${formatOrderAmount(storeRate, "SYP", locale)} / USD`
-                  : t("NO_EXCHANGE_RATE")}
-              </span>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="mt-3 space-y-3">

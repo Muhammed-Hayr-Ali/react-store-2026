@@ -1,14 +1,48 @@
 export const PRODUCT_ACTION_ERRORS = new Set([
+  // General & validation
   "VALIDATION_ERROR",
+  "INVALID_INPUT",
+  "INVALID_NUMBER",
+  "DECIMALS_NOT_ALLOWED",
+  "NUMBER_OUT_OF_SAFE_RANGE",
+  "VALUE_TOO_SMALL",
+  "VALUE_TOO_LARGE",
+
+  // Identifiers & slug
   "INVALID_ID",
   "INVALID_PRODUCT_ID",
+  "INVALID_VARIANT_ID",
+  "INVALID_CATEGORY_ID",
+  "INVALID_BRAND_ID",
   "INVALID_SLUG",
+  "SLUG_REQUIRED",
+  "SLUG_TOO_LONG",
+  "SLUG_INVALID_FORMAT",
+
+  // Product & variant fields
+  "NAME_REQUIRED",
+  "NAME_TOO_LONG",
+  "DESCRIPTION_TOO_LONG",
+  "META_TITLE_TOO_LONG",
+  "META_DESCRIPTION_TOO_LONG",
+  "SKU_TOO_LONG",
+  "BARCODE_TOO_LONG",
+  "VARIANT_NAME_TOO_LONG",
+  "INVALID_ATTRIBUTES",
+  "TOO_MANY_VARIANTS",
+  "INVALID_SORT_ORDER_ERROR",
+  "INVALID_PRICING_CURRENCY",
   "INVALID_PACK_COST",
   "INVALID_UNITS_PER_PACK",
   "PRICE_MUST_BE_POSITIVE",
   "COMPARE_AT_PRICE_MUST_BE_GREATER",
   "STOCK_MUST_BE_POSITIVE",
   "INVALID_EXPIRATION_DATE",
+  "IMAGE_LINK_INVALID",
+  "IMAGE_URL_TOO_LONG",
+  "INVALID_IMAGE_URL",
+
+  // Domain & DB errors
   "PRODUCT_NOT_FOUND",
   "PRODUCT_ALREADY_EXISTS",
   "PRODUCT_SLUG_ALREADY_EXISTS",
@@ -42,10 +76,15 @@ export const PRODUCT_ACTION_ERRORS = new Set([
   "CREATE_BRAND_ERROR",
   "PARENT_CATEGORY_NOT_FOUND",
   "UNEXPECTED_ERROR",
-])
+] as const)
 
-export type ProductActionError = string
+export type ProductActionError =
+  typeof PRODUCT_ACTION_ERRORS extends Set<infer T> ? T : string
 
-export function getProductActionError(error?: string | null): string {
-  return error && PRODUCT_ACTION_ERRORS.has(error) ? error : "UNEXPECTED_ERROR"
+export function getProductActionError(
+  error?: string | null
+): ProductActionError {
+  return error && PRODUCT_ACTION_ERRORS.has(error as ProductActionError)
+    ? (error as ProductActionError)
+    : "UNEXPECTED_ERROR"
 }

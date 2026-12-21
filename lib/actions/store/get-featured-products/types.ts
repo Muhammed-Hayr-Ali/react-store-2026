@@ -6,6 +6,7 @@
  */
 import type { Database } from "@/lib/database/supabase/database.types"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 
 type ProductRow = Database["public"]["Tables"]["products"]["Row"]
 type VariantRow = Database["public"]["Tables"]["product_variants"]["Row"]
@@ -21,7 +22,9 @@ export type FeaturedProductVariant = Pick<
   | "stock_quantity"
   | "track_inventory"
   | "image_url"
->
+> & {
+  pricing_currency?: PricingCurrency
+}
 
 export interface FeaturedProductItem extends Pick<
   ProductRow,
@@ -34,9 +37,8 @@ export interface FeaturedProductItem extends Pick<
   | "compare_at_price"
   | "stock_quantity"
   | "track_inventory"
-  | "import_price_usd"
-  | "is_imported"
 > {
+  pricing_currency?: PricingCurrency
   // فارغة للمنتج البسيط: يُعتمد على سعر المنتج ومخزونه
   product_variants: FeaturedProductVariant[]
 }

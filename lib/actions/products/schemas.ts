@@ -27,7 +27,6 @@ const LIMITS = {
   attributeValue: 255,
   attributes: 50,
   variants: 200,
-  maxImportPriceUsd: 999_999_999.99,
 } as const
 
 // احتفظ بكود التحقق كما هو ليصل إلى Zod والواجهة دون تحويله إلى UNEXPECTED_ERROR
@@ -47,7 +46,6 @@ type IntegerOptions = {
 }
 
 const NUMERIC_STRING = /^[+-]?\d+(?:\.\d+)?$/
-const USD_DECIMALS_REGEX = /^\d+(?:\.\d{1,2})?$/
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER)
 const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER)
 
@@ -124,42 +122,13 @@ const nullableSafeNonNegativeInt = (minError: ProductActionError) =>
     })
     .optional()
 
-/** Optional USD amount >= 0 with up to 2 decimal places. */
-const nullableImportPriceUsd = z
-  .union([z.number(), z.string(), z.null()], {
-    error: err("INVALID_NUMBER"),
-  })
-  .transform((value, ctx): number | null => {
-    if (value === null) return null
+/* -------------------------------------------------------------------------- */
+/* Pricing currency building block                                            */
+/* -------------------------------------------------------------------------- */
 
-    let parsed: number
-    if (typeof value === "string") {
-      const trimmed = value.trim()
-      if (trimmed === "") return null
-      if (!USD_DECIMALS_REGEX.test(trimmed)) {
-        return fail(ctx, err("INVALID_NUMBER"))
-      }
-      parsed = Number(trimmed)
-    } else {
-      parsed = value
-      if (!Number.isFinite(parsed)) {
-        return fail(ctx, err("INVALID_NUMBER"))
-      }
-      if (Math.round(parsed * 100) / 100 !== parsed) {
-        return fail(ctx, err("INVALID_NUMBER"))
-      }
-    }
-
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      return fail(ctx, err("PRICE_MUST_BE_POSITIVE"))
-    }
-    if (parsed > LIMITS.maxImportPriceUsd) {
-      return fail(ctx, err("VALUE_TOO_LARGE"))
-    }
-
-    return parsed === 0 ? 0 : parsed
-  })
-  .optional()
+const pricingCurrencySchema = z
+  .enum(["SYP", "USD"], { message: err("INVALID_INPUT") })
+  .default("SYP")
 
 /* -------------------------------------------------------------------------- */
 /* Identifier & string building blocks                                        */
@@ -340,6 +309,7 @@ export const productVariantSchema = z
     attributes: attributesSchema.optional(),
     image_url: nullableImageUrl.optional(),
     barcode: nullableText(LIMITS.barcode, err("BARCODE_TOO_LONG")).optional(),
+    pricing_currency: pricingCurrencySchema,
     price: safeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
     compare_at_price: nullableSafeNonNegativeInt(
       err("PRICE_MUST_BE_POSITIVE")
@@ -349,8 +319,6 @@ export const productVariantSchema = z
       err("INVALID_UNITS_PER_PACK"),
       INT32_MAX
     ).default(1),
-    is_imported: z.boolean({ error: err("INVALID_INPUT") }).default(false),
-    import_price_usd: nullableImportPriceUsd,
     stock_quantity: safeNonNegativeInt(
       err("STOCK_MUST_BE_POSITIVE"),
       INT32_MAX
@@ -390,6 +358,7 @@ export const productBaseSchema = z.object({
   default_image_url: requiredImageUrl,
   barcode: nullableText(LIMITS.barcode, err("BARCODE_TOO_LONG")).optional(),
   sku: nullableSku.optional(),
+  pricing_currency: pricingCurrencySchema,
   price: safeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
   compare_at_price: nullableSafeNonNegativeInt(err("PRICE_MUST_BE_POSITIVE")),
   pack_cost: nullableSafeNonNegativeInt(err("INVALID_PACK_COST")),
@@ -397,8 +366,6 @@ export const productBaseSchema = z.object({
     err("INVALID_UNITS_PER_PACK"),
     INT32_MAX
   ).default(1),
-  is_imported: z.boolean({ error: err("INVALID_INPUT") }).default(false),
-  import_price_usd: nullableImportPriceUsd,
   stock_quantity: safeNonNegativeInt(
     err("STOCK_MUST_BE_POSITIVE"),
     INT32_MAX

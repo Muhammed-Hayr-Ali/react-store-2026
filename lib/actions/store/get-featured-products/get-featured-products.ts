@@ -9,11 +9,16 @@
 import { unstable_cache } from "next/cache"
 import { createClient } from "@supabase/supabase-js"
 import { CACHE_TAG } from "@/lib/config/app_config"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import {
   getFeaturedProductsSchema,
   type GetFeaturedProductsInput,
 } from "./schemas"
 import type { FeaturedProductItem, GetFeaturedProductsResult } from "./types"
+
+function normalizePricingCurrency(value: unknown): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
+}
 
 /**
  * عميل عام بدون cookies ليكون آمناً داخل unstable_cache.
@@ -51,17 +56,17 @@ const getCachedFeaturedProducts = unstable_cache(
           slug,
           is_featured,
           default_image_url,
+          pricing_currency,
           price,
           compare_at_price,
           stock_quantity,
           track_inventory,
-          import_price_usd,
-          is_imported,
           product_variants (
             id,
             name,
             sku,
             attributes,
+            pricing_currency,
             price,
             compare_at_price,
             stock_quantity,
@@ -79,20 +84,36 @@ const getCachedFeaturedProducts = unstable_cache(
       throw new Error(error.message)
     }
 
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      name: row.name,
-      slug: row.slug,
-      is_featured: row.is_featured,
-      default_image_url: row.default_image_url,
-      price: row.price,
-      compare_at_price: row.compare_at_price,
-      stock_quantity: row.stock_quantity,
-      track_inventory: row.track_inventory,
-      product_variants: row.product_variants ?? [],
-      is_imported: row.is_imported,
-      import_price_usd: row.import_price_usd,
-    }))
+    return (data ?? []).map((row) => {
+      const productRow = row as typeof row & { pricing_currency?: unknown }
+      const rawVariants = Array.isArray(row.product_variants)
+        ? row.product_variants
+        : []
+
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        is_featured: row.is_featured,
+        default_image_url: row.default_image_url,
+        pricing_currency: normalizePricingCurrency(productRow.pricing_currency),
+        price: row.price,
+        compare_at_price: row.compare_at_price,
+        stock_quantity: row.stock_quantity,
+        track_inventory: row.track_inventory,
+        product_variants: rawVariants.map((variant) => {
+          const variantRow = variant as typeof variant & {
+            pricing_currency?: unknown
+          }
+          return {
+            ...variant,
+            pricing_currency: normalizePricingCurrency(
+              variantRow.pricing_currency
+            ),
+          }
+        }),
+      }
+    })
   },
   ["featured-products"],
   {

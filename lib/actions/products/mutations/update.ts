@@ -14,6 +14,7 @@ import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { updateProductSchema, type UpdateProductFormInput } from "../schemas"
 import { getProductActionError, type ProductActionError } from "../errors"
+import type { PricingCurrency } from "../types"
 import { CACHE_TAG } from "@/lib/config/app_config"
 import type { TablesInsert } from "@/lib/database/supabase/database.types"
 
@@ -47,12 +48,10 @@ function normalizeSku(sku: string | null | undefined): string | null {
   return trimmed ? trimmed : null
 }
 
-function normalizeImportPriceUsd(
-  isImported: boolean,
-  importPriceUsd: number | null | undefined
-): number | null {
-  if (!isImported) return null
-  return importPriceUsd ?? null
+function normalizePricingCurrency(
+  value: PricingCurrency | null | undefined
+): PricingCurrency {
+  return value === "USD" ? "USD" : "SYP"
 }
 
 export async function updateProduct(
@@ -165,21 +164,15 @@ export async function updateProduct(
       }
     })
 
-    const isProductImported = Boolean(productData.is_imported)
-
     const { data: updatedProduct, error: updateError } = await supabase
       .from("products")
       .update({
         ...productData,
+        pricing_currency: normalizePricingCurrency(productData.pricing_currency),
         sku: normalizeSku(productData.sku),
         barcode: productData.barcode?.trim() || null,
         compare_at_price: productData.compare_at_price ?? null,
         expiration_date: productData.expiration_date || null,
-        is_imported: isProductImported,
-        import_price_usd: normalizeImportPriceUsd(
-          isProductImported,
-          productData.import_price_usd
-        ),
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -235,21 +228,17 @@ export async function updateProduct(
     for (const [index, variant] of variants.entries()) {
       const { id: _clientId, ...fields } = variant
       const variantId = targetIds[index]
-      const isVariantImported = Boolean(fields.is_imported)
+      const pricingCurrency = normalizePricingCurrency(fields.pricing_currency)
 
       if (!variantId) {
         variantsToInsert.push({
           ...fields,
+          pricing_currency: pricingCurrency,
           sku: normalizeSku(fields.sku),
           product_id: id,
           image_url: fields.image_url?.trim() || null,
           barcode: fields.barcode?.trim() || null,
           expiration_date: fields.expiration_date || null,
-          is_imported: isVariantImported,
-          import_price_usd: normalizeImportPriceUsd(
-            isVariantImported,
-            fields.import_price_usd
-          ),
         })
         continue
       }
@@ -258,6 +247,7 @@ export async function updateProduct(
         .from("product_variants")
         .update({
           ...fields,
+          pricing_currency: pricingCurrency,
           sku: normalizeSku(fields.sku),
           image_url:
             fields.image_url === undefined
@@ -268,14 +258,6 @@ export async function updateProduct(
               ? undefined
               : fields.barcode?.trim() || null,
           expiration_date: fields.expiration_date || null,
-          is_imported: isVariantImported,
-          import_price_usd:
-            fields.import_price_usd === undefined
-              ? undefined
-              : normalizeImportPriceUsd(
-                  isVariantImported,
-                  fields.import_price_usd
-                ),
         })
         .eq("id", variantId)
         .eq("product_id", id)

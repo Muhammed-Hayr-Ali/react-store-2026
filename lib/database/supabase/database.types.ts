@@ -624,13 +624,12 @@ export type Database = {
           expiration_date: string | null
           id: string
           image_url: string | null
-          import_price_usd: number | null
           is_active: boolean
-          is_imported: boolean
           low_stock_threshold: number
           name: string | null
           pack_cost: number | null
           price: number
+          pricing_currency: string
           product_id: string
           sku: string | null
           sort_order: number
@@ -647,13 +646,12 @@ export type Database = {
           expiration_date?: string | null
           id?: string
           image_url?: string | null
-          import_price_usd?: number | null
           is_active?: boolean
-          is_imported?: boolean
           low_stock_threshold?: number
           name?: string | null
           pack_cost?: number | null
           price: number
+          pricing_currency?: string
           product_id: string
           sku?: string | null
           sort_order?: number
@@ -669,13 +667,12 @@ export type Database = {
           expiration_date?: string | null
           id?: string
           image_url?: string | null
-          import_price_usd?: number | null
           is_active?: boolean
-          is_imported?: boolean
           low_stock_threshold?: number
           name?: string | null
           pack_cost?: number | null
           price?: number
+          pricing_currency?: string
           product_id?: string
           sku?: string | null
           sort_order?: number
@@ -712,16 +709,15 @@ export type Database = {
           description: string | null
           expiration_date: string | null
           id: string
-          import_price_usd: number | null
           is_active: boolean
           is_featured: boolean
-          is_imported: boolean
           low_stock_threshold: number
           meta_description: string | null
           meta_title: string | null
           name: string
           pack_cost: number | null
           price: number
+          pricing_currency: string
           sku: string | null
           slug: string
           stock_quantity: number
@@ -741,16 +737,15 @@ export type Database = {
           description?: string | null
           expiration_date?: string | null
           id?: string
-          import_price_usd?: number | null
           is_active?: boolean
           is_featured?: boolean
-          is_imported?: boolean
           low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
           name: string
           pack_cost?: number | null
           price?: number
+          pricing_currency?: string
           sku?: string | null
           slug: string
           stock_quantity?: number
@@ -769,16 +764,15 @@ export type Database = {
           description?: string | null
           expiration_date?: string | null
           id?: string
-          import_price_usd?: number | null
           is_active?: boolean
           is_featured?: boolean
-          is_imported?: boolean
           low_stock_threshold?: number
           meta_description?: string | null
           meta_title?: string | null
           name?: string
           pack_cost?: number | null
           price?: number
+          pricing_currency?: string
           sku?: string | null
           slug?: string
           stock_quantity?: number
@@ -1102,8 +1096,7 @@ export type Database = {
           effective_pack_cost: number | null
           effective_price: number | null
           id: string | null
-          import_price_usd: number | null
-          is_imported: boolean | null
+          pricing_currency: string | null
         }
         ComputedFields: never
         Relationships: []
