@@ -13,14 +13,17 @@ import { createMetadata } from "@/lib/config/metadata_generator"
 import { getAllBrands } from "@/lib/actions/store/get-all-brands/get-all-brands"
 import { BrandCard } from "@/components/store/shop-by-brands/brand-card"
 
-export async function generateMetadata(): Promise<Metadata> {
+
+
+
+
+export async function generateMetadata() {
   const t = await getTranslations("BrandsIndex")
 
   return createMetadata({
     siteName: APP_CONFIG.NAME,
     title: t("META_TITLE"),
     description: t("META_DESCRIPTION"),
-    path: "/brands",
   })
 }
 

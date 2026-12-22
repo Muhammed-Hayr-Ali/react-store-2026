@@ -541,7 +541,6 @@
     "noImage": "No image",
     "pagination": "Pagination"
   },
-
   "BrandsIndex": {
     "META_TITLE": "Brands",
     "META_DESCRIPTION": "Browse all active brands available in the store.",
@@ -558,7 +557,6 @@
     "previous": "Previous",
     "next": "Next"
   },
-
   "CategoriesManagement": {
     "META_TITLE": "Categories Management",
     "META_DESCRIPTION": "Create, organize, and manage the categories shown in your store.",
@@ -1168,6 +1166,8 @@
     "UNEXPECTED_ERROR": "An unexpected error occurred. Please try again."
   },
   "NewsletterUnsubscribe": {
+    "META_TITLE": "Unsubscribe from Newsletter",
+    "META_DESCRIPTION": "Manage or confirm your unsubscribe request from newsletter emails.",
     "TITLE": "Unsubscribe from Newsletter",
     "DESCRIPTION": "We're sorry to see you go. Confirm your unsubscribe request below and optionally tell us why.",
     "EMAIL_LABEL": "Email address",
@@ -2235,7 +2235,6 @@
     "prev": "Previous categories",
     "next": "Next categories"
   },
-
   "BrandCarousel": {
     "title": "Shop by brand",
     "viewAll": "View all",
@@ -2340,6 +2339,8 @@
       }
     },
     "contact": {
+      "META_TITLE": "Contact Us",
+      "META_DESCRIPTION": "We are happy to help with any question about a product, an order or your account.",
       "title": "Contact Us",
       "intro": "We are happy to help with any question about a product, an order or your account.",
       "sections": {
@@ -2358,6 +2359,8 @@
       }
     },
     "faq": {
+      "META_TITLE": "Frequently Asked Questions",
+      "META_DESCRIPTION": "Quick answers to the questions we receive most often.",
       "title": "Frequently Asked Questions",
       "intro": "Quick answers to the questions we receive most often.",
       "sections": {
@@ -2380,6 +2383,8 @@
       }
     },
     "shipping": {
+      "META_TITLE": "Shipping Policy",
+      "META_DESCRIPTION": "How and when we deliver your orders.",
       "title": "Shipping Policy",
       "intro": "How and when we deliver your orders.",
       "sections": {
@@ -2398,6 +2403,8 @@
       }
     },
     "returns": {
+      "META_TITLE": "Returns and Refunds",
+      "META_DESCRIPTION": "If something is not right, we want to fix it quickly.",
       "title": "Returns and Refunds",
       "intro": "If something is not right, we want to fix it quickly.",
       "sections": {
@@ -2416,6 +2423,8 @@
       }
     },
     "terms": {
+      "META_TITLE": "Terms and Conditions",
+      "META_DESCRIPTION": "These terms apply when you browse or order from Marketna.",
       "title": "Terms and Conditions",
       "intro": "These terms apply when you browse or order from Marketna.",
       "sections": {
@@ -2434,6 +2443,8 @@
       }
     },
     "privacy": {
+      "META_TITLE": "Privacy Policy",
+      "META_DESCRIPTION": "What we collect, why we collect it and how we protect it.",
       "title": "Privacy Policy",
       "intro": "What we collect, why we collect it and how we protect it.",
       "sections": {
@@ -2463,7 +2474,9 @@
     "SIGNING_OUT": "Signing out...",
     "SIGN_OUT_ERROR": "Could not sign out. Please try again.",
     "CONTACT_SUPPORT": "Contact support",
-    "SUPPORT_EMAIL": "support@marketna.app"
+    "SUPPORT_EMAIL": "support@marketna.app",
+    "META_TITLE": "Account Suspended",
+    "META_DESCRIPTION": "Access to this account has been restricted. If you believe this is a mistake, contact support."
   },
   "SmartProductEntry": {
     "WELCOME": "Hi! Describe the product your way; you can share several details at once. What is it?",
@@ -2850,6 +2863,8 @@
     "REDIRECTING_SUBTITLE": "Redirecting you to the home page..."
   },
   "Orders": {
+    "META_TITLE": "My Orders",
+    "META_DESCRIPTION": "Track your active orders and review your past purchase history.",
     "TITLE": "My Orders",
     "SUBTITLE": "Track your active orders and review your past purchase history.",
     "CONTINUE_SHOPPING": "Browse Products",
@@ -2924,8 +2939,9 @@
     "DELIVERY_ENTER_BACKUP_CODE_LABEL": "Enter the 6-digit backup code from the customer",
     "BACK_TO_HOME_BUTTON": "Back to Home"
   },
-
   "Checkout": {
+    "META_TITLE": "Checkout",
+    "META_DESCRIPTION": "Select your delivery address and complete payment via Sham Cash to confirm your order.",
     "PAGE_TITLE": "Checkout",
     "PAGE_SUBTITLE": "Select your delivery address and complete payment via Sham Cash to confirm your order.",
     "STEPS_ARIA": "Checkout steps",
@@ -3001,7 +3017,6 @@
     "PAYMENT_METHOD_LABEL": "Payment Method",
     "VIEW_MY_ORDERS_BUTTON": "View My Orders"
   },
-
   "OrdersManagement": {
     "PAGE_TITLE": "Orders Management",
     "PAGE_SUBTITLE": "Reviewing customer orders, verifying payments, and updating delivery statuses.",
@@ -3220,6 +3235,8 @@
     "CLEAR_BUTTON": "Clear"
   },
   "Support": {
+    "META_TITLE": "Support Tickets",
+    "META_DESCRIPTION": "Reach out to our team for questions or follow-ups on your orders.",
     "TITLE": "Support Tickets",
     "SUBTITLE": "Reach out to our team for questions or follow-ups on your orders.",
     "NEW_TICKET_BUTTON": "New Ticket",

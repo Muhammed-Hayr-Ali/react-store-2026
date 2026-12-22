@@ -11,14 +11,24 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 
- import { APP_ROUTES } from "@/lib/config/app-routes"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { getCurrentUser } from "@/lib/actions/users"
 import { BannedScreen } from "@/components/authentication/banned/banned-screen"
+import { getTranslations } from "next-intl/server"
+import { createMetadata } from "@/lib/config/metadata_generator"
+import { APP_CONFIG } from "@/lib/config/app_config"
 
-export const metadata: Metadata = {
-  referrer: "no-referrer",
-  robots: { index: false, follow: false },
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Banned")
+
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
+    path: "/banned",
+    noindex: true,
+  })
 }
 
 interface BannedPageProps {

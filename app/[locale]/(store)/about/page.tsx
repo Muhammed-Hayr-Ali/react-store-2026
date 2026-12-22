@@ -3,10 +3,16 @@ import { getTranslations } from "next-intl/server"
 
 import { InfoPage } from "@/components/store/info-pages/info-page"
 import { createMetadata } from "@/lib/config/metadata_generator"
+import { APP_CONFIG } from "@/lib/config/app_config"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("InfoPages.about")
-  return createMetadata({ title: t("title"), description: t("intro"), path: "/about" })
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("title"),
+    description: t("intro"),
+    path: "/about",
+  })
 }
 
 export default function AboutPage() {

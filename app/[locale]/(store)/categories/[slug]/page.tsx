@@ -8,6 +8,8 @@
 import type { Metadata } from "next"
 import { CategoryCatalog } from "@/components/store/category-catalog/category-catalog"
 import { getCategoryCatalog } from "@/lib/actions/store/category-catalog"
+import { createMetadata } from "@/lib/config/metadata_generator"
+import { APP_CONFIG } from "@/lib/config/app_config"
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
@@ -24,13 +26,14 @@ export async function generateMetadata({
   const category = result.data.category
   const isArabic = locale.startsWith("ar")
 
-  return {
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
     title: (isArabic && category.name_ar) || category.name,
     description:
       (isArabic && category.description_ar) ||
       category.description ||
       undefined,
-  }
+  })
 }
 
 export default async function CategorySlugPage({

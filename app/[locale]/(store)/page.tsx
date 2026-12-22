@@ -18,6 +18,8 @@ import { APP_CONFIG } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import PromoModal from "@/components/store/promo-modal/promo-modal"
 import FeaturedHeroSlider from "@/components/store/featured-hero-slider/featured-hero-slider"
+import { BrandCarouselSkeleton } from "@/components/store/shop-by-brands/brand-carousel-skeleton"
+import BrandCarousel from "@/components/store/shop-by-brands/brand-carousel"
 
 export async function generateMetadata() {
   const t = await getTranslations("Home")
@@ -46,6 +48,10 @@ export default function HomePage() {
 
       <Suspense fallback={<LatestProductsSkeleton showViewAll />}>
         <LatestProductsSection viewAllHref={APP_ROUTES.PRODUCTS} />
+      </Suspense>
+
+      <Suspense fallback={<BrandCarouselSkeleton />}>
+        <BrandCarousel />
       </Suspense>
     </>
   )

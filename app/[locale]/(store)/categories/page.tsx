@@ -1,4 +1,3 @@
-
 /**
  * @file app/[locale]/(store)/categories/page.tsx
  * @role Lists every active store category (backing the header link).
@@ -21,7 +20,6 @@ export async function generateMetadata(): Promise<Metadata> {
     siteName: APP_CONFIG.NAME,
     title: t("META_TITLE"),
     description: t("META_DESCRIPTION"),
-    path: "/categories",
   })
 }
 

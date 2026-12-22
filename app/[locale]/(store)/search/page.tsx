@@ -41,13 +41,11 @@ export async function generateMetadata({
   const t = await getTranslations("Search")
 
   const searchQuery = readQuery(q)
-  const title = searchQuery
-    ? t("resultsFor", { searchQuery })
-    : t("title")
+  const title = searchQuery ? t("resultsFor", { searchQuery }) : t("title")
 
   return createMetadata({
     siteName: APP_CONFIG.NAME,
-    title,
+    title: title,
     description: t("description"),
     path: "/search",
     noindex: !searchQuery, // منع أرشفة صفحات البحث

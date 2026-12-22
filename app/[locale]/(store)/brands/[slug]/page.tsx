@@ -1,4 +1,3 @@
-
 /**
  * @file app/[locale]/(store)/brands/[slug]/page.tsx
  * @role صفحة "عرض الكل" للعلامة التجارية: تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
@@ -9,6 +8,8 @@
 import type { Metadata } from "next"
 import { BrandCatalog } from "@/components/store/brand-catalog/brand-catalog"
 import { getBrandCatalog } from "@/lib/actions/store/brand-catalog"
+import { createMetadata } from "@/lib/config/metadata_generator";
+import { APP_CONFIG } from "@/lib/config/app_config";
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
@@ -25,13 +26,13 @@ export async function generateMetadata({
   const brand = result.data.brand
   const isArabic = locale.startsWith("ar")
 
-  return {
-    title: (isArabic && brand.name_ar) || brand.name,
-    description:
-      (isArabic && brand.description_ar) ||
-      brand.description ||
-      undefined,
-  }
+
+
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title:  (isArabic && brand.name_ar) || brand.name,
+    description:  (isArabic && brand.description_ar) || brand.description || undefined,
+  })
 }
 
 export default async function BrandSlugPage({

@@ -13,13 +13,18 @@ import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { CheckoutSection } from "@/components/store/checkout/checkout-section"
+import { createMetadata } from "@/lib/config/metadata_generator"
+import { APP_CONFIG } from "@/lib/config/app_config"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Checkout")
-  return {
-    title: t("PAGE_TITLE"),
-    description: t("PAGE_SUBTITLE"),
-  }
+
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
+    noindex: true,
+  })
 }
 
 export default async function CheckoutPage() {

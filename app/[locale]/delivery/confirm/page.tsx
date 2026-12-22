@@ -5,10 +5,7 @@
  * @outputs Rendered JSX.
  */
 
-import { getTranslations } from "next-intl/server"
-
 import { getDeliveryOrderByToken } from "@/lib/actions/orders"
-import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { DeliveryConfirmClient } from "@/components/store/delivery/delivery-confirm-client"
 import { notFound } from "next/navigation"
 

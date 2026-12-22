@@ -2,11 +2,30 @@ import type { Metadata } from "next"
 
  import { verifyUnsubscribeToken } from "@/lib/actions/newsletter/unsubscribe-token"
 import { NewsletterUnsubscribeForm } from "@/components/store/newsletter/newsletter-unsubscribe-form"
+import { getTranslations } from "next-intl/server"
+import { createMetadata } from "@/lib/config/metadata_generator"
+import { APP_CONFIG } from "@/lib/config/app_config"
  
 export const metadata: Metadata = {
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 }
+
+
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("NewsletterUnsubscribe")
+
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
+    path: "/newsletter/unsubscribe",
+    noindex: true,
+  })
+}
+
+
 
 interface NewsletterUnsubscribePageProps {
   searchParams: Promise<{ token?: string | string[] }>

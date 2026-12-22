@@ -6,16 +6,20 @@
  */
 
 import { SupportSection } from "@/components/store/account/support/support-section"
+import { APP_CONFIG } from "@/lib/config/app_config"
+import { createMetadata } from "@/lib/config/metadata_generator"
 import type { Metadata } from "next"
 import { getTranslations } from "next-intl/server"
 
- 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Support")
-  return {
-    title: t("TITLE"),
-    description: t("SUBTITLE"),
-  }
+
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
+    noindex: true,
+  })
 }
 
 export default function AccountSupportPage() {
