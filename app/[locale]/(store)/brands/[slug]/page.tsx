@@ -1,57 +1,50 @@
+
 /**
  * @file app/[locale]/(store)/brands/[slug]/page.tsx
- * @role صفحة البراند: تجلب التصنيف حسب slug واللغة، وتولّد الميتا داتا، وتقرأ طريقة العرض من الكوكيز.
- * @inputs params
+ * @role صفحة "عرض الكل" للعلامة التجارية: تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
+ * @inputs params, searchParams
  * @outputs Rendered JSX.
  */
 
-import { cache } from "react"
-import { notFound } from "next/navigation"
-import { APP_CONFIG } from "@/lib/config/app_config"
-import { createMetadata } from "@/lib/config/metadata_generator"
-import { getCategoryByFilter } from "@/lib/actions/store/queries/get_category_by_filter"
+import type { Metadata } from "next"
+import { BrandCatalog } from "@/components/store/brand-catalog/brand-catalog"
+import { getBrandCatalog } from "@/lib/actions/store/brand-catalog"
 
 interface PageProps {
   params: Promise<{ slug: string; locale: string }>
+  searchParams: Promise<{ page?: string | string[] }>
 }
 
-// دالة مشتركة بين الميتا داتا والصفحة: جلب التصنيف وترجمته
-const getLocalizedCategory = cache(async (slug: string, locale: string) => {
-  const result = await getCategoryByFilter({ categorySlug: slug })
-  if (!result.success || !result.data) return null
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
+  const { slug, locale } = await params
+  const result = await getBrandCatalog(slug)
+  if (!result.success || !result.data.brand) return {}
 
-  const category = result.data
-  const isArabic = locale === "ar"
+  const brand = result.data.brand
+  const isArabic = locale.startsWith("ar")
 
   return {
-    id: category.id,
-    // استخدام Fallback (إذا لم تتوفر الترجمة العربية، يعرض النص الأصلي)
-    name: (isArabic && category.name_ar) || category.name,
+    title: (isArabic && brand.name_ar) || brand.name,
     description:
-      (isArabic && category.description_ar) ||
-      category.description ||
-      (isArabic ? "الوصف غير متوفر" : "Description not available"),
+      (isArabic && brand.description_ar) ||
+      brand.description ||
+      undefined,
   }
-})
-
-export async function generateMetadata({ params }: PageProps) {
-  const { slug, locale } = await params
-  const category = await getLocalizedCategory(slug, locale)
-
-  return createMetadata({
-    siteName: APP_CONFIG.NAME,
-    title: category?.name ?? "unknown",
-    description: category?.description ?? "unknown",
-  })
 }
 
-export default async function Page({ params }: PageProps) {
+export default async function BrandSlugPage({
+  params,
+  searchParams,
+}: PageProps) {
   const { slug, locale } = await params
-  const category = await getLocalizedCategory(slug, locale)
+  const { page } = await searchParams
 
-  if (!category) notFound()
+  const rawPage = Array.isArray(page) ? page[0] : page
+  const parsed = Number(rawPage)
+  const currentPage =
+    Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : 1
 
-  
-
-  return <></>
+  return <BrandCatalog slug={slug} locale={locale} page={currentPage} />
 }

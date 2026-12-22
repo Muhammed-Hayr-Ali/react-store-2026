@@ -24,31 +24,17 @@ interface PendingUpdate {
   serverQuantity: number
 }
 
-/**
- * تعديل كميات السلة مع تأخير الإرسال لتقليل عدد الطلبات.
- *
- * @returns
- * - `drafts`: الكميات المعروضة التي لم تؤكد بعد؛ استخدم `drafts[id] ?? item.quantity`.
- * - `setQuantity(itemId, quantity, serverQuantity)`: يغير الرقم فوراً ويرسله بعد المهلة.
- * - `remove(itemId)`: يلغي التعديل المؤجل ويحذف العنصر.
- * - `flush()`: يرسل التعديلات المؤجلة فوراً.
- */
 export function useDebouncedCartQuantity({
   updateItemQuantity,
   removeItem,
   delay = DEFAULT_DELAY_MS,
 }: Options) {
-  // الكميات المعروضة التي لم يؤكدها الخادم بعد
   const [drafts, setDrafts] = React.useState<Record<string, number>>({})
 
-  // مؤقت لكل منتج: الضغط على منتج لا يلغي تعديل منتج آخر
   const pendingRef = React.useRef(new Map<string, PendingUpdate>())
-  // طابور لكل منتج حتى لا يصل طلب قديم بعد طلب أحدث
   const queueRef = React.useRef(new Map<string, Promise<void>>())
-  // آخر كمية أرسلت وما زال طابورها يعمل
   const sentRef = React.useRef(new Map<string, number>())
 
-  // المؤقت يجب أن يستدعي أحدث نسخة من دوال السلة
   const actionsRef = React.useRef({ updateItemQuantity, removeItem })
   React.useEffect(() => {
     actionsRef.current = { updateItemQuantity, removeItem }
@@ -56,6 +42,7 @@ export function useDebouncedCartQuantity({
 
   const clearDraft = React.useCallback((itemId: string) => {
     setDrafts((current) => {
+      if (!(itemId in current)) return current
       const next = { ...current }
       delete next[itemId]
       return next
@@ -68,11 +55,9 @@ export function useDebouncedCartQuantity({
       const next: Promise<void> = previous
         .then(async () => {
           const result = (await task()) as { success?: boolean } | undefined
-          // دوال السلة لا ترمي خطأ، بل تعيد success: false
           if (result?.success === false) sentRef.current.delete(itemId)
         })
         .catch((error) => {
-          // عند الفشل تعود الواجهة إلى كمية الخادم
           console.error("[cart]", itemId, error)
           sentRef.current.delete(itemId)
         })
@@ -94,7 +79,6 @@ export function useDebouncedCartQuantity({
       clearTimeout(pending.timer)
       pendingRef.current.delete(itemId)
 
-      // مثل +1 ثم -1: لا داعي لأي طلب
       const baseline = sentRef.current.get(itemId) ?? pending.serverQuantity
       if (pending.quantity === baseline) {
         if (!queueRef.current.has(itemId)) clearDraft(itemId)
@@ -111,33 +95,32 @@ export function useDebouncedCartQuantity({
 
   const setQuantity = React.useCallback(
     (itemId: string, quantity: number, serverQuantity: number) => {
+      const bounded = Math.max(1, Math.floor(quantity))
       clearTimeout(pendingRef.current.get(itemId)?.timer)
       pendingRef.current.set(itemId, {
-        quantity,
+        quantity: bounded,
         serverQuantity,
         timer: setTimeout(() => send(itemId), delay),
       })
-      setDrafts((current) => ({ ...current, [itemId]: quantity }))
+      setDrafts((current) => ({ ...current, [itemId]: bounded }))
     },
     [delay, send]
   )
 
   const remove = React.useCallback(
     (itemId: string) => {
-      // إلغاء أي تعديل مؤجل، والحذف ينفذ فوراً بعد الطلبات الجارية
       clearTimeout(pendingRef.current.get(itemId)?.timer)
       pendingRef.current.delete(itemId)
+      clearDraft(itemId)
       enqueue(itemId, () => actionsRef.current.removeItem(itemId))
     },
-    [enqueue]
+    [clearDraft, enqueue]
   )
 
-  /** إرسال كل التعديلات المؤجلة فوراً */
   const flush = React.useCallback(() => {
     Array.from(pendingRef.current.keys()).forEach(send)
   }, [send])
 
-  // عدم ضياع التعديل إذا أزيل المكوّن قبل انتهاء المهلة
   React.useEffect(() => flush, [flush])
 
   return { drafts, setQuantity, remove, flush }

@@ -298,6 +298,8 @@ export const ACTION_ERROR_KEYS = [
 
   "INVALID_CATEGORY_SLUG",
   "GET_CATEGORY_CATALOG_ERROR",
+  "INVALID_BRAND_SLUG",
+  "GET_BRAND_CATALOG_ERROR",
 ] as const
 
 export type ActionErrorKey = (typeof ACTION_ERROR_KEYS)[number]

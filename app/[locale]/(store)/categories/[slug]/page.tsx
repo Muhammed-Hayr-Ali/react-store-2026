@@ -1,6 +1,6 @@
 /**
  * @file app/[locale]/(store)/categories/[slug]/page.tsx
- * @role صفحة "عرض الكل": تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
+ * @role صفحة "عرض الكل" للتصنيف: تقرأ slug واللغة ورقم الصفحة، وتولّد الميتا داتا، وتعرض مكوّن المنتجات.
  * @inputs params, searchParams
  * @outputs Rendered JSX.
  */
@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!result.success || !result.data.category) return {}
 
   const category = result.data.category
-  const isArabic = locale === "ar"
+  const isArabic = locale.startsWith("ar")
 
   return {
     title: (isArabic && category.name_ar) || category.name,
@@ -33,15 +33,15 @@ export async function generateMetadata({
   }
 }
 
-export default async function CategoriesPage({
+export default async function CategorySlugPage({
   params,
   searchParams,
 }: PageProps) {
   const { slug, locale } = await params
   const { page } = await searchParams
 
-  // أي قيمة غير صالحة تعيدنا للصفحة الأولى
-  const parsed = Number(page)
+  const rawPage = Array.isArray(page) ? page[0] : page
+  const parsed = Number(rawPage)
   const currentPage =
     Number.isInteger(parsed) && parsed > 0 && parsed <= 1000 ? parsed : 1
 

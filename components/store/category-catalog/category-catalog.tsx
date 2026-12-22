@@ -1,3 +1,4 @@
+
 /**
  * @file components/store/category-catalog/category-catalog.tsx
  * @role Server Component: يجلب التصنيف ومنتجاته عبر getCategoryCatalog ويعرض الشبكة والترقيم.
@@ -65,18 +66,22 @@ export async function CategoryCatalog({
     (isArabic && category.description_ar) || category.description
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-foreground">{name}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          {name}
+        </h1>
         {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {description}
+          </p>
         )}
       </header>
 
       {products.length === 0 ? (
         <Message>{t("empty")}</Message>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {products.map((product) => (
             <ProductCard
               key={product.id}

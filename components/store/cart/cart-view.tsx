@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
+const INPUT_DEBOUNCE_MS = 350
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
@@ -47,24 +48,51 @@ function QuantityInput({
   serverQty,
   ariaLabel,
   onCommit,
+  onFlush,
 }: {
   qty: number
   maxStock: number
   serverQty: number
   ariaLabel: string
   onCommit: (nextQty: number, serverQty: number) => void
+  onFlush: () => void
 }) {
   const [draftText, setDraftText] = React.useState(String(qty))
+  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  )
 
-  const clampQuantity = (raw: number) => {
-    const safe = Number.isFinite(raw) ? Math.floor(raw) : serverQty
-    const bounded = Math.max(1, safe)
-    return maxStock < Infinity
-      ? Math.min(bounded, Math.max(1, maxStock))
-      : bounded
+  const clampQuantity = React.useCallback(
+    (raw: number) => {
+      const safe = Number.isFinite(raw) ? Math.floor(raw) : serverQty
+      const bounded = Math.max(1, safe)
+      return maxStock < Infinity
+        ? Math.min(bounded, Math.max(1, maxStock))
+        : bounded
+    },
+    [maxStock, serverQty]
+  )
+
+  const clearDebounce = React.useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = null
+    }
+  }, [])
+
+  React.useEffect(() => () => clearDebounce(), [clearDebounce])
+
+  const scheduleCommit = (nextQty: number) => {
+    clearDebounce()
+    if (nextQty === qty) return
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null
+      onCommit(nextQty, serverQty)
+    }, INPUT_DEBOUNCE_MS)
   }
 
-  const commit = () => {
+  const commitImmediate = () => {
+    clearDebounce()
     const trimmed = draftText.trim()
     if (!trimmed) {
       setDraftText(String(qty))
@@ -75,6 +103,7 @@ function QuantityInput({
     if (nextQty !== qty) {
       onCommit(nextQty, serverQty)
     }
+    onFlush()
   }
 
   return (
@@ -88,19 +117,21 @@ function QuantityInput({
       onChange={(e) => {
         const nextText = e.target.value
         setDraftText(nextText)
-        const parsed = Number(nextText)
-        if (nextText.trim() !== "" && Number.isFinite(parsed) && parsed >= 1) {
-          const bounded = clampQuantity(parsed)
-          if (bounded !== qty) {
-            onCommit(bounded, serverQty)
-          }
+        const trimmed = nextText.trim()
+        if (!trimmed) {
+          clearDebounce()
+          return
+        }
+        const parsed = Number(trimmed)
+        if (Number.isFinite(parsed) && parsed >= 1) {
+          scheduleCommit(clampQuantity(parsed))
         }
       }}
-      onBlur={commit}
+      onBlur={commitImmediate}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault()
-          commit()
+          commitImmediate()
           e.currentTarget.blur()
         }
       }}
@@ -205,19 +236,16 @@ function CartItemRow({
             onCommit={(nextQty) =>
               onQuantityChange(item.id, nextQty, item.quantity)
             }
+            onFlush={onFlush}
           />
 
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            disabled={qty <= 1 && isPending}
+            disabled={qty <= 1 || isPending}
             aria-label={t("DECREASE_QUANTITY")}
-            onClick={() =>
-              qty <= 1
-                ? onRemove(item.id)
-                : onQuantityChange(item.id, qty - 1, item.quantity)
-            }
+            onClick={() => onQuantityChange(item.id, qty - 1, item.quantity)}
             className="size-6 rounded-md p-0 text-foreground hover:bg-background"
           >
             <MinusIcon aria-hidden="true" className="size-3 stroke-[1.75]" />

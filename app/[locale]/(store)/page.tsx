@@ -8,8 +8,8 @@
 import { Suspense } from "react"
 
 import { FeaturedHeroSliderSkeleton } from "@/components/store/featured-hero-slider/featured-hero-slider-skeleton"
-import CategoryCarousel from "@/components/store/shop-by-category-slider/category-carousel"
-import { CategoryCarouselSkeleton } from "@/components/store/shop-by-category-slider/category-carousel-skeleton"
+import CategoryCarousel from "@/components/store/shop-by-categories/category-carousel"
+import { CategoryCarouselSkeleton } from "@/components/store/shop-by-categories/category-carousel-skeleton"
 import { LatestProductsSection } from "@/components/store/latest-products/latest-products-section"
 import { LatestProductsSkeleton } from "@/components/store/latest-products/latest-products-skeleton"
 import { getTranslations } from "next-intl/server"
