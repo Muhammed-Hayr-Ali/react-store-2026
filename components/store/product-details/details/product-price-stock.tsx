@@ -86,7 +86,10 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
             <del className="text-base text-muted-foreground/70 tabular-nums">
               {displayCompareAtPrice} {currencySymbol}
             </del>
-            <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+            <span
+              dir="ltr"
+              className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive"
+            >
               {discount}% {t("OFF")}
             </span>
           </>

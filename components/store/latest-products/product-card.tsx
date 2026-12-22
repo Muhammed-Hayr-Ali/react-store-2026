@@ -85,7 +85,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const compareAtPrice = toDisplaySyp(product.compare_at_price)
   const hasDiscount =
     price != null && compareAtPrice != null && compareAtPrice > price
-  const discountPercent = hasDiscount
+  const discount = hasDiscount
     ? Math.floor(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0
 
@@ -161,19 +161,16 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {inStock && discountPercent > 0 && (
-          <Badge
-            variant="destructive"
-            className="pointer-events-none absolute inset-e-0 top-2.5 z-20 h-auto gap-0.5 rounded-none border-transparent bg-red-600/90 px-0.5 py-0.5 text-[10px] leading-none font-normal text-white"
+      
+
+
+         {discount > 0 && (
+          <span
+            dir="ltr"
+            className="absolute inset-s-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md"
           >
-            <span>
-              {t("DISCOUNT_BADGE", {
-                percent: format.number(discountPercent / 100, {
-                  style: "percent",
-                }),
-              })}
-            </span>
-          </Badge>
+            -{discount}%
+          </span>
         )}
 
         <Button

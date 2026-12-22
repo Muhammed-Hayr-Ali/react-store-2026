@@ -51,7 +51,7 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
       </div>
 
       {/* z-10 لتبقى الأزرار فوق رابط البطاقة */}
-      <div className="absolute inset-e-2 top-2 z-10">
+      <div className="absolute inset-s-2 top-2 z-10">
         <WishlistButton productId={product.id} />
       </div>
 

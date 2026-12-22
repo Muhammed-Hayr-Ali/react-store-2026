@@ -387,8 +387,11 @@ export function ProductGallery({
           )}
 
           {!isOutOfStock && discountPercentage !== null && (
-            <span className="absolute inset-s-5 top-5 z-10 rounded-full bg-destructive px-3.5 py-1 text-xs font-semibold text-white shadow-sm">
-              {discountPercentage}% {t("OFF")}
+            <span
+              dir="ltr"
+              className="absolute inset-s-4 top-4 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md"
+            >
+              -{discountPercentage}% {t("OFF")}
             </span>
           )}
         </div>
