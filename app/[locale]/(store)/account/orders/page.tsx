@@ -15,13 +15,13 @@ import { APP_CONFIG } from "@/lib/config/app_config"
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Orders")
 
-
-   return createMetadata({
-      siteName: APP_CONFIG.NAME,
-      title: t("META_TITLE"),
-      description: t("META_DESCRIPTION"),
-      noindex: true,
-    })
+  return createMetadata({
+    siteName: APP_CONFIG.NAME,
+    title: t("META_TITLE"),
+    description: t("META_DESCRIPTION"),
+    path: "/account/orders",
+    noindex: true,
+  })
 }
 
 export default function AccountOrdersPage() {

@@ -18,6 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
     siteName: APP_CONFIG.NAME,
     title: t("META_TITLE"),
     description: t("META_DESCRIPTION"),
+    path: "/account/support",
     noindex: true,
   })
 }
