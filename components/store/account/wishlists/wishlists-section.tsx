@@ -9,14 +9,14 @@ import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { AlertCircleIcon } from "lucide-react"
 
-import { getWishlistProducts } from "@/lib/actions/wishlists/queries/get-wishlist-products"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { WishlistsSectionClient } from "./wishlists-section-client"
+import { getUserWishlist } from "@/lib/actions/store/wishlist/get-user-wishlist"
 
 export async function WishlistsSection() {
-  const result = await getWishlistProducts()
+  const result = await getUserWishlist()
 
   if (!result.success) {
     if (

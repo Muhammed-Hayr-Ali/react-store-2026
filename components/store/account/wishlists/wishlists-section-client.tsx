@@ -15,7 +15,7 @@ import { Link } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Button } from "@/components/ui/button"
 import { WishlistProductCard } from "./wishlist-product-card"
-import type { WishlistProductItem } from "@/lib/actions/wishlists/types"
+import { WishlistProductItem } from "@/lib/actions/store/wishlist/types"
 
 interface WishlistsSectionClientProps {
   items: WishlistProductItem[]

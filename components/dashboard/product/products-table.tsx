@@ -8,7 +8,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useLocale, useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
 import { differenceInCalendarDays, parseISO } from "date-fns"
 import {
   ColumnDef,
@@ -154,7 +154,6 @@ export function ProductsTable({
 }: ProductsTableProps) {
   const t = useTranslations("ProductsManagement")
   const translateActionError = useActionErrorTranslator()
-  const locale = useLocale()
   const isMobile = useIsMobile()
   const router = useRouter()
   const [isRefreshing, startRefreshTransition] = React.useTransition()
@@ -325,13 +324,6 @@ export function ProductsTable({
             )
           }
 
-          const formattedDate = new Intl.DateTimeFormat(locale, {
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-            timeZone: "UTC",
-          }).format(new Date(`${expirationDate}T00:00:00.000Z`))
-
           const daysUntilExpiration = differenceInCalendarDays(
             parseISO(expirationDate),
             new Date()
@@ -353,7 +345,7 @@ export function ProductsTable({
                 variant="outline"
                 className={`text-xs font-normal ${expirationBadgeClass}`}
               >
-                <time dateTime={expirationDate}>{formattedDate}</time>
+                <time dateTime={expirationDate}>{expirationDate}</time>
               </Badge>
             </div>
           )
@@ -399,9 +391,6 @@ export function ProductsTable({
             return <span className="text-xs text-muted-foreground">—</span>
           }
 
-          const formattedPackCost = new Intl.NumberFormat(locale, {
-            maximumFractionDigits: 0,
-          }).format(Math.round(Number(packCost)))
           const unitsPerPack = row.original.units_per_pack
           const currency = normalizePricingCurrency(
             row.original.pricing_currency
@@ -409,7 +398,7 @@ export function ProductsTable({
 
           return (
             <div className="flex items-center gap-1.5 text-xs font-normal tabular-nums">
-              <span>{formattedPackCost}</span>
+              <span>{String(packCost)}</span>
               <span className="font-mono text-[10px] text-muted-foreground">
                 {currency}
               </span>
@@ -594,7 +583,7 @@ export function ProductsTable({
         ),
       },
     ],
-    [t, translateActionError, router, locale]
+    [t, translateActionError, router]
   )
 
   const table = useReactTable({

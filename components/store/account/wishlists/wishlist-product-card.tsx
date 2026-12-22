@@ -59,10 +59,7 @@ export function WishlistProductCard({
   }
 
   const formatSyp = (amount: number): string => {
-    const formatted = new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
-      maximumFractionDigits: 0,
-    }).format(toDisplaySyp(amount))
-    return `${formatted} ${currencySymbol}`
+    return `${toDisplaySyp(amount)} ${currencySymbol}`
   }
 
   const trimmedName = product.name.trim()

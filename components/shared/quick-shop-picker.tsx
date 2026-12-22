@@ -73,12 +73,9 @@ function normalizeCurrency(
 }
 
 function formatSypPrice(amount: number, locale: string): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0
-  const formatted = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0,
-  }).format(safe)
+  const safe = Number.isFinite(amount) ? amount : 0
   const symbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
-  return `${formatted} ${symbol}`
+  return `${safe} ${symbol}`
 }
 
 const NAMED_COLORS = new Set(
@@ -246,9 +243,9 @@ export function QuickShopPicker({
       const numeric = Number(amount)
       if (!Number.isFinite(numeric) || numeric <= 0) return 0
       if (currency === "USD") {
-        return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
+        return hasValidRate ? convertUsdToSyp(numeric) : numeric
       }
-      return Math.round(numeric)
+      return numeric
     },
     [convertUsdToSyp, hasValidRate]
   )
@@ -596,5 +593,3 @@ export function QuickShopPicker({
     </BottomSheet>
   )
 }
-
-

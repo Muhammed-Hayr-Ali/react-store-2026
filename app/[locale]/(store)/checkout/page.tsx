@@ -47,7 +47,7 @@ export default async function CheckoutPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-6 sm:py-8">
+    <div className="container mx-auto max-w-6xl py-6 sm:py-8">
       <CheckoutSection initialSummary={result.data} />
     </div>
   )

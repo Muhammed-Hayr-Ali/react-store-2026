@@ -478,16 +478,24 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             onSubmit={handleSubmitOrder}
             className="space-y-4 rounded-2xl border border-border/70 bg-card p-5"
           >
-            <div className="space-y-2">
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("PAYMENT_SECTION_TITLE")}
-              </h2>
+           
+           
+           <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <CreditCardIcon className="size-4" />
+                </div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  {t("PAYMENT_SECTION_TITLE")}
+                </h2>
+              </div>
 
               <div className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
                 <InfoIcon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>{t("PREPAID_NOTICE")}</span>
               </div>
             </div>
+            
 
             <div className="divide-y divide-border/60 rounded-xl border border-border/70 bg-background">
               {comingSoonMethods.map((method) => {

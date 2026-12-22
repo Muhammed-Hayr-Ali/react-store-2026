@@ -1,4 +1,3 @@
-
 "use client"
 
 /**
@@ -31,8 +30,8 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
 
   const toDisplaySyp = (amount: number): number => {
     if (!Number.isFinite(amount) || amount <= 0) return 0
-    if (!isUsd) return Math.round(amount)
-    return hasValidRate ? convertUsdToSyp(amount) : Math.round(amount)
+    if (!isUsd) return amount
+    return hasValidRate ? convertUsdToSyp(amount) : amount
   }
 
   const displayPrice = toDisplaySyp(variant.price)
@@ -40,11 +39,6 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
     variant.compare_at_price !== null
       ? toDisplaySyp(variant.compare_at_price)
       : null
-
-  const formatNumber = (value: number) =>
-    new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
-      maximumFractionDigits: 0,
-    }).format(value)
 
   const isOutOfStock = isVariantOutOfStock(variant)
   const isLowStock =
@@ -80,7 +74,7 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-1.5">
           <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
-            {formatNumber(displayPrice)}
+            {displayPrice}
           </span>
           <span className="text-sm font-medium text-muted-foreground">
             {currencySymbol}
@@ -90,7 +84,7 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
         {discount !== null && displayCompareAtPrice !== null && (
           <>
             <del className="text-base text-muted-foreground/70 tabular-nums">
-              {formatNumber(displayCompareAtPrice)} {currencySymbol}
+              {displayCompareAtPrice} {currencySymbol}
             </del>
             <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
               {discount}% {t("OFF")}
@@ -125,6 +119,3 @@ export function ProductPriceStock({ variant }: ProductPriceStockProps) {
     </div>
   )
 }
-
-
-

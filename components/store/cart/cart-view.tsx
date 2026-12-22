@@ -258,7 +258,11 @@ export function CartView() {
 
   React.useEffect(() => () => flush(), [flush])
 
-  const items: CartDisplayItem[] = cart?.items ?? []
+  const items = React.useMemo<CartDisplayItem[]>(
+    () => cart?.items ?? [],
+    [cart?.items]
+  )
+  const cartSubtotal = cart?.subtotal
 
   const hasPendingChanges = items.some(
     (item) => drafts[item.id] !== undefined && drafts[item.id] !== item.quantity
@@ -267,15 +271,15 @@ export function CartView() {
 
   const subtotalSyp = React.useMemo(() => {
     if (items.length === 0) return 0
-    if (!hasPendingChanges && typeof cart?.subtotal === "number") {
-      return Math.round(cart.subtotal)
+    if (!hasPendingChanges && typeof cartSubtotal === "number") {
+      return Math.round(cartSubtotal)
     }
     return items.reduce((sum, item) => {
       const qty = drafts[item.id] ?? item.quantity
       const unitSyp = Math.round(Number(item.price) || 0)
       return sum + unitSyp * qty
     }, 0)
-  }, [cart?.subtotal, drafts, hasPendingChanges, items])
+  }, [cartSubtotal, drafts, hasPendingChanges, items])
 
   const formattedTotal = `${formatSypAmount(subtotalSyp, locale)} ${currencySymbol}`
 

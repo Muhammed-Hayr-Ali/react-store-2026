@@ -1,5 +1,5 @@
 /**
- * @file components/store/category-products/add-to-cart-button.tsx
+ * @file components/store/category-catalog/add-to-cart-button.tsx
  * @role زر إضافة المنتج إلى السلة عبر CartProvider.
  * @inputs productId, variantId
  * @outputs Rendered JSX.

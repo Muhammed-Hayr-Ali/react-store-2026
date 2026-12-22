@@ -1,5 +1,5 @@
 /**
- * @file components/store/category-products/wishlist-button.tsx
+ * @file components/store/category-catalog/wishlist-button.tsx
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */

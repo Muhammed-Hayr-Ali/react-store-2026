@@ -14,20 +14,14 @@ export function formatOrderAmount(
   locale: string
 ): string {
   const normalizedCode = (currencyCode || "SYP").toUpperCase()
-  const baseLocale = locale.split("-")[0]?.toLowerCase() === "ar" ? "ar" : "en"
+  const baseLocale =
+    locale.split("-")[0]?.toLowerCase() === "ar" ? "ar" : "en"
 
-  const formattedNumber = new Intl.NumberFormat(
-    baseLocale === "ar" ? "ar-EG" : "en-US",
-    {
-      maximumFractionDigits: normalizedCode === "SYP" ? 0 : 2,
-      minimumFractionDigits: 0,
-    }
-  ).format(amount)
-
+  const rawNumber = String(amount)
   const symbol =
     CURRENCY_SYMBOLS[normalizedCode]?.[baseLocale] ?? normalizedCode
 
   return baseLocale === "ar"
-    ? `${formattedNumber} ${symbol}`
-    : `${symbol}${formattedNumber}`
+    ? `${rawNumber} ${symbol}`
+    : `${symbol}${rawNumber}`
 }

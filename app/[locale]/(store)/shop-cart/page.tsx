@@ -8,14 +8,6 @@
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { getTranslations } from "next-intl/server"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
-import { ShoppingCartIcon } from "lucide-react"
 import { CartView } from "@/components/store/cart/cart-view"
 
 // دالة لتوليد الميتا داتا الخاصة بصفحة العربة

@@ -1,5 +1,5 @@
 /**
- * @file components/store/category-products/product-price.tsx
+ * @file components/store/category-catalog/product-price.tsx
  * @inputs priceInCents, compareAtPriceInCents, pricingCurrency
  * @outputs Rendered JSX.
  */
