@@ -36,9 +36,8 @@ export function CategoryCard({ category, isRtl }: CategoryCardProps) {
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-muted/50 sm:rounded-2xl">
         {showImage ? (
-
-
-<img
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
             src={category.image_url!}
             alt={category.image_alt || title}
             loading="lazy"
