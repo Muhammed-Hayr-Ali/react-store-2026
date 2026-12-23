@@ -47,7 +47,7 @@ export default function HomePage() {
       </Suspense>
 
       <Suspense fallback={<LatestProductsSkeleton showViewAll />}>
-        <LatestProductsSection viewAllHref={APP_ROUTES.PRODUCTS} />
+        <LatestProductsSection />
       </Suspense>
 
       <Suspense fallback={<BrandCarouselSkeleton />}>

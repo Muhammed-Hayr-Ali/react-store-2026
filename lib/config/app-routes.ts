@@ -10,6 +10,7 @@ export const APP_ROUTES = {
   SEARCH: "/search",
   CART: "/shop-cart",
   CHECKOUT: "/checkout",
+  FILTER: "/filter",
   ACCOUNT: "/account",
   ACCOUNT_SECTIONS: {
     PROFILE: "/account",

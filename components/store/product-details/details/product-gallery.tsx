@@ -322,7 +322,7 @@ export function ProductGallery({
     <>
       <div className="flex w-full flex-col gap-3 xl:flex-row-reverse xl:items-start">
         <div
-          className={`group relative aspect-square w-full min-w-0 overflow-hidden rounded-3xl border border-border/50 bg-muted/60 xl:flex-1 ${
+          className={`group relative aspect-square w-full min-w-0 overflow-hidden rounded-3xl border border-border/50 bg-muted/60 corner-squircle xl:flex-1 ${
             activeImage && !isMainImageFailed ? "cursor-zoom-in" : ""
           }`}
         >
@@ -333,7 +333,7 @@ export function ProductGallery({
                 src={activeImage}
                 alt={activeAlt}
                 onError={() => markImageAsFailed(activeImage)}
-                className="size-full object-contain object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                className="size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
               <button
                 type="button"

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
 import type { ExploreProductItem } from "@/lib/actions/store/storefront-products/types"
+import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
 
 interface ProductCardProps {
   product: ExploreProductItem
@@ -65,7 +66,9 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
   )
 
   const isUsd = product.pricing_currency === "USD"
-  const toDisplaySyp = (amount: number | string | null | undefined): number | null => {
+  const toDisplaySyp = (
+    amount: number | string | null | undefined
+  ): number | null => {
     if (amount == null) return null
     const numeric = Number(amount)
     if (!Number.isFinite(numeric)) return null
@@ -143,11 +146,14 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : "auto"}
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
-            onError={() => setFailedImageUrl(imageUrl)}
             className={cn(
-              "object-contain transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
+              "size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
               !inStock && "opacity-40 grayscale"
             )}
+            onError={(e) => {
+              if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC)) return
+              e.currentTarget.src = FALLBACK_IMAGE_SRC
+            }}
           />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground/30">
@@ -224,7 +230,9 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
               <>
                 <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                  <bdi>{format.number(price, { maximumFractionDigits: 0 })}</bdi>
+                  <bdi>
+                    {format.number(price, { maximumFractionDigits: 0 })}
+                  </bdi>
                   <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
                     {currencySymbol}
                   </bdi>
@@ -233,7 +241,9 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
                   <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
                     <bdi>
-                      {format.number(compareAtPrice, { maximumFractionDigits: 0 })}
+                      {format.number(compareAtPrice, {
+                        maximumFractionDigits: 0,
+                      })}
                     </bdi>
                     <bdi className="text-[9px] sm:text-[10px]">
                       {currencySymbol}

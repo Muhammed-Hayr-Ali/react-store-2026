@@ -163,6 +163,7 @@ export const SUPPORTED_COUNTRIES = [
 ] as const
 
 export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number]
+export const FALLBACK_IMAGE_SRC = "/images/placeholder-product.svg"
 
 export const STORE_CONTAINER = "mx-auto w-full max-w-7xl px-4.5"
 export const SCROLL_AREA =

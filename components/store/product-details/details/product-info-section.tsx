@@ -159,7 +159,7 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-12 lg:gap-14">
-      <div className="min-w-0 md:sticky md:top-24 md:col-span-6 lg:col-span-7">
+      <div className="min-w-0 md:sticky md:top-24 md:col-span-6 lg:col-span-6">
         <ProductGallery
           defaultImageUrl={product.default_image_url}
           variants={variants}
@@ -171,7 +171,7 @@ export function ProductInfoSection({ product }: ProductInfoSectionProps) {
         />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6 md:col-span-6 lg:col-span-5">
+      <div className="flex min-w-0 flex-col gap-6 md:col-span-6 lg:col-span-6">
         <div className="space-y-2">
           <ProductCategoryBrand
             slug={product.slug}

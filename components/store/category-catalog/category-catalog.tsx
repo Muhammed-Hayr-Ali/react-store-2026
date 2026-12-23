@@ -1,4 +1,3 @@
-
 /**
  * @file components/store/category-catalog/category-catalog.tsx
  * @role Server Component: يجلب التصنيف ومنتجاته عبر getCategoryCatalog ويعرض الشبكة والترقيم.
@@ -66,7 +65,7 @@ export async function CategoryCatalog({
     (isArabic && category.description_ar) || category.description
 
   return (
-    <section className="space-y-6">
+    <section aria-labelledby="category-catalog-title" className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {name}

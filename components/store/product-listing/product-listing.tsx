@@ -11,7 +11,6 @@ import { getTranslations } from "next-intl/server"
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "lucide-react"
 
 import { Link } from "@/i18n/navigation"
-import { LATEST_PRODUCTS_GRID_CLASS } from "@/components/store/latest-products/latest-products-grid"
 import type { ExploreProductItem } from "@/lib/actions/store/storefront-products/types"
 import { ProductCard } from "./product-card"
 
@@ -79,13 +78,15 @@ export async function ProductListing({
 
   return (
     <div className="space-y-8">
-      <ul className={LATEST_PRODUCTS_GRID_CLASS}>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {items.map((product, index) => (
-          <li key={product.id} className="min-w-0">
-            <ProductCard product={product} priority={index < 4} />
-          </li>
+          <ProductCard
+            key={product.id}
+            product={product}
+            priority={index < 4}
+          />
         ))}
-      </ul>
+      </div>
 
       {totalPages > 1 && (
         <nav

@@ -251,12 +251,11 @@ export function ReviewDialog({
             <Textarea
               {...field}
               id={contentId}
-              dir="auto"
               maxLength={MAX_CONTENT_LENGTH}
               aria-invalid={fieldState.invalid}
               disabled={isPending}
               placeholder={t("CONTENT_PLACEHOLDER")}
-              className="max-h-48 min-h-24 border-0 bg-background/90 text-base shadow-none ring-0 focus-visible:ring-0 sm:text-sm dark:bg-muted/40"
+              className="max-h-48 min-h-24 border-0 text-base shadow-none ring-0 focus-visible:ring-0 sm:text-sm dark:bg-muted/40"
             />
             <span
               dir="ltr"

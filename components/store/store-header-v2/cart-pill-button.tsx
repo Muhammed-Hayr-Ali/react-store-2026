@@ -24,14 +24,15 @@ import { Separator } from "@/components/ui/separator"
 import { CartIcon, XIcon } from "@/components/shared/icons"
 import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
 import { cn } from "@/lib/utils"
-
+import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
 
 const MAX_PREVIEW_ITEMS = 5
-const FALLBACK_IMAGE_SRC = "/images/placeholder-product.png"
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(safe)
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
+    safe
+  )
 }
 
 export function CartPillButton() {
@@ -47,7 +48,7 @@ export function CartPillButton() {
   const [open, setOpen] = React.useState(false)
 
   const isOnCartPage = pathname === APP_ROUTES.CART
-  const items: CartDisplayItem[] = cart?.items ?? []
+  const items = cart?.items as CartDisplayItem[]
   const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
 
   const subtotal = React.useMemo(
@@ -73,11 +74,14 @@ export function CartPillButton() {
           : undefined
       }
       className={cn(
-        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs transition-transform active:scale-95 hover:bg-primary/90",
+        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-xs transition-transform hover:bg-primary/90 active:scale-95",
         focusRing
       )}
     >
-      <CartIcon aria-hidden="true" className="size-4.5 shrink-0 text-background" />
+      <CartIcon
+        aria-hidden="true"
+        className="size-4.5 shrink-0 text-background"
+      />
       {count > 0 && (
         <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
           {badgeLabel}
@@ -109,8 +113,13 @@ export function CartPillButton() {
 
         {recentItems.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-7 text-center">
-            <CartIcon aria-hidden="true" className="size-8 text-muted-foreground/45" />
-            <p className="text-xs text-muted-foreground">{tCart("EMPTY_CART")}</p>
+            <CartIcon
+              aria-hidden="true"
+              className="size-8 text-muted-foreground/45"
+            />
+            <p className="text-xs text-muted-foreground">
+              {tCart("EMPTY_CART")}
+            </p>
           </div>
         ) : (
           <ul className="mt-3 flex max-h-72 flex-col gap-3 overflow-y-auto pe-0.5">
@@ -126,14 +135,19 @@ export function CartPillButton() {
                   <Link
                     href={href}
                     onClick={() => setOpen(false)}
-                    className="group relative size-14 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/25"
+                    className="group relative size-14 shrink-0 overflow-hidden rounded-[50%] border border-border/50 bg-muted/25 corner-squircle"
                   >
                     <Image
                       fill
                       sizes="56px"
                       src={imageSrc}
                       alt={item.product_name}
-                      className="object-contain p-1 transition-transform duration-200 group-hover:scale-105"
+                      className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
+                      onError={(e) => {
+                        if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC))
+                          return
+                        e.currentTarget.src = FALLBACK_IMAGE_SRC
+                      }}
                     />
                   </Link>
                   <div className="min-w-0 flex-1 text-xs">
@@ -147,8 +161,8 @@ export function CartPillButton() {
                     {unitPrice > 0 && (
                       <p className="mt-0.5 text-muted-foreground tabular-nums">
                         <bdi>
-                          {item.quantity} &times; {formatSypAmount(unitPrice, locale)}{" "}
-                          {currencySymbol}
+                          {item.quantity} &times;{" "}
+                          {formatSypAmount(unitPrice, locale)} {currencySymbol}
                         </bdi>
                       </p>
                     )}

@@ -73,14 +73,14 @@ export function ProductCategoryBrand({
       <Can permission={PERMISSIONS.UPDATE_PRODUCT}>
         <Button
           size="icon-sm"
-          className="rounded-full bg-foreground shadow-none"
+          variant="secondary"
           asChild
         >
           <Link
             aria-label={t("EDIT_PRODUCT")}
             href={`/dashboard/products/${slug}/edit`}
           >
-            <PenLineIcon className="text-background" />
+            <PenLineIcon/>
           </Link>
         </Button>
       </Can>

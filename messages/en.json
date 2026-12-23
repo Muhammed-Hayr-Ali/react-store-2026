@@ -310,7 +310,11 @@
     "INVALID_CATEGORY_SLUG": "Invalid category slug.",
     "GET_CATEGORY_CATALOG_ERROR": "Unable to load category products right now. Please try again later.",
     "INVALID_BRAND_SLUG": "Invalid brand slug.",
-    "GET_BRAND_CATALOG_ERROR": "Unable to load brand products right now. Please try again later."
+    "GET_BRAND_CATALOG_ERROR": "Unable to load brand products right now. Please try again later.",
+    "INVALID_FILTER_INPUT": "Invalid filter options. Please check your selections and try again.",
+    "GET_FILTERED_PRODUCTS_ERROR": "Unable to load filtered products right now. Please try again.",
+    "GET_FILTER_FACETS_ERROR": "Unable to load filter options (categories and brands). Please try again.",
+    "GET_FILTERED_FACETS_ERROR": "Error retrieving filtered facets"
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -3339,5 +3343,34 @@
     "TIME_MINUTES_AGO": "{count, plural, =1 {1 minute ago} other {{count} minutes ago}}",
     "TIME_HOURS_AGO": "{count, plural, =1 {1 hour ago} other {{count} hours ago}}",
     "TIME_DAYS_AGO": "{count, plural, =1 {1 day ago} other {{count} days ago}}"
+  },
+  "FilterPage": {
+    "META_TITLE": "Filter Products",
+    "META_DESCRIPTION": "Browse and filter products by category, brand, availability, deals, and sort order.",
+    "TITLE": "Filter Products",
+    "SUBTITLE": "Search and filter products by category, brand, price, and availability.",
+    "FILTERS": "Filters",
+    "CLOSE": "Close",
+    "CATEGORIES": "Categories",
+    "BRANDS": "Brands",
+    "CLEAR": "Clear",
+    "CLEAR_ALL": "Clear all",
+    "SEARCH": "Search",
+    "SEARCH_PLACEHOLDER": "Search by product name, barcode, or SKU...",
+    "SORT_BY": "Sort by",
+    "SORT_NEWEST": "Newest",
+    "SORT_FEATURED": "Featured",
+    "SORT_PRICE_ASC": "Price: Low to High",
+    "SORT_PRICE_DESC": "Price: High to Low",
+    "IN_STOCK": "In stock",
+    "OUT_OF_STOCK": "Out of stock",
+    "FEATURED": "Featured",
+    "ON_SALE": "On sale",
+    "NO_RESULTS_TITLE": "No matching products",
+    "NO_RESULTS_DESCRIPTION": "Try adjusting your search or removing some filters to see more results.",
+    "PAGINATION": "Pagination",
+    "PREVIOUS": "Previous",
+    "NEXT": "Next",
+    "PAGE_NUMBER": "Page {page}"
   }
 }

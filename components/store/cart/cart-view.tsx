@@ -17,6 +17,7 @@ import { useCart } from "@/lib/context/cart-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
+import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
@@ -167,7 +168,7 @@ function CartItemRow({
         <Link
           href={productHref}
           onClick={onFlush}
-          className="col-start-1 row-span-2 row-start-1 flex size-20 items-center justify-center overflow-hidden rounded-2xl bg-muted/50 @sm:size-24 @xl:size-28"
+          className="group col-start-1 row-span-2 row-start-1 flex size-20 items-center justify-center overflow-hidden rounded-[40%] bg-muted/50 corner-squircle @sm:size-24 @xl:size-28"
         >
           {item.image_url ? (
             <Image
@@ -176,7 +177,11 @@ function CartItemRow({
               width={112}
               height={112}
               unoptimized
-              className="size-full object-cover"
+              className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
+              onError={(e) => {
+                if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC)) return
+                e.currentTarget.src = FALLBACK_IMAGE_SRC
+              }}
             />
           ) : (
             <ShoppingBagIcon

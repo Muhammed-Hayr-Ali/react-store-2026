@@ -22,8 +22,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { ProductListing } from "@/components/store/product-listing/product-listing"
+
 import { searchProducts } from "@/lib/actions/store"
+import { SearchProductList } from "@/components/store/search/search-product-list"
 
 interface SearchPageProps {
   searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>
@@ -102,7 +103,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       </header>
 
       {result.success ? (
-        <ProductListing
+        <SearchProductList
           items={result.data.items}
           page={result.data.page}
           totalPages={result.data.totalPages}
@@ -112,7 +113,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           emptyDescription={t("noResultsDescription")}
         />
       ) : (
-        <ProductListing
+        <SearchProductList
           items={[]}
           page={1}
           totalPages={1}
