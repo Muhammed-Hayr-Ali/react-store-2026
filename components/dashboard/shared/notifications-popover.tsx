@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/shared/notifications-popover.tsx
- * @description عنصر عرض الإشعارات داخل Popover مع بث لحظي عبر Supabase Realtime وتحديث متفائل.
+ * @description عرض الإشعارات داخل Popover على سطح المكتب وDialog على الجوال مع بث لحظي عبر Supabase Realtime وتحديث متفائل.
  */
 
 import * as React from "react"
@@ -25,6 +25,13 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import {
   Popover,
   PopoverContent,
@@ -56,6 +63,20 @@ interface NotificationsPopoverProps {
   initialUnreadCount?: number
   open?: boolean
   onOpenChange?: (open: boolean) => void
+}
+
+function useIsMobile(breakpoint = "(max-width: 639px)") {
+  const [isMobile, setIsMobile] = React.useState(false)
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(breakpoint)
+    const onChange = () => setIsMobile(mql.matches)
+    onChange()
+    mql.addEventListener("change", onChange)
+    return () => mql.removeEventListener("change", onChange)
+  }, [breakpoint])
+
+  return isMobile
 }
 
 function getNotificationIcon(type: string) {
@@ -115,6 +136,7 @@ export function NotificationsPopover({
   const locale = useLocale()
   const t = useTranslations("Notifications")
   const translateError = useActionErrorTranslator()
+  const isMobile = useIsMobile()
 
   const isRtl = ["ar", "fa", "ur", "he"].includes(
     locale.split("-")[0].toLowerCase()
@@ -285,21 +307,122 @@ export function NotificationsPopover({
       className="relative size-8 rounded-full"
     >
       <BellIcon className="size-4" />
-      {/* {unreadCount > 0 && (
-        <span className="text-destructive-foreground absolute -inset-e-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold tabular-nums">
-          {unreadCount > 99 ? "99+" : unreadCount}
-        </span>
-      )} */}
-
       {unreadCount > 0 && (
         <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
           {bellLabel}
         </span>
       )}
-
       <span className="sr-only">{t("TITLE")}</span>
     </Button>
   )
+
+  const notificationsList = isLoading ? (
+    <div className="space-y-2 p-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="h-14 animate-pulse rounded-lg bg-muted" />
+      ))}
+    </div>
+  ) : items.length === 0 ? (
+    <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+      {t("EMPTY")}
+    </div>
+  ) : (
+    <div className="divide-y divide-border/50">
+      {items.map((item) => {
+        const values = toTranslationValues(item.metadata) as never
+        const title = t.has(item.title_key as never)
+          ? t(item.title_key as never, values)
+          : item.title_key
+        const body = item.body_key
+          ? t.has(item.body_key as never)
+            ? t(item.body_key as never, values)
+            : item.body_key
+          : null
+
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => void handleItemClick(item)}
+            className={cn(
+              "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/50",
+              !item.is_read && "bg-primary/5"
+            )}
+          >
+            <div className="mt-0.5 shrink-0">
+              {getNotificationIcon(item.type)}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs leading-snug font-semibold">{title}</p>
+                {!item.is_read && (
+                  <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
+                )}
+              </div>
+              {body && (
+                <p className="line-clamp-2 text-[11px] text-muted-foreground">
+                  {body}
+                </p>
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                {formatDistanceToNow(new Date(item.created_at), {
+                  addSuffix: true,
+                  locale: locale === "ar" ? arabicLocale : enUS,
+                })}
+              </p>
+            </div>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const markAllButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      disabled={unreadCount === 0 || isMarkingAll}
+      onClick={() => void handleMarkAllRead()}
+      className="h-7 shrink-0 cursor-pointer gap-1 px-2 text-xs"
+    >
+      <CheckCheckIcon className="size-3.5" />
+      {t("MARK_ALL_READ")}
+    </Button>
+  )
+
+  if (isMobile) {
+    return (
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+        <DialogTrigger asChild>{triggerNode}</DialogTrigger>
+        <DialogContent
+          dir={dir}
+          className={cn(
+            "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start",
+            className
+          )}
+        >
+          <DialogHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b border-border/60 px-4 py-3.5 pe-12 text-start">
+            <div className="flex items-center gap-2">
+              <DialogTitle className="text-base font-medium">
+                {t("TITLE")}
+              </DialogTitle>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </div>
+            {markAllButton}
+          </DialogHeader>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {notificationsList}
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   return (
     <TooltipProvider delayDuration={250} disableHoverableContent>
@@ -332,87 +455,10 @@ export function NotificationsPopover({
                 </span>
               )}
             </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={unreadCount === 0 || isMarkingAll}
-              onClick={() => void handleMarkAllRead()}
-              className="h-7 cursor-pointer gap-1 px-2 text-xs"
-            >
-              <CheckCheckIcon className="size-3.5" />
-              {t("MARK_ALL_READ")}
-            </Button>
+            {markAllButton}
           </div>
 
-          <ScrollArea className="max-h-96">
-            {isLoading ? (
-              <div className="space-y-2 p-3">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="h-14 animate-pulse rounded-lg bg-muted"
-                  />
-                ))}
-              </div>
-            ) : items.length === 0 ? (
-              <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-                {t("EMPTY")}
-              </div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                {items.map((item) => {
-                  const values = toTranslationValues(item.metadata) as never
-                  const title = t.has(item.title_key as never)
-                    ? t(item.title_key as never, values)
-                    : item.title_key
-                  const body = item.body_key
-                    ? t.has(item.body_key as never)
-                      ? t(item.body_key as never, values)
-                      : item.body_key
-                    : null
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => void handleItemClick(item)}
-                      className={cn(
-                        "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/50",
-                        !item.is_read && "bg-primary/5"
-                      )}
-                    >
-                      <div className="mt-0.5 shrink-0">
-                        {getNotificationIcon(item.type)}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-xs leading-snug font-semibold">
-                            {title}
-                          </p>
-                          {!item.is_read && (
-                            <span className="mt-1 size-2 shrink-0 rounded-full bg-primary" />
-                          )}
-                        </div>
-                        {body && (
-                          <p className="line-clamp-2 text-[11px] text-muted-foreground">
-                            {body}
-                          </p>
-                        )}
-                        <p className="text-[10px] text-muted-foreground">
-                          {formatDistanceToNow(new Date(item.created_at), {
-                            addSuffix: true,
-                            locale: locale === "ar" ? arabicLocale : enUS,
-                          })}
-                        </p>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </ScrollArea>
+          <ScrollArea className="max-h-96">{notificationsList}</ScrollArea>
         </PopoverContent>
       </Popover>
     </TooltipProvider>
