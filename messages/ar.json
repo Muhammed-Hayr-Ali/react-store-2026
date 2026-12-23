@@ -3343,5 +3343,33 @@
     "TIME_MINUTES_AGO": "منذ {count, plural, =1 {دقيقة} =2 {دقيقتين} few {{count} دقائق} many {{count} دقيقة} other {{count} دقيقة}}",
     "TIME_HOURS_AGO": "منذ {count, plural, =1 {ساعة} =2 {ساعتين} few {{count} ساعات} many {{count} ساعة} other {{count} ساعة}}",
     "TIME_DAYS_AGO": "منذ {count, plural, =1 {يوم} =2 {يومين} few {{count} أيام} many {{count} يوماً} other {{count} يوم}}"
+  },"FilterPage": {
+    "META_TITLE": "تصفية المنتجات",
+    "META_DESCRIPTION": "تصفّح المنتجات وصفّها حسب التصنيف، العلامة التجارية، التوفر، العروض، والترتيب.",
+    "TITLE": "تصفية المنتجات",
+    "SUBTITLE": "ابحث وصفّ المنتجات بسهولة حسب التصنيف والعلامة التجارية والسعر والتوفر.",
+    "FILTERS": "الفلاتر",
+    "CLOSE": "إغلاق",
+    "CATEGORIES": "التصنيفات",
+    "BRANDS": "العلامات التجارية",
+    "CLEAR": "مسح",
+    "CLEAR_ALL": "مسح الكل",
+    "SEARCH": "بحث",
+    "SEARCH_PLACEHOLDER": "ابحث باسم المنتج أو الباركود أو SKU...",
+    "SORT_BY": "الترتيب حسب",
+    "SORT_NEWEST": "الأحدث",
+    "SORT_FEATURED": "المميزة",
+    "SORT_PRICE_ASC": "السعر: من الأقل للأعلى",
+    "SORT_PRICE_DESC": "السعر: من الأعلى للأقل",
+    "IN_STOCK": "متوفر",
+    "OUT_OF_STOCK": "غير متوفر",
+    "FEATURED": "مميز",
+    "ON_SALE": "عروض وتخفيضات",
+    "NO_RESULTS_TITLE": "لا توجد منتجات مطابقة",
+    "NO_RESULTS_DESCRIPTION": "جرّب تعديل خيارات البحث أو إزالة بعض الفلاتر لعرض نتائج أكثر.",
+    "PAGINATION": "التنقل بين الصفحات",
+    "PREVIOUS": "السابق",
+    "NEXT": "التالي",
+    "PAGE_NUMBER": "صفحة {page}"
   }
 }

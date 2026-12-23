@@ -3342,5 +3342,33 @@
     "TIME_MINUTES_AGO": "{count, plural, =1 {1 minute ago} other {{count} minutes ago}}",
     "TIME_HOURS_AGO": "{count, plural, =1 {1 hour ago} other {{count} hours ago}}",
     "TIME_DAYS_AGO": "{count, plural, =1 {1 day ago} other {{count} days ago}}"
+  },"FilterPage": {
+    "META_TITLE": "Filter Products",
+    "META_DESCRIPTION": "Browse and filter products by category, brand, availability, deals, and sort order.",
+    "TITLE": "Filter Products",
+    "SUBTITLE": "Search and filter products by category, brand, price, and availability.",
+    "FILTERS": "Filters",
+    "CLOSE": "Close",
+    "CATEGORIES": "Categories",
+    "BRANDS": "Brands",
+    "CLEAR": "Clear",
+    "CLEAR_ALL": "Clear all",
+    "SEARCH": "Search",
+    "SEARCH_PLACEHOLDER": "Search by product name, barcode, or SKU...",
+    "SORT_BY": "Sort by",
+    "SORT_NEWEST": "Newest",
+    "SORT_FEATURED": "Featured",
+    "SORT_PRICE_ASC": "Price: Low to High",
+    "SORT_PRICE_DESC": "Price: High to Low",
+    "IN_STOCK": "In stock",
+    "OUT_OF_STOCK": "Out of stock",
+    "FEATURED": "Featured",
+    "ON_SALE": "On sale",
+    "NO_RESULTS_TITLE": "No matching products",
+    "NO_RESULTS_DESCRIPTION": "Try adjusting your search or removing some filters to see more results.",
+    "PAGINATION": "Pagination",
+    "PREVIOUS": "Previous",
+    "NEXT": "Next",
+    "PAGE_NUMBER": "Page {page}"
   }
 }
