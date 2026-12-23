@@ -47,6 +47,11 @@ export async function notifyAdmins(
 ): Promise<ApiResult<NotifyAdminsResult>> {
   const validation = notifyAdminsSchema.safeParse(input)
   if (!validation.success) {
+    console.error("[notifyAdmins] Validation failed", {
+      type: input?.type,
+      titleKey: input?.titleKey,
+      fieldErrors: getValidationDetails(validation.error),
+    })
     return {
       success: false,
       error: "VALIDATION_ERROR",
@@ -100,6 +105,10 @@ export async function notifyAdmins(
   )
 
   if (uniqueUserIds.length === 0) {
+    console.warn("[notifyAdmins] No eligible admin recipients found", {
+      type: validation.data.type,
+      titleKey: validation.data.titleKey,
+    })
     return { success: true, data: { sentCount: 0, failedCount: 0 } }
   }
 
@@ -120,15 +129,33 @@ export async function notifyAdmins(
   let sentCount = 0
   let failedCount = 0
 
-  for (const res of results) {
-    if (res.status === "fulfilled" && res.value.success) {
-      sentCount += 1
-    } else {
+  results.forEach((res, index) => {
+    const recipientUserId = uniqueUserIds[index]
+
+    if (res.status === "rejected") {
       failedCount += 1
-      console.error(
-        "[notifyAdmins] Dispatch failed"      )
+      console.error("[notifyAdmins] Dispatch rejected", {
+        userId: recipientUserId,
+        type: values.type,
+        reason: res.reason,
+      })
+      return
     }
-  }
+
+    const payload = res.value
+    if (payload.success) {
+      sentCount += 1
+      return
+    }
+
+    failedCount += 1
+    console.error("[notifyAdmins] Dispatch failed", {
+      userId: recipientUserId,
+      type: values.type,
+      error: payload.error,
+      fieldErrors: payload.fieldErrors,
+    })
+  })
 
   if (sentCount === 0 && failedCount > 0) {
     return { success: false, error: "CREATE_NOTIFICATION_ERROR" }

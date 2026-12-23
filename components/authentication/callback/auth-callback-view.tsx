@@ -1,4 +1,3 @@
-
 /**
  * @file components/authentication/callback/auth-callback-view.tsx
  * @role Client-side view orchestrating OAuth code exchange without leaking raw errors.
@@ -31,6 +30,7 @@ interface AuthCallbackViewProps {
 }
 
 const processedCodes = new Set<string>()
+const inFlightCodes = new Set<string>()
 
 function AuthCallbackView({
   code,
@@ -49,17 +49,23 @@ function AuthCallbackView({
 
   React.useEffect(() => {
     if (error || !code) return
-    if (processedCodes.has(code)) return
-    processedCodes.add(code)
+    if (processedCodes.has(code) || inFlightCodes.has(code)) return
+
+    let isCancelled = false
+    inFlightCodes.add(code)
 
     handleAuthCallback({ code })
       .then((result) => {
+        if (isCancelled) return
+
         if (!result.success) {
           setErrorCode(result.error ?? "EXCHANGE_FAILED")
           setResponserStatus("error")
           return
         }
 
+        processedCodes.add(code)
+        setErrorCode(undefined)
         setResponserStatus("success")
 
         if (redirectTimer.current) {
@@ -72,10 +78,18 @@ function AuthCallbackView({
         }, SUCCESS_REDIRECT_DELAY_MS)
       })
       .catch((err: unknown) => {
+        if (isCancelled) return
         console.error("OAuth callback failed:", err)
         setErrorCode("EXCHANGE_FAILED")
         setResponserStatus("error")
       })
+      .finally(() => {
+        inFlightCodes.delete(code)
+      })
+
+    return () => {
+      isCancelled = true
+    }
   }, [code, error, router])
 
   React.useEffect(() => {

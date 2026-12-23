@@ -20,33 +20,71 @@ import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
 
-const NEW_USER_WINDOW_MS = 2 * 60 * 1000 // دقيقتان
-const SAME_TIMESTAMP_TOLERANCE_MS = 10 * 1000 // 10 ثوانٍ
+const NEW_USER_WINDOW_MS = 5 * 60 * 1000 // 5 دقائق لتفادي فروق التوقيت في OAuth
+const SAME_TIMESTAMP_TOLERANCE_MS = 30 * 1000 // 30 ثانية
+
+function parseTimestamp(value?: string | null): number {
+  if (!value) return 0
+  const parsed = new Date(value).getTime()
+  return Number.isNaN(parsed) ? 0 : parsed
+}
 
 function isNewlyCreatedGoogleUser(user: {
-  created_at?: string
-  last_sign_in_at?: string
+  created_at?: string | null
+  last_sign_in_at?: string | null
+  updated_at?: string | null
 }): boolean {
-  const createdAt = user.created_at ? new Date(user.created_at).getTime() : 0
-  if (!createdAt || Number.isNaN(createdAt)) return false
+  const createdAt = parseTimestamp(user.created_at)
+  if (!createdAt) return false
 
   const now = Date.now()
   if (now - createdAt <= NEW_USER_WINDOW_MS) {
     return true
   }
 
-  const lastSignInAt = user.last_sign_in_at
-    ? new Date(user.last_sign_in_at).getTime()
-    : 0
+  const lastSignInAt = parseTimestamp(user.last_sign_in_at)
   if (
     lastSignInAt &&
-    !Number.isNaN(lastSignInAt) &&
     Math.abs(lastSignInAt - createdAt) <= SAME_TIMESTAMP_TOLERANCE_MS
   ) {
     return true
   }
 
+  const updatedAt = parseTimestamp(user.updated_at)
+  if (
+    !lastSignInAt &&
+    updatedAt &&
+    Math.abs(updatedAt - createdAt) <= SAME_TIMESTAMP_TOLERANCE_MS
+  ) {
+    return true
+  }
+
   return false
+}
+
+function extractUserFullName(user: {
+  email?: string | null
+  user_metadata?: Record<string, unknown> | null
+  identities?: Array<{ identity_data?: Record<string, unknown> | null }> | null
+}): string {
+  const meta = user.user_metadata ?? {}
+  const identityMeta = user.identities?.[0]?.identity_data ?? {}
+
+  const candidates = [
+    meta.full_name,
+    meta.name,
+    identityMeta.full_name,
+    identityMeta.name,
+    user.email,
+  ]
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim()
+    }
+  }
+
+  return "مستخدم جديد"
 }
 
 /**
@@ -75,7 +113,7 @@ export async function handleAuthCallback(
   let fromFreshExchange = Boolean(activeUser)
 
   if (error || !activeUser) {
-    // في حال تم استهلاك الرمز مسبقاً (مثل React Strict Mode) وكان المستخدم مسجلاً للدخول بالفعل
+    // في حال تم استهلاك الرمز مسبقاً وكان المستخدم مسجلاً للدخول بالفعل
     const {
       data: { user: existingUser },
     } = await supabase.auth.getUser()
@@ -96,16 +134,9 @@ export async function handleAuthCallback(
     fromFreshExchange = false
   }
 
-  // إشعار الإدارة فقط عند التبادل الأول للرمز وعندما يكون الحساب جديداً
   if (fromFreshExchange && isNewlyCreatedGoogleUser(activeUser)) {
     try {
-      const fullName =
-        (typeof activeUser.user_metadata?.full_name === "string" &&
-          activeUser.user_metadata.full_name.trim()) ||
-        (typeof activeUser.user_metadata?.name === "string" &&
-          activeUser.user_metadata.name.trim()) ||
-        activeUser.email ||
-        "مستخدم جديد"
+      const fullName = extractUserFullName(activeUser)
 
       const notifyResult = await notifyAdmins({
         type: "new_user",
