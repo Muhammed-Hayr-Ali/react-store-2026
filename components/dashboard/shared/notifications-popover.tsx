@@ -447,9 +447,12 @@ export function NotificationsPopover({
           align="end"
           sideOffset={8}
           dir={dir}
-          className={cn("w-80 overflow-hidden p-0 sm:w-96", className)}
+          className={cn(
+            "flex max-h-[min(28rem,calc(100dvh-5rem))] w-80 flex-col overflow-hidden p-0 sm:w-96",
+            className
+          )}
         >
-          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+          <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-3">
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-semibold">{t("TITLE")}</h3>
               {unreadCount > 0 && (
@@ -461,7 +464,9 @@ export function NotificationsPopover({
             {markAllButton}
           </div>
 
-          <ScrollArea className="max-h-96">{notificationsList}</ScrollArea>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {notificationsList}
+          </div>
         </PopoverContent>
       </Popover>
     </TooltipProvider>
