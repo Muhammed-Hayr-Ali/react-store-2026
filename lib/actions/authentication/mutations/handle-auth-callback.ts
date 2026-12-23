@@ -1,7 +1,6 @@
 /**
  * @file lib/actions/authentication/mutations/handle-auth-callback.ts
- * @role Exchanges an OAuth authorization code for an active user session
- *       and notifies admins when a new user registers via Google.
+ * @role Exchanges an OAuth authorization code for an active user session.
  * @inputs input: AuthCallbackInput
  * @outputs Promise<ApiResult<null>>
  */
@@ -11,7 +10,6 @@ import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
-import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { mergeGuestCartToUser } from "@/lib/actions/cart"
 
@@ -19,73 +17,6 @@ import { getValidationDetails } from "../../validation"
 import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
-
-const NEW_USER_WINDOW_MS = 5 * 60 * 1000 // 5 دقائق لتفادي فروق التوقيت في OAuth
-const SAME_TIMESTAMP_TOLERANCE_MS = 30 * 1000 // 30 ثانية
-
-function parseTimestamp(value?: string | null): number {
-  if (!value) return 0
-  const parsed = new Date(value).getTime()
-  return Number.isNaN(parsed) ? 0 : parsed
-}
-
-function isNewlyCreatedGoogleUser(user: {
-  created_at?: string | null
-  last_sign_in_at?: string | null
-  updated_at?: string | null
-}): boolean {
-  const createdAt = parseTimestamp(user.created_at)
-  if (!createdAt) return false
-
-  const now = Date.now()
-  if (now - createdAt <= NEW_USER_WINDOW_MS) {
-    return true
-  }
-
-  const lastSignInAt = parseTimestamp(user.last_sign_in_at)
-  if (
-    lastSignInAt &&
-    Math.abs(lastSignInAt - createdAt) <= SAME_TIMESTAMP_TOLERANCE_MS
-  ) {
-    return true
-  }
-
-  const updatedAt = parseTimestamp(user.updated_at)
-  if (
-    !lastSignInAt &&
-    updatedAt &&
-    Math.abs(updatedAt - createdAt) <= SAME_TIMESTAMP_TOLERANCE_MS
-  ) {
-    return true
-  }
-
-  return false
-}
-
-function extractUserFullName(user: {
-  email?: string | null
-  user_metadata?: Record<string, unknown> | null
-  identities?: Array<{ identity_data?: Record<string, unknown> | null }> | null
-}): string {
-  const meta = user.user_metadata ?? {}
-  const identityMeta = user.identities?.[0]?.identity_data ?? {}
-
-  const candidates = [
-    meta.full_name,
-    meta.name,
-    identityMeta.full_name,
-    identityMeta.name,
-    user.email,
-  ]
-
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && candidate.trim()) {
-      return candidate.trim()
-    }
-  }
-
-  return "مستخدم جديد"
-}
 
 /**
  * تستبدل رمز OAuth بجلسة مستخدم نشطة.
@@ -110,7 +41,6 @@ export async function handleAuthCallback(
   )
 
   let activeUser = data.user ?? null
-  let fromFreshExchange = Boolean(activeUser)
 
   if (error || !activeUser) {
     // في حال تم استهلاك الرمز مسبقاً وكان المستخدم مسجلاً للدخول بالفعل
@@ -131,39 +61,6 @@ export async function handleAuthCallback(
     }
 
     activeUser = existingUser
-    fromFreshExchange = false
-  }
-
-  if (fromFreshExchange && isNewlyCreatedGoogleUser(activeUser)) {
-    try {
-      const fullName = extractUserFullName(activeUser)
-
-      const notifyResult = await notifyAdmins({
-        type: "new_user",
-        titleKey: "NEW_USER_TITLE",
-        bodyKey: "NEW_USER_BODY_GOOGLE",
-        metadata: {
-          user_id: activeUser.id,
-          name: fullName,
-          email: activeUser.email ?? "",
-          provider: "google",
-        },
-        link: "/dashboard/users",
-      })
-
-      if (!notifyResult.success) {
-        console.error("[handleAuthCallback] Admin notification failed", {
-          userId: activeUser.id,
-          error: notifyResult.error,
-          fieldErrors: notifyResult.fieldErrors,
-        })
-      }
-    } catch (notifyError) {
-      console.error(
-        "[handleAuthCallback] Admin notification threw unexpectedly",
-        { userId: activeUser.id, notifyError }
-      )
-    }
   }
 
   try {

@@ -3266,8 +3266,9 @@
     "LOW_STOCK_TITLE": "Low stock alert",
     "LOW_STOCK_BODY": "{product_name} is running low ({stock} left).",
 
-    "NEW_USER_TITLE": "New user",
-    "NEW_USER_BODY": "{customer_name} ({email}) joined the store.",
+    "NEW_USER_TITLE": "New user registered",
+    "NEW_USER_BODY": "{customer_name} ({email}) created a new account.",
+    "NEW_USER_BODY_GOOGLE": "{customer_name} ({email}) signed up with Google.",
 
     "NEW_SUPPORT_TICKET_TITLE": "New support ticket #{ticket_number}",
     "NEW_SUPPORT_TICKET_BODY": "Subject: {subject}",

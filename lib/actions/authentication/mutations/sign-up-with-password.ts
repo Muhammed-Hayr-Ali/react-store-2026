@@ -12,7 +12,6 @@ import React from "react"
 
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type { ApiResult } from "@/lib/actions/types/utils"
-import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { sendEmail } from "@/lib/services/email/send-email"
@@ -107,33 +106,6 @@ export async function signUpWithPassword(
     })
   } catch (emailError) {
     console.error("Non-blocking email delivery error:", emailError)
-  }
-
-  try {
-    const customerName = `${firstName} ${lastName}`.trim() || email
-    const notifyResult = await notifyAdmins({
-      type: "new_user",
-      titleKey: "NEW_USER_TITLE",
-      bodyKey: "NEW_USER_BODY",
-      metadata: {
-        user_id: data.user?.id ?? "",
-        customer_name: customerName,
-        email,
-      },
-      link: "/dashboard/users",
-    })
-
-    if (!notifyResult.success) {
-      console.error("[signUpWithPassword] Admin notification failed", {
-        error: notifyResult.error,
-        fieldErrors: notifyResult.fieldErrors,
-      })
-    }
-  } catch (notifyError) {
-    console.error(
-      "[signUpWithPassword] Admin notification threw unexpectedly",
-      notifyError
-    )
   }
 
   const cookieStore = await cookies()

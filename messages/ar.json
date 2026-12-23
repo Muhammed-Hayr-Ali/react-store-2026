@@ -3267,8 +3267,9 @@
     "LOW_STOCK_TITLE": "تنبيه انخفاض المخزون",
     "LOW_STOCK_BODY": "المنتج {product_name} شارف على النفاد (المتبقي: {stock}).",
 
-    "NEW_USER_TITLE": "مستخدم جديد",
-    "NEW_USER_BODY": "انضم {customer_name} ({email}) إلى المتجر.",
+    "NEW_USER_TITLE": "مستخدم جديد سجّل في المتجر",
+    "NEW_USER_BODY": "قام {customer_name} ({email}) بإنشاء حساب جديد.",
+    "NEW_USER_BODY_GOOGLE": "قام {customer_name} ({email}) بالتسجيل عبر حساب Google.",
 
     "NEW_SUPPORT_TICKET_TITLE": "تذكرة دعم جديدة #{ticket_number}",
     "NEW_SUPPORT_TICKET_BODY": "موضوع التذكرة: {subject}",
