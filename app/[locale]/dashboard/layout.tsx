@@ -7,21 +7,24 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
-import { CalculatorDialog } from "@/components/shared/calculator"
-import { CalendarPopover } from "@/components/shared/calendar"
+import { CalculatorDialog } from "@/components/dashboard/shared/calculator"
+import { CalendarPopover } from "@/components/dashboard/shared/calendar"
+import { NotificationsPopover } from "@/components/dashboard/shared/notifications-popover"
+import { QuickNotePopover } from "@/components/dashboard/shared/quick-note"
 import { getCurrentUser } from "@/lib/actions/users"
+import { getNotifications } from "@/lib/actions/notifications"
 import { notFound, redirect } from "next/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { NavUser } from "@/components/dashboard/nav-user"
 import { MobileMenuTrigger } from "@/components/dashboard/mobile-menu-trigger"
-import { QuickNotePopover } from "@/components/shared/quick-note"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
   showCalculator?: boolean
   showCalendar?: boolean
   showQuickNote?: boolean
+  showNotifications?: boolean
 }
 
 export default async function DashboardLayout({
@@ -29,6 +32,7 @@ export default async function DashboardLayout({
   showCalculator = true,
   showCalendar = true,
   showQuickNote = true,
+  showNotifications = true,
 }: Readonly<DashboardLayoutProps>) {
   const locale = await getLocale()
   const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
@@ -63,6 +67,16 @@ export default async function DashboardLayout({
     return notFound()
   }
 
+  const notificationsFeed = showNotifications
+    ? await getNotifications({ limit: 20 })
+    : null
+  const initialNotifications = notificationsFeed?.success
+    ? notificationsFeed.data.items
+    : []
+  const initialUnreadNotifications = notificationsFeed?.success
+    ? notificationsFeed.data.unreadCount
+    : 0
+
   return (
     <SidebarProvider>
       <AppSidebar side={side} />
@@ -83,6 +97,21 @@ export default async function DashboardLayout({
           </div>
 
           <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3 md:gap-4">
+            {showNotifications && (
+              <>
+                <div className="flex">
+                  <NotificationsPopover
+                    userId={currentUser.id}
+                    initialItems={initialNotifications}
+                    initialUnreadCount={initialUnreadNotifications}
+                  />
+                </div>
+                <div
+                  aria-hidden
+                  className="h-4 w-px shrink-0 bg-border/70"
+                />
+              </>
+            )}
             {showQuickNote && (
               <>
                 <div className="hidden md:flex">

@@ -333,6 +333,43 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          body_key: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          link: string | null
+          metadata: NonNullable<Json>
+          title_key: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_key?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: NonNullable<Json>
+          title_key: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body_key?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          link?: string | null
+          metadata?: NonNullable<Json>
+          title_key?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           created_at: string

@@ -1,9 +1,6 @@
 /**
  * @file components/dashboard/product/assistant/smart-product-input.tsx
- * @role Chat card for creating and editing a product. The form is the source
- *       of truth: it is re-read before every action and pending chat changes are
- *       laid on top, so applying writes only what the conversation changed.
- *       Nothing is saved from here.
+ * @role Chat card for creating and editing a product using Bubble and BubbleContent.
  */
 
 "use client"
@@ -20,6 +17,7 @@ import {
   Undo2Icon,
 } from "lucide-react"
 
+import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
@@ -60,11 +58,9 @@ export interface ProductAssistantReferenceItem {
 
 interface SmartProductInputProps {
   mode: ProductAssistantMode
-  /** Reads the form as a draft. `lastKnown` is what was last read or applied. */
   getFormDraft: (
     lastKnown: ProductAssistantDraft | null
   ) => ProductAssistantDraft
-  /** The product has more variants than the assistant can safely edit. */
   variantsLocked?: boolean
   categories: readonly ProductAssistantReferenceItem[]
   brands: readonly ProductAssistantReferenceItem[]
@@ -73,7 +69,6 @@ interface SmartProductInputProps {
     references: { category: Category | null; brand: BrandRecord | null },
     changedFields: ProductAssistantValueField[]
   ) => void
-  /** Lets the page warn before losing changes that were not applied. */
   onPendingChange?: (hasPendingChanges: boolean) => void
   disabled?: boolean
 }
@@ -88,7 +83,6 @@ type FailedTurn = { message: string; displayed: string }
 const HISTORY_LIMIT = 30
 const UNDO_LIMIT = 20
 
-/** Only the values one turn replaced, so undo keeps later manual edits. */
 type UndoEntry = {
   before: ProductAssistantDraft
   fields: ProductAssistantValueField[]
@@ -152,7 +146,6 @@ export function SmartProductInput({
   const [history, setHistory] = React.useState<AssistantMessage[]>(() => [
     { role: "assistant", content: session.greeting },
   ])
-  /** Form snapshot, and the same snapshot with pending chat changes on top. */
   const [formDraft, setFormDraft] = React.useState(session.form)
   const [draft, setDraft] = React.useState(session.form)
   const [undoCount, setUndoCount] = React.useState(0)
@@ -160,11 +153,9 @@ export function SmartProductInput({
   const [messageText, setMessageText] = React.useState("")
   const [isParsing, setIsParsing] = React.useState(false)
   const [isApplying, setIsApplying] = React.useState(false)
-  /** `undefined` = picker closed; `null` = root level. */
   const [pickerParentId, setPickerParentId] = React.useState<
     string | null | undefined
   >(undefined)
-  /** `undefined` = not waiting for a new category name. */
   const [newCategoryParentId, setNewCategoryParentId] = React.useState<
     string | null | undefined
   >(undefined)
@@ -844,70 +835,45 @@ export function SmartProductInput({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={historyContainerRef}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-card px-5 py-4"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-card px-5 py-4"
           role="log"
           aria-live="polite"
           aria-relevant="additions text"
         >
           {history.map((item, index) => {
             const isAssistant = item.role === "assistant"
-            const startsGroup = history[index - 1]?.role !== item.role
             return (
-              <div
+              <Bubble
                 key={`${index}-${item.role}`}
-                className={`flex w-full min-w-0 shrink-0 items-start gap-2 ${
-                  isAssistant ? "justify-start" : "justify-end"
-                } ${startsGroup ? "mt-3 first:mt-0" : "mt-1"}`}
+                variant={isAssistant ? "outline" : "default"}
+                align={isAssistant ? "start" : "end"}
               >
-                {isAssistant &&
-                  (startsGroup ? (
-                    renderAvatar()
-                  ) : (
-                    <span className="w-7 shrink-0" />
-                  ))}
-                <p
-                  dir="auto"
-                  className={`max-w-[82%] rounded-xl px-3.5 py-2 text-xs leading-relaxed wrap-anywhere whitespace-pre-line ${
-                    isAssistant
-                      ? "rounded-ss-sm border border-border/70 bg-muted/15 text-foreground"
-                      : "rounded-se-sm bg-primary text-primary-foreground"
-                  }`}
-                >
+                <BubbleContent dir="auto" className="whitespace-pre-line">
                   <span className="sr-only">
                     {t(isAssistant ? "ASSISTANT_LABEL" : "USER_LABEL")}:{" "}
                   </span>
                   {item.content}
-                </p>
-              </div>
+                </BubbleContent>
+              </Bubble>
             )
           })}
 
           {(isParsing || isApplying) && (
-            <div className="mt-3 flex shrink-0 items-center gap-2">
-              {renderAvatar()}
-              <div className="flex items-center gap-1 rounded-xl rounded-ss-sm border border-border/70 bg-muted/15 px-3.5 py-3">
-                {["0ms", "150ms", "300ms"].map((delay) => (
-                  <span
-                    key={delay}
-                    className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 motion-reduce:animate-none"
-                    style={{ animationDelay: delay }}
-                  />
-                ))}
-                <span className="sr-only">
-                  {t(isApplying ? "APPLYING" : "THINKING")}
-                </span>
-              </div>
-            </div>
+            <Bubble variant="muted" align="start" aria-busy="true">
+              <BubbleContent>
+                {t(isApplying ? "APPLYING" : "THINKING")}
+              </BubbleContent>
+            </Bubble>
           )}
 
           {!isParsing && !isApplying && (
-            <div className="mt-2 shrink-0 space-y-2">
+            <div className="shrink-0 space-y-2">
               {renderCategoryPicker()}
               {(failedMessage ||
                 awaitingNewCategoryName ||
                 quickReplies.length > 0 ||
                 starters.length > 0) && (
-                <div className="ms-9 flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {failedMessage && (
                     <Button
                       type="button"
@@ -1031,7 +997,7 @@ export function SmartProductInput({
               {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
             </p>
           )}
-          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 ">
+          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
             <Textarea
               ref={composerRef}
               value={messageText}

@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/shared/calendar-popover.tsx
+ * @file components/dashboard/shared/calendar-popover.tsx
  * @description عنصر عرض التقويم داخل Popover من shadcn/ui للشريط العلوي مع نطاق -50 إلى +50 سنة وزر دائري.
  */
 

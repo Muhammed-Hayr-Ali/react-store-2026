@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/shared/calculator-dialog.tsx
+ * @file components/dashboard/shared/calculator-dialog.tsx
  * @description مكون آلة حاسبة داخل Dialog يدعم العمليات الأساسية ولوحة المفاتيح والترجمة.
  */
 

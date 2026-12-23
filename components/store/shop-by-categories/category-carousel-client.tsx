@@ -26,6 +26,8 @@ interface CategoryCarouselClientProps {
   categories: StoreCategoryBase[]
 }
 
+const emptySubscribe = () => () => {}
+
 export function CategoryCarouselClient({
   categories,
 }: CategoryCarouselClientProps) {
@@ -33,25 +35,29 @@ export function CategoryCarouselClient({
   const locale = useLocale()
   const isRtl = locale === "ar"
 
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  )
+
+  const carouselOpts = React.useMemo(
+    () => ({
+      align: "start" as const,
+      slidesToScroll: 1,
+      containScroll: "trimSnaps" as const,
+      direction: (isRtl ? "rtl" : "ltr") as "rtl" | "ltr",
+    }),
+    [isRtl]
+  )
+
   if (categories.length === 0) return null
 
   const ArrowIcon = isRtl ? ArrowLeftIcon : ArrowRightIcon
 
   return (
-    <section
-      aria-label={t("title")}
-      dir={isRtl ? "rtl" : "ltr"}
-      className="w-full"
-    >
-      <Carousel
-        opts={{
-          align: "start",
-          slidesToScroll: 1,
-          containScroll: "trimSnaps",
-          direction: isRtl ? "rtl" : "ltr",
-        }}
-        className="w-full space-y-4"
-      >
+    <section aria-label={t("title")} className="w-full">
+      <div className="w-full space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-lg font-black tracking-tight text-foreground md:text-xl">
             {t("title")}
@@ -71,8 +77,12 @@ export function CategoryCarouselClient({
                 className="size-3.5 shrink-0 transition-transform group-hover/all:translate-x-0.5 rtl:group-hover/all:-translate-x-0.5"
               />
             </Link>
+          </div>
+        </div>
 
-            <div className="flex items-center gap-1">
+        {mounted ? (
+          <Carousel opts={carouselOpts} className="w-full">
+            <div className="mb-2 flex justify-end gap-1">
               <CarouselPrevious
                 variant="ghost"
                 aria-label={t("prev")}
@@ -84,20 +94,31 @@ export function CategoryCarouselClient({
                 className="static size-8 translate-x-0 translate-y-0 rounded-full border-0 text-foreground/80 hover:bg-muted/70 hover:text-foreground"
               />
             </div>
-          </div>
-        </div>
 
-        <CarouselContent className="-ms-2.5 sm:-ms-3">
-          {categories.map((category) => (
-            <CarouselItem
-              key={category.id}
-              className="basis-[28.5%] ps-2.5 sm:basis-[25%] sm:ps-3 md:basis-[22%] lg:basis-[20%]"
-            >
-              <CategoryCard category={category} isRtl={isRtl} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-      </Carousel>
+            <CarouselContent className="-ms-2.5 sm:-ms-3">
+              {categories.map((category) => (
+                <CarouselItem
+                  key={category.id}
+                  className="basis-[28.5%] ps-2.5 sm:basis-[25%] sm:ps-3 md:basis-[22%] lg:basis-[20%]"
+                >
+                  <CategoryCard category={category} isRtl={isRtl} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+          </Carousel>
+        ) : (
+          <div className="-ms-2.5 flex overflow-hidden sm:-ms-3">
+            {categories.slice(0, 6).map((category) => (
+              <div
+                key={category.id}
+                className="basis-[28.5%] shrink-0 ps-2.5 sm:basis-[25%] sm:ps-3 md:basis-[22%] lg:basis-[20%]"
+              >
+                <CategoryCard category={category} isRtl={isRtl} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

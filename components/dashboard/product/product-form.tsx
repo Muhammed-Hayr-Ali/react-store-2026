@@ -46,6 +46,9 @@ import {
   FolderOpenIcon,
   DollarSignIcon,
   BoxesIcon,
+  ChevronsUpDownIcon,
+  CheckCheck,
+  Check,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -114,6 +117,24 @@ import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-di
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { MoreVerticalIcon } from "@/components/shared/icons"
+import { cn } from "@/lib/utils"
 
 type FormInputValues = z.input<typeof createProductSchema>
 type FormOutputValues = z.output<typeof createProductSchema>
@@ -332,9 +353,10 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    | (ProductWithRelations & { pricing_currency?: unknown })
-    | null
-    | undefined
+    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
+
+  const [categoryOpen, setCategoryOpen] = React.useState(false)
+  const [brandOpen, setBrandOpen] = React.useState(false)
 
   const categoriesList = React.useMemo(() => {
     const items = new Map(
@@ -990,314 +1012,489 @@ export default function ProductForm({
 
   const renderOrganizationFields = () => (
     <FieldGroup className="space-y-3.5">
+      {/* التصنيف (Category) */}
       <Controller
         name="category_id"
         control={control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel className="text-xs">
-              {t("CATEGORY")} <span className="text-destructive">*</span>
-            </FieldLabel>
+        render={({ field, fieldState }) => {
+          const selectedLabel = selectedCategoryObject
+            ? locale === "ar" && selectedCategoryObject.name_ar
+              ? selectedCategoryObject.name_ar
+              : selectedCategoryObject.name
+            : t("SELECT_CATEGORY")
 
-            <div className="flex items-center gap-1.5">
-              <Select
-                onValueChange={(val) =>
-                  val && field.onChange(val === "none" ? "" : val)
-                }
-                value={field.value || "none"}
-              >
-                <SelectTrigger
-                  aria-invalid={fieldState.invalid}
-                  className="min-w-0 flex-1 text-xs"
-                >
-                  <SelectValue placeholder={t("SELECT_CATEGORY")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("SELECT_CATEGORY")}</SelectItem>
-                  {categoryTree.map(({ category, depth }) => {
-                    const displayName =
-                      locale === "ar" && category.name_ar
-                        ? category.name_ar
-                        : category.name
-                    return (
-                      <SelectItem
-                        key={category.id}
-                        value={category.id}
-                        disabled={category.is_active !== true}
-                        style={{ paddingInlineStart: `${8 + depth * 16}px` }}
-                      >
-                        {depth > 0 && (
-                          <CornerDownRightIcon
-                            className="size-3 text-muted-foreground rtl:-scale-x-100"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{displayName}</span>
-                        {category.is_active !== true && (
-                          <span className="text-muted-foreground">
-                            ({t("INACTIVE_CATEGORY")})
-                          </span>
-                        )}
-                      </SelectItem>
-                    )
-                  })}
-                </SelectContent>
-              </Select>
+          return (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                {t("CATEGORY")} <span className="text-destructive">*</span>
+              </FieldLabel>
 
-              <CategoryForm
-                open={categoryModal.type === "create"}
-                category={null}
-                categories={categoriesList}
-                onOpenChange={(open) =>
-                  setCategoryModal(
-                    open
-                      ? { type: "create", data: null }
-                      : { type: null, data: null }
-                  )
-                }
-                onSaved={() => {
-                  setCategoryModal({ type: null, data: null })
-                  router.refresh()
-                }}
-                trigger={
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    title={t("CREATE_CATEGORY")}
-                    aria-label={t("CREATE_CATEGORY")}
-                    className="shrink-0 cursor-pointer"
+              <div className="flex items-center gap-1.5">
+                <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={categoryOpen}
+                      aria-invalid={fieldState.invalid}
+                      className={cn(
+                        "min-w-0 flex-1 justify-between px-3 text-xs font-normal",
+                        !selectedCategoryObject && "text-muted-foreground"
+                      )}
+                    >
+                      <span className="truncate">{selectedLabel}</span>
+                      <ChevronsUpDownIcon className="ms-2 size-3.5 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+
+                  <PopoverContent
+                    align="start"
+                    className="w-fit p-0"
                   >
-                    <PlusIcon className="size-3.5" />
-                  </Button>
-                }
-              />
+                    <Command>
+                      <CommandInput
+                        placeholder={t("SEARCH_CATEGORY")}
+                        className="text-xs"
+                      />
 
-              {selectedCategoryObject && (
-                <>
-                  <CategoryForm
-                    open={
-                      categoryModal.type === "update" &&
-                      categoryModal.data?.id === selectedCategoryObject.id
-                    }
-                    category={selectedCategoryObject}
-                    categories={categoriesList}
-                    onOpenChange={(open) =>
-                      setCategoryModal(
-                        open
-                          ? { type: "update", data: selectedCategoryObject }
-                          : { type: null, data: null }
-                      )
-                    }
-                    onSaved={() => {
-                      setCategoryModal({ type: null, data: null })
-                      router.refresh()
-                    }}
-                    trigger={
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        title={t("EDIT_CATEGORY")}
-                        aria-label={t("EDIT_CATEGORY")}
-                        className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
-                      >
-                        <PencilIcon className="size-3.5" />
-                      </Button>
-                    }
-                  />
+                      <CommandList className="max-h-none overflow-hidden p-0">
+                        <ScrollArea className="h-60">
+                          <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
+                            {t("NO_RESULTS")}
+                          </CommandEmpty>
+                          <CommandGroup className="p-1">
+                            <CommandItem
+                              value="none"
+                              onSelect={() => {
+                                field.onChange("")
+                                setCategoryOpen(false)
+                              }}
+                              className="text-xs text-muted-foreground"
+                            >
+                              <Check
+                                className={cn(
+                                  "me-2 size-3.5",
+                                  !field.value ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {t("SELECT_CATEGORY")}
+                            </CommandItem>
 
-                  <DeleteCategoryDialog
-                    category={selectedCategoryObject}
-                    open={
-                      categoryModal.type === "delete" &&
-                      categoryModal.data?.id === selectedCategoryObject.id
-                    }
-                    onOpenChange={(open) =>
-                      setCategoryModal(
-                        open
-                          ? { type: "delete", data: selectedCategoryObject }
-                          : { type: null, data: null }
-                      )
-                    }
-                    onDeleted={(deletedCategory) => {
-                      if (
-                        form.getValues("category_id") === deletedCategory.id
-                      ) {
-                        setValue("category_id", "", {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                        })
-                      }
-                      setCategoryModal({ type: null, data: null })
-                      router.refresh()
-                    }}
-                  >
+                            {categoryTree.map(({ category, depth }) => {
+                              const displayName =
+                                locale === "ar" && category.name_ar
+                                  ? category.name_ar
+                                  : category.name
+                              const searchValue = [
+                                category.name,
+                                category.name_ar,
+                              ]
+                                .filter(Boolean)
+                                .join(" ")
+
+                              return (
+                                <CommandItem
+                                  key={category.id}
+                                  value={searchValue}
+                                  disabled={category.is_active !== true}
+                                  onSelect={() => {
+                                    field.onChange(category.id)
+                                    setCategoryOpen(false)
+                                  }}
+                                  style={{
+                                    paddingInlineStart: `${8 + depth * 16}px`,
+                                  }}
+                                  className="text-xs"
+                                >
+                                  <Check
+                                    className={cn(
+                                      "me-2 size-3.5 shrink-0",
+                                      field.value === category.id
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  {depth > 0 && (
+                                    <CornerDownRightIcon
+                                      className="me-1 size-3 shrink-0 text-muted-foreground rtl:-scale-x-100"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span className="truncate">
+                                    {displayName}
+                                  </span>
+                                  {category.is_active !== true && (
+                                    <span className="ms-1 text-muted-foreground">
+                                      ({t("INACTIVE_CATEGORY")})
+                                    </span>
+                                  )}
+                                </CommandItem>
+                              )
+                            })}
+                          </CommandGroup>
+                        </ScrollArea>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
                       size="icon"
                       variant="outline"
-                      title={t("DELETE_CATEGORY")}
-                      aria-label={t("DELETE_CATEGORY")}
-                      className="shrink-0 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      title={t("CATEGORY")}
+                      aria-label={t("CATEGORY")}
+                      className="shrink-0 cursor-pointer"
+                    >
+                      <MoreVerticalIcon className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-36">
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        setCategoryModal({ type: "create", data: null })
+                      }
+                      className="cursor-pointer gap-2 text-xs"
+                    >
+                      <PlusIcon className="size-3.5" />
+                      <span>{t("CREATE_CATEGORY")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!selectedCategoryObject}
+                      onSelect={() => {
+                        if (selectedCategoryObject) {
+                          setCategoryModal({
+                            type: "update",
+                            data: selectedCategoryObject,
+                          })
+                        }
+                      }}
+                      className="cursor-pointer gap-2 text-xs"
+                    >
+                      <PencilIcon className="size-3.5" />
+                      <span>{t("EDIT_CATEGORY")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={!selectedCategoryObject}
+                      onSelect={() => {
+                        if (selectedCategoryObject) {
+                          setCategoryModal({
+                            type: "delete",
+                            data: selectedCategoryObject,
+                          })
+                        }
+                      }}
+                      className="cursor-pointer gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                     >
                       <Trash2Icon className="size-3.5" />
-                    </Button>
-                  </DeleteCategoryDialog>
-                </>
-              )}
-            </div>
+                      <span>{t("DELETE_CATEGORY")}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
 
-            {fieldState.invalid && (
-              <ProductFieldError error={fieldState.error} />
-            )}
-          </Field>
-        )}
+                <CategoryForm
+                  open={categoryModal.type === "create"}
+                  category={null}
+                  categories={categoriesList}
+                  onOpenChange={(open) =>
+                    setCategoryModal(
+                      open
+                        ? { type: "create", data: null }
+                        : { type: null, data: null }
+                    )
+                  }
+                  onSaved={() => {
+                    setCategoryModal({ type: null, data: null })
+                    router.refresh()
+                  }}
+                />
+
+                {selectedCategoryObject && (
+                  <>
+                    <CategoryForm
+                      open={
+                        categoryModal.type === "update" &&
+                        categoryModal.data?.id === selectedCategoryObject.id
+                      }
+                      category={selectedCategoryObject}
+                      categories={categoriesList}
+                      onOpenChange={(open) =>
+                        setCategoryModal(
+                          open
+                            ? { type: "update", data: selectedCategoryObject }
+                            : { type: null, data: null }
+                        )
+                      }
+                      onSaved={() => {
+                        setCategoryModal({ type: null, data: null })
+                        router.refresh()
+                      }}
+                    />
+
+                    <DeleteCategoryDialog
+                      category={selectedCategoryObject}
+                      open={
+                        categoryModal.type === "delete" &&
+                        categoryModal.data?.id === selectedCategoryObject.id
+                      }
+                      onOpenChange={(open) =>
+                        setCategoryModal(
+                          open
+                            ? { type: "delete", data: selectedCategoryObject }
+                            : { type: null, data: null }
+                        )
+                      }
+                      onDeleted={(deletedCategory) => {
+                        if (
+                          form.getValues("category_id") === deletedCategory.id
+                        ) {
+                          setValue("category_id", "", {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          })
+                        }
+                        setCategoryModal({ type: null, data: null })
+                        router.refresh()
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
+              )}
+            </Field>
+          )
+        }}
       />
 
+      {/* العلامة التجارية (Brand) */}
       <Controller
         name="brand_id"
         control={control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel className="text-xs">
-              {t("BRAND")} <span className="text-destructive">*</span>
-            </FieldLabel>
+        render={({ field, fieldState }) => {
+          const selectedLabel = selectedBrandObject
+            ? locale === "ar" && selectedBrandObject.name_ar
+              ? selectedBrandObject.name_ar
+              : selectedBrandObject.name
+            : t("SELECT_BRAND")
 
-            <div className="flex items-center gap-1.5">
-              <Select
-                onValueChange={(val) => val && field.onChange(val)}
-                value={field.value || ""}
-              >
-                <SelectTrigger
-                  aria-invalid={fieldState.invalid}
-                  className="min-w-0 flex-1 text-xs"
-                >
-                  <SelectValue placeholder={t("SELECT_BRAND")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {brandsList.map((brand) => {
-                    const displayBrandName =
-                      locale === "ar" && brand.name_ar
-                        ? brand.name_ar
-                        : brand.name
-                    return (
-                      <SelectItem key={brand.id} value={brand.id}>
-                        {displayBrandName}
-                      </SelectItem>
-                    )
-                  })}
-                </SelectContent>
-              </Select>
+          return (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel className="text-xs">
+                {t("BRAND")} <span className="text-destructive">*</span>
+              </FieldLabel>
 
-              <BrandFormSheet
-                open={brandModal.type === "create"}
-                brand={null}
-                onOpenChange={(open) =>
-                  setBrandModal(
-                    open
-                      ? { type: "create", data: null }
-                      : { type: null, data: null }
-                  )
-                }
-                onSaved={(savedBrand) => {
-                  setValue("brand_id", savedBrand.id, {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  })
-                  setBrandModal({ type: null, data: null })
-                  router.refresh()
-                }}
-                trigger={
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    title={t("CREATE_BRAND")}
-                    aria-label={t("CREATE_BRAND")}
-                    className="shrink-0 cursor-pointer"
+              <div className="flex items-center gap-1.5">
+                <Popover open={brandOpen} onOpenChange={setBrandOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={brandOpen}
+                      aria-invalid={fieldState.invalid}
+                      className={cn(
+                        "min-w-0 flex-1 justify-between px-3 text-xs font-normal",
+                        !selectedBrandObject && "text-muted-foreground"
+                      )}
+                    >
+                      <span className="truncate">{selectedLabel}</span>
+                      <ChevronsUpDownIcon className="ms-2 size-3.5 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+
+                  <PopoverContent
+                    align="start"
+                    className="w-(--radix-popover-trigger-width) p-0"
                   >
-                    <PlusIcon className="size-3.5" />
-                  </Button>
-                }
-              />
+                    <Command>
+                      <CommandInput
+                        placeholder={t("SEARCH_BRAND")}
+                        className="text-xs"
+                      />
+                      <CommandList className="max-h-none overflow-hidden p-0">
+                        <ScrollArea className="h-60">
+                          <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
+                            {t("NO_RESULTS")}
+                          </CommandEmpty>
+                          <CommandGroup className="p-1">
+                            {brandsList.map((brand) => {
+                              const displayBrandName =
+                                locale === "ar" && brand.name_ar
+                                  ? brand.name_ar
+                                  : brand.name
+                              const searchValue = [brand.name, brand.name_ar]
+                                .filter(Boolean)
+                                .join(" ")
 
-              {selectedBrandObject && (
-                <>
-                  <BrandFormSheet
-                    open={
-                      brandModal.type === "update" &&
-                      brandModal.data?.id === selectedBrandObject.id
-                    }
-                    brand={selectedBrandObject}
-                    onOpenChange={(open) =>
-                      setBrandModal(
-                        open
-                          ? { type: "update", data: selectedBrandObject }
-                          : { type: null, data: null }
-                      )
-                    }
-                    onSaved={() => {
-                      setBrandModal({ type: null, data: null })
-                      router.refresh()
-                    }}
-                    trigger={
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        title={t("EDIT_BRAND")}
-                        aria-label={t("EDIT_BRAND")}
-                        className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
-                      >
-                        <PencilIcon className="size-3.5" />
-                      </Button>
-                    }
-                  />
+                              return (
+                                <CommandItem
+                                  key={brand.id}
+                                  value={searchValue}
+                                  onSelect={() => {
+                                    field.onChange(brand.id)
+                                    setBrandOpen(false)
+                                  }}
+                                  className="text-xs"
+                                >
+                                  <Check
+                                    className={cn(
+                                      "me-2 size-3.5 shrink-0",
+                                      field.value === brand.id
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  <span className="truncate">
+                                    {displayBrandName}
+                                  </span>
+                                </CommandItem>
+                              )
+                            })}
+                          </CommandGroup>
+                        </ScrollArea>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
 
-                  <DeleteBrandDialog
-                    brand={selectedBrandObject}
-                    open={
-                      brandModal.type === "delete" &&
-                      brandModal.data?.id === selectedBrandObject.id
-                    }
-                    onOpenChange={(open) =>
-                      setBrandModal(
-                        open
-                          ? { type: "delete", data: selectedBrandObject }
-                          : { type: null, data: null }
-                      )
-                    }
-                    onDeleted={(deletedBrand) => {
-                      if (form.getValues("brand_id") === deletedBrand.id) {
-                        setValue("brand_id", "", {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                        })
-                      }
-                      setBrandModal({ type: null, data: null })
-                      router.refresh()
-                    }}
-                  >
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
                       size="icon"
                       variant="outline"
-                      title={t("DELETE_BRAND")}
-                      aria-label={t("DELETE_BRAND")}
-                      className="shrink-0 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      title={t("BRAND")}
+                      aria-label={t("BRAND")}
+                      className="shrink-0 cursor-pointer"
+                    >
+                      <MoreVerticalIcon className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-36">
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        setBrandModal({ type: "create", data: null })
+                      }
+                      className="cursor-pointer gap-2 text-xs"
+                    >
+                      <PlusIcon className="size-3.5" />
+                      <span>{t("CREATE_BRAND")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!selectedBrandObject}
+                      onSelect={() => {
+                        if (selectedBrandObject) {
+                          setBrandModal({
+                            type: "update",
+                            data: selectedBrandObject,
+                          })
+                        }
+                      }}
+                      className="cursor-pointer gap-2 text-xs"
+                    >
+                      <PencilIcon className="size-3.5" />
+                      <span>{t("EDIT_BRAND")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={!selectedBrandObject}
+                      onSelect={() => {
+                        if (selectedBrandObject) {
+                          setBrandModal({
+                            type: "delete",
+                            data: selectedBrandObject,
+                          })
+                        }
+                      }}
+                      className="cursor-pointer gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                     >
                       <Trash2Icon className="size-3.5" />
-                    </Button>
-                  </DeleteBrandDialog>
-                </>
+                      <span>{t("DELETE_BRAND")}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                <BrandFormSheet
+                  open={brandModal.type === "create"}
+                  brand={null}
+                  onOpenChange={(open) =>
+                    setBrandModal(
+                      open
+                        ? { type: "create", data: null }
+                        : { type: null, data: null }
+                    )
+                  }
+                  onSaved={(savedBrand) => {
+                    setValue("brand_id", savedBrand.id, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                    setBrandModal({ type: null, data: null })
+                    router.refresh()
+                  }}
+                />
+
+                {selectedBrandObject && (
+                  <>
+                    <BrandFormSheet
+                      open={
+                        brandModal.type === "update" &&
+                        brandModal.data?.id === selectedBrandObject.id
+                      }
+                      brand={selectedBrandObject}
+                      onOpenChange={(open) =>
+                        setBrandModal(
+                          open
+                            ? { type: "update", data: selectedBrandObject }
+                            : { type: null, data: null }
+                        )
+                      }
+                      onSaved={() => {
+                        setBrandModal({ type: null, data: null })
+                        router.refresh()
+                      }}
+                    />
+
+                    <DeleteBrandDialog
+                      brand={selectedBrandObject}
+                      open={
+                        brandModal.type === "delete" &&
+                        brandModal.data?.id === selectedBrandObject.id
+                      }
+                      onOpenChange={(open) =>
+                        setBrandModal(
+                          open
+                            ? { type: "delete", data: selectedBrandObject }
+                            : { type: null, data: null }
+                        )
+                      }
+                      onDeleted={(deletedBrand) => {
+                        if (form.getValues("brand_id") === deletedBrand.id) {
+                          setValue("brand_id", "", {
+                            shouldValidate: true,
+                            shouldDirty: true,
+                          })
+                        }
+                        setBrandModal({ type: null, data: null })
+                        router.refresh()
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+              {fieldState.invalid && (
+                <ProductFieldError error={fieldState.error} />
               )}
-            </div>
-            {fieldState.invalid && (
-              <ProductFieldError error={fieldState.error} />
-            )}
-          </Field>
-        )}
+            </Field>
+          )
+        }}
       />
     </FieldGroup>
   )
@@ -1325,7 +1522,7 @@ export default function ProductForm({
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="absolute end-3 top-3 cursor-pointer text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-3 top-3 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLOSE_ERROR_ALERT")}
             >
               <XIcon className="size-4" />
@@ -1337,7 +1534,7 @@ export default function ProductForm({
           {/* Main Column (2/3) */}
           <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             {/* 1. Smart Product Assistant */}
-            <div className="order-0 min-w-0 lg:order-none">
+            <div className="order-0 min-w-0 lg:order-0">
               <SmartProductInput
                 mode={isEditing ? "edit" : "create"}
                 categories={assistantCategories}
@@ -1353,7 +1550,7 @@ export default function ProductForm({
             </div>
 
             {/* 2. Basic Information */}
-            <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <PackageIcon className="size-4 text-primary" />
                 <div>
@@ -1504,7 +1701,9 @@ export default function ProductForm({
                 >
                   <FolderOpenIcon className="size-3.5" />
                   {t(
-                    isImagePickerOpen ? "HIDE_MEDIA_LIBRARY" : "BROWSE_OR_UPLOAD"
+                    isImagePickerOpen
+                      ? "HIDE_MEDIA_LIBRARY"
+                      : "BROWSE_OR_UPLOAD"
                   )}
                 </Button>
               </div>
@@ -1828,7 +2027,7 @@ export default function ProductForm({
             </div>
 
             {/* 5. Inventory & Codes */}
-            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <BoxesIcon className="size-4 text-primary" />
                 <div>
@@ -1964,7 +2163,8 @@ export default function ProductForm({
                               inputMode="numeric"
                               className="h-8 text-xs tabular-nums"
                               value={
-                                field.value === null || field.value === undefined
+                                field.value === null ||
+                                field.value === undefined
                                   ? ""
                                   : String(field.value)
                               }
@@ -2002,7 +2202,8 @@ export default function ProductForm({
                               inputMode="numeric"
                               className="h-8 text-xs tabular-nums"
                               value={
-                                field.value === null || field.value === undefined
+                                field.value === null ||
+                                field.value === undefined
                                   ? ""
                                   : String(field.value)
                               }
@@ -2047,7 +2248,10 @@ export default function ProductForm({
                                   >
                                     <CalendarIcon className="size-3.5 shrink-0" />
                                     {field.value
-                                      ? format(parseISO(field.value), "d/M/yyyy")
+                                      ? format(
+                                          parseISO(field.value),
+                                          "d/M/yyyy"
+                                        )
                                       : t("OPTIONAL")}
                                   </Button>
                                 </PopoverTrigger>
@@ -2235,7 +2439,7 @@ export default function ProductForm({
               </div>
             </div>
 
-            <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <TagIcon className="size-4 text-primary" />
                 <div>
@@ -2250,7 +2454,7 @@ export default function ProductForm({
               {renderOrganizationFields()}
             </div>
 
-            <div className="order-8 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-8 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <GlobeIcon className="size-4 text-primary" />
@@ -2616,9 +2820,7 @@ function VariantCard({
                   onChange={(e) => {
                     const input = e.target
                     const caret = input.selectionStart
-                    const sku = input.value
-                      .replace(/\s/g, "-")
-                      .toUpperCase()
+                    const sku = input.value.replace(/\s/g, "-").toUpperCase()
                     field.onChange(sku)
                     window.requestAnimationFrame(() =>
                       input.setSelectionRange(caret, caret)

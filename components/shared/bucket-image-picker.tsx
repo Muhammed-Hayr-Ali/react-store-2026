@@ -270,16 +270,21 @@ export function BucketImagePicker({
   }
 
   const selectFile = (file?: File) => {
-    if (!file) return
+  if (!file) return
 
-    if (!file.type.startsWith("image/")) {
-      reportRef.current("INVALID_IMAGE_FILE_TYPE")
-    } else if (maxBytes && file.size > maxBytes) {
-      reportRef.current("IMAGE_FILE_TOO_LARGE")
-    } else {
-      setCropSrc(URL.createObjectURL(file))
-    }
+  const isSvg =
+    file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")
+
+  if (!file.type.startsWith("image/") && !isSvg) {
+    reportRef.current("INVALID_IMAGE_FILE_TYPE")
+  } else if (maxBytes && file.size > maxBytes) {
+    reportRef.current("IMAGE_FILE_TOO_LARGE")
+  } else if (isSvg) {
+    void handleUpload(file)
+  } else {
+    setCropSrc(URL.createObjectURL(file))
   }
+}
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     selectFile(event.target.files?.[0])

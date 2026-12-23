@@ -3,13 +3,15 @@
 /**
  * @file lib/actions/checkout/mutations/checkout-from-cart.ts
  * @role Validates receipt upload, computes shipping fee from verified SYP subtotal,
- *       and executes atomic order creation + stock deduction + cart clearing via Postgres RPC.
+ *       executes atomic order creation + stock deduction + cart clearing via Postgres RPC,
+ *       and dispatches admin notifications without blocking checkout.
  */
 
 import { revalidatePath } from "next/cache"
 import { calculateShipping } from "@/lib/config/shipping"
 import { SHAM_CASH_CONFIG } from "@/lib/config/sham-cash"
 import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type {
@@ -267,7 +269,39 @@ export async function checkoutFromCart(
       return { success: false, error: "CREATE_ORDER_FAILED" }
     }
 
+    const orderData = orderRes.data
+
+    // إرسال تنبيه لحظي للإدارة دون تعطيل إتمام الطلب عند فشل الإشعار
+    try {
+      const notifyResult = await notifyAdmins({
+        type: "new_order",
+        titleKey: "NEW_ORDER_TITLE",
+        bodyKey: "NEW_ORDER_BODY",
+        metadata: {
+          order_id: orderData.id,
+          order_number: orderData.order_number,
+          customer_name: orderData.customer_name,
+          total_amount: orderData.total_amount,
+        },
+        link: `/dashboard/orders/${orderData.id}`,
+      })
+
+      if (!notifyResult.success) {
+        console.error("[checkoutFromCart] Admin notification failed", {
+          orderId: orderData.id,
+          error: notifyResult.error,
+          fieldErrors: notifyResult.fieldErrors,
+        })
+      }
+    } catch (notifyError) {
+      console.error("[checkoutFromCart] Admin notification threw unexpectedly", {
+        orderId: orderData.id,
+        notifyError,
+      })
+    }
+
     revalidatePath("/account/orders")
+    revalidatePath("/dashboard/orders")
     revalidatePath("/checkout")
     revalidatePath("/cart")
     revalidatePath("/")
@@ -275,7 +309,7 @@ export async function checkoutFromCart(
     return {
       success: true,
       data: {
-        ...orderRes.data,
+        ...orderData,
         items: orderItemsRes.data ?? [],
       },
     }

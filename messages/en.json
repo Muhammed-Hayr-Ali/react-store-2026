@@ -313,7 +313,15 @@
     "GET_BRAND_CATALOG_ERROR": "Unable to load brand products right now. Please try again later.",
     "INVALID_FILTER_INPUT": "Invalid filter options. Please check your selections and try again.",
     "GET_FILTERED_PRODUCTS_ERROR": "Unable to load filtered products right now. Please try again.",
-    "GET_FILTER_FACETS_ERROR": "Unable to load filter options (categories and brands). Please try again."
+    "GET_FILTER_FACETS_ERROR": "Unable to load filter options (categories and brands). Please try again.",
+    "INVALID_NOTIFICATION_ID": "Invalid notification ID.",
+    "NOTIFICATION_NOT_FOUND": "Notification not found.",
+    "FETCH_NOTIFICATIONS_ERROR": "Failed to load notifications.",
+    "CREATE_NOTIFICATION_ERROR": "Failed to create notification.",
+    "MARK_NOTIFICATION_READ_ERROR": "Failed to mark notification as read.",
+    "MARK_ALL_NOTIFICATIONS_READ_ERROR": "Failed to mark all notifications as read.",
+    "DELETE_NOTIFICATION_ERROR": "Failed to delete notification.",
+    "INVALID_NOTIFICATION_LINK": "Invalid notification link."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -1424,7 +1432,10 @@
     "IMPORT_PACK_USD_PREVIEW": "Pack price in USD",
     "PRICING_CURRENCY": "Pricing currency",
     "CURRENCY_SYP": "Syrian Pound (SYP)",
-    "CURRENCY_USD": "US Dollar (USD)"
+    "CURRENCY_USD": "US Dollar (USD)",
+    "SEARCH_CATEGORY": "ابحث عن تصنيف...",
+    "SEARCH_BRAND": "ابحث عن علامة تجارية...",
+    "NO_RESULTS": "لا توجد نتائج مطابقة"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
@@ -3237,6 +3248,19 @@
     "UNDO_BUTTON": "Undo",
     "CLEAR_BUTTON": "Clear"
   },
+
+  "Notifications": {
+    "TITLE": "Notifications",
+    "MARK_ALL_READ": "Mark all as read",
+    "EMPTY": "No notifications yet.",
+    "NEW_ORDER_TITLE": "New order #{order_number}",
+    "NEW_ORDER_BODY": "A new order has been placed by {customer_name}.",
+    "LOW_STOCK_TITLE": "Low stock: {product_name}",
+    "LOW_STOCK_BODY": "Remaining quantity: {stock} units.",
+    "ORDER_STATUS_TITLE": "Order #{order_number} updated",
+    "ORDER_STATUS_BODY": "Order status is now: {status}."
+  },
+
   "Support": {
     "META_TITLE": "Support Tickets",
     "META_DESCRIPTION": "Reach out to our team for questions or follow-ups on your orders.",
@@ -3342,7 +3366,8 @@
     "TIME_MINUTES_AGO": "{count, plural, =1 {1 minute ago} other {{count} minutes ago}}",
     "TIME_HOURS_AGO": "{count, plural, =1 {1 hour ago} other {{count} hours ago}}",
     "TIME_DAYS_AGO": "{count, plural, =1 {1 day ago} other {{count} days ago}}"
-  },"FilterPage": {
+  },
+  "FilterPage": {
     "META_TITLE": "Filter Products",
     "META_DESCRIPTION": "Browse and filter products by category, brand, availability, deals, and sort order.",
     "TITLE": "Filter Products",

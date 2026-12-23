@@ -313,7 +313,15 @@
     "GET_BRAND_CATALOG_ERROR": "تعذّر تحميل منتجات العلامة التجارية الآن، يرجى المحاولة لاحقاً.",
     "INVALID_FILTER_INPUT": "خيارات التصفية غير صالحة. يرجى التحقق من القيم وإعادة المحاولة.",
     "GET_FILTERED_PRODUCTS_ERROR": "تعذّر تحميل المنتجات المصفاة حالياً. يرجى المحاولة مرة أخرى.",
-    "GET_FILTER_FACETS_ERROR": "تعذّر تحميل خيارات التصفية (التصنيفات والعلامات التجارية). يرجى المحاولة مرة أخرى."
+    "GET_FILTER_FACETS_ERROR": "تعذّر تحميل خيارات التصفية (التصنيفات والعلامات التجارية). يرجى المحاولة مرة أخرى.",
+    "INVALID_NOTIFICATION_ID": "معرّف الإشعار غير صالح.",
+    "NOTIFICATION_NOT_FOUND": "الإشعار المطلوب غير موجود.",
+    "FETCH_NOTIFICATIONS_ERROR": "تعذّر جلب الإشعارات.",
+    "CREATE_NOTIFICATION_ERROR": "تعذّر إنشاء الإشعار.",
+    "MARK_NOTIFICATION_READ_ERROR": "تعذّر تحديث حالة الإشعار كمقروء.",
+    "MARK_ALL_NOTIFICATIONS_READ_ERROR": "تعذّر تحديث جميع الإشعارات كمقروءة.",
+    "DELETE_NOTIFICATION_ERROR": "تعذّر حذف الإشعار.",
+    "INVALID_NOTIFICATION_LINK": "رابط الإشعار غير صالح."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
@@ -1424,7 +1432,10 @@
     "IMPORT_PACK_USD_PREVIEW": "سعر الطرد بالدولار",
     "PRICING_CURRENCY": "عملة التسعير",
     "CURRENCY_SYP": "ليرة سورية (SYP)",
-    "CURRENCY_USD": "دولار أمريكي (USD)"
+    "CURRENCY_USD": "دولار أمريكي (USD)",
+    "SEARCH_CATEGORY": "ابحث عن تصنيف...",
+    "SEARCH_BRAND": "ابحث عن علامة تجارية...",
+    "NO_RESULTS": "لا توجد نتائج مطابقة"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",
@@ -3238,6 +3249,19 @@
     "UNDO_BUTTON": "تراجع",
     "CLEAR_BUTTON": "مسح"
   },
+
+  "Notifications": {
+    "TITLE": "الإشعارات",
+    "MARK_ALL_READ": "تحديد الكل كمقروء",
+    "EMPTY": "لا توجد إشعارات حالياً.",
+    "NEW_ORDER_TITLE": "طلب جديد #{order_number}",
+    "NEW_ORDER_BODY": "تم استلام طلب جديد من العميل {customer_name}.",
+    "LOW_STOCK_TITLE": "انخفاض مخزون {product_name}",
+    "LOW_STOCK_BODY": "الكمية المتبقية: {stock} قطعة.",
+    "ORDER_STATUS_TITLE": "تحديث حالة الطلب #{order_number}",
+    "ORDER_STATUS_BODY": "أصبحت حالة الطلب: {status}."
+  },
+
   "Support": {
     "META_TITLE": "طلبات الدعم",
     "META_DESCRIPTION": "تواصل مع فريق المتجر لمتابعة استفساراتك أو أي ملاحظة تخص طلباتك.",

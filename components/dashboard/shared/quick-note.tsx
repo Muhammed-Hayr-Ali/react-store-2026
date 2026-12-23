@@ -2,7 +2,7 @@
 "use client"
 
 /**
- * @file components/shared/quick-note.tsx
+ * @file components/dashboard/shared/quick-note.tsx
  * @description عنصر كتابة ملاحظة سريعة محفوظة في localStorage داخل Popover مع دعم التراجع والنسخ والترجمات.
  */
 

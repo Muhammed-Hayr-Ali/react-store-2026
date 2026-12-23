@@ -273,7 +273,7 @@ export function CategoryForm({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger ?? defaultTrigger}</DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         onOpenAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
