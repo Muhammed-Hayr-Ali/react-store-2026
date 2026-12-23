@@ -3254,14 +3254,20 @@
     "TITLE": "Notifications",
     "MARK_ALL_READ": "Mark all as read",
     "EMPTY": "No notifications yet.",
-    "NEW_ORDER_TITLE": "New order #{order_number}",
-    "NEW_ORDER_BODY": "A new order has been placed by {customer_name}.",
-    "LOW_STOCK_TITLE": "Low stock: {product_name}",
-    "LOW_STOCK_BODY": "Remaining quantity: {stock} units.",
     "ORDER_STATUS_TITLE": "Order #{order_number} updated",
     "ORDER_STATUS_BODY": "Order status is now: {status}.",
+
+    "NEW_ORDER_TITLE": "New order #{order_number}",
+    "NEW_ORDER_BODY": "New order from {customer_name} for {total_amount}.",
+
     "ORDER_CANCELLED_TITLE": "Order #{order_number} cancelled",
-    "ORDER_CANCELLED_BODY": "{customer_name} cancelled the order ({total_amount})."
+    "ORDER_CANCELLED_BODY": "{customer_name} cancelled the order ({total_amount}).",
+
+    "LOW_STOCK_TITLE": "Low stock alert",
+    "LOW_STOCK_BODY": "{product_name} is running low ({stock} left).",
+
+    "NEW_USER_TITLE": "New user",
+    "NEW_USER_BODY": "{customer_name} ({email}) joined the store."
   },
 
   "Support": {

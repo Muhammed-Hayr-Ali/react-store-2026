@@ -105,7 +105,6 @@ export async function cancelOrder(
     }
 
     revalidatePath("/account/orders")
-    revalidatePath(`/account/orders/${cancelledId}`)
     revalidatePath("/dashboard/orders")
 
     if (resultRow.stock_restored_now) {

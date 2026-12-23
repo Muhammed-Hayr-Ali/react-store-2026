@@ -4,7 +4,7 @@
  * @file lib/actions/checkout/mutations/checkout-from-cart.ts
  * @role Validates receipt upload, computes shipping fee from verified SYP subtotal,
  *       executes atomic order creation + stock deduction + cart clearing via Postgres RPC,
- *       and dispatches admin notifications without blocking checkout.
+ *       and dispatches admin notifications (new_order + low_stock) without blocking checkout.
  */
 
 import { revalidatePath } from "next/cache"
@@ -270,8 +270,9 @@ export async function checkoutFromCart(
     }
 
     const orderData = orderRes.data
+    const createdItems = orderItemsRes.data ?? []
 
-    // إرسال تنبيه لحظي للإدارة دون تعطيل إتمام الطلب عند فشل الإشعار
+    // إرسال تنبيه طلب جديد للإدارة دون تعطيل إتمام الطلب عند فشل الإشعار
     try {
       const notifyResult = await notifyAdmins({
         type: "new_order",
@@ -300,6 +301,126 @@ export async function checkoutFromCart(
       })
     }
 
+    // فحص المخزون بعد الخصم وإرسال تنبيهات low_stock للإدارة
+    try {
+      const productIds = Array.from(
+        new Set(
+          createdItems
+            .map((item) => item.product_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+      const variantIds = Array.from(
+        new Set(
+          createdItems
+            .map((item) => item.variant_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+
+      const [productsRes, variantsRes] = await Promise.all([
+        productIds.length > 0
+          ? supabase
+              .from("products")
+              .select(
+                "id, name, stock_quantity, low_stock_threshold, track_inventory"
+              )
+              .in("id", productIds)
+          : Promise.resolve({ data: [], error: null }),
+        variantIds.length > 0
+          ? supabase
+              .from("product_variants")
+              .select(
+                "id, product_id, name, stock_quantity, low_stock_threshold, track_inventory"
+              )
+              .in("id", variantIds)
+          : Promise.resolve({ data: [], error: null }),
+      ])
+
+      const productMap = new Map((productsRes.data ?? []).map((p) => [p.id, p]))
+      const variantMap = new Map((variantsRes.data ?? []).map((v) => [v.id, v]))
+
+      const alertedKeys = new Set<string>()
+
+      for (const item of createdItems) {
+        if (item.variant_id) {
+          const variant = variantMap.get(item.variant_id)
+          const parentProduct = item.product_id
+            ? productMap.get(item.product_id)
+            : undefined
+
+          if (variant?.track_inventory) {
+            const threshold = Math.max(
+              0,
+              Number(variant.low_stock_threshold ?? 0)
+            )
+            const stock = Number(variant.stock_quantity ?? 0)
+            const alertKey = `variant:${variant.id}`
+
+            if (
+              !alertedKeys.has(alertKey) &&
+              (stock <= 0 || (threshold > 0 && stock <= threshold))
+            ) {
+              alertedKeys.add(alertKey)
+              const label = parentProduct?.name
+                ? `${parentProduct.name}${variant.name ? ` - ${variant.name}` : ""}`
+                : item.product_name
+
+              await notifyAdmins({
+                type: "low_stock",
+                titleKey: "LOW_STOCK_TITLE",
+                bodyKey: "LOW_STOCK_BODY",
+                metadata: {
+                  product_id: variant.product_id,
+                  variant_id: variant.id,
+                  product_name: label,
+                  stock,
+                  low_stock_threshold: threshold,
+                  out_of_stock: stock <= 0,
+                },
+                link: `/dashboard/products/${variant.product_id}`,
+              })
+            }
+          }
+        } else if (item.product_id) {
+          const product = productMap.get(item.product_id)
+          if (product?.track_inventory) {
+            const threshold = Math.max(
+              0,
+              Number(product.low_stock_threshold ?? 0)
+            )
+            const stock = Number(product.stock_quantity ?? 0)
+            const alertKey = `product:${product.id}`
+
+            if (
+              !alertedKeys.has(alertKey) &&
+              (stock <= 0 || (threshold > 0 && stock <= threshold))
+            ) {
+              alertedKeys.add(alertKey)
+              await notifyAdmins({
+                type: "low_stock",
+                titleKey: "LOW_STOCK_TITLE",
+                bodyKey: "LOW_STOCK_BODY",
+                metadata: {
+                  product_id: product.id,
+                  product_name: product.name,
+                  stock,
+                  low_stock_threshold: threshold,
+                  out_of_stock: stock <= 0,
+                },
+                link: `/dashboard/products/${product.id}`,
+              })
+            }
+          }
+        }
+      }
+    } catch (stockNotifyError) {
+      console.error("[checkoutFromCart] Low-stock notification failed", {
+        orderId: orderData.id,
+        stockNotifyError,
+      })
+    }
+
     revalidatePath("/account/orders")
     revalidatePath("/dashboard/orders")
     revalidatePath("/checkout")
@@ -310,7 +431,7 @@ export async function checkoutFromCart(
       success: true,
       data: {
         ...orderData,
-        items: orderItemsRes.data ?? [],
+        items: createdItems,
       },
     }
   } catch {

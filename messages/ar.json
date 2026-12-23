@@ -3255,14 +3255,20 @@
     "TITLE": "الإشعارات",
     "MARK_ALL_READ": "تحديد الكل كمقروء",
     "EMPTY": "لا توجد إشعارات حالياً.",
-    "NEW_ORDER_TITLE": "طلب جديد #{order_number}",
-    "NEW_ORDER_BODY": "تم استلام طلب جديد من العميل {customer_name}.",
-    "LOW_STOCK_TITLE": "انخفاض مخزون {product_name}",
-    "LOW_STOCK_BODY": "الكمية المتبقية: {stock} قطعة.",
     "ORDER_STATUS_TITLE": "تحديث حالة الطلب #{order_number}",
     "ORDER_STATUS_BODY": "أصبحت حالة الطلب: {status}.",
+
+    "NEW_ORDER_TITLE": "طلب جديد #{order_number}",
+    "NEW_ORDER_BODY": "تم استلام طلب جديد من {customer_name} بقيمة {total_amount}.",
+
     "ORDER_CANCELLED_TITLE": "تم إلغاء الطلب #{order_number}",
-    "ORDER_CANCELLED_BODY": "ألغى العميل {customer_name} الطلب بقيمة {total_amount}."
+    "ORDER_CANCELLED_BODY": "ألغى {customer_name} الطلب بقيمة {total_amount}.",
+
+    "LOW_STOCK_TITLE": "تنبيه انخفاض المخزون",
+    "LOW_STOCK_BODY": "المنتج {product_name} شارف على النفاد (المتبقي: {stock}).",
+
+    "NEW_USER_TITLE": "مستخدم جديد",
+    "NEW_USER_BODY": "انضم {customer_name} ({email}) إلى المتجر."
   },
 
   "Support": {
