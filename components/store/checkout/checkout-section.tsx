@@ -294,7 +294,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
 
-        <div className="order-2 space-y-6 lg:col-span-8">
+        <div className="order-2 md:order-first  space-y-6 lg:col-span-8">
           <motion.section
             layout="position"
             transition={addressPanelTransition}
@@ -572,7 +572,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
           </motion.form>
         </div>
 
-        <aside className="order-first space-y-4 rounded-2xl border border-border/70 bg-card p-5 lg:sticky lg:top-28 lg:col-span-4">
+        <aside className="order-first md:order-2 space-y-4 rounded-2xl border border-border/70 bg-card p-5 lg:sticky lg:top-28 lg:col-span-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">
               {t("SUMMARY_TITLE")}

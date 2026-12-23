@@ -321,7 +321,8 @@
     "MARK_NOTIFICATION_READ_ERROR": "تعذّر تحديث حالة الإشعار كمقروء.",
     "MARK_ALL_NOTIFICATIONS_READ_ERROR": "تعذّر تحديث جميع الإشعارات كمقروءة.",
     "DELETE_NOTIFICATION_ERROR": "تعذّر حذف الإشعار.",
-    "INVALID_NOTIFICATION_LINK": "رابط الإشعار غير صالح."
+    "INVALID_NOTIFICATION_LINK": "رابط الإشعار غير صالح.",
+    "ORDER_CANCEL_FORBIDDEN": "ليس لديك صلاحية لإلغاء هذا الطلب."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",

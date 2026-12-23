@@ -2,14 +2,31 @@
 
 /**
  * @file lib/actions/orders/mutations/cancel-order.ts
- * @role Allows the authenticated owner to cancel a pending order.
+ * @role Cancels an order atomically and restores tracked inventory once via Postgres RPC.
  */
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/database/supabase/server"
 
 import { cancelOrderSchema, type CancelOrderInput } from "../schemas"
-import type { OrderActionResult, OrderRow, OrderUpdate } from "../types"
+import type { OrderActionResult, OrderRow } from "../types"
+import { ActionErrorKey } from "../../error-keys"
+
+interface CancelOrderRpcRow {
+  order_row: OrderRow
+  stock_restored_now: boolean
+}
+
+function mapCancelRpcError(message: string): ActionErrorKey {
+  if (message.includes("AUTH_REQUIRED")) return "AUTH_REQUIRED"
+  if (message.includes("ORDER_NOT_FOUND")) return "ORDER_NOT_FOUND"
+  if (message.includes("FORBIDDEN")) return "ORDER_CANCEL_FORBIDDEN"
+  if (message.includes("ORDER_ALREADY_DELIVERED")) {
+    return "ORDER_ALREADY_DELIVERED"
+  }
+  return "CANCEL_ORDER_FAILED"
+}
+
 
 export async function cancelOrder(
   rawInput: CancelOrderInput
@@ -32,48 +49,39 @@ export async function cancelOrder(
       return { success: false, error: "AUTH_REQUIRED" }
     }
 
-    const { data: existing, error: fetchError } = await supabase
-      .from("orders")
-      .select("id, status")
-      .eq("id", orderId)
-      .eq("user_id", user.id)
-      .maybeSingle<Pick<OrderRow, "id" | "status">>()
+    const { data, error: rpcError } = await supabase.rpc(
+      "cancel_order_and_restore_stock" as never,
+      { p_order_id: orderId } as never
+    )
 
-    if (fetchError) {
+    if (rpcError) {
+      return {
+        success: false,
+        error: mapCancelRpcError(rpcError.message),
+      }
+    }
+
+    const rows = (
+      Array.isArray(data) ? data : data ? [data] : []
+    ) as unknown as CancelOrderRpcRow[]
+    const resultRow = rows[0]
+
+    if (!resultRow?.order_row?.id) {
       return { success: false, error: "CANCEL_ORDER_FAILED" }
     }
 
-    if (!existing) {
-      return { success: false, error: "ORDER_NOT_FOUND" }
-    }
-
-    if (existing.status !== "pending") {
-      return { success: false, error: "ORDER_CANNOT_BE_CANCELLED" }
-    }
-
-    const cancelPayload: OrderUpdate = { status: "cancelled" }
-
-    const { data: updated, error: updateError } = await supabase
-      .from("orders")
-      .update(cancelPayload)
-      .eq("id", existing.id)
-      .eq("user_id", user.id)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle<{ id: string }>()
-
-    if (updateError) {
-      return { success: false, error: "CANCEL_ORDER_FAILED" }
-    }
-
-    if (!updated) {
-      return { success: false, error: "ORDER_CANNOT_BE_CANCELLED" }
-    }
+    const cancelledId = resultRow.order_row.id
 
     revalidatePath("/account/orders")
-    revalidatePath(`/account/orders/${existing.id}`)
+    revalidatePath(`/account/orders/${cancelledId}`)
+    revalidatePath("/dashboard/orders")
 
-    return { success: true, data: { id: existing.id } }
+    if (resultRow.stock_restored_now) {
+      revalidatePath("/dashboard/products")
+      revalidatePath("/")
+    }
+
+    return { success: true, data: { id: cancelledId } }
   } catch {
     return { success: false, error: "UNEXPECTED_ERROR" }
   }

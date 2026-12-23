@@ -283,7 +283,7 @@ export async function checkoutFromCart(
           customer_name: orderData.customer_name,
           total_amount: orderData.total_amount,
         },
-        link: `/dashboard/orders/${orderData.id}`,
+        link: `/dashboard/orders`,
       })
 
       if (!notifyResult.success) {

@@ -321,7 +321,8 @@
     "MARK_NOTIFICATION_READ_ERROR": "Failed to mark notification as read.",
     "MARK_ALL_NOTIFICATIONS_READ_ERROR": "Failed to mark all notifications as read.",
     "DELETE_NOTIFICATION_ERROR": "Failed to delete notification.",
-    "INVALID_NOTIFICATION_LINK": "Invalid notification link."
+    "INVALID_NOTIFICATION_LINK": "Invalid notification link.",
+    "ORDER_CANCEL_FORBIDDEN": "You do not have permission to cancel this order."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",

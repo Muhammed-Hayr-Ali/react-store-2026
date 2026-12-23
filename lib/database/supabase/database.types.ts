@@ -483,6 +483,7 @@ export type Database = {
           payment_reference: string | null
           payment_status: string
           status: string
+          stock_restored_at: string | null
           street_address: string
           subtotal_amount: number
           total_amount: number
@@ -512,6 +513,7 @@ export type Database = {
           payment_reference?: string | null
           payment_status?: string
           status?: string
+          stock_restored_at?: string | null
           street_address: string
           subtotal_amount?: number
           total_amount: number
@@ -540,6 +542,7 @@ export type Database = {
           payment_reference?: string | null
           payment_status?: string
           status?: string
+          stock_restored_at?: string | null
           street_address?: string
           subtotal_amount?: number
           total_amount?: number
@@ -1174,6 +1177,13 @@ export type Database = {
       audit_public_functions: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      cancel_order_and_restore_stock: {
+        Args: { p_order_id: string }
+        Returns: {
+          order_row: Database["public"]["Tables"]["orders"]["Row"]
+          stock_restored_now: boolean
+        }[]
       }
       check_user_permission: {
         Args: { p_permission: string }
