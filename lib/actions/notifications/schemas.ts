@@ -28,7 +28,7 @@ export const getNotificationsSchema = z.object({
 
 export const createNotificationSchema = z.object({
   userId: z.string().uuid("INVALID_USER_ID"),
-  type: z.enum(["new_order", "low_stock", "order_status", "system"], {
+  type: z.enum(["new_order", "order_cancelled", "low_stock", "order_status", "system"], {
     message: "INVALID_PARAMETERS",
   }),
   titleKey: z

@@ -9,6 +9,7 @@ export type NotificationUpdate =
 
 export type NotificationType =
   | "new_order"
+  | "order_cancelled"
   | "low_stock"
   | "order_status"
   | "system"

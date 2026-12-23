@@ -3259,7 +3259,9 @@
     "LOW_STOCK_TITLE": "Low stock: {product_name}",
     "LOW_STOCK_BODY": "Remaining quantity: {stock} units.",
     "ORDER_STATUS_TITLE": "Order #{order_number} updated",
-    "ORDER_STATUS_BODY": "Order status is now: {status}."
+    "ORDER_STATUS_BODY": "Order status is now: {status}.",
+    "ORDER_CANCELLED_TITLE": "Order #{order_number} cancelled",
+    "ORDER_CANCELLED_BODY": "{customer_name} cancelled the order ({total_amount})."
   },
 
   "Support": {

@@ -3260,7 +3260,9 @@
     "LOW_STOCK_TITLE": "انخفاض مخزون {product_name}",
     "LOW_STOCK_BODY": "الكمية المتبقية: {stock} قطعة.",
     "ORDER_STATUS_TITLE": "تحديث حالة الطلب #{order_number}",
-    "ORDER_STATUS_BODY": "أصبحت حالة الطلب: {status}."
+    "ORDER_STATUS_BODY": "أصبحت حالة الطلب: {status}.",
+    "ORDER_CANCELLED_TITLE": "تم إلغاء الطلب #{order_number}",
+    "ORDER_CANCELLED_BODY": "ألغى العميل {customer_name} الطلب بقيمة {total_amount}."
   },
 
   "Support": {

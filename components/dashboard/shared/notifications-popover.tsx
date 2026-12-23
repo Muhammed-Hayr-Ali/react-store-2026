@@ -17,6 +17,7 @@ import {
   InfoIcon,
   PackageIcon,
   ShoppingBagIcon,
+  XCircleIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -53,14 +54,20 @@ interface NotificationsPopoverProps {
   onOpenChange?: (open: boolean) => void
 }
 
+type NotificationType =
+  "new_order" | "order_cancelled" | "low_stock" | "order_status" | "system"
+
 function getNotificationIcon(type: string) {
-  switch (type) {
+  switch (type as NotificationType) {
     case "new_order":
       return <ShoppingBagIcon className="size-4 text-primary" />
+    case "order_cancelled":
+      return <XCircleIcon className="size-4 text-destructive" />
     case "low_stock":
       return <AlertTriangleIcon className="size-4 text-amber-500" />
     case "order_status":
       return <PackageIcon className="size-4 text-emerald-600" />
+    case "system":
     default:
       return <InfoIcon className="size-4 text-muted-foreground" />
   }
@@ -260,6 +267,8 @@ export function NotificationsPopover({
     }
   }
 
+  const bellLabel = unreadCount > 99 ? "99+" : unreadCount
+
   const triggerNode = children ?? (
     <Button
       type="button"
@@ -269,11 +278,18 @@ export function NotificationsPopover({
       className="relative size-8 rounded-full"
     >
       <BellIcon className="size-4" />
-      {unreadCount > 0 && (
-        <span className="bg-destructive text-destructive-foreground absolute -top-1 -inset-e-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums">
+      {/* {unreadCount > 0 && (
+        <span className="text-destructive-foreground absolute -inset-e-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold tabular-nums">
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>
+      )} */}
+
+      {unreadCount > 0 && (
+        <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
+          {bellLabel}
+        </span>
       )}
+
       <span className="sr-only">{t("TITLE")}</span>
     </Button>
   )
@@ -298,7 +314,7 @@ export function NotificationsPopover({
           align="end"
           sideOffset={8}
           dir={dir}
-          className={cn("w-80 p-0 sm:w-96 overflow-hidden", className)}
+          className={cn("w-80 overflow-hidden p-0 sm:w-96", className)}
         >
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div className="flex items-center gap-2">
