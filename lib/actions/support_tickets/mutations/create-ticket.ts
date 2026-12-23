@@ -1,10 +1,12 @@
 /**
  * @file app/actions/support_tickets/mutations/create-ticket.ts
- * @role Mutation action to create a support ticket with its initial message.
+ * @role Mutation action to create a support ticket with its initial message
+ *       and notify admins without blocking ticket creation.
  */
 "use server"
 
- import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import {
   createSupportTicketSchema,
   type CreateSupportTicketInput,
@@ -45,6 +47,34 @@ export async function createSupportTicketAction(
         success: false,
         error: mapRpcError(error?.message, "CREATE_SUPPORT_TICKET_ERROR"),
       }
+    }
+
+    // إرسال تنبيه للإدارة دون تعطيل إنشاء التذكرة عند فشل الإشعار
+    try {
+      const notifyResult = await notifyAdmins({
+        type: "support_ticket",
+        titleKey: "NEW_SUPPORT_TICKET_TITLE",
+        bodyKey: "NEW_SUPPORT_TICKET_BODY",
+        metadata: {
+          ticket_id: data.id,
+          ticket_number: data.ticket_number,
+          subject: data.subject,
+        },
+        link: `/dashboard/support/${data.id}`,
+      })
+
+      if (!notifyResult.success) {
+        console.error("[createSupportTicketAction] Admin notification failed", {
+          ticketId: data.id,
+          error: notifyResult.error,
+          fieldErrors: notifyResult.fieldErrors,
+        })
+      }
+    } catch (notifyError) {
+      console.error(
+        "[createSupportTicketAction] Admin notification threw unexpectedly",
+        { ticketId: data.id, notifyError }
+      )
     }
 
     revalidateSupportPaths(data.id)

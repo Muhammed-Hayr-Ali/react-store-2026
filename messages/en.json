@@ -3267,7 +3267,22 @@
     "LOW_STOCK_BODY": "{product_name} is running low ({stock} left).",
 
     "NEW_USER_TITLE": "New user",
-    "NEW_USER_BODY": "{customer_name} ({email}) joined the store."
+    "NEW_USER_BODY": "{customer_name} ({email}) joined the store.",
+
+    "NEW_SUPPORT_TICKET_TITLE": "New support ticket #{ticket_number}",
+    "NEW_SUPPORT_TICKET_BODY": "Subject: {subject}",
+
+    "SUPPORT_TICKET_REPLY_TITLE": "New reply on ticket #{ticket_number}",
+    "SUPPORT_TICKET_REPLY_BODY": "{subject}: {message_preview}",
+
+    "SUPPORT_TICKET_CLOSED_TITLE": "Ticket #{ticket_number} closed",
+    "SUPPORT_TICKET_CLOSED_BODY": "Ticket closed: {subject}",
+
+    "NEW_REVIEW_TITLE": "New review pending approval",
+    "NEW_REVIEW_BODY": "{customer_name} rated {product_name} {rating}/5.",
+
+    "NEWSLETTER_SUBSCRIBER_TITLE": "New newsletter subscriber",
+    "NEWSLETTER_SUBSCRIBER_BODY": "{email} subscribed to the newsletter."
   },
 
   "Support": {

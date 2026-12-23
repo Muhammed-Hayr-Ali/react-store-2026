@@ -12,6 +12,9 @@ export type NotificationType =
   | "order_cancelled"
   | "low_stock"
   | "order_status"
+  | "support_ticket"
+  | "new_review"
+  | "newsletter"
   | "system"
 
 export type NotificationJson = Json

@@ -1,13 +1,15 @@
 /**
  * @file lib/actions/store/product-details/reviews/mutations/create-review.ts
- * @role Creates a new product review for authenticated users.
+ * @role Creates a new product review for authenticated users and notifies admins
+ *       without blocking review creation.
  * @inputs input: CreateReviewInput
- * @outputs Promise<ApiResult<
+ * @outputs Promise<ApiResult<{ id: string }>>
  */
 "use server"
 
 import { createServerClient } from "@/lib/database/supabase/server"
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { getCurrentUser } from "@/lib/actions/users/queries/get-current-user"
 import { revalidatePath } from "next/cache"
 
@@ -47,7 +49,7 @@ export async function createReview(
   const currentUser = userResult.data
   const supabase = await createServerClient()
 
-  // 2. (اختياري) التحقق مما إذا كان المستخدم قد قام بتقييم هذا المنتج مسبقاً لمنع التكرار
+  // 2. التحقق مما إذا كان المستخدم قد قام بتقييم هذا المنتج مسبقاً لمنع التكرار
   const { data: existingReview } = await supabase
     .from("product_reviews")
     .select("id")
@@ -96,12 +98,52 @@ export async function createReview(
       code: insertError?.code,
       message: insertError?.message,
     })
-    // لا نمرّر رسالة قاعدة البيانات الداخلية إلى العميل
     return {
       success: false,
       error: "CREATE_REVIEW_ERROR",
       fieldErrors: { database: ["Failed to create review."] },
     }
+  }
+
+  // 4. إرسال تنبيه للإدارة بوجود تقييم جديد بانتظار المراجعة دون تعطيل العملية
+  try {
+    const { data: productRow } = await supabase
+      .from("products")
+      .select("name")
+      .eq("id", productId)
+      .maybeSingle()
+
+    const customerName =
+      `${currentUser.first_name ?? ""} ${currentUser.last_name ?? ""}`.trim() ||
+      currentUser.email ||
+      "عميل"
+
+    const notifyResult = await notifyAdmins({
+      type: "new_review",
+      titleKey: "NEW_REVIEW_TITLE",
+      bodyKey: "NEW_REVIEW_BODY",
+      metadata: {
+        review_id: insertedReview.id,
+        product_id: productId,
+        product_name: productRow?.name ?? "",
+        customer_name: customerName,
+        rating,
+      },
+      link: `/dashboard/reviews`,
+    })
+
+    if (!notifyResult.success) {
+      console.error("[createReview] Admin notification failed", {
+        reviewId: insertedReview.id,
+        error: notifyResult.error,
+        fieldErrors: notifyResult.fieldErrors,
+      })
+    }
+  } catch (notifyError) {
+    console.error("[createReview] Admin notification threw unexpectedly", {
+      reviewId: insertedReview.id,
+      notifyError,
+    })
   }
 
   revalidatePath("/", "layout")

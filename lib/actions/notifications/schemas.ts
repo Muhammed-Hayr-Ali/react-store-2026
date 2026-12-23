@@ -28,15 +28,32 @@ export const getNotificationsSchema = z.object({
 
 export const createNotificationSchema = z.object({
   userId: z.string().uuid("INVALID_USER_ID"),
-  type: z.enum(["new_order", "order_cancelled", "low_stock", "order_status", "system"], {
-    message: "INVALID_PARAMETERS",
-  }),
+  type: z.enum(
+    [
+      "new_order",
+      "order_cancelled",
+      "low_stock",
+      "order_status",
+      "support_ticket",
+      "new_review",
+      "newsletter",
+      "system",
+    ],
+    {
+      message: "INVALID_PARAMETERS",
+    }
+  ),
   titleKey: z
     .string()
     .trim()
     .min(1, "INVALID_PARAMETERS")
     .max(200, "INVALID_PARAMETERS"),
-  bodyKey: z.string().max(500, "INVALID_PARAMETERS").nullable().optional().default(null),
+  bodyKey: z
+    .string()
+    .max(500, "INVALID_PARAMETERS")
+    .nullable()
+    .optional()
+    .default(null),
   metadata: z.record(z.string(), jsonSchema).optional().default({}),
   link: z
     .string()

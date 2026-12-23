@@ -3268,7 +3268,22 @@
     "LOW_STOCK_BODY": "المنتج {product_name} شارف على النفاد (المتبقي: {stock}).",
 
     "NEW_USER_TITLE": "مستخدم جديد",
-    "NEW_USER_BODY": "انضم {customer_name} ({email}) إلى المتجر."
+    "NEW_USER_BODY": "انضم {customer_name} ({email}) إلى المتجر.",
+
+    "NEW_SUPPORT_TICKET_TITLE": "تذكرة دعم جديدة #{ticket_number}",
+    "NEW_SUPPORT_TICKET_BODY": "موضوع التذكرة: {subject}",
+
+    "SUPPORT_TICKET_REPLY_TITLE": "رد جديد على التذكرة #{ticket_number}",
+    "SUPPORT_TICKET_REPLY_BODY": "{subject}: {message_preview}",
+
+    "SUPPORT_TICKET_CLOSED_TITLE": "تم إغلاق التذكرة #{ticket_number}",
+    "SUPPORT_TICKET_CLOSED_BODY": "أُغلقت التذكرة: {subject}",
+
+    "NEW_REVIEW_TITLE": "تقييم جديد بانتظار المراجعة",
+    "NEW_REVIEW_BODY": "قيّم {customer_name} المنتج {product_name} بـ {rating} من 5.",
+
+    "NEWSLETTER_SUBSCRIBER_TITLE": "مشترك جديد في النشرة البريدية",
+    "NEWSLETTER_SUBSCRIBER_BODY": "اشترك البريد الإلكتروني {email} في النشرة البريدية."
   },
 
   "Support": {

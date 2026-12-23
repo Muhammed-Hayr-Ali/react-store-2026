@@ -1,6 +1,7 @@
 /**
  * @file lib/actions/newsletter/mutations/create-newsletter-subscriber.ts
- * @role Inserts a subscriber using TablesInsert<"newsletter_subscribers"> and sends confirmation email via sendEmail.
+ * @role Inserts a subscriber using TablesInsert<"newsletter_subscribers">,
+ *       sends confirmation email via sendEmail, and notifies admins without blocking.
  * @inputs input: CreateNewsletterSubscriberInput
  * @outputs Promise<ApiResult<NewsletterSubscriber>>
  */
@@ -11,6 +12,7 @@ import { revalidatePath } from "next/cache"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { getActionErrorKey, type ActionErrorKey } from "@/lib/actions/error-keys"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { sendEmail } from "@/lib/services/email/send-email"
 import NewsletterConfirmationEmail from "@/lib/services/email/templates/newsletter-confirmation-email"
@@ -99,6 +101,36 @@ export async function createNewsletterSubscriber(
       console.error("[createNewsletterSubscriber] Confirmation email failed", {
         error: emailResult.error,
       })
+    }
+
+    // إشعار الإدارة بوجود مشترك جديد في النشرة البريدية دون تعطيل العملية
+    try {
+      const notifyResult = await notifyAdmins({
+        type: "newsletter",
+        titleKey: "NEWSLETTER_SUBSCRIBER_TITLE",
+        bodyKey: "NEWSLETTER_SUBSCRIBER_BODY",
+        metadata: {
+          subscriber_id: data.id,
+          email: data.email,
+        },
+        link: `/dashboard/newsletter`,
+      })
+
+      if (!notifyResult.success) {
+        console.error(
+          "[createNewsletterSubscriber] Admin notification failed",
+          {
+            subscriberId: data.id,
+            error: notifyResult.error,
+            fieldErrors: notifyResult.fieldErrors,
+          }
+        )
+      }
+    } catch (notifyError) {
+      console.error(
+        "[createNewsletterSubscriber] Admin notification threw unexpectedly",
+        { subscriberId: data.id, notifyError }
+      )
     }
 
     revalidatePath("/", "layout")

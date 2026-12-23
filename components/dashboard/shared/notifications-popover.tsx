@@ -15,8 +15,11 @@ import {
   BellIcon,
   CheckCheckIcon,
   InfoIcon,
+  LifeBuoyIcon,
+  MailPlusIcon,
   PackageIcon,
   ShoppingBagIcon,
+  StarIcon,
   XCircleIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -39,6 +42,7 @@ import {
   getNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
+  NotificationType,
   type NotificationRow,
 } from "@/lib/actions/notifications"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
@@ -54,9 +58,6 @@ interface NotificationsPopoverProps {
   onOpenChange?: (open: boolean) => void
 }
 
-type NotificationType =
-  "new_order" | "order_cancelled" | "low_stock" | "order_status" | "system"
-
 function getNotificationIcon(type: string) {
   switch (type as NotificationType) {
     case "new_order":
@@ -67,6 +68,12 @@ function getNotificationIcon(type: string) {
       return <AlertTriangleIcon className="size-4 text-amber-500" />
     case "order_status":
       return <PackageIcon className="size-4 text-emerald-600" />
+    case "support_ticket":
+      return <LifeBuoyIcon className="size-4 text-sky-600" />
+    case "new_review":
+      return <StarIcon className="size-4 text-amber-500" />
+    case "newsletter":
+      return <MailPlusIcon className="size-4 text-emerald-600" />
     case "system":
     default:
       return <InfoIcon className="size-4 text-muted-foreground" />

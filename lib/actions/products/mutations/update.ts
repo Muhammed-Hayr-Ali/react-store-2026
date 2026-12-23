@@ -1,6 +1,8 @@
 /**
  * @file lib/actions/products/mutations/update.ts
- * @role Server action for updating an existing product, and its optional variants. Updates existing variants by ID and inserts new variants cleanly.
+ * @role Server action for updating an existing product, and its optional variants.
+ *       Updates existing variants by ID, inserts new variants cleanly,
+ *       and dispatches low_stock admin notifications without blocking updates.
  * @inputs input: UpdateProductFormInput (raw, validated with updateProductSchema)
  * @outputs Promise<UpdateProductResult>
  */
@@ -12,6 +14,7 @@ import { z } from "zod"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { updateProductSchema, type UpdateProductFormInput } from "../schemas"
 import { getProductActionError, type ProductActionError } from "../errors"
 import type { PricingCurrency } from "../types"
@@ -52,6 +55,17 @@ function normalizePricingCurrency(
   value: PricingCurrency | null | undefined
 ): PricingCurrency {
   return value === "USD" ? "USD" : "SYP"
+}
+
+function isLowStock(
+  trackInventory: boolean,
+  stockQuantity: number,
+  threshold: number
+): boolean {
+  if (!trackInventory) return false
+  const normalizedThreshold = Math.max(0, Number(threshold) || 0)
+  const stock = Number(stockQuantity) || 0
+  return stock <= 0 || (normalizedThreshold > 0 && stock <= normalizedThreshold)
 }
 
 export async function updateProduct(
@@ -129,20 +143,29 @@ export async function updateProduct(
       }
     }
 
-    const { data: existingVariants, error: existingError } = await supabase
-      .from("product_variants")
-      .select("id, sku")
-      .eq("product_id", id)
+    const [previousProductRes, existingVariantsRes] = await Promise.all([
+      supabase
+        .from("products")
+        .select("name, stock_quantity, low_stock_threshold, track_inventory")
+        .eq("id", id)
+        .maybeSingle(),
+      supabase
+        .from("product_variants")
+        .select("id, sku, name, stock_quantity, low_stock_threshold, track_inventory")
+        .eq("product_id", id),
+    ])
 
-    if (existingError) {
-      logDatabaseError("Load existing variants", existingError)
+    if (existingVariantsRes.error) {
+      logDatabaseError("Load existing variants", existingVariantsRes.error)
       return {
         success: false,
         error: getProductActionError("DATABASE_ERROR"),
       }
     }
 
-    const existing = existingVariants ?? []
+    const previousProduct = previousProductRes.data
+    const existing = existingVariantsRes.data ?? []
+    const existingById = new Map(existing.map((row) => [row.id, row]))
     const existingIds = new Set(existing.map((row) => row.id))
     const claimedIds = new Set<string>()
     const targetIds: (string | null)[] = variants.map((variant) => {
@@ -224,11 +247,18 @@ export async function updateProduct(
     }
 
     const variantsToInsert: TablesInsert<"product_variants">[] = []
+    const lowStockAlerts: Array<{
+      metadata: Record<string, string | number | boolean>
+      link: string
+    }> = []
 
     for (const [index, variant] of variants.entries()) {
       const { id: _clientId, ...fields } = variant
       const variantId = targetIds[index]
       const pricingCurrency = normalizePricingCurrency(fields.pricing_currency)
+      const nextTrack = Boolean(fields.track_inventory)
+      const nextStock = Number(fields.stock_quantity ?? 0)
+      const nextThreshold = Math.max(0, Number(fields.low_stock_threshold ?? 0))
 
       if (!variantId) {
         variantsToInsert.push({
@@ -240,8 +270,33 @@ export async function updateProduct(
           barcode: fields.barcode?.trim() || null,
           expiration_date: fields.expiration_date || null,
         })
+
+        if (isLowStock(nextTrack, nextStock, nextThreshold)) {
+          const label = fields.name
+            ? `${productData.name} - ${fields.name}`
+            : productData.name
+          lowStockAlerts.push({
+            metadata: {
+              product_id: id,
+              product_name: label,
+              stock: nextStock,
+              low_stock_threshold: nextThreshold,
+              out_of_stock: nextStock <= 0,
+            },
+            link: `/dashboard/products/${id}`,
+          })
+        }
         continue
       }
+
+      const prevVariant = existingById.get(variantId)
+      const wasLowStock = prevVariant
+        ? isLowStock(
+            Boolean(prevVariant.track_inventory),
+            Number(prevVariant.stock_quantity ?? 0),
+            Number(prevVariant.low_stock_threshold ?? 0)
+          )
+        : false
 
       const { error: updateVariantError } = await supabase
         .from("product_variants")
@@ -271,6 +326,27 @@ export async function updateProduct(
               ? getProductActionError("VARIANT_SKU_ALREADY_EXISTS")
               : getProductActionError("UPDATE_VARIANTS_FAILED"),
         }
+      }
+
+      const nowLowStock = isLowStock(nextTrack, nextStock, nextThreshold)
+      const stockDecreased =
+        prevVariant != null && nextStock < Number(prevVariant.stock_quantity ?? 0)
+
+      if (nowLowStock && (!wasLowStock || stockDecreased)) {
+        const label = fields.name
+          ? `${productData.name} - ${fields.name}`
+          : productData.name
+        lowStockAlerts.push({
+          metadata: {
+            product_id: id,
+            variant_id: variantId,
+            product_name: label,
+            stock: nextStock,
+            low_stock_threshold: nextThreshold,
+            out_of_stock: nextStock <= 0,
+          },
+          link: `/dashboard/products/${id}`,
+        })
       }
     }
 
@@ -308,6 +384,68 @@ export async function updateProduct(
           success: false,
           error: getProductActionError("SYNC_VARIANTS_FAILED"),
         }
+      }
+    }
+
+    // فحص مخزون المنتج الأساسي بعد التعديل (فقط إذا لم يكن للمنتج متغيرات نشطة منخفضة تطغى عليه)
+    const productTrack = Boolean(productData.track_inventory)
+    const productStock = Number(productData.stock_quantity ?? 0)
+    const productThreshold = Math.max(
+      0,
+      Number(productData.low_stock_threshold ?? 0)
+    )
+    const wasProductLowStock = previousProduct
+      ? isLowStock(
+          Boolean(previousProduct.track_inventory),
+          Number(previousProduct.stock_quantity ?? 0),
+          Number(previousProduct.low_stock_threshold ?? 0)
+        )
+      : false
+    const productStockDecreased =
+      previousProduct != null &&
+      productStock < Number(previousProduct.stock_quantity ?? 0)
+
+    if (
+      variants.length === 0 &&
+      isLowStock(productTrack, productStock, productThreshold) &&
+      (!wasProductLowStock || productStockDecreased)
+    ) {
+      lowStockAlerts.unshift({
+        metadata: {
+          product_id: id,
+          product_name: productData.name,
+          stock: productStock,
+          low_stock_threshold: productThreshold,
+          out_of_stock: productStock <= 0,
+        },
+        link: `/dashboard/products/${id}`,
+      })
+    }
+
+    if (lowStockAlerts.length > 0) {
+      try {
+        for (const alert of lowStockAlerts) {
+          const notifyResult = await notifyAdmins({
+            type: "low_stock",
+            titleKey: "LOW_STOCK_TITLE",
+            bodyKey: "LOW_STOCK_BODY",
+            metadata: alert.metadata,
+            link: alert.link,
+          })
+
+          if (!notifyResult.success) {
+            console.error("[updateProduct] Low-stock notification failed", {
+              productId: id,
+              error: notifyResult.error,
+              fieldErrors: notifyResult.fieldErrors,
+            })
+          }
+        }
+      } catch (notifyError) {
+        console.error(
+          "[updateProduct] Low-stock notification threw unexpectedly",
+          { productId: id, notifyError }
+        )
       }
     }
 
