@@ -1,6 +1,7 @@
 /**
  * @file lib/actions/authentication/mutations/handle-auth-callback.ts
- * @role Exchanges an OAuth authorization code for an active user session.
+ * @role Exchanges an OAuth authorization code for an active user session
+ *       and notifies admins when a new user registers via Google.
  * @inputs input: AuthCallbackInput
  * @outputs Promise<ApiResult<null>>
  */
@@ -10,6 +11,7 @@ import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
+import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { mergeGuestCartToUser } from "@/lib/actions/cart"
 
@@ -17,6 +19,35 @@ import { getValidationDetails } from "../../validation"
 import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
+
+const NEW_USER_WINDOW_MS = 2 * 60 * 1000 // دقيقتان
+const SAME_TIMESTAMP_TOLERANCE_MS = 10 * 1000 // 10 ثوانٍ
+
+function isNewlyCreatedGoogleUser(user: {
+  created_at?: string
+  last_sign_in_at?: string
+}): boolean {
+  const createdAt = user.created_at ? new Date(user.created_at).getTime() : 0
+  if (!createdAt || Number.isNaN(createdAt)) return false
+
+  const now = Date.now()
+  if (now - createdAt <= NEW_USER_WINDOW_MS) {
+    return true
+  }
+
+  const lastSignInAt = user.last_sign_in_at
+    ? new Date(user.last_sign_in_at).getTime()
+    : 0
+  if (
+    lastSignInAt &&
+    !Number.isNaN(lastSignInAt) &&
+    Math.abs(lastSignInAt - createdAt) <= SAME_TIMESTAMP_TOLERANCE_MS
+  ) {
+    return true
+  }
+
+  return false
+}
 
 /**
  * تستبدل رمز OAuth بجلسة مستخدم نشطة.
@@ -41,6 +72,7 @@ export async function handleAuthCallback(
   )
 
   let activeUser = data.user ?? null
+  let fromFreshExchange = Boolean(activeUser)
 
   if (error || !activeUser) {
     // في حال تم استهلاك الرمز مسبقاً (مثل React Strict Mode) وكان المستخدم مسجلاً للدخول بالفعل
@@ -61,6 +93,46 @@ export async function handleAuthCallback(
     }
 
     activeUser = existingUser
+    fromFreshExchange = false
+  }
+
+  // إشعار الإدارة فقط عند التبادل الأول للرمز وعندما يكون الحساب جديداً
+  if (fromFreshExchange && isNewlyCreatedGoogleUser(activeUser)) {
+    try {
+      const fullName =
+        (typeof activeUser.user_metadata?.full_name === "string" &&
+          activeUser.user_metadata.full_name.trim()) ||
+        (typeof activeUser.user_metadata?.name === "string" &&
+          activeUser.user_metadata.name.trim()) ||
+        activeUser.email ||
+        "مستخدم جديد"
+
+      const notifyResult = await notifyAdmins({
+        type: "new_user",
+        titleKey: "NEW_USER_TITLE",
+        bodyKey: "NEW_USER_BODY_GOOGLE",
+        metadata: {
+          user_id: activeUser.id,
+          name: fullName,
+          email: activeUser.email ?? "",
+          provider: "google",
+        },
+        link: "/dashboard/users",
+      })
+
+      if (!notifyResult.success) {
+        console.error("[handleAuthCallback] Admin notification failed", {
+          userId: activeUser.id,
+          error: notifyResult.error,
+          fieldErrors: notifyResult.fieldErrors,
+        })
+      }
+    } catch (notifyError) {
+      console.error(
+        "[handleAuthCallback] Admin notification threw unexpectedly",
+        { userId: activeUser.id, notifyError }
+      )
+    }
   }
 
   try {

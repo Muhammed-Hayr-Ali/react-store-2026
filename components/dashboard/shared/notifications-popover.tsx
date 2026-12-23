@@ -20,6 +20,7 @@ import {
   PackageIcon,
   ShoppingBagIcon,
   StarIcon,
+  UserPlusIcon,
   XCircleIcon,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -95,6 +96,8 @@ function getNotificationIcon(type: string) {
       return <StarIcon className="size-4 text-amber-500" />
     case "newsletter":
       return <MailPlusIcon className="size-4 text-emerald-600" />
+    case "new_user":
+      return <UserPlusIcon className="size-4 text-violet-600" />
     case "system":
     default:
       return <InfoIcon className="size-4 text-muted-foreground" />

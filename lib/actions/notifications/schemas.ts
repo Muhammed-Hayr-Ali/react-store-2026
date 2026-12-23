@@ -37,6 +37,7 @@ export const createNotificationSchema = z.object({
       "support_ticket",
       "new_review",
       "newsletter",
+      "new_user",
       "system",
     ],
     {

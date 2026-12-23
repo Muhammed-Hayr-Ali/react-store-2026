@@ -15,6 +15,7 @@ export type NotificationType =
   | "support_ticket"
   | "new_review"
   | "newsletter"
+  | "new_user"
   | "system"
 
 export type NotificationJson = Json

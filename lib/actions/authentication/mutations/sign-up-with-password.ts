@@ -112,7 +112,7 @@ export async function signUpWithPassword(
   try {
     const customerName = `${firstName} ${lastName}`.trim() || email
     const notifyResult = await notifyAdmins({
-      type: "system",
+      type: "new_user",
       titleKey: "NEW_USER_TITLE",
       bodyKey: "NEW_USER_BODY",
       metadata: {
