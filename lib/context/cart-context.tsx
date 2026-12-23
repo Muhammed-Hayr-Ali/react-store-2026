@@ -2,7 +2,7 @@
 
 /**
  * @file lib/context/cart-context.tsx
- * @description Cart context returning action results and pending state with strict typing.
+ * @description Cart context with true optimistic updates, rollback on failure, and strict typing.
  */
 
 import * as React from "react"
@@ -206,6 +206,15 @@ export function CartProvider({
       }
     ) =>
       new Promise<ApiResult<boolean>>((resolve) => {
+        let snapshot: ActiveCartData | null = null
+        setCart((prev) => {
+          snapshot = prev
+          return prev
+        })
+
+        // تطبيق التحديث المتفائل فوراً قبل انتظار السيرفر
+        options?.optimisticUpdate?.()
+
         startTransition(async () => {
           let result: ApiResult<boolean>
           try {
@@ -216,7 +225,6 @@ export function CartProvider({
           }
 
           if (result.success) {
-            options?.optimisticUpdate?.()
             if (options?.successKey) toast.success(t(options.successKey))
             resolve(result)
 
@@ -225,6 +233,10 @@ export function CartProvider({
               router.refresh()
             }
           } else {
+            // التراجع التلقائي عند فشل الطلب
+            if (snapshot !== null) {
+              setCart(snapshot)
+            }
             toast.error(
               t(
                 result.error === "AUTH_REQUIRED"

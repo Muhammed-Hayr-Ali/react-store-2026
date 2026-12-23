@@ -7,14 +7,14 @@
 
 import * as React from "react"
 
-const DEFAULT_DELAY_MS = 600
+const DEFAULT_DELAY_MS = 1200
 
 interface Options {
   /** دالة التحديث من `useCart`. */
   updateItemQuantity: (itemId: string, quantity: number) => unknown
   /** دالة الحذف من `useCart`. */
   removeItem: (itemId: string) => unknown
-  /** مهلة الانتظار بعد آخر ضغطة بالملّي ثانية. الافتراضي 600. */
+  /** مهلة الانتظار بعد آخر ضغطة بالملّي ثانية. الافتراضي 1200. */
   delay?: number
 }
 
@@ -55,7 +55,9 @@ export function useDebouncedCartQuantity({
       const next: Promise<void> = previous
         .then(async () => {
           const result = (await task()) as { success?: boolean } | undefined
-          if (result?.success === false) sentRef.current.delete(itemId)
+          if (result?.success === false) {
+            sentRef.current.delete(itemId)
+          }
         })
         .catch((error) => {
           console.error("[cart]", itemId, error)
@@ -64,8 +66,10 @@ export function useDebouncedCartQuantity({
         .finally(() => {
           if (queueRef.current.get(itemId) !== next) return
           queueRef.current.delete(itemId)
-          sentRef.current.delete(itemId)
-          if (!pendingRef.current.has(itemId)) clearDraft(itemId)
+          if (!pendingRef.current.has(itemId)) {
+            sentRef.current.delete(itemId)
+            clearDraft(itemId)
+          }
         })
       queueRef.current.set(itemId, next)
     },
@@ -111,6 +115,7 @@ export function useDebouncedCartQuantity({
     (itemId: string) => {
       clearTimeout(pendingRef.current.get(itemId)?.timer)
       pendingRef.current.delete(itemId)
+      sentRef.current.delete(itemId)
       clearDraft(itemId)
       enqueue(itemId, () => actionsRef.current.removeItem(itemId))
     },

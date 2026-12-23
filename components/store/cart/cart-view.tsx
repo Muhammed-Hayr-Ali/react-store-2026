@@ -21,7 +21,7 @@ import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
-const INPUT_DEBOUNCE_MS = 350
+const INPUT_DEBOUNCE_MS = 1000
 
 function formatSypAmount(amount: number, locale: string): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0
@@ -59,6 +59,7 @@ function QuantityInput({
   onFlush: () => void
 }) {
   const [draftText, setDraftText] = React.useState(String(qty))
+  const inputRef = React.useRef<HTMLInputElement | null>(null)
   const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   )
@@ -80,6 +81,12 @@ function QuantityInput({
       debounceTimerRef.current = null
     }
   }, [])
+
+  React.useEffect(() => {
+    if (document.activeElement !== inputRef.current) {
+      setDraftText(String(qty))
+    }
+  }, [qty])
 
   React.useEffect(() => () => clearDebounce(), [clearDebounce])
 
@@ -109,6 +116,7 @@ function QuantityInput({
 
   return (
     <input
+      ref={inputRef}
       type="number"
       inputMode="numeric"
       min={1}
@@ -233,7 +241,6 @@ function CartItemRow({
           </Button>
 
           <QuantityInput
-            key={`${item.id}-${qty}`}
             qty={qty}
             maxStock={maxStock}
             serverQty={item.quantity}
