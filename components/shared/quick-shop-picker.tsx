@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -25,7 +24,6 @@ import {
   BottomSheetTrigger,
 } from "@/components/shared/bottom-sheet"
 import type { PricingCurrency } from "@/lib/actions/products/types"
-import { SCROLL_AREA } from "@/lib/config/app_config"
 import { CartIcon } from "./icons"
 
 export interface QuickShopVariant {
@@ -551,15 +549,7 @@ export function QuickShopPicker({
             </div>
           ) : (
             <div className="w-full min-w-0 overflow-hidden">
-              <ScrollArea
-                type="hover"
-                dir={isRtl ? "rtl" : "ltr"}
-                className={cn(
-                  "h-74 w-full max-w-full sm:h-72",
-                  "[&_[data-radix-scroll-area-viewport]>div]:block! [&_[data-slot=scroll-area-viewport]>div]:block!",
-                  SCROLL_AREA
-                )}
-              >
+              <div className="h-74 w-full max-w-full overflow-y-auto sm:h-72">
                 <div className="w-full min-w-0 space-y-2.5 px-4 pt-1.5 pb-2">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
@@ -698,7 +688,7 @@ export function QuickShopPicker({
                     )
                   })}
                 </div>
-              </ScrollArea>
+              </div>
             </div>
           )}
         </BottomSheetBody>
