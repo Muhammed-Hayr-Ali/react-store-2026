@@ -54,8 +54,7 @@ export async function signInWithPassword(
 
     const errorCode: ActionErrorKey =
       normalizedCode === "user_banned" ||
-      normalizedMessage.includes("user is banned") ||
-      normalizedMessage.includes("banned")
+      normalizedMessage.includes("user is banned")
         ? ("ACCOUNT_BANNED" as ActionErrorKey)
         : normalizedCode === "invalid_credentials" ||
             normalizedMessage.includes("invalid login credentials")
@@ -85,7 +84,10 @@ export async function signInWithPassword(
   }
 
   const cookieStore = await cookies()
-  cookieStore.set(COOKIES_KEYS.LOGIN_METHOD, LOGIN_METHODS.EMAIL)
+  cookieStore.set(COOKIES_KEYS.LOGIN_METHOD, LOGIN_METHODS.EMAIL, {
+    path: "/",
+    sameSite: "lax",
+  })
 
   revalidatePath("/", "layout")
 

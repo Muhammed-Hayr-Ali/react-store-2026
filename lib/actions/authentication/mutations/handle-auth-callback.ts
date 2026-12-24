@@ -20,11 +20,11 @@ import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
 
 /**
- * تستبدل رمز OAuth بجلسة مستخدم نشطة وتعيد رسالة الخطأ الخام عند الفشل.
+ * تستبدل رمز OAuth بجلسة مستخدم نشطة.
  */
 export async function handleAuthCallback(
   input: AuthCallbackInput
-): Promise<ApiResult<null> & { errorDescription?: string }> {
+): Promise<ApiResult<null>> {
   const validation = authCallbackSchema.safeParse(input)
 
   if (!validation.success) {
@@ -44,13 +44,27 @@ export async function handleAuthCallback(
   let activeUser = data.user ?? null
 
   if (error || !activeUser) {
+    // في حال تم استهلاك الرمز مسبقاً وكان المستخدم مسجلاً للدخول بالفعل
     const {
       data: { user: existingUser },
       error: existingUserError,
     } = await supabase.auth.getUser()
 
+    const rawError = error ?? existingUserError
+    const normalizedCode = (rawError?.code ?? "").toLowerCase()
+    const normalizedMessage = (rawError?.message ?? "").toLowerCase()
+
+    if (
+      normalizedCode === "user_banned" ||
+      normalizedMessage.includes("user is banned")
+    ) {
+      return {
+        success: false,
+        error: "ACCOUNT_BANNED" as ActionErrorKey,
+      }
+    }
+
     if (!existingUser) {
-      const rawError = error ?? existingUserError
       if (rawError) {
         console.error("[handleAuthCallback] OAuth failed", {
           code: rawError.code,
@@ -58,19 +72,10 @@ export async function handleAuthCallback(
           name: rawError.name,
           message: rawError.message,
         })
-
-        return {
-          success: false,
-          error: (rawError.code ?? "EXCHANGE_OAUTH_CODE_ERROR") as ActionErrorKey,
-          errorDescription: rawError.message,
-        }
+        return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
       }
 
-      return {
-        success: false,
-        error: "HANDLE_OAUTH_CALLBACK_ERROR",
-        errorDescription: "No active user returned after OAuth callback.",
-      }
+      return { success: false, error: "HANDLE_OAUTH_CALLBACK_ERROR" }
     }
 
     activeUser = existingUser
@@ -83,7 +88,10 @@ export async function handleAuthCallback(
   }
 
   const cookieStore = await cookies()
-  cookieStore.set(COOKIES_KEYS.LOGIN_METHOD, LOGIN_METHODS.GOOGLE)
+  cookieStore.set(COOKIES_KEYS.LOGIN_METHOD, LOGIN_METHODS.GOOGLE, {
+    path: "/",
+    sameSite: "lax",
+  })
 
   revalidatePath("/", "layout")
   return { success: true, data: null }

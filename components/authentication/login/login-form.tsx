@@ -1,4 +1,3 @@
-
 /**
  * @file components/authentication/login/login-form.tsx
  * @role Accessible, client-side login form adhering to unified AuthErrors translation.
@@ -75,6 +74,16 @@ export function LoginForm({
     if (result.success) {
       router.refresh()
       router.replace(redirectTarget)
+      return
+    }
+
+    const normalizedError = String(result.error ?? "").toLowerCase()
+    if (
+      normalizedError === "account_banned" ||
+      normalizedError === "user_banned" ||
+      normalizedError.includes("user is banned")
+    ) {
+      router.replace(APP_ROUTES.BANNED)
       return
     }
 
