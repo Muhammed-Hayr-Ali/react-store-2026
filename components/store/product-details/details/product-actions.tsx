@@ -108,6 +108,46 @@ export function ProductActions({
     await toggleWishlist(productId)
   }
 
+  const handleIncreaseQuantity = () => {
+    if (isDisabled || safeQuantity >= maxQuantity) return
+    setQuantity(Math.min(maxQuantity, safeQuantity + 1))
+  }
+
+  const handleDecreaseQuantity = () => {
+    if (isDisabled || safeQuantity <= 1) return
+    setQuantity(Math.max(1, safeQuantity - 1))
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+
+    const target = event.target as HTMLElement | null
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return
+    }
+
+    if (event.key === "+" || event.key === "=") {
+      if (isDisabled || safeQuantity >= maxQuantity) return
+      event.preventDefault()
+      handleIncreaseQuantity()
+    } else if (event.key === "-" || event.key === "_") {
+      if (isDisabled || safeQuantity <= 1) return
+      event.preventDefault()
+      handleDecreaseQuantity()
+    } else if (event.key === "Enter") {
+      if (isDisabled) return
+      if (target?.tagName === "BUTTON" && target !== barRef.current) return
+      event.preventDefault()
+      void handleAddToCart()
+    }
+  }
+
   const buttonLabel = !isProductActive
     ? t("UNAVAILABLE_PRODUCT")
     : isOutOfStock
@@ -123,6 +163,7 @@ export function ProductActions({
   return (
     <div
       ref={barRef}
+      onKeyDown={handleKeyDown}
       className="pointer-events-none sticky bottom-3 z-30 flex h-14 items-center justify-center md:static"
     >
       <div
@@ -176,7 +217,7 @@ export function ProductActions({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setQuantity(Math.min(maxQuantity, safeQuantity + 1))}
+            onClick={handleIncreaseQuantity}
             disabled={isDisabled || safeQuantity >= maxQuantity}
             className={cn("size-9 rounded-md", isFloating && "max-md:size-8")}
             aria-label={t("INCREASE_QUANTITY")}
@@ -197,7 +238,7 @@ export function ProductActions({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
+            onClick={handleDecreaseQuantity}
             disabled={isDisabled || safeQuantity <= 1}
             className={cn("size-9 rounded-md", isFloating && "max-md:size-8")}
             aria-label={t("DECREASE_QUANTITY")}
