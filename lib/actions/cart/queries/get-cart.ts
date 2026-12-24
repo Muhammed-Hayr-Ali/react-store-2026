@@ -36,6 +36,22 @@ function emptyCartResult(
   }
 }
 
+/** Same title as the quick-shop picker: attribute values, else the name. */
+function getVariantTitle(variant: {
+  name: string | null
+  attributes: unknown
+}): string | null {
+  const { attributes } = variant
+  const values =
+    attributes && typeof attributes === "object" && !Array.isArray(attributes)
+      ? Object.values(attributes)
+          .map((value) => String(value ?? "").trim())
+          .filter(Boolean)
+      : []
+
+  return values.join(" · ") || variant.name?.trim() || null
+}
+
 export async function getCart(): Promise<ApiResult<CartQueryResult>> {
   const supabase = await createClient()
   const {
@@ -130,7 +146,7 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       ? supabase
           .from("product_variants")
           .select(
-            "id, product_id, name, sku, price, pricing_currency, compare_at_price, stock_quantity, track_inventory, is_active, image_url"
+            "id, product_id, name, attributes, sku, price, pricing_currency, compare_at_price, stock_quantity, track_inventory, is_active, image_url"
           )
           .in("id", variantIds)
           .eq("is_active", true)
@@ -234,7 +250,7 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       quantity: clampedQty,
       product_name: product.name,
       product_slug: product.slug,
-      variant_name: variant?.name ?? null,
+      variant_name: variant ? getVariantTitle(variant) : null,
       sku: source.sku,
       price: unitPrice,
       pricing_currency: pricingCurrency,
