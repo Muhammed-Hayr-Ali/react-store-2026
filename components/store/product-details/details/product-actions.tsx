@@ -1,5 +1,3 @@
-
-
 /**
  * @file components/product-details/details/product-actions.tsx
  * @role Apple-inspired minimalist product action bar with quantity selection, add-to-cart, and wishlist toggle.
@@ -90,7 +88,7 @@ export function ProductActions({
       : Math.round(variant.price)
   const totalPriceSyp = unitPriceSyp * safeQuantity
 
-  const formattedTotal = new Intl.NumberFormat(isRtl ? "ar-SY" : "en-US", {
+  const formattedTotal = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: 0,
   }).format(totalPriceSyp)
 
