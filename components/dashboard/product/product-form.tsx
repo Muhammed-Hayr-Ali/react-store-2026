@@ -706,25 +706,6 @@ export default function ProductForm({
     const fallbackError = t(isEditing ? "UPDATE_ERROR" : "CREATE_ERROR")
 
     const normalizedPrice = normalizeMoneyAmount(data.price) ?? 0
-    const submittedUnitCost = computeUnitCost(
-      data.pack_cost,
-      data.units_per_pack
-    )
-    if (submittedUnitCost !== null && normalizedPrice < submittedUnitCost) {
-      showError(t("PRICE_BELOW_UNIT_COST"))
-      return
-    }
-
-    const hasInvalidVariantPrice = (data.variants ?? []).some((v) => {
-      const vPrice = normalizeMoneyAmount(v.price) ?? 0
-      const vUnitCost = computeUnitCost(v.pack_cost, v.units_per_pack)
-      return vUnitCost !== null && vPrice < vUnitCost
-    })
-    if (hasInvalidVariantPrice) {
-      showError(t("PRICE_BELOW_UNIT_COST"))
-      return
-    }
-
     const productCurrency = normalizePricingCurrency(data.pricing_currency)
     const payload = {
       ...data,
@@ -1950,9 +1931,7 @@ export default function ProductForm({
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field
-                      data-invalid={
-                        fieldState.invalid || isProductPriceBelowCost
-                      }
+                      data-invalid={fieldState.invalid}
                     >
                       <FieldLabel htmlFor="product-price" className="text-xs">
                         {t("PRICE")} ({productPricingCurrency}){" "}
@@ -1962,11 +1941,9 @@ export default function ProductForm({
                         id="product-price"
                         type="number"
                         step="1"
-                        min={productUnitCost ?? 0}
+                        min="0"
                         inputMode="numeric"
-                        aria-invalid={
-                          fieldState.invalid || isProductPriceBelowCost
-                        }
+                        aria-invalid={fieldState.invalid}
                         className="h-8 text-xs tabular-nums"
                         value={
                           field.value === null || field.value === undefined
@@ -1983,7 +1960,7 @@ export default function ProductForm({
                         onWheel={(e) => e.currentTarget.blur()}
                       />
                       {isProductPriceBelowCost && (
-                        <p className="text-[11px] text-destructive">
+                        <p className="text-[11px] text-amber-600 dark:text-amber-500">
                           {t("PRICE_BELOW_UNIT_COST")}
                         </p>
                       )}
@@ -3029,7 +3006,7 @@ function VariantCard({
           control={control}
           render={({ field, fieldState }) => (
             <Field
-              data-invalid={fieldState.invalid || isVariantPriceBelowCost}
+              data-invalid={fieldState.invalid}
             >
               <FieldLabel className="text-xs">
                 {t("PRICE")} ({variantCurrency}){" "}
@@ -3038,9 +3015,9 @@ function VariantCard({
               <Input
                 type="number"
                 step="1"
-                min={variantUnitCost ?? 0}
+                min="0"
                 inputMode="numeric"
-                aria-invalid={fieldState.invalid || isVariantPriceBelowCost}
+                aria-invalid={fieldState.invalid}
                 className="h-8 text-xs tabular-nums"
                 value={
                   field.value === null || field.value === undefined
@@ -3055,7 +3032,7 @@ function VariantCard({
                 onWheel={(e) => e.currentTarget.blur()}
               />
               {isVariantPriceBelowCost && (
-                <p className="text-[11px] text-destructive">
+                <p className="text-[11px] text-amber-600 dark:text-amber-500">
                   {t("PRICE_BELOW_UNIT_COST")}
                 </p>
               )}

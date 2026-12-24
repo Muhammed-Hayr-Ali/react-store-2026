@@ -4,7 +4,6 @@ import * as React from "react"
 import { useLocale } from "next-intl"
 import { NavMain } from "@/components/dashboard/nav-main"
 import { Header } from "@/components/dashboard/header"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Sidebar,
   SidebarContent,
@@ -37,15 +36,15 @@ export function AppSidebar({ side, ...props }: AppSidebarProps) {
       <SidebarHeader className="h-14 shrink-0 justify-center border-b">
         <Header />
       </SidebarHeader>
-<SidebarContent className="min-h-0 overflow-hidden p-0">
-  <div
-    dir={dir}
-    data-slot="scroll-area-viewport"
-    className="h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] group-data-[collapsible=icon]:[scrollbar-width:none]"
-  >
-    <NavMain permissions={permissions} />
-  </div>
-</SidebarContent>
+      <SidebarContent className="min-h-0 overflow-hidden p-0">
+        <div
+          dir={dir}
+          data-slot="scroll-area-viewport"
+          className="h-full w-full scrollbar-thin [scrollbar-color:var(--border)_transparent] overflow-x-hidden overflow-y-auto overscroll-contain group-data-[collapsible=icon]:scrollbar-none"
+        >
+          <NavMain permissions={permissions} />
+        </div>
+      </SidebarContent>
     </Sidebar>
   )
 }
