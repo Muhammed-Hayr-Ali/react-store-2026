@@ -33,11 +33,6 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
       )
     : 0
 
-  const price = priceInCents / 100
-  const compareAtPrice = compareAtPriceInCents
-    ? compareAtPriceInCents / 100
-    : null
-
   const cartButton = (
     <Button
       type="button"
@@ -114,8 +109,8 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
                 productId={product.id}
                 name={product.name}
                 imageUrl={product.imageUrl}
-                price={price}
-                compareAtPrice={compareAtPrice}
+                price={priceInCents}
+                compareAtPrice={compareAtPriceInCents}
                 stockQuantity={stockQuantity}
                 trackInventory={trackInventory}
                 pricingCurrency={pricingCurrency}
@@ -124,8 +119,8 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
                     ? [
                         {
                           id: product.variantId,
-                          price,
-                          compare_at_price: compareAtPrice,
+                          price: priceInCents,
+                          compare_at_price: compareAtPriceInCents,
                           stock_quantity: stockQuantity,
                           track_inventory: trackInventory,
                           image_url: product.imageUrl,

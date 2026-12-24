@@ -7,7 +7,7 @@
 
 import * as React from "react"
 import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
@@ -34,6 +34,7 @@ export function FeaturedSlideItem({
   onPickerOpenChange,
 }: FeaturedSlideItemProps) {
   const t = useTranslations("FeaturedHeroSlider")
+  const format = useFormatter()
   const { convertUsdToSyp, hasValidRate } = useCurrency()
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const imageUrl = slide.default_image_url?.trim() || null
@@ -43,6 +44,7 @@ export function FeaturedSlideItem({
   const isUsd = slide.pricing_currency === "USD"
 
   const toDisplaySyp = (amount: number): number => {
+    if (!Number.isFinite(amount)) return 0
     if (!isUsd) return amount
     return hasValidRate ? convertUsdToSyp(amount) : amount
   }
@@ -52,6 +54,8 @@ export function FeaturedSlideItem({
     compareAtPrice != null ? toDisplaySyp(compareAtPrice) : null
 
   const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const formatAmount = (amount: number) =>
+    `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`
 
   const stockSources =
     slide.product_variants.length > 0 ? slide.product_variants : [slide]
@@ -162,14 +166,12 @@ export function FeaturedSlideItem({
             {displayPrice != null && (
               <p className="flex flex-wrap items-baseline gap-x-2">
                 <bdi className="text-xl font-bold text-foreground tabular-nums md:text-2xl">
-                  {displayPrice} {currencySymbol}
+                  {formatAmount(displayPrice)}
                 </bdi>
                 {hasDiscount && displayCompareAtPrice != null && (
                   <del className="text-xs text-muted-foreground tabular-nums md:text-sm">
                     <span className="sr-only">{t("oldPrice")}: </span>
-                    <bdi>
-                      {displayCompareAtPrice} {currencySymbol}
-                    </bdi>
+                    <bdi>{formatAmount(displayCompareAtPrice)}</bdi>
                   </del>
                 )}
               </p>

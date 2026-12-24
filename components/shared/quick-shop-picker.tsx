@@ -6,7 +6,7 @@
  */
 
 import * as React from "react"
-import { useLocale, useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -37,6 +37,7 @@ export interface QuickShopVariant {
   compare_at_price?: number | string | null
   stock_quantity: number
   track_inventory: boolean
+  low_stock_threshold?: number | null
   image_url?: string | null
   pricing_currency?: PricingCurrency | string | null
 }
@@ -50,6 +51,7 @@ export interface QuickShopProduct {
   compare_at_price?: number | string | null
   stock_quantity: number
   track_inventory: boolean
+  low_stock_threshold?: number | null
   pricing_currency?: PricingCurrency | string | null
   product_variants?: readonly QuickShopVariant[]
 }
@@ -62,6 +64,7 @@ export interface QuickShopPickerProps {
   compareAtPrice?: number | string | null
   stockQuantity: number
   trackInventory: boolean
+  lowStockThreshold?: number | null
   pricingCurrency?: PricingCurrency | string | null
   variants?: readonly QuickShopVariant[]
   onOpenChange?: (open: boolean) => void
@@ -69,21 +72,19 @@ export interface QuickShopPickerProps {
 }
 
 const MAX_UNTRACKED_QUANTITY = 99
-const SYP_SYMBOL_AR = "ل.س"
-const SYP_SYMBOL_EN = "SYP"
+const DEFAULT_LOW_STOCK_THRESHOLD = 5
 
 function normalizeCurrency(
   value: unknown,
   fallback: PricingCurrency = "SYP"
 ): PricingCurrency {
-  if (value === "USD" || value === "SYP") return value
+  if (typeof value === "string") {
+    const normalized = value.trim().toUpperCase()
+    if (normalized === "USD" || normalized === "SYP") {
+      return normalized
+    }
+  }
   return fallback
-}
-
-function formatSypPrice(amount: number, locale: string): string {
-  const safe = Number.isFinite(amount) ? amount : 0
-  const symbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
-  return `${safe} ${symbol}`
 }
 
 const NAMED_COLORS = new Set(
@@ -154,15 +155,39 @@ function isColorAttributeKey(key: string): boolean {
   )
 }
 
-type StockInfo = Pick<QuickShopVariant, "track_inventory" | "stock_quantity">
+type StockInfo = Pick<
+  QuickShopVariant,
+  "track_inventory" | "stock_quantity" | "low_stock_threshold"
+>
 
 const isOut = (item: StockInfo) =>
   item.track_inventory && item.stock_quantity <= 0
+
+const isLow = (item: StockInfo) => {
+  if (isOut(item) || !item.track_inventory) return false
+  const threshold = item.low_stock_threshold ?? DEFAULT_LOW_STOCK_THRESHOLD
+  return threshold > 0 && item.stock_quantity <= threshold
+}
 
 const getMaxQuantity = (item: StockInfo) =>
   item.track_inventory
     ? Math.max(1, item.stock_quantity)
     : MAX_UNTRACKED_QUANTITY
+
+function getDiscountPercent(
+  price: number | null,
+  compareAt: number | null
+): number | null {
+  if (
+    price == null ||
+    compareAt == null ||
+    price <= 0 ||
+    compareAt <= price
+  ) {
+    return null
+  }
+  return Math.round(((compareAt - price) / compareAt) * 100)
+}
 
 interface VariantPresentation {
   title: string
@@ -231,13 +256,16 @@ export function QuickShopPicker({
   compareAtPrice = null,
   stockQuantity,
   trackInventory,
+  lowStockThreshold = null,
   pricingCurrency = "SYP",
   variants = [],
   onOpenChange,
   children,
 }: QuickShopPickerProps) {
   const locale = useLocale()
+  const format = useFormatter()
   const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const t = useTranslations("QuickShop")
   const { addItem, isPending } = useCart()
   const { convertUsdToSyp, hasValidRate } = useCurrency()
@@ -256,15 +284,45 @@ export function QuickShopPicker({
     (
       amount: number | string | null | undefined,
       currency: PricingCurrency
-    ): number => {
+    ): number | null => {
+      if (amount == null) return null
       const numeric = Number(amount)
-      if (!Number.isFinite(numeric) || numeric <= 0) return 0
-      if (currency === "USD") {
-        return hasValidRate ? convertUsdToSyp(numeric) : numeric
-      }
-      return numeric
+      if (!Number.isFinite(numeric)) return null
+      if (currency !== "USD") return Math.round(numeric)
+      return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
     },
     [convertUsdToSyp, hasValidRate]
+  )
+
+  const formatAmount = React.useCallback(
+    (amount: number) =>
+      `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`,
+    [format, currencySymbol]
+  )
+
+  const getStockBadge = React.useCallback(
+    (item: StockInfo) => {
+      if (isOut(item)) {
+        return {
+          label: t("OUT_OF_STOCK"),
+          badge: "bg-destructive/10 text-destructive",
+          dot: "bg-destructive",
+        }
+      }
+      if (isLow(item)) {
+        return {
+          label: t("LOW_STOCK"),
+          badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+          dot: "bg-amber-500",
+        }
+      }
+      return {
+        label: t("IN_STOCK"),
+        badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+        dot: "bg-emerald-500",
+      }
+    },
+    [t]
   )
 
   const defaultId = React.useMemo(
@@ -290,6 +348,7 @@ export function QuickShopPicker({
   const productStock: StockInfo = {
     track_inventory: trackInventory,
     stock_quantity: stockQuantity,
+    low_stock_threshold: lowStockThreshold,
   }
   const sellable: StockInfo = selectedVariant ?? productStock
   const isOutOfStock = isOut(sellable)
@@ -301,11 +360,10 @@ export function QuickShopPicker({
     productCurrency
   )
   const unitPrice = selectedVariant?.price ?? price ?? null
-  const unitPriceSyp =
-    unitPrice != null ? toDisplaySyp(unitPrice, unitCurrency) : null
+  const unitPriceSyp = toDisplaySyp(unitPrice, unitCurrency)
   const subtotalLabel =
     unitPriceSyp != null && !isOutOfStock
-      ? formatSypPrice(unitPriceSyp * safeQuantity, locale)
+      ? formatAmount(unitPriceSyp * safeQuantity)
       : null
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -329,21 +387,10 @@ export function QuickShopPicker({
     if (result.success) handleOpenChange(false)
   }
 
-  const simpleStockLabel = isOutOfStock
-    ? t("OUT_OF_STOCK")
-    : trackInventory
-      ? t("STOCK_LEFT", { count: stockQuantity })
-      : t("IN_STOCK")
-  const simplePriceSyp =
-    price != null ? toDisplaySyp(price, productCurrency) : null
-  const simpleCompareSyp =
-    compareAtPrice != null
-      ? toDisplaySyp(compareAtPrice, productCurrency)
-      : null
-  const simpleHasDiscount =
-    simplePriceSyp != null &&
-    simpleCompareSyp != null &&
-    simpleCompareSyp > simplePriceSyp
+  const simpleStockBadge = getStockBadge(productStock)
+  const simplePriceSyp = toDisplaySyp(price, productCurrency)
+  const simpleCompareSyp = toDisplaySyp(compareAtPrice, productCurrency)
+  const simpleDiscount = getDiscountPercent(simplePriceSyp, simpleCompareSyp)
 
   const heading = isSimple ? t("CHOOSE_QUANTITY") : t("SELECT_OPTION")
 
@@ -389,25 +436,51 @@ export function QuickShopPicker({
                   />
                 )}
 
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <p className="truncate text-sm font-semibold text-foreground">
                     <bdi>{productName}</bdi>
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {simpleStockLabel}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-medium",
+                        simpleStockBadge.badge
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          simpleStockBadge.dot
+                        )}
+                      />
+                      {simpleStockBadge.label}
+                    </span>
+                    {!isOutOfStock && trackInventory && (
+                      <span className="text-muted-foreground tabular-nums">
+                        {t("STOCK_LEFT", { count: stockQuantity })}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
                   {simplePriceSyp != null && (
                     <bdi className="text-sm font-bold text-foreground tabular-nums">
-                      {formatSypPrice(simplePriceSyp, locale)}
+                      {formatAmount(simplePriceSyp)}
                     </bdi>
                   )}
-                  {simpleHasDiscount && simpleCompareSyp != null && (
-                    <del className="text-xs text-muted-foreground tabular-nums">
-                      <bdi>{formatSypPrice(simpleCompareSyp, locale)}</bdi>
-                    </del>
+                  {simpleDiscount != null && simpleCompareSyp != null && (
+                    <div className="flex items-center gap-1.5">
+                      <del className="text-xs text-muted-foreground/70 tabular-nums">
+                        <bdi>{formatAmount(simpleCompareSyp)}</bdi>
+                      </del>
+                      <span
+                        dir="ltr"
+                        className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+                      >
+                        -{simpleDiscount}%
+                      </span>
+                    </div>
                   )}
                 </div>
 
@@ -432,44 +505,37 @@ export function QuickShopPicker({
                 <div className="w-full min-w-0 space-y-2.5 px-4 pt-1.5 pb-2">
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
+                    const stockBadge = getStockBadge(variant)
                     const selected = variant.id === selectedVariant?.id
                     const thumb = variant.image_url || imageUrl
-                    const stockLabel = out
-                      ? t("OUT_OF_STOCK")
-                      : variant.track_inventory
-                        ? t("STOCK_LEFT", { count: variant.stock_quantity })
-                        : t("IN_STOCK")
 
                     const variantCurrency = normalizeCurrency(
                       variant.pricing_currency,
                       productCurrency
                     )
-                    const variantPriceSyp =
-                      variant.price != null
-                        ? toDisplaySyp(variant.price, variantCurrency)
-                        : null
-                    const variantCompareSyp =
-                      variant.compare_at_price != null
-                        ? toDisplaySyp(
-                            variant.compare_at_price,
-                            variantCurrency
-                          )
-                        : null
+                    const variantPriceSyp = toDisplaySyp(
+                      variant.price,
+                      variantCurrency
+                    )
+                    const variantCompareSyp = toDisplaySyp(
+                      variant.compare_at_price,
+                      variantCurrency
+                    )
                     const formattedPrice =
                       variantPriceSyp != null
-                        ? formatSypPrice(variantPriceSyp, locale)
+                        ? formatAmount(variantPriceSyp)
                         : ""
-                    const hasDiscount =
-                      variantPriceSyp != null &&
-                      variantCompareSyp != null &&
-                      variantCompareSyp > variantPriceSyp
+                    const discount = getDiscountPercent(
+                      variantPriceSyp,
+                      variantCompareSyp
+                    )
 
                     const { title, primarySwatch, accessibleLabel } =
                       getVariantPresentation(
                         variant,
                         t("OPTION_FALLBACK", { index: idx + 1 }),
                         formattedPrice,
-                        stockLabel
+                        stockBadge.label
                       )
 
                     return (
@@ -514,10 +580,30 @@ export function QuickShopPicker({
                             </span>
                           </span>
 
-                          <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                            <span>{stockLabel}</span>
-                            {variant.sku?.trim() && (
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                                stockBadge.badge
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  stockBadge.dot
+                                )}
+                              />
+                              {stockBadge.label}
+                            </span>
+                            {!out && variant.track_inventory && (
                               <span className="tabular-nums">
+                                {t("STOCK_LEFT", {
+                                  count: variant.stock_quantity,
+                                })}
+                              </span>
+                            )}
+                            {variant.sku?.trim() && (
+                              <span className="font-mono tabular-nums">
                                 · <bdi>{variant.sku.trim()}</bdi>
                               </span>
                             )}
@@ -527,15 +613,21 @@ export function QuickShopPicker({
                         <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
                           {variantPriceSyp != null && (
                             <bdi className="text-sm font-semibold text-foreground tabular-nums">
-                              {formatSypPrice(variantPriceSyp, locale)}
+                              {formatAmount(variantPriceSyp)}
                             </bdi>
                           )}
-                          {hasDiscount && variantCompareSyp != null && (
-                            <del className="text-xs text-muted-foreground tabular-nums">
-                              <bdi>
-                                {formatSypPrice(variantCompareSyp, locale)}
-                              </bdi>
-                            </del>
+                          {discount != null && variantCompareSyp != null && (
+                            <span className="flex items-center gap-1">
+                              <del className="text-xs text-muted-foreground/70 tabular-nums">
+                                <bdi>{formatAmount(variantCompareSyp)}</bdi>
+                              </del>
+                              <span
+                                dir="ltr"
+                                className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+                              >
+                                -{discount}%
+                              </span>
+                            </span>
                           )}
                         </span>
 

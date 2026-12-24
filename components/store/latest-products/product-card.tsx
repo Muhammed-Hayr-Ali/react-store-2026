@@ -7,8 +7,7 @@
 
 import * as React from "react"
 import Image from "next/image"
-import Link from "next/link"
-import { useRouter } from "@/i18n/navigation"
+import { Link, useRouter } from "@/i18n/navigation"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { ImageIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -75,8 +74,8 @@ export function ProductCard({ product }: ProductCardProps) {
     if (amount == null) return null
     const numeric = Number(amount)
     if (!Number.isFinite(numeric)) return null
-    if (pricingCurrency !== "USD") return Math.round(numeric)
-    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
+    if (pricingCurrency !== "USD") return numeric
+    return hasValidRate ? convertUsdToSyp(numeric) : numeric
   }
 
   const price = toDisplaySyp(product.price)
@@ -231,7 +230,9 @@ export function ProductCard({ product }: ProductCardProps) {
                   <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
                     <bdi>
-                      {format.number(compareAtPrice, { maximumFractionDigits: 0 })}
+                      {format.number(compareAtPrice, {
+                        maximumFractionDigits: 0,
+                      })}
                     </bdi>
                     <bdi className="text-[9px] sm:text-[10px]">
                       {currencySymbol}
@@ -242,8 +243,8 @@ export function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
 
-          {inStock ? (
-            <div className="relative z-20 shrink-0">
+          <div className="relative z-20 shrink-0">
+            {inStock ? (
               <QuickShopPicker
                 productId={product.id}
                 name={trimmedName}
@@ -257,10 +258,10 @@ export function ProductCard({ product }: ProductCardProps) {
               >
                 {cartButtonNode}
               </QuickShopPicker>
-            </div>
-          ) : (
-            cartButtonNode
-          )}
+            ) : (
+              cartButtonNode
+            )}
+          </div>
         </div>
       </div>
     </article>

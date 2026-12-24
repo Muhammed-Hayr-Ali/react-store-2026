@@ -254,15 +254,25 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             )}
           </div>
 
-          {inStock ? (
-            <div className="relative z-20 shrink-0">
-              <QuickShopPicker product={product}>
+          <div className="relative z-20 shrink-0">
+            {inStock ? (
+              <QuickShopPicker
+                productId={product.id}
+                name={trimmedName}
+                imageUrl={imageUrl}
+                price={product.price}
+                compareAtPrice={product.compare_at_price}
+                stockQuantity={product.stock_quantity}
+                trackInventory={product.track_inventory}
+                pricingCurrency={product.pricing_currency}
+                variants={product.product_variants}
+              >
                 {cartButtonNode}
               </QuickShopPicker>
-            </div>
-          ) : (
-            cartButtonNode
-          )}
+            ) : (
+              cartButtonNode
+            )}
+          </div>
         </div>
       </div>
     </article>

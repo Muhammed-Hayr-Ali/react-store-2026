@@ -33,10 +33,8 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
       )
     : 0
 
-  const price = priceInCents / 100
+  const price = priceInCents
   const compareAtPrice = compareAtPriceInCents
-    ? compareAtPriceInCents / 100
-    : null
   const currency = pricingCurrency ?? "SYP"
 
   const cartButton = (

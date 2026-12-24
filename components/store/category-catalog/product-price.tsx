@@ -6,7 +6,7 @@
 
 "use client"
 
-import { useLocale } from "next-intl"
+import { useFormatter, useLocale } from "next-intl"
 import { useCurrency } from "@/lib/context/currency-context"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 
@@ -22,6 +22,7 @@ export function ProductPrice({
   pricingCurrency,
 }: ProductPriceProps) {
   const locale = useLocale()
+  const format = useFormatter()
   const { convertUsdToSyp, hasValidRate } = useCurrency()
 
   const isRtl = locale.startsWith("ar")
@@ -29,8 +30,9 @@ export function ProductPrice({
   const isUsd = pricingCurrency === "USD"
 
   const toDisplaySyp = (amount: number): number => {
-    if (!isUsd) return amount
-    return hasValidRate ? convertUsdToSyp(amount) : amount
+    if (!Number.isFinite(amount)) return 0
+    if (!isUsd) return Math.round(amount)
+    return hasValidRate ? convertUsdToSyp(amount) : Math.round(amount)
   }
 
   const displayPrice =
@@ -52,12 +54,14 @@ export function ProductPrice({
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
       <bdi className="text-sm font-semibold text-foreground">
-        {displayPrice} {currencySymbol}
+        {format.number(displayPrice, { maximumFractionDigits: 0 })}{" "}
+        {currencySymbol}
       </bdi>
       {hasDiscount && displayCompareAt != null && (
         <del className="text-[11px] text-destructive">
           <bdi>
-            {displayCompareAt} {currencySymbol}
+            {format.number(displayCompareAt, { maximumFractionDigits: 0 })}{" "}
+            {currencySymbol}
           </bdi>
         </del>
       )}

@@ -2657,7 +2657,8 @@
     "UNAVAILABLE": "Unavailable",
     "ADD_TO_CART": "Add to cart",
     "CHOOSE_QUANTITY": "Choose quantity",
-    "SELECT_OPTION": "Select an option"
+    "SELECT_OPTION": "Select an option",
+    "LOW_STOCK": "Low Stock"
   },
   "Email": {
     "COPYRIGHT": "© {year} Marketna. All rights reserved.",
@@ -3250,43 +3251,32 @@
     "UNDO_BUTTON": "Undo",
     "CLEAR_BUTTON": "Clear"
   },
-
   "Notifications": {
     "TITLE": "Notifications",
     "MARK_ALL_READ": "Mark all as read",
     "EMPTY": "No notifications yet.",
     "ORDER_STATUS_TITLE": "Order #{order_number} updated",
     "ORDER_STATUS_BODY": "Order status is now: {status}.",
-
     "NEW_ORDER_TITLE": "New order #{order_number}",
     "NEW_ORDER_BODY": "New order from {customer_name} for {total_amount}.",
-
     "ORDER_CANCELLED_TITLE": "Order #{order_number} cancelled",
     "ORDER_CANCELLED_BODY": "{customer_name} cancelled the order ({total_amount}).",
-
     "LOW_STOCK_TITLE": "Low stock alert",
     "LOW_STOCK_BODY": "{product_name} is running low ({stock} left).",
-
     "NEW_USER_TITLE": "New user registered",
     "NEW_USER_BODY": "{customer_name} ({email}) created a new account.",
     "NEW_USER_BODY_GOOGLE": "{customer_name} ({email}) signed up with Google.",
-
     "NEW_SUPPORT_TICKET_TITLE": "New support ticket #{ticket_number}",
     "NEW_SUPPORT_TICKET_BODY": "Subject: {subject}",
-
     "SUPPORT_TICKET_REPLY_TITLE": "New reply on ticket #{ticket_number}",
     "SUPPORT_TICKET_REPLY_BODY": "{subject}: {message_preview}",
-
     "SUPPORT_TICKET_CLOSED_TITLE": "Ticket #{ticket_number} closed",
     "SUPPORT_TICKET_CLOSED_BODY": "Ticket closed: {subject}",
-
     "NEW_REVIEW_TITLE": "New review pending approval",
     "NEW_REVIEW_BODY": "{customer_name} rated {product_name} {rating}/5.",
-
     "NEWSLETTER_SUBSCRIBER_TITLE": "New newsletter subscriber",
     "NEWSLETTER_SUBSCRIBER_BODY": "{email} subscribed to the newsletter."
   },
-
   "Support": {
     "META_TITLE": "Support Tickets",
     "META_DESCRIPTION": "Reach out to our team for questions or follow-ups on your orders.",
