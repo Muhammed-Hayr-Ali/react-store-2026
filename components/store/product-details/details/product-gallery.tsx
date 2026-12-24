@@ -248,7 +248,7 @@ export function ProductGallery({
                     src={activeImage}
                     alt={activeAlt}
                     onError={() => markImageAsFailed(activeImage)}
-                    className="max-h-[75vh] max-w-full object-contain object-center transition-transform duration-500"
+                    className="max-h-[75vh] max-w-full object-cover object-center transition-transform duration-500"
                   />
                 ) : (
                   <div className="flex size-64 flex-col items-center justify-center text-muted-foreground">
@@ -301,7 +301,7 @@ export function ProductGallery({
                           src={item.url}
                           alt={item.altText}
                           onError={() => markImageAsFailed(item.url)}
-                          className="size-full object-contain object-center"
+                          className="size-full object-cover object-center"
                         />
                       ) : (
                         <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
@@ -421,7 +421,7 @@ export function ProductGallery({
                       src={item.url}
                       alt={item.altText}
                       onError={() => markImageAsFailed(item.url)}
-                      className="size-full object-contain object-center transition-transform duration-500 group-hover:scale-95"
+                      className="size-full object-cover object-center transition-transform duration-500 group-hover:scale-95"
                     />
                   ) : (
                     <div className="flex size-full items-center justify-center text-muted-foreground">

@@ -113,7 +113,7 @@ export function PaymentStep({
             unoptimized
             onClick={() => setZoomed((prev) => !prev)}
             className={cn(
-              "h-auto w-auto max-w-full rounded-lg object-contain transition-all",
+              "h-auto w-auto max-w-full rounded-lg object-cover object-center  transition-all",
               zoomed
                 ? "max-h-[65dvh] cursor-zoom-out"
                 : "max-h-[38dvh] cursor-zoom-in"

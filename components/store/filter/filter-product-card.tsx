@@ -58,14 +58,14 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
               setImgSrc(FALLBACK_IMAGE_SRC)
             }
           }}
-          className="object-contain p-2.5 transition-transform duration-200 group-hover:scale-105"
+          className="object-cover object-center  p-2.5 transition-transform duration-200 group-hover:scale-105"
         />
         {!product.inStock ? (
-          <span className="absolute top-2 start-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-border/60">
+          <span className="absolute top-2 inset-s-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-border/60">
             {t("OUT_OF_STOCK")}
           </span>
         ) : product.isFeatured ? (
-          <span className="absolute top-2 start-2 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+          <span className="absolute top-2 inset-s-2 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
             {t("FEATURED")}
           </span>
         ) : null}

@@ -148,7 +148,7 @@ export function ProductCard({ product }: ProductCardProps) {
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
             onError={() => setFailedImageUrl(imageUrl)}
             className={cn(
-              "object-contain transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
+              "object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
               !inStock && "opacity-40 grayscale"
             )}
           />

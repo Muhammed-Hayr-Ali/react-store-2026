@@ -432,7 +432,7 @@ export function QuickShopPicker({
                     alt={productName}
                     loading="lazy"
                     decoding="async"
-                    className="size-14 shrink-0 rounded-xl bg-background object-contain p-1.5 ring-1 ring-border/50"
+                    className="size-14 shrink-0 rounded-xl bg-background object-cover object-center  p-1.5 ring-1 ring-border/50"
                   />
                 )}
 
@@ -562,7 +562,7 @@ export function QuickShopPicker({
                             alt={`${productName} — ${title}`}
                             loading="lazy"
                             decoding="async"
-                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-contain p-1 ring-1 ring-border/40"
+                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-cover object-center  p-1 ring-1 ring-border/40"
                           />
                         )}
 

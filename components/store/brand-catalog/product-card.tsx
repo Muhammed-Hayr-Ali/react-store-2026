@@ -54,7 +54,7 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
             src={product.imageUrl}
             alt={product.imageAlt}
             loading="lazy"
-            className="size-full object-contain transition-transform duration-500 group-hover:scale-105"
+            className="size-full object-cover object-center  transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-xs text-muted-foreground">

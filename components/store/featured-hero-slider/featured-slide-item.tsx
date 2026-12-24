@@ -117,7 +117,7 @@ export function FeaturedSlideItem({
               draggable={false}
               onError={() => setFailedUrl(imageUrl)}
               className={cn(
-                "absolute inset-0 size-full object-contain p-4 drop-shadow-xl transition-[scale,opacity] duration-700 ease-out group-hover/card:scale-105 motion-reduce:transition-none md:p-8",
+                "absolute inset-0 size-full object-cover object-center  p-4 drop-shadow-xl transition-[scale,opacity] duration-700 ease-out group-hover/card:scale-105 motion-reduce:transition-none md:p-8",
                 isActive ? "opacity-100" : "opacity-0 motion-safe:scale-95"
               )}
             />

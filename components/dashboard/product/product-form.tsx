@@ -47,8 +47,7 @@ import {
   DollarSignIcon,
   BoxesIcon,
   ChevronsUpDownIcon,
-  CheckCheck,
-  Check,
+  Check
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -1718,7 +1717,7 @@ export default function ProductForm({
             </div>
 
             {/* 3. Media */}
-            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <ImageIcon className="size-4 text-primary" />
@@ -1844,7 +1843,7 @@ export default function ProductForm({
             </div>
 
             {/* 4. Pricing & Packaging Cost */}
-            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <DollarSignIcon className="size-4 text-primary" />
                 <div>
@@ -2362,7 +2361,7 @@ export default function ProductForm({
             </div>
 
             {/* 6. Optional Variants */}
-            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
                 <div className="flex items-center gap-2">
                   <LayersIcon className="size-4 text-primary" />
@@ -2422,7 +2421,7 @@ export default function ProductForm({
 
           {/* Sidebar Column (1/3) */}
           <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
                 <SparklesIcon className="size-4 text-primary" />
                 <div>
@@ -2593,7 +2592,7 @@ export default function ProductForm({
               </FieldGroup>
             </div>
 
-            <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-none">
+            <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 border-b border-border/60 pb-3">
                 <h2 className="text-sm font-semibold text-card-foreground">
                   {t("ACTIONS")}
@@ -3266,8 +3265,8 @@ function VariantAttributesManager({
   attributes: Record<string, string>
   onChange: (attrs: Record<string, string>) => void
 }) {
-  const t = useTranslations("ProductForm")
   const pro_att = useTranslations("product_attributes")
+  const t = useTranslations("ProductForm")
 
   const [attributeOpen, setAttributeOpen] = React.useState(false)
   const [selectedKeyType, setSelectedKeyType] = React.useState<string>("color")
