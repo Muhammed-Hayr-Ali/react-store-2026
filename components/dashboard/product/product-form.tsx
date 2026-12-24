@@ -169,14 +169,17 @@ function normalizePricingCurrency(value: unknown): PricingCurrency {
 }
 
 function computeUnitCost(
-  packCost: number | string | null | undefined,
-  unitsPerPack: number | string | null | undefined
+  packCost: string | number | bigint | null | undefined,
+  unitsPerPack: number | string | bigint | null | undefined
 ): number | null {
   if (packCost === null || packCost === undefined || packCost === "") {
     return null
   }
-  const cost = Number(packCost)
-  const units = Number(unitsPerPack ?? 1)
+  const cost = typeof packCost === "bigint" ? Number(packCost) : Number(packCost)
+  const units =
+    typeof unitsPerPack === "bigint"
+      ? Number(unitsPerPack)
+      : Number(unitsPerPack ?? 1)
   if (
     !Number.isFinite(cost) ||
     cost < 0 ||
