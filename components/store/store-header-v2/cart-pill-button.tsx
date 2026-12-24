@@ -142,7 +142,7 @@ export function CartPillButton() {
                       sizes="56px"
                       src={imageSrc}
                       alt={item.product_name}
-                      className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
+                      className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105 "
                       onError={(e) => {
                         if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC))
                           return

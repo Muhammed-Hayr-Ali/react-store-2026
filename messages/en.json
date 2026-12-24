@@ -1479,7 +1479,9 @@
     "SEARCH_CATEGORY": "Search category...",
     "SEARCH_BRAND": "Search brand...",
     "SEARCH_ATTRIBUTE": "Search attribute...",
-    "NO_RESULTS": "No matching results"
+    "NO_RESULTS": "No matching results",
+    "UNIT_COST": "Unit cost",
+    "PRICE_BELOW_UNIT_COST": "Price cannot be lower than unit cost"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",

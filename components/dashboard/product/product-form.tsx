@@ -47,7 +47,7 @@ import {
   DollarSignIcon,
   BoxesIcon,
   ChevronsUpDownIcon,
-  Check
+  Check,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -168,6 +168,26 @@ function normalizePricingCurrency(value: unknown): PricingCurrency {
   return value === "USD" ? "USD" : "SYP"
 }
 
+function computeUnitCost(
+  packCost: number | string | null | undefined,
+  unitsPerPack: number | string | null | undefined
+): number | null {
+  if (packCost === null || packCost === undefined || packCost === "") {
+    return null
+  }
+  const cost = Number(packCost)
+  const units = Number(unitsPerPack ?? 1)
+  if (
+    !Number.isFinite(cost) ||
+    cost < 0 ||
+    !Number.isFinite(units) ||
+    units <= 0
+  ) {
+    return null
+  }
+  return Math.round((cost / units) * 100) / 100
+}
+
 function flattenCategoryTree(categories: Category[]): CategoryTreeRow[] {
   const categoryIds = new Set(categories.map((category) => category.id))
   const childrenByParent = new Map<string | null, Category[]>()
@@ -259,12 +279,10 @@ const PRESET_ATTRIBUTE_KEYS = [
   "fit",
   "style",
   "pattern",
-  // المواد والتركيب
   "material",
   "fabric",
   "finish",
   "coating",
-  // الأغذية والمشروبات
   "flavor",
   "scent",
   "volume",
@@ -272,7 +290,6 @@ const PRESET_ATTRIBUTE_KEYS = [
   "pack_size",
   "roast",
   "strength",
-  // التقنية والأجهزة
   "storage",
   "ram",
   "edition",
@@ -281,12 +298,10 @@ const PRESET_ATTRIBUTE_KEYS = [
   "power",
   "connectivity",
   "compatibility",
-  // التجميل والعناية
   "skin_type",
   "hair_type",
   "spf",
   "shade",
-  // أخرى
   "gender",
   "age_group",
   "warranty",
@@ -396,7 +411,9 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
+    | (ProductWithRelations & { pricing_currency?: unknown })
+    | null
+    | undefined
 
   const [categoryOpen, setCategoryOpen] = React.useState(false)
   const [brandOpen, setBrandOpen] = React.useState(false)
@@ -572,6 +589,13 @@ export default function ProductForm({
   const productPricingCurrency = normalizePricingCurrency(
     useWatch({ control, name: "pricing_currency" })
   )
+  const productPrice = Number(useWatch({ control, name: "price" }) ?? 0)
+  const productPackCost = useWatch({ control, name: "pack_cost" })
+  const productUnitsPerPack = useWatch({ control, name: "units_per_pack" })
+  const productUnitCost = computeUnitCost(productPackCost, productUnitsPerPack)
+  const isProductPriceBelowCost =
+    productUnitCost !== null && productPrice < productUnitCost
+
   const productTracksInventory =
     useWatch({ control, name: "track_inventory" }) ?? false
   const selectedBrandId = useWatch({ control, name: "brand_id" })
@@ -672,13 +696,39 @@ export default function ProductForm({
   async function onSubmit(data: FormOutputValues) {
     setErrorMessage(null)
 
+    const showError = (message: string) => {
+      setErrorMessage(message)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
+    const fallbackError = t(isEditing ? "UPDATE_ERROR" : "CREATE_ERROR")
+
+    const normalizedPrice = normalizeMoneyAmount(data.price) ?? 0
+    const submittedUnitCost = computeUnitCost(
+      data.pack_cost,
+      data.units_per_pack
+    )
+    if (submittedUnitCost !== null && normalizedPrice < submittedUnitCost) {
+      showError(t("PRICE_BELOW_UNIT_COST"))
+      return
+    }
+
+    const hasInvalidVariantPrice = (data.variants ?? []).some((v) => {
+      const vPrice = normalizeMoneyAmount(v.price) ?? 0
+      const vUnitCost = computeUnitCost(v.pack_cost, v.units_per_pack)
+      return vUnitCost !== null && vPrice < vUnitCost
+    })
+    if (hasInvalidVariantPrice) {
+      showError(t("PRICE_BELOW_UNIT_COST"))
+      return
+    }
+
     const productCurrency = normalizePricingCurrency(data.pricing_currency)
     const payload = {
       ...data,
       pricing_currency: productCurrency,
       barcode: data.barcode?.trim() || null,
       sku: data.sku?.trim() || null,
-      price: normalizeMoneyAmount(data.price) ?? 0,
+      price: normalizedPrice,
       compare_at_price: normalizeMoneyAmount(data.compare_at_price),
       pack_cost: normalizeMoneyAmount(data.pack_cost),
       units_per_pack: Math.max(1, Number(data.units_per_pack) || 1),
@@ -702,12 +752,6 @@ export default function ProductForm({
         expiration_date: v.expiration_date || null,
       })),
     } as CreateProductInput
-
-    const showError = (message: string) => {
-      setErrorMessage(message)
-      window.scrollTo({ top: 0, behavior: "smooth" })
-    }
-    const fallbackError = t(isEditing ? "UPDATE_ERROR" : "CREATE_ERROR")
 
     try {
       const result =
@@ -942,14 +986,14 @@ export default function ProductForm({
     )
     write("pricing_currency", "pricing_currency", productCurrency)
 
-    const productPrice = resolveProductPrice(draft)
+    const productPriceValue = resolveProductPrice(draft)
     if (
       changed.has("price") ||
       (changed.has("variants") && draft.price === null)
     ) {
       setValue(
         "price",
-        productPrice != null ? Math.round(productPrice) : 0,
+        productPriceValue != null ? Math.round(productPriceValue) : 0,
         options
       )
     }
@@ -1015,7 +1059,7 @@ export default function ProductForm({
 
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
-          const price = Math.round(variant.price ?? productPrice ?? 0)
+          const vPrice = Math.round(variant.price ?? productPriceValue ?? 0)
           return {
             ...DEFAULT_VARIANT,
             id: takeId(
@@ -1030,10 +1074,10 @@ export default function ProductForm({
             pricing_currency: normalizePricingCurrency(
               variant.pricing_currency ?? productCurrency
             ),
-            price,
+            price: vPrice,
             compare_at_price:
               variant.compare_at_price !== null &&
-              variant.compare_at_price > price
+              variant.compare_at_price > vPrice
                 ? Math.round(variant.compare_at_price)
                 : null,
             pack_cost:
@@ -1055,7 +1099,6 @@ export default function ProductForm({
 
   const renderOrganizationFields = () => (
     <FieldGroup className="space-y-3.5">
-      {/* التصنيف (Category) */}
       <Controller
         name="category_id"
         control={control}
@@ -1313,7 +1356,6 @@ export default function ProductForm({
         }}
       />
 
-      {/* العلامة التجارية (Brand) */}
       <Controller
         name="brand_id"
         control={control}
@@ -1856,7 +1898,8 @@ export default function ProductForm({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {/* الصف 1: العملة */}
                 <Controller
                   name="pricing_currency"
                   control={control}
@@ -1898,11 +1941,16 @@ export default function ProductForm({
                   )}
                 />
 
+                {/* الصف 1: السعر */}
                 <Controller
                   name="price"
                   control={control}
                   render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
+                    <Field
+                      data-invalid={
+                        fieldState.invalid || isProductPriceBelowCost
+                      }
+                    >
                       <FieldLabel htmlFor="product-price" className="text-xs">
                         {t("PRICE")} ({productPricingCurrency}){" "}
                         <span className="text-destructive">*</span>
@@ -1911,8 +1959,11 @@ export default function ProductForm({
                         id="product-price"
                         type="number"
                         step="1"
-                        min="0"
+                        min={productUnitCost ?? 0}
                         inputMode="numeric"
+                        aria-invalid={
+                          fieldState.invalid || isProductPriceBelowCost
+                        }
                         className="h-8 text-xs tabular-nums"
                         value={
                           field.value === null || field.value === undefined
@@ -1928,6 +1979,11 @@ export default function ProductForm({
                         onFocus={(e) => e.target.select()}
                         onWheel={(e) => e.currentTarget.blur()}
                       />
+                      {isProductPriceBelowCost && (
+                        <p className="text-[11px] text-destructive">
+                          {t("PRICE_BELOW_UNIT_COST")}
+                        </p>
+                      )}
                       {fieldState.invalid && (
                         <ProductFieldError error={fieldState.error} />
                       )}
@@ -1935,6 +1991,7 @@ export default function ProductForm({
                   )}
                 />
 
+                {/* الصف 1: السعر قبل الخصم */}
                 <Controller
                   name="compare_at_price"
                   control={control}
@@ -1974,6 +2031,7 @@ export default function ProductForm({
                   )}
                 />
 
+                {/* الصف 2: تكلفة الطرد */}
                 <Controller
                   name="pack_cost"
                   control={control}
@@ -2013,6 +2071,7 @@ export default function ProductForm({
                   )}
                 />
 
+                {/* الصف 2: عدد القطع في الطرد */}
                 <Controller
                   name="units_per_pack"
                   control={control}
@@ -2050,6 +2109,25 @@ export default function ProductForm({
                     </Field>
                   )}
                 />
+
+                {/* الصف 2: سعر تكلفة القطعة (للقراءة فقط) */}
+                <Field>
+                  <FieldLabel htmlFor="product-unit-cost" className="text-xs">
+                    {t("UNIT_COST")} ({productPricingCurrency})
+                  </FieldLabel>
+                  <Input
+                    id="product-unit-cost"
+                    type="text"
+                    readOnly
+                    tabIndex={-1}
+                    aria-readonly="true"
+                    value={
+                      productUnitCost === null ? "" : String(productUnitCost)
+                    }
+                    placeholder="—"
+                    className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
+                  />
+                </Field>
               </div>
 
               {isEditing && product?.unit_cost != null && (
@@ -2704,6 +2782,21 @@ function VariantCard({
   const variantCurrency = normalizePricingCurrency(
     useWatch({ control, name: `variants.${index}.pricing_currency` })
   )
+  const variantPrice = Number(
+    useWatch({ control, name: `variants.${index}.price` }) ?? 0
+  )
+  const variantPackCost = useWatch({
+    control,
+    name: `variants.${index}.pack_cost`,
+  })
+  const variantUnitsPerPack = useWatch({
+    control,
+    name: `variants.${index}.units_per_pack`,
+  })
+  const variantUnitCost = computeUnitCost(variantPackCost, variantUnitsPerPack)
+  const isVariantPriceBelowCost =
+    variantUnitCost !== null && variantPrice < variantUnitCost
+
   const tracksInventory = useWatch({
     control,
     name: `variants.${index}.track_inventory`,
@@ -2889,7 +2982,8 @@ function VariantCard({
         />
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* الصف 1: العملة */}
         <Controller
           name={`variants.${index}.pricing_currency`}
           control={control}
@@ -2926,11 +3020,14 @@ function VariantCard({
           )}
         />
 
+        {/* الصف 1: السعر */}
         <Controller
           name={`variants.${index}.price`}
           control={control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field
+              data-invalid={fieldState.invalid || isVariantPriceBelowCost}
+            >
               <FieldLabel className="text-xs">
                 {t("PRICE")} ({variantCurrency}){" "}
                 <span className="text-destructive">*</span>
@@ -2938,8 +3035,9 @@ function VariantCard({
               <Input
                 type="number"
                 step="1"
-                min="0"
+                min={variantUnitCost ?? 0}
                 inputMode="numeric"
+                aria-invalid={fieldState.invalid || isVariantPriceBelowCost}
                 className="h-8 text-xs tabular-nums"
                 value={
                   field.value === null || field.value === undefined
@@ -2953,6 +3051,11 @@ function VariantCard({
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
               />
+              {isVariantPriceBelowCost && (
+                <p className="text-[11px] text-destructive">
+                  {t("PRICE_BELOW_UNIT_COST")}
+                </p>
+              )}
               {fieldState.invalid && (
                 <ProductFieldError error={fieldState.error} />
               )}
@@ -2960,6 +3063,7 @@ function VariantCard({
           )}
         />
 
+        {/* الصف 1: السعر قبل الخصم */}
         <Controller
           name={`variants.${index}.compare_at_price`}
           control={control}
@@ -2993,6 +3097,7 @@ function VariantCard({
           )}
         />
 
+        {/* الصف 2: تكلفة الطرد */}
         <Controller
           name={`variants.${index}.pack_cost`}
           control={control}
@@ -3026,6 +3131,7 @@ function VariantCard({
           )}
         />
 
+        {/* الصف 2: عدد القطع في الطرد */}
         <Controller
           name={`variants.${index}.units_per_pack`}
           control={control}
@@ -3055,6 +3161,22 @@ function VariantCard({
             </Field>
           )}
         />
+
+        {/* الصف 2: سعر تكلفة القطعة (للقراءة فقط) */}
+        <Field>
+          <FieldLabel className="text-xs">
+            {t("UNIT_COST")} ({variantCurrency})
+          </FieldLabel>
+          <Input
+            type="text"
+            readOnly
+            tabIndex={-1}
+            aria-readonly="true"
+            value={variantUnitCost === null ? "" : String(variantUnitCost)}
+            placeholder="—"
+            className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
+          />
+        </Field>
       </div>
 
       <div className="mt-3 space-y-3">
@@ -3278,7 +3400,10 @@ function VariantAttributesManager({
   const getAttributeLabel = (key: string) => {
     const normalized = key.trim().toLowerCase()
     if (!normalized) return ""
-    if (PRESET_ATTRIBUTE_KEYS.includes(normalized) && pro_att.has(normalized)) {
+    if (
+      PRESET_ATTRIBUTE_KEYS.includes(normalized) &&
+      pro_att.has(normalized)
+    ) {
       return pro_att(normalized as never)
     }
     return key.replace(/[_-]+/g, " ")

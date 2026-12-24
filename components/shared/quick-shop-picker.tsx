@@ -178,12 +178,7 @@ function getDiscountPercent(
   price: number | null,
   compareAt: number | null
 ): number | null {
-  if (
-    price == null ||
-    compareAt == null ||
-    price <= 0 ||
-    compareAt <= price
-  ) {
+  if (price == null || compareAt == null || price <= 0 || compareAt <= price) {
     return null
   }
   return Math.round(((compareAt - price) / compareAt) * 100)
@@ -280,55 +275,43 @@ export function QuickShopPicker({
   const productCurrency = normalizeCurrency(pricingCurrency, "SYP")
   const isSimple = variants.length === 0
 
-  const toDisplaySyp = React.useCallback(
-    (
-      amount: number | string | null | undefined,
-      currency: PricingCurrency
-    ): number | null => {
-      if (amount == null) return null
-      const numeric = Number(amount)
-      if (!Number.isFinite(numeric)) return null
-      if (currency !== "USD") return Math.round(numeric)
-      return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
-    },
-    [convertUsdToSyp, hasValidRate]
-  )
+  const toDisplaySyp = (
+    amount: number | string | null | undefined,
+    currency: PricingCurrency
+  ): number | null => {
+    if (amount == null) return null
+    const numeric = Number(amount)
+    if (!Number.isFinite(numeric)) return null
+    if (currency !== "USD") return Math.round(numeric)
+    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
+  }
 
-  const formatAmount = React.useCallback(
-    (amount: number) =>
-      `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`,
-    [format, currencySymbol]
-  )
+  const formatAmount = (amount: number) =>
+    `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`
 
-  const getStockBadge = React.useCallback(
-    (item: StockInfo) => {
-      if (isOut(item)) {
-        return {
-          label: t("OUT_OF_STOCK"),
-          badge: "bg-destructive/10 text-destructive",
-          dot: "bg-destructive",
-        }
-      }
-      if (isLow(item)) {
-        return {
-          label: t("LOW_STOCK"),
-          badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-          dot: "bg-amber-500",
-        }
-      }
+  const getStockBadge = (item: StockInfo) => {
+    if (isOut(item)) {
       return {
-        label: t("IN_STOCK"),
-        badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-        dot: "bg-emerald-500",
+        label: t("OUT_OF_STOCK"),
+        badge: "bg-destructive/10 text-destructive",
+        dot: "bg-destructive",
       }
-    },
-    [t]
-  )
+    }
+    if (isLow(item)) {
+      return {
+        label: t("LOW_STOCK"),
+        badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+        dot: "bg-amber-500",
+      }
+    }
+    return {
+      label: t("IN_STOCK"),
+      badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+      dot: "bg-emerald-500",
+    }
+  }
 
-  const defaultId = React.useMemo(
-    () => getInitialVariantId(variants),
-    [variants]
-  )
+  const defaultId = getInitialVariantId(variants)
 
   const [trackedProductId, setTrackedProductId] = React.useState(productId)
   const [selectedId, setSelectedId] = React.useState<string>(defaultId)
@@ -377,6 +360,16 @@ export function QuickShopPicker({
     setQuantity((prev) => Math.min(prev, getMaxQuantity(variant)))
   }
 
+  const handleIncreaseQuantity = () => {
+    if (isOutOfStock || safeQuantity >= maxStock || isPending) return
+    setQuantity((prev) => Math.min(maxStock, Math.max(1, prev) + 1))
+  }
+
+  const handleDecreaseQuantity = () => {
+    if (isOutOfStock || safeQuantity <= 1 || isPending) return
+    setQuantity((prev) => Math.max(1, Math.min(maxStock, prev) - 1))
+  }
+
   const handleAdd = async () => {
     if (isOutOfStock || isPending) return
     const result = await addItem({
@@ -386,6 +379,71 @@ export function QuickShopPicker({
     })
     if (result.success) handleOpenChange(false)
   }
+
+  const latestKeyActionsRef = React.useRef({
+    handleAdd,
+    handleDecreaseQuantity,
+    handleIncreaseQuantity,
+    isDisabled: isOutOfStock || isPending,
+    canIncrease: !isOutOfStock && safeQuantity < maxStock && !isPending,
+    canDecrease: !isOutOfStock && safeQuantity > 1 && !isPending,
+  })
+
+  React.useEffect(() => {
+    latestKeyActionsRef.current = {
+      handleAdd,
+      handleDecreaseQuantity,
+      handleIncreaseQuantity,
+      isDisabled: isOutOfStock || isPending,
+      canIncrease: !isOutOfStock && safeQuantity < maxStock && !isPending,
+      canDecrease: !isOutOfStock && safeQuantity > 1 && !isPending,
+    }
+  })
+
+  React.useEffect(() => {
+    if (!open) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+
+      const activeElement = document.activeElement as HTMLElement | null
+      if (
+        activeElement &&
+        (activeElement.tagName === "INPUT" ||
+          activeElement.tagName === "TEXTAREA" ||
+          activeElement.tagName === "SELECT" ||
+          activeElement.isContentEditable)
+      ) {
+        return
+      }
+
+      const actions = latestKeyActionsRef.current
+
+      if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") {
+        if (!actions.canIncrease) return
+        event.preventDefault()
+        actions.handleIncreaseQuantity()
+      } else if (
+        event.key === "-" ||
+        event.key === "_" ||
+        event.code === "NumpadSubtract"
+      ) {
+        if (!actions.canDecrease) return
+        event.preventDefault()
+        actions.handleDecreaseQuantity()
+      } else if (event.key === "Enter" || event.code === "NumpadEnter") {
+        // اترك أزرار اختيار المتغيرات (aria-pressed) والروابط تتصرف بشكلها الطبيعي عند التركيز عليها
+        if (activeElement?.getAttribute("aria-pressed") !== null) return
+        if (activeElement?.tagName === "A") return
+        if (actions.isDisabled) return
+        event.preventDefault()
+        void actions.handleAdd()
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [open])
 
   const simpleStockBadge = getStockBadge(productStock)
   const simplePriceSyp = toDisplaySyp(price, productCurrency)
@@ -432,7 +490,7 @@ export function QuickShopPicker({
                     alt={productName}
                     loading="lazy"
                     decoding="async"
-                    className="size-14 shrink-0 rounded-xl bg-background object-cover object-center  p-1.5 ring-1 ring-border/50"
+                    className="size-14 shrink-0 rounded-[50%] corner-squircle bg-background object-cover object-center"
                   />
                 )}
 
@@ -562,7 +620,7 @@ export function QuickShopPicker({
                             alt={`${productName} — ${title}`}
                             loading="lazy"
                             decoding="async"
-                            className="size-12 shrink-0 rounded-xl bg-muted/60 object-cover object-center  p-1 ring-1 ring-border/40"
+                            className="size-12 shrink-0 rounded-[50%] corner-squircle bg-muted/60 object-cover object-center"
                           />
                         )}
 
@@ -657,9 +715,7 @@ export function QuickShopPicker({
                 variant="ghost"
                 size="icon"
                 disabled={isOutOfStock || safeQuantity >= maxStock || isPending}
-                onClick={() =>
-                  setQuantity(Math.min(maxStock, safeQuantity + 1))
-                }
+                onClick={handleIncreaseQuantity}
                 aria-label={t("INCREASE_QUANTITY")}
                 className="size-9 rounded-lg text-foreground hover:bg-background active:scale-95"
               >
@@ -675,7 +731,7 @@ export function QuickShopPicker({
                 variant="ghost"
                 size="icon"
                 disabled={isOutOfStock || safeQuantity <= 1 || isPending}
-                onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
+                onClick={handleDecreaseQuantity}
                 aria-label={t("DECREASE_QUANTITY")}
                 className="size-9 rounded-lg text-foreground hover:bg-background active:scale-95"
               >

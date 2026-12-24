@@ -1478,7 +1478,9 @@
     "SEARCH_CATEGORY": "ابحث عن تصنيف...",
     "SEARCH_BRAND": "ابحث عن علامة تجارية...",
     "SEARCH_ATTRIBUTE": "ابحث عن خاصية...",
-    "NO_RESULTS": "لا توجد نتائج مطابقة"
+    "NO_RESULTS": "لا توجد نتائج مطابقة",
+    "UNIT_COST": "تكلفة القطعة",
+    "PRICE_BELOW_UNIT_COST": "السعر لا يمكن أن يكون أقل من تكلفة القطعة"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",
