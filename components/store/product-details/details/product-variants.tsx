@@ -97,7 +97,7 @@ export function ProductVariants({
           <fieldset key={option.id} className="min-w-0">
             <legend className="mb-2.5 text-xs text-muted-foreground">
               <bdi className="font-medium tracking-wider uppercase">
-                {t(option.name)}
+                {/* {t(option.name)} */}
               </bdi>
             </legend>
 
