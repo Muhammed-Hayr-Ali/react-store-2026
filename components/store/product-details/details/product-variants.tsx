@@ -76,11 +76,31 @@ function resolveCssColor(value: string): string | null {
   return null
 }
 
+function formatFallbackLabel(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ""
+  return trimmed.replace(/[_-]+/g, " ")
+}
+
 export function ProductVariants({
   options,
   onSelectOption,
 }: ProductVariantsProps) {
-  const t = useTranslations("ProductDetails")
+  const t = useTranslations("product_attributes")
+
+  const pro_att = (key: string, fallback?: string): string => {
+    const normalized = key.trim().toLowerCase()
+    const defaultLabel = fallback ?? formatFallbackLabel(key)
+
+    if (!normalized) return defaultLabel
+
+    if (t.has(normalized)) {
+      return t(normalized as never)
+    }
+
+    return defaultLabel
+  }
+
   if (options.length === 0) return null
 
   return (
@@ -96,8 +116,8 @@ export function ProductVariants({
         return (
           <fieldset key={option.id} className="min-w-0">
             <legend className="mb-2.5 text-xs text-muted-foreground">
-              <bdi className="font-medium tracking-wider uppercase">
-                {/* {t(option.name)} */}
+              <bdi className="font-medium tracking-wider">
+                {pro_att(option.name)}
               </bdi>
             </legend>
 

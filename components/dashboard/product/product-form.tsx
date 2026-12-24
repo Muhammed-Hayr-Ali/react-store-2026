@@ -248,7 +248,51 @@ const DEFAULT_VARIANT: NonNullable<FormInputValues["variants"]>[number] = {
   sort_order: 1,
 }
 
-const PRESET_ATTRIBUTE_KEYS = ["color", "weight", "size", "flavor", "material"]
+const PRESET_ATTRIBUTE_KEYS = [
+  "color",
+  "size",
+  "weight",
+  "shape",
+  "dimensions",
+  "length",
+  "width",
+  "height",
+  "fit",
+  "style",
+  "pattern",
+  // المواد والتركيب
+  "material",
+  "fabric",
+  "finish",
+  "coating",
+  // الأغذية والمشروبات
+  "flavor",
+  "scent",
+  "volume",
+  "capacity",
+  "pack_size",
+  "roast",
+  "strength",
+  // التقنية والأجهزة
+  "storage",
+  "ram",
+  "edition",
+  "model",
+  "voltage",
+  "power",
+  "connectivity",
+  "compatibility",
+  // التجميل والعناية
+  "skin_type",
+  "hair_type",
+  "spf",
+  "shade",
+  // أخرى
+  "gender",
+  "age_group",
+  "warranty",
+  "origin",
+]
 
 function parseIntegerFieldValue(
   raw: string,
@@ -1048,10 +1092,7 @@ export default function ProductForm({
                     </Button>
                   </PopoverTrigger>
 
-                  <PopoverContent
-                    align="start"
-                    className="w-fit p-0"
-                  >
+                  <PopoverContent align="start" className="w-fit p-0">
                     <Command>
                       <CommandInput
                         placeholder={t("SEARCH_CATEGORY")}
@@ -3226,11 +3267,28 @@ function VariantAttributesManager({
   onChange: (attrs: Record<string, string>) => void
 }) {
   const t = useTranslations("ProductForm")
+  const pro_att = useTranslations("product_attributes")
+
+  const [attributeOpen, setAttributeOpen] = React.useState(false)
   const [selectedKeyType, setSelectedKeyType] = React.useState<string>("color")
   const [customKey, setCustomKey] = React.useState("")
   const [attrVal, setAttrVal] = React.useState("")
 
   const isCustom = selectedKeyType === "custom"
+
+  const getAttributeLabel = (key: string) => {
+    const normalized = key.trim().toLowerCase()
+    if (!normalized) return ""
+    if (PRESET_ATTRIBUTE_KEYS.includes(normalized) && pro_att.has(normalized)) {
+      return pro_att(normalized as never)
+    }
+    return key.replace(/[_-]+/g, " ")
+  }
+
+  const selectedAttributeLabel = isCustom
+    ? t("CUSTOM_ATTRIBUTE")
+    : getAttributeLabel(selectedKeyType) || t("SELECT_ATTRIBUTE")
+
   const addAttribute = () => {
     const finalKey = isCustom ? customKey.trim().toLowerCase() : selectedKeyType
     const finalVal = attrVal.trim()
@@ -3272,11 +3330,8 @@ function VariantAttributesManager({
               key={key}
               className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1 text-xs font-medium shadow-xs transition-colors hover:border-muted-foreground/30"
             >
-              <span className="text-muted-foreground uppercase">
-                {PRESET_ATTRIBUTE_KEYS.includes(key)
-                  ? t(`ATTRIBUTE_${key.toUpperCase()}` as never)
-                  : key}
-                :
+              <span className="text-muted-foreground">
+                {getAttributeLabel(key)}:
               </span>
               <span className="font-semibold text-foreground">{value}</span>
               <button
@@ -3293,26 +3348,81 @@ function VariantAttributesManager({
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Select
-          value={selectedKeyType}
-          onValueChange={(val) => {
-            setSelectedKeyType(val)
-          }}
-        >
-          <SelectTrigger className="w-36 text-xs data-[size=default]:h-8">
-            <SelectValue placeholder={t("SELECT_ATTRIBUTE")} />
-          </SelectTrigger>
-          <SelectContent>
-            {PRESET_ATTRIBUTE_KEYS.map((key) => (
-              <SelectItem key={key} value={key} className="text-xs">
-                {t(`ATTRIBUTE_${key.toUpperCase()}`)}
-              </SelectItem>
-            ))}
-            <SelectItem value="custom" className="text-xs">
-              {t("CUSTOM_ATTRIBUTE")}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <Popover open={attributeOpen} onOpenChange={setAttributeOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              role="combobox"
+              aria-expanded={attributeOpen}
+              className="h-8 w-44 justify-between px-3 text-xs font-normal"
+            >
+              <span className="truncate">{selectedAttributeLabel}</span>
+              <ChevronsUpDownIcon className="ms-2 size-3.5 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+
+          <PopoverContent align="start" className="w-56 p-0">
+            <Command>
+              <CommandInput
+                placeholder={t("SEARCH_ATTRIBUTE")}
+                className="text-xs"
+              />
+              <CommandList className="max-h-none overflow-hidden p-0">
+                <ScrollArea className="h-56">
+                  <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
+                    {t("NO_RESULTS")}
+                  </CommandEmpty>
+                  <CommandGroup className="p-1">
+                    {PRESET_ATTRIBUTE_KEYS.map((key) => {
+                      const label = getAttributeLabel(key)
+                      const searchValue = `${key} ${label}`
+
+                      return (
+                        <CommandItem
+                          key={key}
+                          value={searchValue}
+                          onSelect={() => {
+                            setSelectedKeyType(key)
+                            setAttributeOpen(false)
+                          }}
+                          className="text-xs"
+                        >
+                          <Check
+                            className={cn(
+                              "me-2 size-3.5 shrink-0",
+                              selectedKeyType === key
+                                ? "opacity-100"
+                                : "opacity-0"
+                            )}
+                          />
+                          <span className="truncate">{label}</span>
+                        </CommandItem>
+                      )
+                    })}
+
+                    <CommandItem
+                      value={`custom ${t("CUSTOM_ATTRIBUTE")}`}
+                      onSelect={() => {
+                        setSelectedKeyType("custom")
+                        setAttributeOpen(false)
+                      }}
+                      className="text-xs"
+                    >
+                      <Check
+                        className={cn(
+                          "me-2 size-3.5 shrink-0",
+                          isCustom ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      <span className="truncate">{t("CUSTOM_ATTRIBUTE")}</span>
+                    </CommandItem>
+                  </CommandGroup>
+                </ScrollArea>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
 
         {isCustom && (
           <Input
