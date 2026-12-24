@@ -177,7 +177,15 @@ export function FeaturedSlideItem({
 
             {inStock ? (
               <QuickShopPicker
-                product={slide}
+                productId={slide.id}
+                name={slide.name}
+                imageUrl={imageUrl}
+                price={slide.price}
+                compareAtPrice={slide.compare_at_price}
+                stockQuantity={slide.stock_quantity}
+                trackInventory={slide.track_inventory}
+                pricingCurrency={slide.pricing_currency}
+                variants={slide.product_variants}
                 onOpenChange={onPickerOpenChange}
               >
                 <button

@@ -25,6 +25,8 @@ export interface CategoryProduct extends Pick<
   priceInCents: number
   compareAtPriceInCents: number | null
   pricingCurrency?: PricingCurrency
+  stockQuantity: number
+  trackInventory: boolean
   imageUrl: ProductRow["default_image_url"] | null
   imageAlt: ProductRow["name"]
   rating: number

@@ -15,14 +15,13 @@ export type BrandDetails = Pick<
   "id" | "slug" | "name" | "name_ar" | "description" | "description_ar"
 >
 
-export interface BrandProduct extends Pick<
-  ProductRow,
-  "id" | "name" | "slug"
-> {
+export interface BrandProduct extends Pick<ProductRow, "id" | "name" | "slug"> {
   variantId: VariantRow["id"] | null
   priceInCents: number
   compareAtPriceInCents: number | null
   pricingCurrency: PricingCurrency
+  stockQuantity: number
+  trackInventory: boolean
   imageUrl: ProductRow["default_image_url"] | null
   imageAlt: ProductRow["name"]
   rating: number
@@ -48,5 +47,4 @@ export type GetBrandCatalogFailure = Extract<
 >
 
 export type GetBrandCatalogResult =
-  | GetBrandCatalogSuccess
-  | GetBrandCatalogFailure
+  GetBrandCatalogSuccess | GetBrandCatalogFailure

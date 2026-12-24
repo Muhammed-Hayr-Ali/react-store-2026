@@ -35,6 +35,8 @@ export const variantRowSchema = z.object({
   is_active: z.boolean(),
   image_url: z.string().nullable(),
   pricing_currency: pricingCurrencySchema,
+  stock_quantity: z.coerce.number().int().nonnegative(),
+  track_inventory: z.boolean(),
 })
 
 export const reviewRowSchema = z.object({
@@ -49,6 +51,8 @@ export const productCatalogRowSchema = z.object({
   compare_at_price: z.coerce.number().finite().nonnegative().nullable(),
   default_image_url: z.string().nullable(),
   pricing_currency: pricingCurrencySchema,
+  stock_quantity: z.coerce.number().int().nonnegative(),
+  track_inventory: z.boolean(),
   variants: z.array(variantRowSchema).default([]),
   reviews: z.array(reviewRowSchema).default([]),
 })
@@ -64,6 +68,8 @@ export const brandCatalogPageSchema = z.object({
       priceInCents: z.number().finite().nonnegative(),
       compareAtPriceInCents: z.number().finite().nonnegative().nullable(),
       pricingCurrency: z.enum(["SYP", "USD"]),
+      stockQuantity: z.number().int().nonnegative(),
+      trackInventory: z.boolean(),
       imageUrl: z.string().nullable(),
       imageAlt: z.string(),
       rating: z.number().finite().min(0).max(5),

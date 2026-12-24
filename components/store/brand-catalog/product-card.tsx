@@ -4,8 +4,12 @@
  */
 
 import { StarIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Link } from "@/i18n/navigation"
-import { AddToCartButton } from "./add-to-cart-button"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { CartIcon } from "@/components/shared/icons"
+import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { ProductPrice } from "./product-price"
 import type { BrandProduct } from "./types"
 import { WishlistButton } from "./wishlist-button"
@@ -16,13 +20,36 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, noImageText }: ProductCardProps) {
+  const t = useTranslations("LatestProducts")
   const { priceInCents, compareAtPriceInCents, pricingCurrency } = product
+
+  const stockQuantity = product.stockQuantity ?? 1
+  const trackInventory = product.trackInventory ?? false
+  const inStock = !trackInventory || stockQuantity > 0
 
   const discount = compareAtPriceInCents
     ? Math.round(
         ((compareAtPriceInCents - priceInCents) / compareAtPriceInCents) * 100
       )
     : 0
+
+  const price = priceInCents / 100
+  const compareAtPrice = compareAtPriceInCents
+    ? compareAtPriceInCents / 100
+    : null
+
+  const cartButton = (
+    <Button
+      type="button"
+      size="icon"
+      variant={inStock ? "secondary" : "destructive"}
+      disabled={!inStock}
+      aria-label={t("ADD_TO_CART_ARIA", { name: product.name })}
+      className={cn("group-hover:bg-primary/10 active:scale-95")}
+    >
+      <CartIcon className="size-5 text-foreground transition-colors group-hover:text-primary" />
+    </Button>
+  )
 
   return (
     <article className="group relative flex flex-col gap-2">
@@ -80,11 +107,39 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
             compareAtPriceInCents={compareAtPriceInCents}
             pricingCurrency={pricingCurrency}
           />
-          <div className="relative z-10">
-            <AddToCartButton
-              productId={product.id}
-              variantId={product.variantId}
-            />
+
+          <div className="relative z-20 shrink-0">
+            {inStock ? (
+              <QuickShopPicker
+                productId={product.id}
+                name={product.name}
+                imageUrl={product.imageUrl}
+                price={price}
+                compareAtPrice={compareAtPrice}
+                stockQuantity={stockQuantity}
+                trackInventory={trackInventory}
+                pricingCurrency={pricingCurrency}
+                variants={
+                  product.variantId
+                    ? [
+                        {
+                          id: product.variantId,
+                          price,
+                          compare_at_price: compareAtPrice,
+                          stock_quantity: stockQuantity,
+                          track_inventory: trackInventory,
+                          image_url: product.imageUrl,
+                          pricing_currency: pricingCurrency,
+                        },
+                      ]
+                    : []
+                }
+              >
+                {cartButton}
+              </QuickShopPicker>
+            ) : (
+              cartButton
+            )}
           </div>
         </div>
       </div>

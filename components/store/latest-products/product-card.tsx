@@ -1,4 +1,3 @@
-
 "use client"
 
 /**
@@ -18,7 +17,6 @@ import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
@@ -161,10 +159,7 @@ export function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-      
-
-
-         {discount > 0 && (
+        {discount > 0 && (
           <span
             dir="ltr"
             className="absolute inset-s-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md"
@@ -249,7 +244,17 @@ export function ProductCard({ product }: ProductCardProps) {
 
           {inStock ? (
             <div className="relative z-20 shrink-0">
-              <QuickShopPicker product={product}>
+              <QuickShopPicker
+                productId={product.id}
+                name={trimmedName}
+                imageUrl={imageUrl}
+                price={product.price}
+                compareAtPrice={product.compare_at_price}
+                stockQuantity={product.stock_quantity}
+                trackInventory={product.track_inventory}
+                pricingCurrency={product.pricing_currency}
+                variants={product.product_variants}
+              >
                 {cartButtonNode}
               </QuickShopPicker>
             </div>

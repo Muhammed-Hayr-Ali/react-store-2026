@@ -84,6 +84,8 @@ function mapToCategoryProduct(row: ProductCatalogRow): CategoryProduct | null {
     priceInCents: price,
     compareAtPriceInCents: compare > price ? compare : null,
     pricingCurrency,
+    stockQuantity: priced.stock_quantity,
+    trackInventory: priced.track_inventory,
     imageUrl: activeVariant?.image_url || row.default_image_url || null,
     imageAlt: row.name,
     rating: reviewCount
@@ -127,8 +129,10 @@ const fetchCategoryCatalogCached = unstable_cache(
       .select(
         `
         id, name, slug, price, compare_at_price, default_image_url, pricing_currency,
+        stock_quantity, track_inventory,
         variants:product_variants!product_variants_product_id_fkey (
-          id, price, compare_at_price, sort_order, is_active, image_url, pricing_currency
+          id, price, compare_at_price, sort_order, is_active, image_url, pricing_currency,
+          stock_quantity, track_inventory
         ),
         reviews:product_reviews!product_reviews_product_id_fkey ( rating )
       `
@@ -159,7 +163,7 @@ const fetchCategoryCatalogCached = unstable_cache(
       pageSize: CATEGORY_PAGE_SIZE,
     })
   },
-  ["category-catalog-v1"],
+  ["category-catalog-v2"],
   {
     revalidate: REVALIDATE_SECONDS,
     tags: [CACHE_TAG.PRODUCTS, CACHE_TAG.CATEGORIES],

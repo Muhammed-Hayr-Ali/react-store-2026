@@ -44,18 +44,26 @@ export interface QuickShopVariant {
 export interface QuickShopProduct {
   id: string
   name: string
-  slug: string
+  slug?: string
   default_image_url?: string | null
   price: number | string | null
   compare_at_price?: number | string | null
   stock_quantity: number
   track_inventory: boolean
   pricing_currency?: PricingCurrency | string | null
-  product_variants: readonly QuickShopVariant[]
+  product_variants?: readonly QuickShopVariant[]
 }
 
-interface QuickShopPickerProps {
-  product: QuickShopProduct
+export interface QuickShopPickerProps {
+  productId: string
+  name: string
+  imageUrl?: string | null
+  price: number | string | null
+  compareAtPrice?: number | string | null
+  stockQuantity: number
+  trackInventory: boolean
+  pricingCurrency?: PricingCurrency | string | null
+  variants?: readonly QuickShopVariant[]
   onOpenChange?: (open: boolean) => void
   children: React.ReactElement
 }
@@ -193,7 +201,9 @@ function getVariantPresentation(
   }
 
   const title =
-    attributeValues.length > 0 ? attributeValues.join(" · ") : fallbackLabel
+    attributeValues.length > 0
+      ? attributeValues.join(" · ")
+      : variant.name?.trim() || fallbackLabel
 
   const detailParts = [
     title,
@@ -214,7 +224,15 @@ function getInitialVariantId(variants: readonly QuickShopVariant[]): string {
 }
 
 export function QuickShopPicker({
-  product,
+  productId,
+  name,
+  imageUrl = null,
+  price,
+  compareAtPrice = null,
+  stockQuantity,
+  trackInventory,
+  pricingCurrency = "SYP",
+  variants = [],
   onOpenChange,
   children,
 }: QuickShopPickerProps) {
@@ -230,9 +248,8 @@ export function QuickShopPicker({
     onOpenChangeRef.current = onOpenChange
   }, [onOpenChange])
 
-  const productName = product.name.trim()
-  const productCurrency = normalizeCurrency(product.pricing_currency, "SYP")
-  const variants = product.product_variants
+  const productName = name.trim()
+  const productCurrency = normalizeCurrency(pricingCurrency, "SYP")
   const isSimple = variants.length === 0
 
   const toDisplaySyp = React.useCallback(
@@ -255,12 +272,12 @@ export function QuickShopPicker({
     [variants]
   )
 
-  const [trackedProductId, setTrackedProductId] = React.useState(product.id)
+  const [trackedProductId, setTrackedProductId] = React.useState(productId)
   const [selectedId, setSelectedId] = React.useState<string>(defaultId)
   const [quantity, setQuantity] = React.useState<number>(1)
 
-  if (trackedProductId !== product.id) {
-    setTrackedProductId(product.id)
+  if (trackedProductId !== productId) {
+    setTrackedProductId(productId)
     setSelectedId(defaultId)
     setQuantity(1)
   }
@@ -270,7 +287,11 @@ export function QuickShopPicker({
     : defaultId
   const selectedVariant = variants.find((v) => v.id === activeId)
 
-  const sellable = selectedVariant ?? product
+  const productStock: StockInfo = {
+    track_inventory: trackInventory,
+    stock_quantity: stockQuantity,
+  }
+  const sellable: StockInfo = selectedVariant ?? productStock
   const isOutOfStock = isOut(sellable)
   const maxStock = getMaxQuantity(sellable)
   const safeQuantity = Math.min(quantity, maxStock)
@@ -279,7 +300,7 @@ export function QuickShopPicker({
     selectedVariant?.pricing_currency,
     productCurrency
   )
-  const unitPrice = selectedVariant?.price ?? product.price ?? null
+  const unitPrice = selectedVariant?.price ?? price ?? null
   const unitPriceSyp =
     unitPrice != null ? toDisplaySyp(unitPrice, unitCurrency) : null
   const subtotalLabel =
@@ -301,7 +322,7 @@ export function QuickShopPicker({
   const handleAdd = async () => {
     if (isOutOfStock || isPending) return
     const result = await addItem({
-      product_id: product.id,
+      product_id: productId,
       ...(selectedVariant ? { variant_id: selectedVariant.id } : {}),
       quantity: safeQuantity,
     })
@@ -310,14 +331,14 @@ export function QuickShopPicker({
 
   const simpleStockLabel = isOutOfStock
     ? t("OUT_OF_STOCK")
-    : product.track_inventory
-      ? t("STOCK_LEFT", { count: product.stock_quantity })
+    : trackInventory
+      ? t("STOCK_LEFT", { count: stockQuantity })
       : t("IN_STOCK")
   const simplePriceSyp =
-    product.price != null ? toDisplaySyp(product.price, productCurrency) : null
+    price != null ? toDisplaySyp(price, productCurrency) : null
   const simpleCompareSyp =
-    product.compare_at_price != null
-      ? toDisplaySyp(product.compare_at_price, productCurrency)
+    compareAtPrice != null
+      ? toDisplaySyp(compareAtPrice, productCurrency)
       : null
   const simpleHasDiscount =
     simplePriceSyp != null &&
@@ -357,10 +378,10 @@ export function QuickShopPicker({
           {isSimple ? (
             <div className="px-4 py-1">
               <div className="flex w-full items-center gap-3.5 rounded-2xl border border-primary/80 bg-primary/5 p-3.5 text-start ring-1 ring-primary/30">
-                {product.default_image_url && (
+                {imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={product.default_image_url}
+                    src={imageUrl}
                     alt={productName}
                     loading="lazy"
                     decoding="async"
@@ -412,7 +433,7 @@ export function QuickShopPicker({
                   {variants.map((variant, idx) => {
                     const out = isOut(variant)
                     const selected = variant.id === selectedVariant?.id
-                    const thumb = variant.image_url || product.default_image_url
+                    const thumb = variant.image_url || imageUrl
                     const stockLabel = out
                       ? t("OUT_OF_STOCK")
                       : variant.track_inventory
@@ -534,7 +555,6 @@ export function QuickShopPicker({
 
         <BottomSheetFooter className="border-t border-border/60 bg-transparent pt-3">
           <div className="flex w-full items-center gap-2.5">
-            {/* عدّاد الكمية بنفس ارتفاع وحواف زر السلة */}
             <div
               role="group"
               aria-label={t("CHOOSE_QUANTITY")}
@@ -571,7 +591,6 @@ export function QuickShopPicker({
               </Button>
             </div>
 
-            {/* زر الإضافة إلى السلة */}
             <Button
               type="button"
               disabled={isOutOfStock || isPending}
