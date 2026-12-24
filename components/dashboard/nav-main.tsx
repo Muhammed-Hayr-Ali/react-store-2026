@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -37,6 +38,36 @@ const ITEM_CLASS = [
   "data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary data-[active=true]:[&>svg]:text-primary",
   "data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary",
 ].join(" ")
+
+function scrollElementIntoScrollArea(
+  target: HTMLElement | null,
+  behavior: ScrollBehavior = "auto"
+) {
+  if (!target) return
+
+  const viewport = target.closest<HTMLElement>(
+    '[data-radix-scroll-area-viewport], [data-slot="scroll-area-viewport"]'
+  )
+  if (!viewport) return
+
+  const targetRect = target.getBoundingClientRect()
+  const viewportRect = viewport.getBoundingClientRect()
+  const padding = 8
+
+  if (targetRect.bottom > viewportRect.bottom - padding) {
+    const delta = targetRect.bottom - (viewportRect.bottom - padding)
+    viewport.scrollTo({
+      top: viewport.scrollTop + delta,
+      behavior,
+    })
+  } else if (targetRect.top < viewportRect.top + padding) {
+    const delta = viewportRect.top + padding - targetRect.top
+    viewport.scrollTo({
+      top: Math.max(0, viewport.scrollTop - delta),
+      behavior,
+    })
+  }
+}
 
 interface NavMainProps {
   permissions?: string[]
@@ -169,25 +200,35 @@ function NavGroup({
   }
 
   const contentRef = React.useRef<HTMLDivElement>(null)
+  const scrollTimerRef = React.useRef<number | null>(null)
+
+  const clearScrollTimer = React.useCallback(() => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current)
+      scrollTimerRef.current = null
+    }
+  }, [])
+
+  React.useEffect(() => {
+    return () => clearScrollTimer()
+  }, [clearScrollTimer])
 
   React.useEffect(() => {
     if (!hasActiveChild || isCollapsed) return
-    const timer = window.setTimeout(() => {
-      contentRef.current?.scrollIntoView({ block: "nearest" })
-    }, 250)
-    return () => window.clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCollapsed])
+    clearScrollTimer()
+    scrollTimerRef.current = window.setTimeout(() => {
+      scrollElementIntoScrollArea(contentRef.current, "auto")
+    }, 260)
+    return () => clearScrollTimer()
+  }, [hasActiveChild, isCollapsed, clearScrollTimer])
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
+    clearScrollTimer()
     if (next) {
-      window.setTimeout(() => {
-        contentRef.current?.scrollIntoView({
-          block: "nearest",
-          behavior: "smooth",
-        })
-      }, 220)
+      scrollTimerRef.current = window.setTimeout(() => {
+        scrollElementIntoScrollArea(contentRef.current, "smooth")
+      }, 240)
     }
   }
 

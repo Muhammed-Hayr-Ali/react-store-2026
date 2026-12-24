@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useUser } from "@/lib/context/user-context"
 import { MobileNav } from "./mobile-nav"
+import { cn } from "@/lib/utils"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   side?: "right" | "left" | undefined
@@ -33,18 +34,24 @@ export function AppSidebar({ side, ...props }: AppSidebarProps) {
 
   // Header stays fixed at the top; only the navigation scrolls.
   return (
-    <Sidebar collapsible="icon" {...props} side={side}>
+    <Sidebar collapsible="icon" {...props} side={side} className={cn( dir === "rtl" ? "border-l" : "border-r")}>
       <SidebarHeader className="h-14 shrink-0 justify-center border-b">
         <Header />
       </SidebarHeader>
-      <SidebarContent className="min-h-0 overflow-hidden p-0">
+      <SidebarContent className="min-h-0 overflow-hidden p-0 ">
         <ScrollArea
           dir={dir}
-          className="h-full w-full overscroll-contain pe-1.5 group-data-[collapsible=icon]:pe-0 group-data-[collapsible=icon]:**:data-radix-scroll-area-scrollbar:hidden"
+          className="h-full w-full **:data-radix-scroll-area-viewport:overscroll-contain **:data-[slot=scroll-area-viewport]:overscroll-contain group-data-[collapsible=icon]:**:data-radix-scroll-area-scrollbar:hidden group-data-[collapsible=icon]:**:data-[slot=scroll-area-scrollbar]:hidden"
         >
-          <NavMain permissions={permissions} />
+          <div className="pe-1.5 group-data-[collapsible=icon]:pe-0">
+            <NavMain permissions={permissions} />
+          </div>
         </ScrollArea>
       </SidebarContent>
     </Sidebar>
   )
 }
+
+
+
+
