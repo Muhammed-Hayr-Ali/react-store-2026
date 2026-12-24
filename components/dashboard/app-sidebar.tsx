@@ -37,14 +37,15 @@ export function AppSidebar({ side, ...props }: AppSidebarProps) {
       <SidebarHeader className="h-14 shrink-0 justify-center border-b">
         <Header />
       </SidebarHeader>
-      <SidebarContent className="min-h-0 overflow-hidden p-0">
-        <ScrollArea
-          dir={dir}
-          className="h-full w-full overscroll-contain pe-1.5 group-data-[collapsible=icon]:pe-0 group-data-[collapsible=icon]:**:data-radix-scroll-area-scrollbar:hidden"
-        >
-          <NavMain permissions={permissions} />
-        </ScrollArea>
-      </SidebarContent>
+<SidebarContent className="min-h-0 overflow-hidden p-0">
+  <div
+    dir={dir}
+    data-slot="scroll-area-viewport"
+    className="h-full w-full overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] group-data-[collapsible=icon]:[scrollbar-width:none]"
+  >
+    <NavMain permissions={permissions} />
+  </div>
+</SidebarContent>
     </Sidebar>
   )
 }
