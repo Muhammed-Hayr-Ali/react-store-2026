@@ -95,58 +95,75 @@ export function ProductActions({
   const wishlisted = isInWishlist(productId)
   const wishlistBusy = isWishlistPending(productId)
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = React.useCallback(async () => {
     if (isDisabled) return
     await addItem({
       product_id: productId,
       ...(variant.variantId ? { variant_id: variant.variantId } : {}),
       quantity: safeQuantity,
     })
-  }
+  }, [addItem, isDisabled, productId, safeQuantity, variant.variantId])
 
   const handleToggleWishlist = async () => {
     await toggleWishlist(productId)
   }
 
-  const handleIncreaseQuantity = () => {
+  const handleIncreaseQuantity = React.useCallback(() => {
     if (isDisabled || safeQuantity >= maxQuantity) return
-    setQuantity(Math.min(maxQuantity, safeQuantity + 1))
-  }
+    setQuantity((prev) => Math.min(maxQuantity, Math.max(1, prev) + 1))
+  }, [isDisabled, maxQuantity, safeQuantity])
 
-  const handleDecreaseQuantity = () => {
+  const handleDecreaseQuantity = React.useCallback(() => {
     if (isDisabled || safeQuantity <= 1) return
-    setQuantity(Math.max(1, safeQuantity - 1))
-  }
+    setQuantity((prev) => Math.max(1, Math.min(maxQuantity, prev) - 1))
+  }, [isDisabled, maxQuantity, safeQuantity])
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
 
-    const target = event.target as HTMLElement | null
-    if (
-      target &&
-      (target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.tagName === "SELECT" ||
-        target.isContentEditable)
-    ) {
-      return
+      const activeElement = document.activeElement as HTMLElement | null
+      if (
+        activeElement &&
+        (activeElement.tagName === "INPUT" ||
+          activeElement.tagName === "TEXTAREA" ||
+          activeElement.tagName === "SELECT" ||
+          activeElement.isContentEditable)
+      ) {
+        return
+      }
+
+      if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") {
+        if (isDisabled || safeQuantity >= maxQuantity) return
+        event.preventDefault()
+        handleIncreaseQuantity()
+      } else if (
+        event.key === "-" ||
+        event.key === "_" ||
+        event.code === "NumpadSubtract"
+      ) {
+        if (isDisabled || safeQuantity <= 1) return
+        event.preventDefault()
+        handleDecreaseQuantity()
+      } else if (event.key === "Enter" || event.code === "NumpadEnter") {
+        if (activeElement?.getAttribute("aria-pressed") !== null) return
+        if (activeElement?.tagName === "A") return
+        if (isDisabled) return
+        event.preventDefault()
+        void handleAddToCart()
+      }
     }
 
-    if (event.key === "+" || event.key === "=") {
-      if (isDisabled || safeQuantity >= maxQuantity) return
-      event.preventDefault()
-      handleIncreaseQuantity()
-    } else if (event.key === "-" || event.key === "_") {
-      if (isDisabled || safeQuantity <= 1) return
-      event.preventDefault()
-      handleDecreaseQuantity()
-    } else if (event.key === "Enter") {
-      if (isDisabled) return
-      if (target?.tagName === "BUTTON" && target !== barRef.current) return
-      event.preventDefault()
-      void handleAddToCart()
-    }
-  }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [
+    handleAddToCart,
+    handleDecreaseQuantity,
+    handleIncreaseQuantity,
+    isDisabled,
+    maxQuantity,
+    safeQuantity,
+  ])
 
   const buttonLabel = !isProductActive
     ? t("UNAVAILABLE_PRODUCT")
@@ -163,7 +180,6 @@ export function ProductActions({
   return (
     <div
       ref={barRef}
-      onKeyDown={handleKeyDown}
       className="pointer-events-none sticky bottom-3 z-30 flex h-14 items-center justify-center md:static"
     >
       <div
