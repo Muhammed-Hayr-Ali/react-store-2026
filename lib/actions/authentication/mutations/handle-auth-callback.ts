@@ -19,26 +19,12 @@ import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
 
-function isBannedAuthError(error: {
-  code?: string | null
-  message?: string | null
-} | null): boolean {
-  if (!error) return false
-  const code = (error.code ?? "").toLowerCase()
-  const message = (error.message ?? "").toLowerCase()
-  return (
-    code === "user_banned" ||
-    message.includes("user is banned") ||
-    message.includes("banned")
-  )
-}
-
 /**
- * تستبدل رمز OAuth بجلسة مستخدم نشطة.
+ * تستبدل رمز OAuth بجلسة مستخدم نشطة وتعيد رسالة الخطأ الخام عند الفشل.
  */
 export async function handleAuthCallback(
   input: AuthCallbackInput
-): Promise<ApiResult<null>> {
+): Promise<ApiResult<null> & { errorDescription?: string }> {
   const validation = authCallbackSchema.safeParse(input)
 
   if (!validation.success) {
@@ -55,39 +41,36 @@ export async function handleAuthCallback(
     validation.data.code
   )
 
-  if (isBannedAuthError(error)) {
-    return {
-      success: false,
-      error: "ACCOUNT_BANNED" as ActionErrorKey,
-    }
-  }
-
   let activeUser = data.user ?? null
 
   if (error || !activeUser) {
-    // في حال تم استهلاك الرمز مسبقاً وكان المستخدم مسجلاً للدخول بالفعل
     const {
       data: { user: existingUser },
       error: existingUserError,
     } = await supabase.auth.getUser()
 
-    if (isBannedAuthError(existingUserError)) {
+    if (!existingUser) {
+      const rawError = error ?? existingUserError
+      if (rawError) {
+        console.error("[handleAuthCallback] OAuth failed", {
+          code: rawError.code,
+          status: rawError.status,
+          name: rawError.name,
+          message: rawError.message,
+        })
+
+        return {
+          success: false,
+          error: (rawError.code ?? "EXCHANGE_OAUTH_CODE_ERROR") as ActionErrorKey,
+          errorDescription: rawError.message,
+        }
+      }
+
       return {
         success: false,
-        error: "ACCOUNT_BANNED" as ActionErrorKey,
+        error: "HANDLE_OAUTH_CALLBACK_ERROR",
+        errorDescription: "No active user returned after OAuth callback.",
       }
-    }
-
-    if (!existingUser) {
-      if (error) {
-        console.error("[handleAuthCallback] OAuth code exchange failed", {
-          code: error.code,
-          message: error.message,
-        })
-        return { success: false, error: "EXCHANGE_OAUTH_CODE_ERROR" }
-      }
-
-      return { success: false, error: "HANDLE_OAUTH_CALLBACK_ERROR" }
     }
 
     activeUser = existingUser

@@ -1,6 +1,6 @@
 /**
  * @file components/authentication/callback/auth-callback-view.tsx
- * @role Client-side view orchestrating OAuth code exchange without leaking raw errors.
+ * @role Client-side view orchestrating OAuth code exchange and displaying raw errors.
  */
 
 "use client"
@@ -17,7 +17,6 @@ import {
 } from "@/components/shared/loading-states-animation"
 import { handleAuthCallback } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
 
 export type ResponserStatus = ProcessStatus
 
@@ -27,21 +26,6 @@ interface AuthCallbackViewProps {
   code: string | undefined
   error: string | undefined
   errorDescription: string | undefined
-}
-
-function isBannedCallbackError(
-  error?: string,
-  errorDescription?: string
-): boolean {
-  const normalizedError = (error ?? "").toLowerCase()
-  const normalizedDescription = (errorDescription ?? "").toLowerCase()
-
-  return (
-    normalizedError === "account_banned" ||
-    normalizedError === "user_banned" ||
-    normalizedDescription.includes("user is banned") ||
-    normalizedDescription.includes("banned")
-  )
 }
 
 const processedCodes = new Set<string>()
@@ -54,22 +38,18 @@ function AuthCallbackView({
 }: AuthCallbackViewProps) {
   const router = useRouter()
   const redirectTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const isBanned = isBannedCallbackError(error, errorDescription)
-
   const [responserStatus, setResponserStatus] =
     React.useState<ResponserStatus>(() =>
-      isBanned ? "loading" : error || !code ? "error" : "loading"
+      error || !code ? "error" : "loading"
     )
   const [errorCode, setErrorCode] = React.useState<string | undefined>(() =>
-    isBanned ? "ACCOUNT_BANNED" : error ? error : !code ? "MISSING_AUTH_CODE" : undefined
+    error ? error : !code ? "MISSING_AUTH_CODE" : undefined
   )
+  const [rawErrorMessage, setRawErrorMessage] = React.useState<
+    string | undefined
+  >(() => errorDescription)
 
   React.useEffect(() => {
-    if (isBanned) {
-      router.replace(APP_ROUTES.BANNED)
-      return
-    }
-
     if (error || !code) return
     if (processedCodes.has(code) || inFlightCodes.has(code)) return
 
@@ -81,18 +61,23 @@ function AuthCallbackView({
         if (isCancelled) return
 
         if (!result.success) {
-          if (isBannedCallbackError(result.error)) {
-            router.replace(APP_ROUTES.BANNED)
-            return
+          const resultWithMessage = result as typeof result & {
+            message?: string
+            errorDescription?: string
           }
-
           setErrorCode(result.error ?? "EXCHANGE_FAILED")
+          setRawErrorMessage(
+            resultWithMessage.errorDescription ??
+              resultWithMessage.message ??
+              result.error
+          )
           setResponserStatus("error")
           return
         }
 
         processedCodes.add(code)
         setErrorCode(undefined)
+        setRawErrorMessage(undefined)
         setResponserStatus("success")
 
         if (redirectTimer.current) {
@@ -107,7 +92,10 @@ function AuthCallbackView({
       .catch((err: unknown) => {
         if (isCancelled) return
         console.error("OAuth callback failed:", err)
+        const message =
+          err instanceof Error ? err.message : String(err ?? "EXCHANGE_FAILED")
         setErrorCode("EXCHANGE_FAILED")
+        setRawErrorMessage(message)
         setResponserStatus("error")
       })
       .finally(() => {
@@ -117,7 +105,7 @@ function AuthCallbackView({
     return () => {
       isCancelled = true
     }
-  }, [code, error, isBanned, router])
+  }, [code, error, router])
 
   React.useEffect(() => {
     return () => {
@@ -128,14 +116,16 @@ function AuthCallbackView({
     }
   }, [])
 
-  const hasError = responserStatus === "error" || (Boolean(error) && !isBanned)
+  const hasError = responserStatus === "error" || Boolean(error)
   const status: ProcessStatus = hasError ? "error" : responserStatus
+  const displayedError =
+    rawErrorMessage ?? errorDescription ?? errorCode ?? error
 
   return (
     <AuthCallbackPanel
       status={status}
       error={error ?? errorCode}
-      errorDescription={errorDescription}
+      errorDescription={displayedError}
     />
   )
 }
@@ -152,9 +142,6 @@ function AuthCallbackPanel({
   errorDescription,
 }: AuthCallbackPanelProps) {
   const t = useTranslations("AuthCallback")
-  const translateAuthError = useAuthErrorTranslator("oauth")
-
-  const normalizedError = error === "access_denied" ? "ACCESS_DENIED" : error
 
   return (
     <div
@@ -191,9 +178,13 @@ function AuthCallbackPanel({
             {t("FAILED_TITLE")}
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            {errorDescription ||
-              translateAuthError(normalizedError, "EXCHANGE_FAILED")}
+            {errorDescription ?? error ?? "EXCHANGE_FAILED"}
           </p>
+          {error && errorDescription && error !== errorDescription && (
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+              {error}
+            </p>
+          )}
           <Button
             variant="outline"
             className="mt-6 h-10 w-full rounded-full text-xs font-medium"
