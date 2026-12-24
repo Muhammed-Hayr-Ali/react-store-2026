@@ -1,6 +1,6 @@
 /**
  * @file lib/actions/users/mutations/update-user-status.ts
- * @role Updates a user's account status.
+ * @role Updates a user's account status and syncs Auth bans/session revocation.
  * @inputs input: UpdateUserStatusFormValues
  * @outputs Promise<ApiResult<null>>
  */
@@ -15,6 +15,7 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { createAdminClient } from "@/lib/database/supabase/admin"
 
 import { getValidationDetails } from "../../validation"
 import {
@@ -23,6 +24,9 @@ import {
 } from "../schemas"
 
 type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"]
+
+const PERMANENT_BAN_DURATION = "876000h"
+const SUSPENSION_BAN_DURATION = "720h"
 
 function fail(
   error: ActionErrorKey,
@@ -50,6 +54,7 @@ export async function updateUserStatus(
   try {
     const supabase = await createServerClient()
     const isBanned = status === "banned"
+    const isRestricted = status === "banned" || status === "suspended"
     const nowIso = new Date().toISOString()
 
     const updatePayload: ProfileUpdate = {
@@ -78,6 +83,43 @@ export async function updateUserStatus(
 
     if (!data) {
       return fail("INVALID_USER_ID")
+    }
+
+    // مزامنة الحظر/التعليق في طبقة المصادقة وإسقاط الجلسات النشطة
+    const admin = createAdminClient()
+    const authBanDuration =
+      status === "banned"
+        ? PERMANENT_BAN_DURATION
+        : status === "suspended"
+          ? SUSPENSION_BAN_DURATION
+          : "none"
+
+    const { error: authError } = await admin.auth.admin.updateUserById(
+      userId,
+      { ban_duration: authBanDuration }
+    )
+
+    if (authError) {
+      console.error("[updateUserStatus] Auth ban update failed", {
+        userId,
+        status,
+        error: authError.message,
+      })
+      return fail("UPDATE_STATUS_ERROR")
+    }
+
+    if (isRestricted) {
+      const { error: signOutError } = await admin.auth.admin.signOut(
+        userId,
+        "global"
+      )
+      if (signOutError) {
+        console.error("[updateUserStatus] Global signOut failed", {
+          userId,
+          status,
+          error: signOutError.message,
+        })
+      }
     }
 
     revalidatePath("/", "layout")

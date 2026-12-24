@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { createServerClient } from "@/lib/database/supabase/server"
 import { mergeGuestCartToUser } from "@/lib/actions/cart"
@@ -17,6 +18,20 @@ import { getValidationDetails } from "../../validation"
 import type { AuthCallbackInput } from "../types"
 import { authCallbackSchema } from "../schemas"
 import { COOKIES_KEYS, LOGIN_METHODS } from "@/lib/config/app_config"
+
+function isBannedAuthError(error: {
+  code?: string | null
+  message?: string | null
+} | null): boolean {
+  if (!error) return false
+  const code = (error.code ?? "").toLowerCase()
+  const message = (error.message ?? "").toLowerCase()
+  return (
+    code === "user_banned" ||
+    message.includes("user is banned") ||
+    message.includes("banned")
+  )
+}
 
 /**
  * تستبدل رمز OAuth بجلسة مستخدم نشطة.
@@ -40,13 +55,28 @@ export async function handleAuthCallback(
     validation.data.code
   )
 
+  if (isBannedAuthError(error)) {
+    return {
+      success: false,
+      error: "ACCOUNT_BANNED" as ActionErrorKey,
+    }
+  }
+
   let activeUser = data.user ?? null
 
   if (error || !activeUser) {
     // في حال تم استهلاك الرمز مسبقاً وكان المستخدم مسجلاً للدخول بالفعل
     const {
       data: { user: existingUser },
+      error: existingUserError,
     } = await supabase.auth.getUser()
+
+    if (isBannedAuthError(existingUserError)) {
+      return {
+        success: false,
+        error: "ACCOUNT_BANNED" as ActionErrorKey,
+      }
+    }
 
     if (!existingUser) {
       if (error) {

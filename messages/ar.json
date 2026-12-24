@@ -1,5 +1,6 @@
 {
   "ActionErrors": {
+    "ACCOUNT_BANNED": "حساب محظور.",
     "ASSIGN_ROLE_ERROR": "تعذّر إسناد الدور.",
     "CATEGORY_IMAGE_ALT_TOO_LONG_ERROR": "النص البديل لصورة التصنيف طويل جداً.",
     "CATEGORY_NAME_REQUIRED_ERROR": "اسم التصنيف مطلوب.",

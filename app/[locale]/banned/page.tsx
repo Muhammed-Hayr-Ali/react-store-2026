@@ -1,6 +1,5 @@
 /**
  * @file app/[locale]/banned/page.tsx
- * @role Screen shown to restricted accounts. `lib/middleware/ban-guard.ts`
  * @inputs searchParams
  * @outputs Rendered JSX.
  *

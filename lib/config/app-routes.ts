@@ -5,6 +5,7 @@
 
 export const APP_ROUTES = {
   HOME: "/",
+  BANNED: "/banned",
   EXPLORE: "/explore",
   PRODUCTS: "/products",
   SEARCH: "/search",
@@ -27,7 +28,6 @@ export const APP_ROUTES = {
   NEWSLETTER_UNSUBSCRIBE: "/unsubscribe",
   CATEGORIES: "/categories",
   CATEGORY: "/category",
-  BANNED: "/banned",
   COLLECTIONS: {
     NEWEST: "/explore?sort=newest",
     FEATURED: "/explore?featured=true",

@@ -53,13 +53,17 @@ export async function signInWithPassword(
     const normalizedMessage = error.message.toLowerCase()
 
     const errorCode: ActionErrorKey =
-      normalizedCode === "invalid_credentials" ||
-      normalizedMessage.includes("invalid login credentials")
-        ? "INVALID_CREDENTIALS"
-        : normalizedCode === "email_not_confirmed" ||
-            normalizedMessage.includes("email not confirmed")
-          ? "EMAIL_NOT_CONFIRMED"
-          : "SIGN_IN_USER_ERROR"
+      normalizedCode === "user_banned" ||
+      normalizedMessage.includes("user is banned") ||
+      normalizedMessage.includes("banned")
+        ? ("ACCOUNT_BANNED" as ActionErrorKey)
+        : normalizedCode === "invalid_credentials" ||
+            normalizedMessage.includes("invalid login credentials")
+          ? "INVALID_CREDENTIALS"
+          : normalizedCode === "email_not_confirmed" ||
+              normalizedMessage.includes("email not confirmed")
+            ? "EMAIL_NOT_CONFIRMED"
+            : "SIGN_IN_USER_ERROR"
 
     return { success: false, error: errorCode }
   }

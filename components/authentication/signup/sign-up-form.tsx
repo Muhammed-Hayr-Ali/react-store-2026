@@ -1,4 +1,3 @@
-
 /**
  * @file components/authentication/signup/sign-up-form.tsx
  * @role Customer registration form with unified AuthErrors translation.
@@ -31,6 +30,8 @@ import {
 } from "@/lib/actions/authentication"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useAuthErrorTranslator } from "@/lib/hooks/use-auth-error-translator"
+
+const BANNED_ROUTE = APP_ROUTES.BANNED
 
 export function SignUpForm() {
   const t = useTranslations("SignUp")
@@ -71,6 +72,11 @@ export function SignUpForm() {
     if (result.success) {
       router.refresh()
       router.replace(APP_ROUTES.HOME)
+      return
+    }
+
+    if ((result.error as string) === "ACCOUNT_BANNED") {
+      router.replace(BANNED_ROUTE)
       return
     }
 

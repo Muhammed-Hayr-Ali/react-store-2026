@@ -29,6 +29,21 @@ interface AuthCallbackViewProps {
   errorDescription: string | undefined
 }
 
+function isBannedCallbackError(
+  error?: string,
+  errorDescription?: string
+): boolean {
+  const normalizedError = (error ?? "").toLowerCase()
+  const normalizedDescription = (errorDescription ?? "").toLowerCase()
+
+  return (
+    normalizedError === "account_banned" ||
+    normalizedError === "user_banned" ||
+    normalizedDescription.includes("user is banned") ||
+    normalizedDescription.includes("banned")
+  )
+}
+
 const processedCodes = new Set<string>()
 const inFlightCodes = new Set<string>()
 
@@ -39,15 +54,22 @@ function AuthCallbackView({
 }: AuthCallbackViewProps) {
   const router = useRouter()
   const redirectTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isBanned = isBannedCallbackError(error, errorDescription)
+
   const [responserStatus, setResponserStatus] =
     React.useState<ResponserStatus>(() =>
-      error || !code ? "error" : "loading"
+      isBanned ? "loading" : error || !code ? "error" : "loading"
     )
   const [errorCode, setErrorCode] = React.useState<string | undefined>(() =>
-    error ? error : !code ? "MISSING_AUTH_CODE" : undefined
+    isBanned ? "ACCOUNT_BANNED" : error ? error : !code ? "MISSING_AUTH_CODE" : undefined
   )
 
   React.useEffect(() => {
+    if (isBanned) {
+      router.replace(APP_ROUTES.BANNED)
+      return
+    }
+
     if (error || !code) return
     if (processedCodes.has(code) || inFlightCodes.has(code)) return
 
@@ -59,6 +81,11 @@ function AuthCallbackView({
         if (isCancelled) return
 
         if (!result.success) {
+          if (isBannedCallbackError(result.error)) {
+            router.replace(APP_ROUTES.BANNED)
+            return
+          }
+
           setErrorCode(result.error ?? "EXCHANGE_FAILED")
           setResponserStatus("error")
           return
@@ -90,7 +117,7 @@ function AuthCallbackView({
     return () => {
       isCancelled = true
     }
-  }, [code, error, router])
+  }, [code, error, isBanned, router])
 
   React.useEffect(() => {
     return () => {
@@ -101,7 +128,7 @@ function AuthCallbackView({
     }
   }, [])
 
-  const hasError = responserStatus === "error" || Boolean(error)
+  const hasError = responserStatus === "error" || (Boolean(error) && !isBanned)
   const status: ProcessStatus = hasError ? "error" : responserStatus
 
   return (

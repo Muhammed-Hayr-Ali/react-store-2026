@@ -1,5 +1,6 @@
 {
   "ActionErrors": {
+    "ACCOUNT_BANNED": "Account banned.",
     "ASSIGN_ROLE_ERROR": "Failed to assign the role.",
     "CATEGORY_IMAGE_ALT_TOO_LONG_ERROR": "Category image alt text is too long.",
     "CATEGORY_NAME_REQUIRED_ERROR": "Category name is required.",
