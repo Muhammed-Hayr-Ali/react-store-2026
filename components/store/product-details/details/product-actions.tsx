@@ -176,12 +176,12 @@ export function ProductActions({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
-            disabled={isDisabled || safeQuantity <= 1}
+            onClick={() => setQuantity(Math.min(maxQuantity, safeQuantity + 1))}
+            disabled={isDisabled || safeQuantity >= maxQuantity}
             className={cn("size-9 rounded-md", isFloating && "max-md:size-8")}
-            aria-label={t("DECREASE_QUANTITY")}
+            aria-label={t("INCREASE_QUANTITY")}
           >
-            <MinusIcon className="size-3.5" />
+            <PlusIcon className="size-3.5" />
           </Button>
           <span
             aria-live="polite"
@@ -197,12 +197,12 @@ export function ProductActions({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => setQuantity(Math.min(maxQuantity, safeQuantity + 1))}
-            disabled={isDisabled || safeQuantity >= maxQuantity}
+            onClick={() => setQuantity(Math.max(1, safeQuantity - 1))}
+            disabled={isDisabled || safeQuantity <= 1}
             className={cn("size-9 rounded-md", isFloating && "max-md:size-8")}
-            aria-label={t("INCREASE_QUANTITY")}
+            aria-label={t("DECREASE_QUANTITY")}
           >
-            <PlusIcon className="size-3.5" />
+            <MinusIcon className="size-3.5" />
           </Button>
         </div>
 
