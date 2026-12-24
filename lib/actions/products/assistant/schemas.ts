@@ -46,7 +46,7 @@ export const PRODUCT_ASSISTANT_REFERENCE_LIST_MAX = 200
 const PRODUCT_ASSISTANT_NUMBER_LIMIT = 1_000_000_000
 
 const PRODUCT_ASSISTANT_UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\$/i
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const productAssistantReferenceSchema = z.object({
   id: z.string().trim().min(1),
@@ -78,7 +78,7 @@ function normalizeNumberText(value: string): string {
         ? text.replace(/\./g, "").replace(",", ".")
         : text.replace(/,/g, "")
   } else if (lastComma !== -1) {
-    text = /^\d{1,3}(,\d{3})+\$/.test(text)
+    text = /^\d{1,3}(,\d{3})+$/.test(text)
       ? text.replace(/,/g, "")
       : text.replace(/,/g, ".")
   }
@@ -139,7 +139,7 @@ const nullableDate = z
   .optional()
   .transform((value) => {
     const date = value?.trim() ?? ""
-    if (!/^\d{4}-\d{2}-\d{2}\$/.test(date)) return null
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
 
     const parsed = new Date(`${date}T00:00:00.000Z`)
     return Number.isNaN(parsed.getTime()) ||
@@ -162,7 +162,7 @@ const nullableBarcode = z
   .optional()
   .transform((value) => {
     const trimmed = value?.trim() ?? ""
-    return trimmed && trimmed.length <= 128 && /^[\x20-\x7e]+\$/.test(trimmed)
+    return trimmed && trimmed.length <= 128 && /^[\x20-\x7e]+$/.test(trimmed)
       ? trimmed
       : null
   })
@@ -191,7 +191,7 @@ const nullableImageUrl = z
 export function extractProductImageUrl(value: string): string | null {
   const candidate = value
     .match(/(?:https?:\/\/|\/)[^\s<>"']+/i)?.[0]
-    ?.replace(/[),.!?;:،؛؟。！？、]+\$/u, "")
+    ?.replace(/[),.!?;:،؛؟。！？、]+$/u, "")
 
   if (!candidate) return null
   if (candidate.startsWith("/") && candidate.startsWith("//")) return null
@@ -234,7 +234,7 @@ const nullableSlug = z
       .replace(/[^a-z0-9-]/g, "")
       .replace(/-{2,}/g, "-")
       .slice(0, 200)
-      .replace(/^-+|-+\$/g, "")
+      .replace(/^-+|-+$/g, "")
     return slug || null
   })
 

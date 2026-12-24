@@ -29,6 +29,7 @@ import {
 } from "./schemas"
 import {
   createEmptyProductAssistantDraft,
+  findCategoryForProduct,
   normalizeProductAssistantMessage,
   sanitizeProductAssistantDraft,
   toProductAssistantModelContext,
@@ -209,10 +210,12 @@ function buildProductAssistantPrompts(
 
   const system = [
     "You extract structured product draft fields into a single JSON object. Return ONLY valid JSON without markdown or prose.",
-    "Keys: name, slug, sku, barcode, image_url, pricing_currency, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, description, category_id, brand_id, new_category_name, new_category_parent_id, new_brand_name, is_featured, is_active, expiration_date, meta_title, meta_description, variants, cleared_fields, declined_fields, uncertain_fields, quick_replies, assistant_reply, intent ('ask'|'apply'|'reset'|'undo'), next_step ('continue'|'select_category').",
-    "Variant keys: key, name, attributes, sku, barcode, image_url, pricing_currency, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
+    "Keys: name, slug, sku, barcode, image_url, pricing_currency, price, compare_at_price, pack_cost, units_per_pack, stock_quantity, track_inventory, low_stock_threshold, description, category_id, brand_id, new_category_name, new_category_parent_id, new_brand_name, is_featured, is_active, expiration_date, meta_title, meta_description, variants, cleared_fields, declined_fields, uncertain_fields, quick_replies, assistant_reply, intent ('ask'|'apply'|'reset'|'undo'), next_step ('continue'|'select_category').",
+    "Variant keys: key, name, attributes, sku, barcode, image_url, pricing_currency, price, compare_at_price, pack_cost, units_per_pack, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
     `Rules:
-- store_rate=${storeRate}. Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts; unknown=null.
+- store_rate=${storeRate}. Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts.
+- OUTPUT SIZE: omit every key that is unknown or unchanged; always include assistant_reply and intent. If you return variants, list ALL of them, each with its key plus only changed fields.
+- INVENTORY TRACKING is off by default. Set track_inventory only when the user explicitly asks to enable or disable tracking; a quantity alone never enables it. Never suggest enabling it.
 - pricing_currency: use 'USD' or 'SYP' only when explicitly mentioned (e.g. دولار/USD -> 'USD', ليرة/SYP -> 'SYP'); otherwise keep existing or null.
 - CATEGORY AUTO-INFERENCE: Always keep next_step='continue'. As soon as the product name is known and category_id is null, infer and select the best matching category from the numbered categories list (category_id = that item's NUMBER, an integer) based on the product name (preferring the most specific subcategory). Once category_id is set, do NOT ask about categories again unless the user explicitly asks to change it.
 - NUMBERED CATEGORY FALLBACK: ONLY if no category in the list reasonably matches the product name, leave category_id=null and include a numbered list of the categories (e.g., "1. ...\\n2. ...") in assistant_reply asking the user to reply with the category number. If the user replies with a number to that list, set category_id to that number.
@@ -220,7 +223,7 @@ function buildProductAssistantPrompts(
 - Evaluate math and store_rate expressions (e.g. "10/2"->5, "50 قسمة store_rate"->round(50/store_rate,2)).
 - In create mode, once name is known, draft one concise description (single 'description' field) and mention briefly that it can be edited; never overwrite existing description unless asked.
 - Propose slug, meta_title (<=70, product name ONLY without site/store name or '|'), meta_description (<=160) from known facts only.
-- Ask missing fields in order (name, price, stock_quantity, category if still unresolved, brand), then optional image_url once (skip/no -> add 'image_url' to declined_fields), then optional hints.
+- Ask missing fields in order (name, price, stock_quantity only if track_inventory is true, category if still unresolved, brand), then optional image_url once (skip/no -> add 'image_url' to declined_fields), then optional hints.
 - Keep assistant_reply friendly in requested locale (<=2 short sentences, unless listing numbered categories), quick_replies 0-4 short strings. On unclear input, keep draft unchanged and ask with an example.
 ${mode === "edit" ? "- EDIT MODE: change only what is requested; do not alter slug/sku/seo unless asked." : ""}
 ${variantsLocked ? "- variants_locked=true: set variants=null." : ""}`,
@@ -501,7 +504,7 @@ function getClarificationField(
   if (!draft.name) return "name"
   if (draft.price === null) return "price"
   if (
-    draft.track_inventory !== false &&
+    draft.track_inventory === true &&
     draft.stock_quantity === null &&
     !draft.variants?.length
   ) {
@@ -943,6 +946,29 @@ export async function parseProductAssistantDraft(
     })
 
     draft.next_step = "continue"
+
+    if (
+      mode === "create" &&
+      draft.name &&
+      !draft.category_id &&
+      !draft.new_category_name &&
+      !draft.cleared_fields.includes("category_id")
+    ) {
+      const found = findCategoryForProduct(
+        draft.name,
+        storeContext.categories
+      )
+      if (found) {
+        draft.category_id = found.id
+        // Drop the model's "pick a number" list now that one is selected.
+        if (/(?:^|\n)\s*1[.)\-]\s+/.test(draft.assistant_reply)) {
+          draft.assistant_reply = buildClarificationReply(
+            getClarificationField(draft, []),
+            storeContext
+          )
+        }
+      }
+    }
 
     if (mode === "create") {
       await ensureUniqueProductCodes(supabase, draft, currentDraft)

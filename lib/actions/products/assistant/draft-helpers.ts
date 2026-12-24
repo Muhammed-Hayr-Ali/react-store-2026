@@ -54,6 +54,73 @@ const EDIT_FIELD_MENTIONS = {
   seo: /\bseo\b|\bmeta\b|ميتا|سيو|محركات\s+البحث|عنوان\s+الصفحة|وصف\s+الصفحة/i,
 } as const
 
+const TRACKING_TARGET =
+  /(?:تتبع|متابعة|مراقبة)\s*(?:ال)?(?:مخزون|كمية|كميات)|track(?:ing)?\s+(?:the\s+)?(?:inventory|stock|quantity)|(?:inventory|stock)\s+tracking/i
+const TRACKING_OFF =
+  /(?:بدون|بلا|دون|لا\s|ما\s|عدم|عطل|تعطيل|اوقف|أوقف|ايقاف|إيقاف|الغ|ألغ|إلغ)|\b(?:no|not|don'?t|without|disable|stop|off)\b/i
+
+/**
+ * Inventory tracking is opt-in: only an explicit request in the user's own
+ * words changes it. Returns `null` when the message does not mention it.
+ */
+export function detectTrackingRequest(message: string): boolean | null {
+  const text = message.replace(/[\u064b-\u065f\u0640]/g, "")
+  const target = TRACKING_TARGET.exec(text)
+  if (!target) return null
+  // Only the words just before the phrase (and "off" after it) can negate it.
+  const before = text.slice(Math.max(0, target.index - 20), target.index)
+  const after = text.slice(target.index + target[0].length).slice(0, 5)
+  return !(TRACKING_OFF.test(before) || /^\s*off\b/i.test(after))
+}
+
+function toSearchWords(text: string): string[] {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((word) => word.replace(/^(?:و?ال|لل)(?=.{2})/, ""))
+    .map((word) => word.replace(/^([a-z]{3,})s$/, "$1"))
+    .filter((word) => word.length > 1)
+}
+
+/**
+ * Fallback search when the model picks no category. A category matches when all
+ * words of its own name (the last path segment) appear in the product name.
+ * Returns `null` on no match or a tie, so it never guesses between two.
+ */
+export function findCategoryForProduct<T extends { name: string }>(
+  productName: string,
+  categories: readonly T[]
+): T | null {
+  const productWords = new Set(toSearchWords(productName))
+  let best: T | null = null
+  let bestScore = 0
+  let tied = false
+
+  for (const category of categories) {
+    const path = category.name.split("›")
+    const words = toSearchWords(path[path.length - 1])
+    if (!words.length || !words.every((word) => productWords.has(word))) {
+      continue
+    }
+    // More matched words win, then the deeper (more specific) category.
+    const score = words.length * 100 + path.length
+    if (score > bestScore) {
+      best = category
+      bestScore = score
+      tied = false
+    } else if (score === bestScore) {
+      tied = true
+    }
+  }
+
+  return tied ? null : best
+}
+
 export function isSameValue(left: unknown, right: unknown): boolean {
   const stable = (value: unknown) =>
     JSON.stringify(value ?? null, (_key, item: unknown) =>
@@ -206,9 +273,9 @@ export function getProductAssistantReadiness(
   const required: ProductAssistantRequirement[] = [
     "name",
     "price",
-    ...(hasVariants || draft?.track_inventory === false
-      ? []
-      : (["stock_quantity"] as const)),
+    ...(!hasVariants && draft?.track_inventory === true
+      ? (["stock_quantity"] as const)
+      : []),
     "category",
     "brand",
     ...(imageDeclined ? [] : (["image_url"] as const)),
@@ -225,7 +292,7 @@ export function getProductAssistantReadiness(
     variants: variants.every(
       (variant) =>
         (variant.price ?? draft?.price ?? null) !== null &&
-        ((variant.track_inventory ?? draft?.track_inventory) === false ||
+        ((variant.track_inventory ?? draft?.track_inventory) !== true ||
           variant.stock_quantity !== null)
     ),
   }
@@ -266,7 +333,8 @@ function mergeVariants(
   productName: string | null,
   productPrice: number | null,
   uncertainFields: Set<string>,
-  mode: ProductAssistantMode
+  mode: ProductAssistantMode,
+  trackingRequest: boolean | null
 ): ProductAssistantVariant[] {
   const unused = new Set(previous)
   const usedKeys = new Set<string>()
@@ -333,7 +401,12 @@ function mergeVariants(
       pack_cost: pick("pack_cost"),
       units_per_pack: pick("units_per_pack"),
       stock_quantity: pick("stock_quantity"),
-      track_inventory: pick("track_inventory"),
+      track_inventory:
+        trackingRequest === null
+          ? cleared.has("track_inventory")
+            ? null
+            : (old?.track_inventory ?? null)
+          : trackingRequest && (variant.track_inventory ?? true),
       low_stock_threshold: pick("low_stock_threshold"),
       expiration_date: pick("expiration_date"),
       is_active: pick("is_active"),
@@ -469,6 +542,12 @@ export function sanitizeProductAssistantDraft(
     uncertainFields.add("compare_at_price")
   }
 
+  const trackingRequest = detectTrackingRequest(latestMessage)
+  const trackInventory =
+    trackingRequest === null
+      ? (base.track_inventory ?? null)
+      : trackingRequest && (draft.track_inventory ?? true)
+
   const previousVariants = base.variants ?? []
   const nextVariants =
     !variantsLocked && draft.variants?.length
@@ -485,7 +564,8 @@ export function sanitizeProductAssistantDraft(
           name,
           price,
           uncertainFields,
-          mode
+          mode,
+          trackingRequest
         )
       : null
 
@@ -529,7 +609,7 @@ export function sanitizeProductAssistantDraft(
     pack_cost: draft.pack_cost ?? base.pack_cost ?? null,
     units_per_pack: draft.units_per_pack ?? base.units_per_pack ?? null,
     stock_quantity: draft.stock_quantity ?? base.stock_quantity ?? null,
-    track_inventory: draft.track_inventory ?? base.track_inventory ?? null,
+    track_inventory: trackInventory,
     low_stock_threshold:
       draft.low_stock_threshold ?? base.low_stock_threshold ?? null,
     description: draft.description ?? base.description ?? null,

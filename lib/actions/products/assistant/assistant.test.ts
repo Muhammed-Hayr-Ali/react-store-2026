@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   createEmptyProductAssistantDraft,
+  findCategoryForProduct,
   getProductAssistantReadiness,
   sanitizeProductAssistantDraft,
   toProductAssistantModelContext,
@@ -256,7 +257,10 @@ describe("readiness", () => {
   })
 
   it("asks for variant stock when tracking is on", () => {
-    const draft = baseWithVariant({ stock_quantity: null })
+    const draft: ProductAssistantDraft = {
+      ...baseWithVariant({ stock_quantity: null }),
+      track_inventory: true,
+    }
     expect(getProductAssistantReadiness(draft).missing).toContain("variants")
   })
 
@@ -274,6 +278,103 @@ describe("readiness", () => {
     expect(getProductAssistantReadiness(draft).missing).not.toContain(
       "image_url"
     )
+  })
+})
+
+describe("inventory tracking is opt-in", () => {
+  const run = (
+    message: string,
+    model: Record<string, unknown>,
+    currentDraft: ProductAssistantDraft | null = null
+  ) =>
+    sanitizeProductAssistantDraft(parseModel(model), {
+      ...lists,
+      currentDraft,
+      latestMessage: message,
+    })
+
+  it("ignores tracking the model turned on by itself", () => {
+    const result = run("الكمية 5", {
+      stock_quantity: 5,
+      track_inventory: true,
+      variants: [{ key: "v1", track_inventory: true }],
+    })
+    expect(result.track_inventory).toBeNull()
+    expect(result.variants?.[0].track_inventory).toBeNull()
+    expect(result.stock_quantity).toBe(5)
+  })
+
+  it.each(["فعّل تتبع المخزون", "enable inventory tracking", "track stock"])(
+    "enables on request: %s",
+    (message) => {
+      expect(run(message, {}).track_inventory).toBe(true)
+    }
+  )
+
+  it.each(["بدون تتبع المخزون", "لا تتبع المخزون", "don't track inventory"])(
+    "stays off: %s",
+    (message) => {
+      expect(run(message, { track_inventory: true }).track_inventory).toBe(false)
+    }
+  )
+
+  it("keeps the saved choice on unrelated messages", () => {
+    const saved = { ...createEmptyProductAssistantDraft(), track_inventory: true }
+    expect(
+      run("السعر 100", { track_inventory: false }, saved).track_inventory
+    ).toBe(true)
+  })
+
+  it("does not ask for stock while tracking is off", () => {
+    expect(
+      getProductAssistantReadiness(createEmptyProductAssistantDraft()).missing
+    ).not.toContain("stock_quantity")
+  })
+})
+
+describe("short model output and formats", () => {
+  it("parses a reply that omits unchanged keys", () => {
+    const parsed = productAssistantDraftSchema.parse({
+      assistant_reply: "ok",
+      intent: "apply",
+    })
+    expect(parsed.price).toBeNull()
+    expect(parsed.pricing_currency).toBeNull()
+    expect(parsed.variants).toBeNull()
+  })
+
+  it("keeps barcode, date and ids", () => {
+    const id = "123e4567-e89b-12d3-a456-426614174000"
+    const parsed = parseModel({
+      barcode: "6210000000000",
+      expiration_date: "2027-03-01",
+      category_id: id,
+    })
+    expect(parsed.barcode).toBe("6210000000000")
+    expect(parsed.expiration_date).toBe("2027-03-01")
+    expect(parsed.category_id).toBe(id)
+  })
+})
+
+describe("category search", () => {
+  const categories = [
+    { name: "العناية" },
+    { name: "العناية › شامبو" },
+    { name: "المشروبات › القهوة" },
+    { name: "Clothing › Shirts" },
+  ]
+  const find = (name: string) =>
+    findCategoryForProduct(name, categories)?.name ?? null
+
+  it("matches Arabic and English names", () => {
+    expect(find("شامبو بالأعشاب")).toBe("العناية › شامبو")
+    expect(find("قهوة عربية")).toBe("المشروبات › القهوة")
+    expect(find("Cotton shirt")).toBe("Clothing › Shirts")
+  })
+
+  it("returns null without a clear match", () => {
+    expect(find("مفك براغي")).toBeNull()
+    expect(find("شامبو قهوة")).toBeNull()
   })
 })
 
