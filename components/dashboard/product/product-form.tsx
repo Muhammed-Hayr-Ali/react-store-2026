@@ -810,6 +810,35 @@ export default function ProductForm({
     }
   }
 
+  // Variants matching the product's value when editing starts keep following it.
+  const packFollowersRef = React.useRef<number[]>([])
+
+  const capturePackFollowers = (name: "pack_cost" | "units_per_pack") => {
+    const productValue = getValues(name) ?? null
+    const currency = normalizePricingCurrency(getValues("pricing_currency"))
+    packFollowersRef.current = (getValues("variants") ?? []).flatMap(
+      (variant, index) =>
+        (variant[name] ?? null) === productValue &&
+        // A cost is only comparable within the same currency.
+        (name === "units_per_pack" ||
+          normalizePricingCurrency(variant.pricing_currency) === currency)
+          ? [index]
+          : []
+    )
+  }
+
+  const syncPackFollowers = (
+    name: "pack_cost" | "units_per_pack",
+    value: number | null
+  ) => {
+    packFollowersRef.current.forEach((index) =>
+      setValue(`variants.${index}.${name}`, value as never, {
+        shouldValidate: true,
+        shouldDirty: true,
+      })
+    )
+  }
+
   const handleRemoveVariant = (index: number) => {
     const removed = getValues(`variants.${index}`)
     removeVariant(index)
@@ -944,6 +973,9 @@ export default function ProductForm({
       }
     }
 
+    const previousPackCost = getValues("pack_cost") ?? null
+    const previousUnits = getValues("units_per_pack") ?? 1
+
     write("name", "name", draft.name ?? "")
     if (isEditing) {
       if (changed.has("slug") && draft.slug) {
@@ -1022,6 +1054,8 @@ export default function ProductForm({
       "pricing_currency",
       "track_inventory",
       "low_stock_threshold",
+      "pack_cost",
+      "units_per_pack",
     ] as const
     if (
       changed.has("variants") ||
@@ -1044,6 +1078,19 @@ export default function ProductForm({
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
           const vPrice = Math.round(variant.price ?? productPriceValue ?? 0)
+          const currency = normalizePricingCurrency(
+            variant.pricing_currency ?? productCurrency
+          )
+          const followsCost =
+            currency === productCurrency &&
+            (variant.pack_cost == null ||
+              variant.pack_cost === previousPackCost)
+          const followsUnits =
+            variant.units_per_pack == null ||
+            variant.units_per_pack === previousUnits
+          const packCost = followsCost
+            ? (getValues("pack_cost") ?? null)
+            : variant.pack_cost
           return {
             ...DEFAULT_VARIANT,
             id: takeId(
@@ -1055,18 +1102,17 @@ export default function ProductForm({
             name: variant.name ?? Object.values(variant.attributes).join(" / "),
             attributes: variant.attributes,
             image_url: variant.image_url ?? "",
-            pricing_currency: normalizePricingCurrency(
-              variant.pricing_currency ?? productCurrency
-            ),
+            pricing_currency: currency,
             price: vPrice,
             compare_at_price:
               variant.compare_at_price !== null &&
               variant.compare_at_price > vPrice
                 ? Math.round(variant.compare_at_price)
                 : null,
-            pack_cost:
-              variant.pack_cost != null ? Math.round(variant.pack_cost) : null,
-            units_per_pack: variant.units_per_pack ?? 1,
+            pack_cost: normalizeMoneyAmount(packCost),
+            units_per_pack: followsUnits
+              ? (getValues("units_per_pack") ?? 1)
+              : (variant.units_per_pack ?? 1),
             stock_quantity: variant.stock_quantity ?? 0,
             track_inventory:
               variant.track_inventory ?? draft.track_inventory ?? false,
@@ -2036,12 +2082,18 @@ export default function ProductForm({
                             ? ""
                             : String(field.value)
                         }
-                        onChange={(e) =>
-                          field.onChange(
-                            parseIntegerFieldValue(e.target.value, null)
+                        onChange={(e) => {
+                          const next = parseIntegerFieldValue(
+                            e.target.value,
+                            null
                           )
-                        }
-                        onFocus={(e) => e.target.select()}
+                          field.onChange(next)
+                          syncPackFollowers("pack_cost", next)
+                        }}
+                        onFocus={(e) => {
+                          capturePackFollowers("pack_cost")
+                          e.target.select()
+                        }}
                         onWheel={(e) => e.currentTarget.blur()}
                       />
                       {fieldState.invalid && (
@@ -2075,12 +2127,18 @@ export default function ProductForm({
                             ? ""
                             : String(field.value)
                         }
-                        onChange={(e) =>
-                          field.onChange(
-                            parseIntegerFieldValue(e.target.value, 1)
+                        onChange={(e) => {
+                          const next = parseIntegerFieldValue(
+                            e.target.value,
+                            1
                           )
-                        }
-                        onFocus={(e) => e.target.select()}
+                          field.onChange(next)
+                          syncPackFollowers("units_per_pack", next)
+                        }}
+                        onFocus={(e) => {
+                          capturePackFollowers("units_per_pack")
+                          e.target.select()
+                        }}
                         onWheel={(e) => e.currentTarget.blur()}
                       />
                       {fieldState.invalid && (
@@ -2440,6 +2498,9 @@ export default function ProductForm({
                   onClick={() =>
                     appendVariant({
                       ...DEFAULT_VARIANT,
+                      sku: generateRandomSku(currentProductName),
+                      pack_cost: getValues("pack_cost") ?? null,
+                      units_per_pack: getValues("units_per_pack") ?? 1,
                       pricing_currency: productPricingCurrency,
                       price: getValues("price") ?? 0,
                       track_inventory: productTracksInventory,
@@ -2785,6 +2846,14 @@ function VariantCard({
   const previewUrl = variantImageUrl || defaultProductImageUrl || ""
   const hasVariantImageError =
     Boolean(previewUrl) && failedVariantImageUrl === previewUrl
+
+  // Attribute keys already used by any variant are offered first.
+  const allVariants = useWatch({ control, name: "variants" })
+  const usedAttributeKeys = [
+    ...new Set(
+      (allVariants ?? []).flatMap((item) => Object.keys(item.attributes ?? {}))
+    ),
+  ]
 
   const handleGenerateSku = () => {
     const newSku = generateRandomSku(productName, variantName ?? "")
@@ -3351,6 +3420,7 @@ function VariantCard({
           render={({ field }) => (
             <VariantAttributesManager
               attributes={field.value ?? {}}
+              suggestedKeys={usedAttributeKeys}
               onChange={field.onChange}
             />
           )}
@@ -3362,20 +3432,31 @@ function VariantCard({
 
 function VariantAttributesManager({
   attributes,
+  suggestedKeys,
   onChange,
 }: {
   attributes: Record<string, string>
+  suggestedKeys: string[]
   onChange: (attrs: Record<string, string>) => void
 }) {
   const pro_att = useTranslations("product_attributes")
   const t = useTranslations("ProductForm")
 
   const [attributeOpen, setAttributeOpen] = React.useState(false)
-  const [selectedKeyType, setSelectedKeyType] = React.useState<string>("color")
+  const [chosenKey, setSelectedKeyType] = React.useState<string | null>(null)
   const [customKey, setCustomKey] = React.useState("")
   const [attrVal, setAttrVal] = React.useState("")
 
+  // Until the user picks one, preselect a used key this variant still lacks.
+  const selectedKeyType =
+    chosenKey ??
+    suggestedKeys.find((key) => !(key in (attributes ?? {}))) ??
+    suggestedKeys[0] ??
+    "color"
   const isCustom = selectedKeyType === "custom"
+  const attributeKeys = [
+    ...new Set([...suggestedKeys, ...PRESET_ATTRIBUTE_KEYS]),
+  ]
 
   const getAttributeLabel = (key: string) => {
     const normalized = key.trim().toLowerCase()
@@ -3406,6 +3487,8 @@ function VariantAttributesManager({
 
     setAttrVal("")
     if (isCustom) setCustomKey("")
+    // Return to the automatic choice (the next used key still missing).
+    setSelectedKeyType(isCustom ? "custom" : null)
   }
 
   const removeAttribute = (key: string) => {
@@ -3478,7 +3561,7 @@ function VariantAttributesManager({
                     {t("NO_RESULTS")}
                   </CommandEmpty>
                   <CommandGroup className="p-1">
-                    {PRESET_ATTRIBUTE_KEYS.map((key) => {
+                    {attributeKeys.map((key) => {
                       const label = getAttributeLabel(key)
                       const searchValue = `${key} ${label}`
 
