@@ -167,8 +167,8 @@ function CartItemRow({
   const productHref = item.product_slug
     ? `/product/${item.product_slug}`
     : APP_ROUTES.HOME
-  const subtitleText =
-    item.variant_name || (item.sku ? `SKU: ${item.sku}` : null)
+  const variantName = item.variant_name?.trim()
+  const sku = item.sku?.trim()
 
   return (
     <li className="@container py-6 sm:py-8">
@@ -207,9 +207,19 @@ function CartItemRow({
           >
             <bdi>{item.product_name}</bdi>
           </Link>
-          {subtitleText && (
-            <p className="line-clamp-1 text-xs text-muted-foreground">
-              <bdi>{subtitleText}</bdi>
+          {(variantName || sku) && (
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              {variantName && (
+                <span className="max-w-full truncate font-medium text-foreground">
+                  <bdi>{variantName}</bdi>
+                </span>
+              )}
+              {sku && (
+                <span className="font-mono tabular-nums">
+                  {variantName && "· "}
+                  <bdi>{sku}</bdi>
+                </span>
+              )}
             </p>
           )}
         </div>
