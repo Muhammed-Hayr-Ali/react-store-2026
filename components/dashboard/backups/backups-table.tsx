@@ -61,6 +61,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { BackupTableName } from "@/lib/backup/schema"
 import {
@@ -69,7 +70,6 @@ import {
 } from "./backup-restore-dialog"
 import { RestoreConfirmDialog } from "./restore-confirm-dialog"
 import { BackupExportDialog } from "./backup-export-dialog"
-
 
 export type BackupTableGroup = "auth" | "catalog" | "sales" | "support"
 
@@ -92,6 +92,49 @@ const GROUP_FILTERS: readonly GroupFilter[] = [
   "auth",
 ]
 const HIDEABLE_COLUMNS = ["group", "rowsInBundle", "status"]
+
+interface GroupColorStyle {
+  boxClass: string
+  badgeClass: string
+}
+
+const DEFAULT_GROUP_COLOR: GroupColorStyle = {
+  boxClass: "bg-slate-600 border-slate-700/40",
+  badgeClass: "border-border bg-muted/60 text-muted-foreground",
+}
+
+const BACKUP_GROUP_COLOR_MAP: Record<BackupTableGroup, GroupColorStyle> = {
+  catalog: {
+    boxClass: "bg-emerald-600 border-emerald-700/40",
+    badgeClass:
+      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  sales: {
+    boxClass: "bg-blue-600 border-blue-700/40",
+    badgeClass:
+      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+  },
+  support: {
+    boxClass: "bg-violet-600 border-violet-700/40",
+    badgeClass:
+      "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400",
+  },
+  auth: {
+    boxClass: "bg-rose-600 border-rose-700/40",
+    badgeClass:
+      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+  },
+}
+
+function getBackupGroupColorStyle(group: BackupTableGroup): GroupColorStyle {
+  return BACKUP_GROUP_COLOR_MAP[group] ?? DEFAULT_GROUP_COLOR
+}
+
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
 
 function SortableHeader({
   column,
@@ -126,7 +169,7 @@ export function BackupsTable({
 }) {
   const t = useTranslations("BackupsManagement")
   const isMobile = useIsMobile()
-const [exportOpen, setExportOpen] = React.useState(false)
+  const [exportOpen, setExportOpen] = React.useState(false)
   const [rows, setRows] = React.useState<BackupTableRow[]>(initialRows)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<GroupFilter>("all")
@@ -146,6 +189,40 @@ const [exportOpen, setExportOpen] = React.useState(false)
   )
   const [passphrase, setPassphrase] = React.useState("")
   const [loadedBundle, setLoadedBundle] = React.useState<unknown>(null)
+
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [rows])
 
   React.useEffect(() => {
     setColumnVisibility((current) => {
@@ -203,6 +280,7 @@ const [exportOpen, setExportOpen] = React.useState(false)
 
   const handleBundlePreviewed = React.useCallback(
     (payload: unknown, preview: BackupPreviewPayload) => {
+      captureScrollPosition()
       setLoadedBundle(payload)
       const map = new Map(preview.tables.map((item) => [item.table, item]))
       setRows((current) =>
@@ -219,10 +297,11 @@ const [exportOpen, setExportOpen] = React.useState(false)
         })
       )
     },
-    []
+    [captureScrollPosition]
   )
 
   const handleRestored = React.useCallback(() => {
+    captureScrollPosition()
     setRows((current) =>
       current.map((row) =>
         row.status === "previewed" ? { ...row, status: "restored" } : row
@@ -230,7 +309,7 @@ const [exportOpen, setExportOpen] = React.useState(false)
     )
     setPassphrase("")
     setLoadedBundle(null)
-  }, [])
+  }, [captureScrollPosition])
 
   const columns = React.useMemo<ColumnDef<BackupTableRow>[]>(
     () => [
@@ -241,21 +320,29 @@ const [exportOpen, setExportOpen] = React.useState(false)
           <SortableHeader column={column} label={t("COLUMN_TABLE")} />
         ),
         enableHiding: false,
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-              <TableIcon className="size-3.5 text-primary" />
-            </span>
-            <div className="flex flex-col">
-              <span className="font-mono text-xs font-medium text-foreground">
-                {row.original.table}
+        cell: ({ row }) => {
+          const colorStyle = getBackupGroupColorStyle(row.original.group)
+          return (
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  colorStyle.boxClass
+                )}
+              >
+                <TableIcon className="size-3.5 text-white" />
               </span>
-              <span className="text-[11px] text-muted-foreground">
-                #{row.original.sortOrder}
-              </span>
+              <div className="flex flex-col">
+                <span className="font-mono text-xs font-medium text-foreground">
+                  {row.original.table}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  #{row.original.sortOrder}
+                </span>
+              </div>
             </div>
-          </div>
-        ),
+          )
+        },
       },
       {
         id: "group",
@@ -263,11 +350,20 @@ const [exportOpen, setExportOpen] = React.useState(false)
         header: ({ column }) => (
           <SortableHeader column={column} label={t("COLUMN_GROUP")} />
         ),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground capitalize">
-            {t(`GROUP_${row.original.group.toUpperCase()}`)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const colorStyle = getBackupGroupColorStyle(row.original.group)
+          return (
+            <Badge
+              variant="outline"
+              className={cn(
+                "rounded-full px-2 py-0.5 text-xs font-normal capitalize",
+                colorStyle.badgeClass
+              )}
+            >
+              {t(`GROUP_${row.original.group.toUpperCase()}`)}
+            </Badge>
+          )
+        },
       },
       {
         id: "rowsInBundle",
@@ -330,6 +426,7 @@ const [exportOpen, setExportOpen] = React.useState(false)
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredRows,
     columns,
     state: { sorting, columnVisibility, pagination },
@@ -462,21 +559,23 @@ const [exportOpen, setExportOpen] = React.useState(false)
             </DropdownMenuContent>
           </DropdownMenu>
 
-         <BackupExportDialog
-  open={exportOpen}
-  onOpenChange={setExportOpen}
-  trigger={
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="h-8 gap-1.5 text-xs"
-    >
-      <DownloadIcon className="size-3.5" />
-      <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
-    </Button>
-  }
-/>
+          <BackupExportDialog
+            open={exportOpen}
+            onOpenChange={setExportOpen}
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                disabled={isExporting}
+                onClick={() => void handleExport()}
+              >
+                <DownloadIcon className="size-3.5" />
+                <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
+              </Button>
+            }
+          />
 
           <BackupRestoreDialog
             open={restoreOpen}
@@ -498,7 +597,10 @@ const [exportOpen, setExportOpen] = React.useState(false)
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((hg) => (

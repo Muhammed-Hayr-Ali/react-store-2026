@@ -105,6 +105,12 @@ type PromoBannerStatus = Exclude<PromoBannerFilter, "all">
 const HIDEABLE_COLUMNS = ["priority", "schedule", "status", "cta"]
 const PROMO_BANNERS_TABLE_ACCENT = "bg-amber-600 border-amber-700/40"
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function resolveBannerImageSrc(imageUrl: string | null | undefined): string | null {
   if (!imageUrl) return null
   if (/^https?:\/\//i.test(imageUrl) || imageUrl.startsWith("/")) {
@@ -276,6 +282,40 @@ export function PromoBannersTable({
     React.useState<PromoBanner | null>(null)
   const [isPending, startTransition] = React.useTransition()
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [banners])
+
   React.useEffect(() => {
     const intervalId = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(intervalId)
@@ -358,6 +398,7 @@ export function PromoBannersTable({
   )
 
   const handleSaved = (savedBanner: PromoBanner): void => {
+    captureScrollPosition()
     setBanners((current: AdminPromoBannerSummary[]) => {
       const exists = current.some(
         (banner: AdminPromoBannerSummary) => banner.id === savedBanner.id
@@ -387,6 +428,7 @@ export function PromoBannersTable({
           return
         }
 
+        captureScrollPosition()
         setBanners((current: AdminPromoBannerSummary[]) => {
           const next = current.map((item: AdminPromoBannerSummary) =>
             item.id === result.data.id ? result.data : item
@@ -404,10 +446,11 @@ export function PromoBannersTable({
         )
       })
     },
-    [errorT, t]
+    [captureScrollPosition, errorT, t]
   )
 
   const handleDeleted = (deletedBanner: PromoBanner): void => {
+    captureScrollPosition()
     setBanners((current: AdminPromoBannerSummary[]) =>
       current.filter(
         (banner: AdminPromoBannerSummary) => banner.id !== deletedBanner.id
@@ -595,6 +638,7 @@ export function PromoBannersTable({
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: tableData,
     columns,
     state: { sorting, columnVisibility, pagination },
@@ -606,6 +650,13 @@ export function PromoBannersTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   const selectFilter = (nextFilter: PromoBannerFilter): void => {
     setFilter(nextFilter)
@@ -787,7 +838,10 @@ export function PromoBannersTable({
           isPending && "opacity-70"
         )}
       >
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (

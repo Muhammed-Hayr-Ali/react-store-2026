@@ -89,6 +89,12 @@ import { removeRoleFromUser } from "@/lib/actions/staff-access/mutations/remove-
 
 const HIDEABLE_COLUMNS = ["roles"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function SortableHeader({
   column,
   label,
@@ -144,6 +150,40 @@ export function StaffAccessTable({
     {}
   )
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [users])
+
   // Remove a role from a user and update the local row after success.
   const handleRevokeRole = React.useCallback(
     async (userId: string, roleId: string, roleName: string) => {
@@ -153,6 +193,7 @@ export function StaffAccessTable({
       try {
         const res = await removeRoleFromUser({ userId, roleId })
         if (res.success) {
+          captureScrollPosition()
           toast.success(t("ROLE_REVOKED_SUCCESS", { role: roleName }))
           setUsers((prev) =>
             prev.map((u) => {
@@ -180,7 +221,7 @@ export function StaffAccessTable({
         })
       }
     },
-    [t, translateActionError]
+    [captureScrollPosition, t, translateActionError]
   )
 
   // Filter staff by role assignment status and search text.
@@ -389,6 +430,7 @@ export function StaffAccessTable({
 
   // Create the table instance and connect its controlled state.
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredUsers,
     columns,
     state: {
@@ -407,6 +449,13 @@ export function StaffAccessTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   // Map table column IDs to translated labels.
   const columnLabelsMap: Record<string, string> = {
@@ -622,7 +671,10 @@ export function StaffAccessTable({
 
       {/* Table Shell */}
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -774,6 +826,7 @@ export function StaffAccessTable({
           user={assignDialogUser}
           availableRoles={availableRoles}
           onSuccess={(userId, assignedRole) => {
+            captureScrollPosition()
             setUsers((prev) =>
               prev.map((u) => {
                 if (u.id !== userId) return u

@@ -87,6 +87,12 @@ import { EditUserDialog } from "./edit-user-dialog"
 
 const HIDEABLE_COLUMNS = ["phone", "gender", "roles", "status", "created_at"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function SortableHeader({
   column,
   label,
@@ -129,6 +135,40 @@ export function UsersTable({
   const [data, setData] = React.useState<AdminUserSummary[]>(() => initialData)
   const [currentTab, setCurrentTab] = React.useState<"all" | UserStatus>("all")
   const [searchQuery, setSearchQuery] = React.useState("")
+
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [data])
 
   const filteredData = React.useMemo(() => {
     return data.filter((item) => {
@@ -423,6 +463,7 @@ export function UsersTable({
                   <EditUserDialog
                     user={row.original}
                     onSuccess={(updatedUser: AdminUserSummary) => {
+                      captureScrollPosition()
                       setData((prev) =>
                         prev.map((u) =>
                           u.id === updatedUser.id ? updatedUser : u
@@ -446,6 +487,7 @@ export function UsersTable({
                       newStatus: UserStatus,
                       banReason?: string
                     ) => {
+                      captureScrollPosition()
                       setData((prev) =>
                         prev.map((u) =>
                           u.id === userId
@@ -477,6 +519,7 @@ export function UsersTable({
                     userId={row.original.id}
                     userName={userDisplayName}
                     onDeleted={(deletedId: string) => {
+                      captureScrollPosition()
                       setData((prev) => prev.filter((u) => u.id !== deletedId))
                     }}
                   >
@@ -495,10 +538,11 @@ export function UsersTable({
         },
       },
     ],
-    [t]
+    [captureScrollPosition, t]
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredData,
     columns,
     state: { sorting, columnVisibility, columnFilters, pagination },
@@ -512,6 +556,13 @@ export function UsersTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   const columnLabelsMap: Record<string, string> = {
     user: t("COLUMN_USER"),
@@ -722,6 +773,7 @@ export function UsersTable({
 
           <CreateUser
             onSuccess={(newUser: AdminUserSummary) => {
+              captureScrollPosition()
               setData((prev) => [newUser, ...prev])
             }}
           >
@@ -738,6 +790,7 @@ export function UsersTable({
 
           <CreateUser
             onSuccess={(newUser: AdminUserSummary) => {
+              captureScrollPosition()
               setData((prev) => [newUser, ...prev])
             }}
           >
@@ -754,7 +807,10 @@ export function UsersTable({
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((group) => (

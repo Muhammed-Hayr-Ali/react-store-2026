@@ -90,6 +90,12 @@ import { ReviewStatusDialog } from "./review-status-dialog"
 type ReviewFilter = "all" | "approved" | "pending"
 const HIDEABLE_COLUMNS = ["product", "rating", "content", "status", "created_at"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function SortableHeader({
   column,
   label,
@@ -215,6 +221,40 @@ export function ReviewsTable({
   const [deletingReview, setDeletingReview] =
     React.useState<ReviewWithUser | null>(null)
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [reviews])
+
   React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
@@ -270,6 +310,7 @@ export function ReviewsTable({
   }, [])
 
   const handleSaved = (savedReview: ReviewWithUser) => {
+    captureScrollPosition()
     setReviews((current) =>
       current.map((review) =>
         review.id === savedReview.id
@@ -280,6 +321,7 @@ export function ReviewsTable({
   }
 
   const handleDeleted = (review: ReviewWithUser) => {
+    captureScrollPosition()
     setReviews((current) => current.filter((item) => item.id !== review.id))
   }
 
@@ -454,6 +496,7 @@ export function ReviewsTable({
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredReviews,
     columns,
     state: { sorting, columnVisibility, pagination },
@@ -465,6 +508,13 @@ export function ReviewsTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   const selectFilter = (nextFilter: ReviewFilter) => {
     setFilter(nextFilter)
@@ -632,7 +682,10 @@ export function ReviewsTable({
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (

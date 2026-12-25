@@ -88,6 +88,12 @@ import { DeleteCategoryDialog } from "./delete-category-dialog"
 type CategoryFilter = "all" | "active" | "inactive"
 const HIDEABLE_COLUMNS = ["sort_order", "status"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function SortableHeader({
   column,
   label,
@@ -202,6 +208,37 @@ export function CategoriesTable({
   const [deletingCategory, setDeletingCategory] =
     React.useState<Category | null>(null)
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({ top: saved.windowY, behavior: "instant" as ScrollBehavior })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [categories])
+
   React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
@@ -310,6 +347,7 @@ export function CategoriesTable({
   }, [])
 
   const handleSaved = (savedCategory: Category) => {
+    captureScrollPosition()
     setCategories((current) => {
       const exists = current.some(
         (category) => category.id === savedCategory.id
@@ -323,6 +361,7 @@ export function CategoriesTable({
   }
 
   const handleDeleted = (category: Category) => {
+    captureScrollPosition()
     setCategories((current) =>
       current
         .filter((item) => item.id !== category.id)
@@ -447,6 +486,7 @@ export function CategoriesTable({
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: tableData,
     columns,
     state: { sorting, columnVisibility, pagination },
@@ -657,7 +697,10 @@ export function CategoriesTable({
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (

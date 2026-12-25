@@ -87,6 +87,12 @@ const HIDEABLE_COLUMNS = [
   "created_at",
 ]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 function SortableHeader({
   column,
   label,
@@ -147,6 +153,18 @@ export function OrdersTable({
   )
   const [isOpen, setIsOpen] = React.useState(false)
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
   const handleOpenOrderReview = React.useCallback((orderId: string) => {
     setSelectedOrderId(orderId)
     setIsOpen(true)
@@ -158,6 +176,7 @@ export function OrdersTable({
       nextStatus: OrderStatus,
       nextPaymentStatus: PaymentStatus
     ) => {
+      captureScrollPosition()
       setStatusOverrides((prev) => ({
         ...prev,
         [orderId]: {
@@ -169,7 +188,7 @@ export function OrdersTable({
         router.refresh()
       })
     },
-    [router]
+    [captureScrollPosition, router]
   )
 
   const data = React.useMemo(
@@ -181,6 +200,28 @@ export function OrdersTable({
       ),
     [initialData, statusOverrides]
   )
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [data])
 
   const selectedOrder = React.useMemo(
     () =>
@@ -451,6 +492,7 @@ export function OrdersTable({
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredData,
     columns,
     state: {
@@ -469,6 +511,13 @@ export function OrdersTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   const columnLabelsMap: Record<string, string> = {
     order_number: t("COLUMN_ORDER"),
@@ -631,7 +680,10 @@ export function OrdersTable({
           isRefreshing && "opacity-70"
         )}
       >
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (

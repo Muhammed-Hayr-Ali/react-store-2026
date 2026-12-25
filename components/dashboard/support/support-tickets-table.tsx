@@ -76,6 +76,12 @@ import { CloseTicketDialog } from "./close-ticket-dialog"
 type TicketFilter = "all" | AdminSupportTicketRow["status"]
 const HIDEABLE_COLUMNS = ["subject", "last_message_at", "status"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 const TABLE_KIND_COLORS = {
   categories: "bg-sky-600 border-sky-700/40",
   brands: "bg-amber-600 border-amber-700/40",
@@ -151,6 +157,40 @@ export function SupportTicketsTable({
   const [closingTicket, setClosingTicket] =
     React.useState<AdminSupportTicketRow | null>(null)
 
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [tickets])
+
   React.useEffect(() => {
     setColumnVisibility((current) => {
       const next: VisibilityState = { ...current }
@@ -203,12 +243,16 @@ export function SupportTicketsTable({
     setPagination((current) => ({ ...current, pageIndex: 0 }))
   }, [])
 
-  const handleUpdated = React.useCallback((updated: AdminSupportTicketRow) => {
-    setTickets((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item))
-    )
-    setActiveTicket((prev) => (prev?.id === updated.id ? updated : prev))
-  }, [])
+  const handleUpdated = React.useCallback(
+    (updated: AdminSupportTicketRow) => {
+      captureScrollPosition()
+      setTickets((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      )
+      setActiveTicket((prev) => (prev?.id === updated.id ? updated : prev))
+    },
+    [captureScrollPosition]
+  )
 
   const columns = React.useMemo<ColumnDef<AdminSupportTicketRow>[]>(
     () => [
@@ -389,6 +433,7 @@ export function SupportTicketsTable({
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredTickets,
     columns,
     state: { sorting, columnVisibility, pagination },
@@ -400,6 +445,13 @@ export function SupportTicketsTable({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
 
   const columnLabels: Record<string, string> = {
     subject: t("COLUMN_TICKET"),
@@ -555,7 +607,10 @@ export function SupportTicketsTable({
 
       {/* الجدول */}
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table className="w-full">
             <TableHeader className="bg-muted/40">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -688,8 +743,8 @@ export function SupportTicketsTable({
           </Button>
           <Button
             variant="outline"
-            className="hidden size-8 sm:flex"
             size="icon"
+            className="hidden size-8 sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

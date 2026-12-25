@@ -71,6 +71,12 @@ type HideableColumn = "status" | "joined" | "reason"
 
 const HIDEABLE_COLUMNS: HideableColumn[] = ["status", "joined", "reason"]
 
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
 interface NewsletterSubscribersTableProps {
   initialSubscribers: NewsletterSubscriber[]
   initialIsMobile?: boolean
@@ -101,6 +107,40 @@ export function NewsletterSubscribersTable({
   const [recipientIds, setRecipientIds] = React.useState<string[]>([])
   const [isUpdating, startUpdating] = React.useTransition()
   const [isDeleting, startDeleting] = React.useTransition()
+
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [subscribers])
 
   React.useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)")
@@ -227,6 +267,7 @@ export function NewsletterSubscribersTable({
           return
         }
 
+        captureScrollPosition()
         setSubscribers((current) =>
           current.map((item) =>
             item.id === subscriber.id
@@ -450,7 +491,10 @@ export function NewsletterSubscribersTable({
       )}
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
@@ -613,6 +657,7 @@ export function NewsletterSubscribersTable({
                                         )
                                         return
                                       }
+                                      captureScrollPosition()
                                       setSubscribers((current) =>
                                         current.filter(
                                           (item) => item.id !== deletedId
