@@ -14,7 +14,6 @@ import { Link, usePathname } from "@/i18n/navigation"
 import { STORE_CONTAINER } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useUser } from "@/lib/context/user-context"
-import { useCart } from "@/lib/context/cart-context"
 import type { SimplifiedRootCategory } from "@/lib/actions/store/get-all-categories/types"
 import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
 import { AccountMenuV2 } from "./account-menu-v2"
@@ -40,7 +39,6 @@ export function StoreHeaderV2Client({
   const t = useTranslations("StoreHeader")
   const pathname = usePathname()
   const { user } = useUser()
-  const { totalItemsCount } = useCart()
 
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [scrollProgress, setScrollProgress] = React.useState(0)
@@ -173,13 +171,9 @@ export function StoreHeaderV2Client({
 
             <div className="flex items-center gap-1.5 sm:gap-2">
               {user ? (
-                <>
-                  <AccountMenuV2 />
-                  <CartPillButton />
-                </>
+                <AccountMenuV2 />
               ) : (
                 <>
-                  {totalItemsCount > 0 && <CartPillButton />}
                   <Link
                     href={APP_ROUTES.AUTH.LOGIN}
                     aria-label={t("signIn")}
@@ -206,6 +200,7 @@ export function StoreHeaderV2Client({
                   </Link>
                 </>
               )}
+              <CartPillButton />
             </div>
           </div>
         </div>

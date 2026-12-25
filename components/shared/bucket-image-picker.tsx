@@ -85,6 +85,11 @@ function toLeadingSlashPath(raw?: string | null): string | null {
   return normalized ? `/${normalized}` : null
 }
 
+function isExternalUrl(raw?: string | null): boolean {
+  if (!raw) return false
+  return /^(https?:\/\/|data:|blob:)/i.test(raw.trim())
+}
+
 function getFileName(pathOrUrl: string, fallback: string): string {
   const lastSegment = pathOrUrl.split(/[?#]/)[0].split("/").pop()
   if (!lastSegment) return `${fallback}.webp`
@@ -248,7 +253,8 @@ export function BucketImagePicker({
   const selectedImage = images.find(
     (item) => normalizePath(item.path) === normalizedValue
   )
-  const externalValue = value && !selectedImage ? value : null
+  const externalValue =
+    value && !selectedImage && isExternalUrl(value) ? value.trim() : null
   const markedImages = images.filter((item) =>
     marked.includes(normalizePath(item.path))
   )
@@ -433,14 +439,30 @@ export function BucketImagePicker({
     }
   }
 
-  const renderTile = (rawPath: string, name: string) => {
-    const normalizedItemPath = normalizePath(rawPath)
-    const relativePath = toLeadingSlashPath(normalizedItemPath) ?? rawPath
-    const isActive = isMarking
-      ? marked.includes(normalizedItemPath)
-      : normalizedItemPath === normalizedValue
+  const renderTile = (
+    rawPath: string,
+    name: string,
+    options?: { isExternal?: boolean }
+  ) => {
+    const isExternal = Boolean(options?.isExternal)
+    const normalizedItemPath = isExternal
+      ? rawPath.trim()
+      : normalizePath(rawPath)
+    const relativePath = isExternal
+      ? normalizedItemPath
+      : (toLeadingSlashPath(normalizedItemPath) ?? rawPath)
+
+    const isActive = isExternal
+      ? !isMarking && value?.trim() === normalizedItemPath
+      : isMarking
+        ? marked.includes(normalizedItemPath)
+        : normalizedItemPath === normalizedValue
 
     const handleClick = () => {
+      if (isExternal) {
+        onChange(isActive ? null : rawPath)
+        return
+      }
       if (!isMarking) {
         onChange(isActive ? null : relativePath)
       } else {
@@ -468,7 +490,7 @@ export function BucketImagePicker({
         >
           <StorageImage
             src={relativePath}
-            bucket={bucket}
+            bucket={isExternal ? undefined : bucket}
             alt=""
             nativeImg
             loading="lazy"
@@ -713,7 +735,8 @@ export function BucketImagePicker({
         ))}
 
         {/* External Value */}
-        {externalValue && renderTile(externalValue, t("SELECTED_IMAGE"))}
+        {externalValue &&
+          renderTile(externalValue, t("SELECTED_IMAGE"), { isExternal: true })}
 
         {/* Images */}
         {images.map((item) => renderTile(item.path, item.name))}

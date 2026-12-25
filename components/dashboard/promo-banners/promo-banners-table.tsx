@@ -57,7 +57,7 @@ import {
 import { toast } from "sonner"
 
 import { Can } from "@/components/shared/can"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -94,7 +94,7 @@ import {
   type PromoBanner,
 } from "@/lib/actions/promo-banners"
 import { PERMISSIONS } from "@/lib/actions/role"
-import { getSiteAssetUrl } from "@/lib/actions/storage/public-url.ts"
+import { getSiteAssetUrl } from "@/lib/actions/storage/public-url"
 
 import { DeletePromoBannerDialog } from "./delete-promo-banner-dialog"
 import { PromoBannerForm } from "./promo-banner-form"
@@ -103,6 +103,15 @@ type PromoBannerFilter = "all" | "active" | "scheduled" | "expired" | "inactive"
 type PromoBannerStatus = Exclude<PromoBannerFilter, "all">
 
 const HIDEABLE_COLUMNS = ["priority", "schedule", "status", "cta"]
+const PROMO_BANNERS_TABLE_ACCENT = "bg-amber-600 border-amber-700/40"
+
+function resolveBannerImageSrc(imageUrl: string | null | undefined): string | null {
+  if (!imageUrl) return null
+  if (/^https?:\/\//i.test(imageUrl) || imageUrl.startsWith("/")) {
+    return imageUrl
+  }
+  return getSiteAssetUrl(imageUrl) ?? imageUrl
+}
 
 function SortableHeader({
   column,
@@ -418,21 +427,30 @@ export function PromoBannersTable({
         enableHiding: false,
         cell: ({ row }) => {
           const banner = row.original
-          const imageUrl = getSiteAssetUrl(banner.image_url)
+          const imageSrc = resolveBannerImageSrc(banner.image_url)
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
-                {imageUrl && (
-                  <AvatarImage
-                    src={imageUrl}
-                    alt={banner.image_alt || banner.title}
-                    className="rounded-lg"
-                  />
+              <div
+                className={cn(
+                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  imageSrc
+                    ? "border-border bg-secondary"
+                    : PROMO_BANNERS_TABLE_ACCENT
                 )}
-                <AvatarFallback className="rounded-lg bg-secondary">
-                  <MegaphoneIcon className="size-3.5 text-primary" />
-                </AvatarFallback>
-              </Avatar>
+              >
+                {imageSrc ? (
+                  <StorageImage
+                    src={imageSrc}
+                    bucket="public"
+                    alt={banner.image_alt || banner.title}
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <MegaphoneIcon className="size-3.5 text-white" />
+                )}
+              </div>
               <div className="flex min-w-0 flex-col items-start">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}
