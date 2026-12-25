@@ -49,12 +49,15 @@ import {
 } from "@/lib/actions/storage/folder-actions"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import type { CropImageOptions } from "@/lib/utils/image-optimizer"
+
 import { ImageCropDialog } from "@/components/shared/image-crop-dialog"
+import { StorageImage } from "@/components/shared/storage-image"
 
 export interface BucketImagePickerProps {
   bucket?: string
+  /** Relative storage path inside the bucket, starting with `/` (e.g. "/categories/grains.webp"). */
   value?: string | null
-  onChange: (imageUrl: string | null) => void
+  onChange: (imagePath: string | null) => void
   prefix?: string
   /** Initial folder path inside the bucket (e.g. "brands", "categories", ""). */
   folder?: string
@@ -77,8 +80,13 @@ function normalizePath(raw?: string | null): string {
     .replace(/\/{2,}/g, "/")
 }
 
-function getFileName(url: string, fallback: string): string {
-  const lastSegment = url.split(/[?#]/)[0].split("/").pop()
+function toLeadingSlashPath(raw?: string | null): string | null {
+  const normalized = normalizePath(raw)
+  return normalized ? `/${normalized}` : null
+}
+
+function getFileName(pathOrUrl: string, fallback: string): string {
+  const lastSegment = pathOrUrl.split(/[?#]/)[0].split("/").pop()
   if (!lastSegment) return `${fallback}.webp`
   try {
     return decodeURIComponent(lastSegment)
@@ -214,7 +222,7 @@ export function BucketImagePicker({
       for (const item of result.data.items) {
         if (item.kind === "folder") {
           nextFolders.push(item)
-        } else if (item.publicUrl) {
+        } else if (item.path) {
           nextImages.push(item)
         }
       }
@@ -235,23 +243,32 @@ export function BucketImagePicker({
     return () => URL.revokeObjectURL(cropSrc)
   }, [cropSrc])
 
+  const normalizedValue = value ? normalizePath(value) : null
   const isLocked = isLoading || busy !== null
-  const selectedImage = images.find((item) => item.publicUrl === value)
+  const selectedImage = images.find(
+    (item) => normalizePath(item.path) === normalizedValue
+  )
   const externalValue = value && !selectedImage ? value : null
-  const markedImages = images.filter((item) => marked.includes(item.path))
+  const markedImages = images.filter((item) =>
+    marked.includes(normalizePath(item.path))
+  )
   const isMarking = markedImages.length > 0
   const allMarked = isMarking && markedImages.length === images.length
   const isEmpty =
     !isLoading && folders.length === 0 && images.length === 0 && !externalValue
 
   const downloadTargets: { url: string; name?: string }[] = isMarking
-    ? markedImages.map((item) => ({
-        url: item.publicUrl ?? "",
-        name: item.name,
-      }))
-    : value
-      ? [{ url: value }]
-      : []
+    ? markedImages
+        .map((item) => ({
+          url: item.publicUrl ?? "",
+          name: item.name,
+        }))
+        .filter((entry) => Boolean(entry.url))
+    : selectedImage?.publicUrl
+      ? [{ url: selectedImage.publicUrl, name: selectedImage.name }]
+      : externalValue && /^https?:\/\//i.test(externalValue)
+        ? [{ url: externalValue }]
+        : []
 
   const deleteTargets = isMarking
     ? markedImages
@@ -270,21 +287,21 @@ export function BucketImagePicker({
   }
 
   const selectFile = (file?: File) => {
-  if (!file) return
+    if (!file) return
 
-  const isSvg =
-    file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")
+    const isSvg =
+      file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")
 
-  if (!file.type.startsWith("image/") && !isSvg) {
-    reportRef.current("INVALID_IMAGE_FILE_TYPE")
-  } else if (maxBytes && file.size > maxBytes) {
-    reportRef.current("IMAGE_FILE_TOO_LARGE")
-  } else if (isSvg) {
-    void handleUpload(file)
-  } else {
-    setCropSrc(URL.createObjectURL(file))
+    if (!file.type.startsWith("image/") && !isSvg) {
+      reportRef.current("INVALID_IMAGE_FILE_TYPE")
+    } else if (maxBytes && file.size > maxBytes) {
+      reportRef.current("IMAGE_FILE_TOO_LARGE")
+    } else if (isSvg) {
+      void handleUpload(file)
+    } else {
+      setCropSrc(URL.createObjectURL(file))
+    }
   }
-}
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     selectFile(event.target.files?.[0])
@@ -329,9 +346,11 @@ export function BucketImagePicker({
         return
       }
 
+      const storagePath = normalizePath(result.data.path)
+      const relativePath = toLeadingSlashPath(storagePath)
       const uploadedEntry: FolderEntry = {
         name: result.data.name,
-        path: result.data.path,
+        path: storagePath,
         kind: "file",
         size: 0,
         mimeType: file.type || "image/webp",
@@ -341,9 +360,11 @@ export function BucketImagePicker({
 
       setImages((prev) => [
         uploadedEntry,
-        ...prev.filter((item) => item.path !== uploadedEntry.path),
+        ...prev.filter(
+          (item) => normalizePath(item.path) !== uploadedEntry.path
+        ),
       ])
-      onChange(result.data.url)
+      onChange(relativePath)
       setCropSrc(null)
     } finally {
       setBusy(null)
@@ -389,7 +410,9 @@ export function BucketImagePicker({
 
   const handleDelete = async () => {
     const paths = deleteTargets.map((item) => item.path)
-    const removesValue = deleteTargets.some((item) => item.publicUrl === value)
+    const removesValue = deleteTargets.some(
+      (item) => normalizePath(item.path) === normalizedValue
+    )
 
     setBusy("delete")
     try {
@@ -399,7 +422,10 @@ export function BucketImagePicker({
         return
       }
 
-      setImages((prev) => prev.filter((item) => !paths.includes(item.path)))
+      const deletedSet = new Set(paths.map((p) => normalizePath(p)))
+      setImages((prev) =>
+        prev.filter((item) => !deletedSet.has(normalizePath(item.path)))
+      )
       setMarked([])
       if (removesValue) onChange(null)
     } finally {
@@ -407,23 +433,27 @@ export function BucketImagePicker({
     }
   }
 
-  const renderTile = (url: string, name: string, path?: string) => {
+  const renderTile = (rawPath: string, name: string) => {
+    const normalizedItemPath = normalizePath(rawPath)
+    const relativePath = toLeadingSlashPath(normalizedItemPath) ?? rawPath
     const isActive = isMarking
-      ? path !== undefined && marked.includes(path)
-      : url === value
+      ? marked.includes(normalizedItemPath)
+      : normalizedItemPath === normalizedValue
 
     const handleClick = () => {
       if (!isMarking) {
-        onChange(isActive ? null : url)
-      } else if (path !== undefined) {
+        onChange(isActive ? null : relativePath)
+      } else {
         setMarked((prev) =>
-          isActive ? prev.filter((item) => item !== path) : [...prev, path]
+          isActive
+            ? prev.filter((item) => item !== normalizedItemPath)
+            : [...prev, normalizedItemPath]
         )
       }
     }
 
     return (
-      <div key={path ?? url} className="relative">
+      <div key={normalizedItemPath} className="relative">
         <button
           type="button"
           onClick={handleClick}
@@ -436,9 +466,11 @@ export function BucketImagePicker({
               : "border-transparent hover:border-foreground/30"
           }`}
         >
-          <img
-            src={url}
+          <StorageImage
+            src={relativePath}
+            bucket={bucket}
             alt=""
+            nativeImg
             loading="lazy"
             draggable={false}
             className="size-full object-cover"
@@ -480,7 +512,11 @@ export function BucketImagePicker({
               <HeaderAction
                 label={allMarked ? t("DESELECT_ALL") : t("SELECT_ALL")}
                 onClick={() =>
-                  setMarked(allMarked ? [] : images.map((item) => item.path))
+                  setMarked(
+                    allMarked
+                      ? []
+                      : images.map((item) => normalizePath(item.path))
+                  )
                 }
                 disabled={isLocked}
               >
@@ -680,9 +716,7 @@ export function BucketImagePicker({
         {externalValue && renderTile(externalValue, t("SELECTED_IMAGE"))}
 
         {/* Images */}
-        {images.map((item) =>
-          renderTile(item.publicUrl!, item.name, item.path)
-        )}
+        {images.map((item) => renderTile(item.path, item.name))}
 
         {/* Loading Skeletons */}
         {isLoading &&

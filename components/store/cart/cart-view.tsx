@@ -19,6 +19,7 @@ import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
 import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
+import { StorageImage } from "@/components/shared/storage-image"
 
 const INPUT_DEBOUNCE_MS = 1000
 
@@ -175,17 +176,14 @@ function CartItemRow({
           className="group col-start-1 row-span-2 row-start-1 flex size-20 items-center justify-center overflow-hidden rounded-[40%] bg-muted/50 corner-squircle @sm:size-24 @xl:size-28"
         >
           {item.image_url ? (
-            <Image
+            <StorageImage
               src={item.image_url}
+              bucket="public"
               alt={item.product_name}
               width={112}
               height={112}
               unoptimized
               className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
-              onError={(e) => {
-                if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC)) return
-                e.currentTarget.src = FALLBACK_IMAGE_SRC
-              }}
             />
           ) : (
             <ShoppingBagIcon
@@ -194,7 +192,6 @@ function CartItemRow({
             />
           )}
         </Link>
-
         <div className="col-start-2 row-start-1 min-w-0 space-y-1 text-start">
           <Link
             href={productHref}

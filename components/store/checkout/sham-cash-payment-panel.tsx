@@ -31,6 +31,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { StorageImage } from "@/components/shared/storage-image"
 
 const SYP_SYMBOL_AR = "ل.س"
 const SYP_SYMBOL_EN = "SYP"
@@ -174,11 +175,12 @@ export function ShamCashPaymentPanel({
       <div className="grid grid-cols-1 items-center gap-5 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-5">
         {/* رمز QR */}
         <div className="mx-auto flex size-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border/70 bg-white p-2.5 shadow-2xs sm:mx-0 sm:size-40">
-          <Image
+          <StorageImage
             src={SHAM_CASH_CONFIG.qrImagePath}
             alt="Sham Cash QR Code"
             width={160}
             height={160}
+            nativeImg
             unoptimized
             className="size-full object-contain"
           />
@@ -311,11 +313,12 @@ export function ShamCashPaymentPanel({
             <div className="flex min-w-0 items-center gap-3">
               {previewUrl && (
                 <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-border bg-background">
-                  <Image
+                  <StorageImage
                     src={previewUrl}
                     alt={receiptFile.name}
                     width={48}
                     height={48}
+                    nativeImg
                     unoptimized
                     className="size-full object-cover"
                   />

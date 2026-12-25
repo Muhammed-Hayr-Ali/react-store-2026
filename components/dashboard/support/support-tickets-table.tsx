@@ -66,6 +66,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { AdminSupportTicketRow } from "@/lib/actions/support_tickets/admin"
 import { cn } from "@/lib/utils"
@@ -73,7 +74,20 @@ import { TicketThreadDialog } from "./ticket-thread-dialog"
 import { CloseTicketDialog } from "./close-ticket-dialog"
 
 type TicketFilter = "all" | AdminSupportTicketRow["status"]
-const HIDEABLE_COLUMNS = ["customer", "last_message_at", "status"]
+const HIDEABLE_COLUMNS = ["subject", "last_message_at", "status"]
+
+const TABLE_KIND_COLORS = {
+  categories: "bg-sky-600 border-sky-700/40",
+  brands: "bg-amber-600 border-amber-700/40",
+  products: "bg-emerald-600 border-emerald-700/40",
+  orders: "bg-blue-600 border-blue-700/40",
+  users: "bg-teal-600 border-teal-700/40",
+  reviews: "bg-rose-600 border-rose-700/40",
+  roles: "bg-indigo-600 border-indigo-700/40",
+  support: "bg-violet-600 border-violet-700/40",
+} as const
+
+const SUPPORT_TABLE_ACCENT = TABLE_KIND_COLORS.support
 
 function SortableHeader({
   column,
@@ -164,7 +178,7 @@ export function SupportTicketsTable({
     return { all: tickets.length, open, answered, closed }
   }, [tickets])
 
-const filteredTickets = React.useMemo(() => {
+  const filteredTickets = React.useMemo(() => {
     const q = search.trim().toLocaleLowerCase()
     return tickets.filter((ticket) => {
       if (filter !== "all" && ticket.status !== filter) return false
@@ -180,6 +194,7 @@ const filteredTickets = React.useMemo(() => {
         .some((v) => String(v).toLocaleLowerCase().includes(q))
     })
   }, [tickets, filter, search])
+
   const hasActiveFilters = filter !== "all" || Boolean(search.trim())
 
   const resetFilters = React.useCallback(() => {
@@ -198,53 +213,69 @@ const filteredTickets = React.useMemo(() => {
   const columns = React.useMemo<ColumnDef<AdminSupportTicketRow>[]>(
     () => [
       {
-        id: "subject",
-        accessorFn: (ticket) => ticket.subject,
-        header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_TICKET")} />
-        ),
-        enableHiding: false,
-        cell: ({ row }) => {
-          const ticket = row.original
-          return (
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                <HeadsetIcon className="size-3.5 text-primary" />
-              </span>
-              <div className="flex min-w-0 flex-col items-start">
-                <span className="truncate text-sm font-normal text-foreground">
-                  {ticket.subject}
-                </span>
-                <span
-                  dir="ltr"
-                  className="truncate font-mono text-[11px] text-muted-foreground"
-                >
-                  #{ticket.ticket_number}
-                </span>
-              </div>
-            </div>
-          )
-        },
-      },
-      {
         id: "customer",
         accessorFn: (ticket) =>
           ticket.customer_name || ticket.customer_email || ticket.user_id,
         header: ({ column }) => (
           <SortableHeader column={column} label={t("COLUMN_CUSTOMER")} />
         ),
+        enableHiding: false,
         cell: ({ row }) => {
           const ticket = row.original
           return (
-            <div className="flex min-w-0 flex-col text-xs">
-              <span className="truncate font-medium text-foreground">
-                {ticket.customer_name || ticket.user_id}
-              </span>
-              {ticket.customer_email && (
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {ticket.customer_email}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div
+                className={cn(
+                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  SUPPORT_TABLE_ACCENT
+                )}
+              >
+                {ticket.customer_avatar ? (
+                  <StorageImage
+                    src={ticket.customer_avatar}
+                    bucket="avatars"
+                    alt={ticket.customer_name || ticket.subject}
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <HeadsetIcon className="size-3.5 text-white" />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col items-start text-xs">
+                <span className="truncate font-medium text-foreground">
+                  {ticket.customer_name || ticket.user_id}
                 </span>
-              )}
+                {ticket.customer_email && (
+                  <span className="truncate text-[11px] text-muted-foreground">
+                    {ticket.customer_email}
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+        },
+      },
+      {
+        id: "subject",
+        accessorFn: (ticket) => ticket.subject,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_TICKET")} />
+        ),
+        cell: ({ row }) => {
+          const ticket = row.original
+          return (
+            <div className="flex min-w-0 flex-col items-start">
+              <span className="truncate text-sm font-normal text-foreground">
+                {ticket.subject}
+              </span>
+              <span
+                dir="ltr"
+                className="truncate font-mono text-[11px] text-muted-foreground"
+              >
+                #{ticket.ticket_number}
+              </span>
             </div>
           )
         },
@@ -371,7 +402,7 @@ const filteredTickets = React.useMemo(() => {
   })
 
   const columnLabels: Record<string, string> = {
-    customer: t("COLUMN_CUSTOMER"),
+    subject: t("COLUMN_TICKET"),
     last_message_at: t("COLUMN_LAST_ACTIVITY"),
     status: t("COLUMN_STATUS"),
   }

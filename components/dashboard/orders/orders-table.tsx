@@ -49,6 +49,7 @@ import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
+import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -281,8 +282,19 @@ export function OrdersTable({
           const order = row.original
           return (
             <div className="flex items-center gap-2.5">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
-                <PackageIcon className="size-3.5 text-primary" />
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+                {order.customer_avatar ? (
+                  <StorageImage
+                    src={order.customer_avatar}
+                    bucket="avatars"
+                    alt={order.customer_name}
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <PackageIcon className="size-3.5 text-primary" />
+                )}
               </div>
               <div className="flex min-w-0 flex-col">
                 <button

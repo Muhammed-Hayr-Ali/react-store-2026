@@ -46,6 +46,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { AddressForm } from "@/components/store/account/addresses/address-form-modal"
 import { CheckoutStepper } from "./checkout-stepper"
 import { ShamCashPaymentPanel } from "./sham-cash-payment-panel"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface CheckoutSectionProps {
   initialSummary: CheckoutSummaryData
@@ -133,7 +134,9 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
 
       return {
         ...item,
-        resolvedLineTotal: Number.isFinite(lineTotalSyp) ? lineTotalSyp : Number.NaN,
+        resolvedLineTotal: Number.isFinite(lineTotalSyp)
+          ? lineTotalSyp
+          : Number.NaN,
       }
     })
   }, [initialSummary.items, toSypPrice])
@@ -612,7 +615,9 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                   transactionReference={transactionReference}
                   onTransactionReferenceChange={setTransactionReference}
                   isSubmitting={isSubmitting}
-                  disabled={!selectedAddress || showInlineAddressForm || !hasValidTotal}
+                  disabled={
+                    !selectedAddress || showInlineAddressForm || !hasValidTotal
+                  }
                 />
               </div>
             </div>
@@ -659,8 +664,9 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                   <div className="flex min-w-0 items-center gap-2.5">
                     <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
                       {item.image_url ? (
-                        <Image
+                        <StorageImage
                           src={item.image_url}
+                          bucket="public"
                           alt={item.product_name}
                           width={40}
                           height={40}
@@ -670,7 +676,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                       ) : (
                         <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
                       )}
-                    </div>
+                    </div>{" "}
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-foreground">
                         {item.product_name}
@@ -683,7 +689,9 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                   </div>
 
                   <span className="inline-flex shrink-0 items-baseline gap-1 text-xs font-semibold text-foreground tabular-nums">
-                    <bdi>{hasValidLineTotal ? item.resolvedLineTotal : "—"}</bdi>
+                    <bdi>
+                      {hasValidLineTotal ? item.resolvedLineTotal : "—"}
+                    </bdi>
                     {hasValidLineTotal && (
                       <span className="text-[10px] font-medium text-muted-foreground">
                         {currencySymbol}

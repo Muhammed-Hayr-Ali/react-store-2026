@@ -115,6 +115,8 @@ import { BrandFormSheet } from "@/components/dashboard/brands/brand-form"
 import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-dialog"
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
+import { StorageImage } from "@/components/shared/storage-image"
+
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 import {
   Command,
@@ -466,9 +468,7 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    | (ProductWithRelations & { pricing_currency?: unknown })
-    | null
-    | undefined
+    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
 
   const [categoryOpen, setCategoryOpen] = React.useState(false)
   const [brandOpen, setBrandOpen] = React.useState(false)
@@ -1885,11 +1885,12 @@ export default function ProductForm({
                       {hasDefaultImageError ? (
                         <ImageOffIcon className="size-6 stroke-[1.5] text-destructive" />
                       ) : defaultImageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <StorageImage
                           key={defaultImageUrl}
                           src={defaultImageUrl}
+                          bucket="public"
                           alt={t("IMAGE_PREVIEW")}
+                          nativeImg
                           className="size-full object-cover"
                           onLoad={() => setFailedDefaultImageUrl(null)}
                           onError={() =>
@@ -2187,10 +2188,7 @@ export default function ProductForm({
                             : String(field.value)
                         }
                         onChange={(e) => {
-                          const next = parseIntegerFieldValue(
-                            e.target.value,
-                            1
-                          )
+                          const next = parseIntegerFieldValue(e.target.value, 1)
                           field.onChange(next)
                           syncPackFollowers("units_per_pack", next)
                         }}
@@ -2960,11 +2958,12 @@ function VariantCard({
             {hasVariantImageError ? (
               <ImageOffIcon className="size-5 stroke-[1.5] text-destructive" />
             ) : previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <StorageImage
                 key={previewUrl}
                 src={previewUrl}
+                bucket="public"
                 alt={t("IMAGE_PREVIEW")}
+                nativeImg
                 className="size-full object-cover"
                 onLoad={() => setFailedVariantImageUrl(null)}
                 onError={() => setFailedVariantImageUrl(previewUrl)}
@@ -3153,11 +3152,7 @@ function VariantCard({
                 value={formatStoredMoneyForInput(field.value, variantCurrency)}
                 onChange={(e) => {
                   field.onChange(
-                    parseMoneyInputToStored(
-                      e.target.value,
-                      variantCurrency,
-                      0
-                    )
+                    parseMoneyInputToStored(e.target.value, variantCurrency, 0)
                   )
                   void trigger(`variants.${index}.compare_at_price`)
                 }}
@@ -3532,10 +3527,7 @@ function VariantAttributesManager({
   const getAttributeLabel = (key: string) => {
     const normalized = key.trim().toLowerCase()
     if (!normalized) return ""
-    if (
-      PRESET_ATTRIBUTE_KEYS.includes(normalized) &&
-      pro_att.has(normalized)
-    ) {
+    if (PRESET_ATTRIBUTE_KEYS.includes(normalized) && pro_att.has(normalized)) {
       return pro_att(normalized as never)
     }
     return key.replace(/[_-]+/g, " ")

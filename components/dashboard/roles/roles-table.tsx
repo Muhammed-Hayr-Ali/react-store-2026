@@ -3,16 +3,6 @@
 /**
  * @file components/dashboard/roles/roles-table.tsx
  * @role Client data table for managing RBAC roles and permission coverage in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Renders role records in a responsive TanStack Table v8 data grid with instant search by role
- *   name or description and permission-coverage filtering ("all", "active", "empty") using
- *   rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
- * - Supports interactive column sorting on role name and permission count, alongside column
- *   visibility toggles and mobile-aware default column hiding and pagination sizing.
- * - Supports row-click navigation to role editing, row actions (`RoleRowActions`) with independent
- *   `DeleteRoleDialog` handling and `stopPropagation`, and safe page-index adjustment on deletion,
- *   while keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -85,9 +75,101 @@ import { PERMISSIONS } from "@/lib/actions/role"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { RoleRecord } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { cn } from "@/lib/utils"
 import { DeleteRoleDialog } from "./delete-role-dialog"
 
 const HIDEABLE_COLUMNS = ["permissions"]
+
+interface RoleColorStyle {
+  boxClass: string
+  badgeClass: string
+}
+
+const DEFAULT_ROLE_COLOR: RoleColorStyle = {
+  boxClass: "bg-slate-600 border-slate-700/40",
+  badgeClass: "border-border bg-muted/60 text-muted-foreground",
+}
+
+const ROLE_COLOR_MAP: Record<string, RoleColorStyle> = {
+  admin: {
+    boxClass: "bg-emerald-600 border-emerald-700/40",
+    badgeClass:
+      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  administrator: {
+    boxClass: "bg-emerald-600 border-emerald-700/40",
+    badgeClass:
+      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  super_admin: {
+    boxClass: "bg-rose-600 border-rose-700/40",
+    badgeClass:
+      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+  },
+  owner: {
+    boxClass: "bg-amber-600 border-amber-700/40",
+    badgeClass:
+      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  },
+  manager: {
+    boxClass: "bg-blue-600 border-blue-700/40",
+    badgeClass:
+      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+  },
+  moderator: {
+    boxClass: "bg-indigo-600 border-indigo-700/40",
+    badgeClass:
+      "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
+  },
+  editor: {
+    boxClass: "bg-cyan-600 border-cyan-700/40",
+    badgeClass:
+      "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
+  },
+  support: {
+    boxClass: "bg-violet-600 border-violet-700/40",
+    badgeClass:
+      "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400",
+  },
+  sales: {
+    boxClass: "bg-teal-600 border-teal-700/40",
+    badgeClass:
+      "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-400",
+  },
+  inventory: {
+    boxClass: "bg-orange-600 border-orange-700/40",
+    badgeClass:
+      "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-400",
+  },
+  accountant: {
+    boxClass: "bg-lime-600 border-lime-700/40",
+    badgeClass:
+      "border-lime-500/30 bg-lime-500/10 text-lime-700 dark:text-lime-400",
+  },
+  viewer: {
+    boxClass: "bg-slate-600 border-slate-700/40",
+    badgeClass:
+      "border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-400",
+  },
+  user: {
+    boxClass: "bg-zinc-600 border-zinc-700/40",
+    badgeClass:
+      "border-zinc-500/30 bg-zinc-500/10 text-zinc-700 dark:text-zinc-400",
+  },
+  customer: {
+    boxClass: "bg-pink-600 border-pink-700/40",
+    badgeClass:
+      "border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-400",
+  },
+}
+
+function getRoleColorStyle(roleName: string): RoleColorStyle {
+  const normalized = roleName
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_")
+  return ROLE_COLOR_MAP[normalized] ?? DEFAULT_ROLE_COLOR
+}
 
 function SortableHeader({
   column,
@@ -116,12 +198,16 @@ function SortableHeader({
   )
 }
 
+interface RolesTableProps {
+  initialRoles: RoleRecord[]
+  initialIsMobile?: boolean
+}
+
 interface RoleRowActionsProps {
   role: RoleRecord
   onDeleted: (deletedId: string) => void
 }
 
-// Keep the role deletion dialog mounted independently from the closing menu.
 function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
   const t = useTranslations("RolesManagement")
 
@@ -168,29 +254,20 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
   )
 }
 
-// Provide the initial role data and responsive visibility settings.
-interface RolesTableProps {
-  initialRoles: RoleRecord[]
-  initialIsMobile?: boolean
-}
-
 export function RolesTable({
   initialRoles,
   initialIsMobile = false,
 }: RolesTableProps) {
-  // Resolve translations, router, and the current responsive layout.
   const t = useTranslations("RolesManagement")
   const isMobile = useIsMobile()
   const router = useRouter()
 
-  // Track role data, search, and the selected role filter.
   const [data, setData] = React.useState<RoleRecord[]>(() => initialRoles)
   const [currentTab, setCurrentTab] = React.useState<
     "all" | "active" | "empty"
   >("all")
   const [searchQuery, setSearchQuery] = React.useState("")
 
-  // Filter roles by permission coverage and search text.
   const filteredData = React.useMemo(() => {
     return data.filter((role) => {
       const permCount = role.permissions?.length || 0
@@ -213,7 +290,6 @@ export function RolesTable({
     setSearchQuery("")
   }, [])
 
-  // Count roles with and without assigned permissions.
   const activeCount = React.useMemo(
     () => data.filter((r) => (r.permissions?.length || 0) > 0).length,
     [data]
@@ -223,7 +299,6 @@ export function RolesTable({
     [data]
   )
 
-  // Track table visibility, filtering, sorting, and pagination state.
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -242,7 +317,6 @@ export function RolesTable({
     pageSize: initialIsMobile ? 20 : 10,
   })
 
-  // Adjust hidden columns and page size when the viewport changes.
   React.useEffect(() => {
     setColumnVisibility((prev) => {
       const nextVisibility: VisibilityState = { ...prev }
@@ -259,10 +333,8 @@ export function RolesTable({
     }))
   }, [isMobile])
 
-  // Define role details, permission counts, and available row actions.
   const columns = React.useMemo<ColumnDef<RoleRecord>[]>(
     () => [
-      // 1. First Column: Role Identifier (Pinned Visible)
       {
         id: "name",
         accessorKey: "name",
@@ -270,23 +342,30 @@ export function RolesTable({
         header: ({ column }) => (
           <SortableHeader column={column} label={t("COLUMN_ROLE")} />
         ),
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
-              <ShieldIcon className="size-3.5 text-primary" />
+        cell: ({ row }) => {
+          const colorStyle = getRoleColorStyle(row.original.name)
+          return (
+            <div className="flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  colorStyle.boxClass
+                )}
+              >
+                <ShieldIcon className="size-3.5 text-white" />
+              </div>
+              <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
+                <span className="truncate text-sm font-normal text-foreground capitalize">
+                  {row.original.name}
+                </span>
+                <span className="truncate font-mono text-[11px] text-muted-foreground">
+                  {row.original.description || t("NO_DESCRIPTION")}
+                </span>
+              </div>
             </div>
-            <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
-              <span className="truncate text-sm font-normal text-foreground">
-                {row.original.name}
-              </span>
-              <span className="truncate font-mono text-[11px] text-muted-foreground">
-                {row.original.description || t("NO_DESCRIPTION")}
-              </span>
-            </div>
-          </div>
-        ),
+          )
+        },
       },
-      // 2. Permissions Count Badge (Hideable)
       {
         id: "permissions",
         accessorFn: (row) => row.permissions?.length || 0,
@@ -297,16 +376,19 @@ export function RolesTable({
           </div>
         ),
         cell: ({ row }) => {
-          // Calculate the total number of permissions from the permission map.
           const totalPermissions = Object.keys(PERMISSIONS).length
+          const colorStyle = getRoleColorStyle(row.original.name)
 
           return (
             <div className="flex justify-center">
               <Badge
-                variant="secondary"
-                className="truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal text-muted-foreground"
+                variant="outline"
+                className={cn(
+                  "truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal",
+                  colorStyle.badgeClass
+                )}
               >
-                <LayersIcon className="size-3 opacity-70" />
+                <LayersIcon className="size-3 opacity-80" />
                 <span dir="ltr">
                   {row.original.permissions?.length || 0} / {totalPermissions}
                 </span>
@@ -315,7 +397,6 @@ export function RolesTable({
           )
         },
       },
-      // 3. Last Column: Actions Dropdown (Pinned Visible)
       {
         id: "actions",
         enableHiding: false,
@@ -345,7 +426,6 @@ export function RolesTable({
     [filteredData.length, pagination.pageIndex, pagination.pageSize, t]
   )
 
-  // Create the table instance and connect its controlled state.
   const table = useReactTable({
     data: filteredData,
     columns,
@@ -366,18 +446,14 @@ export function RolesTable({
     getPaginationRowModel: getPaginationRowModel(),
   })
 
-  // Map table column IDs to their translated labels.
   const columnLabelsMap: Record<string, string> = {
     name: t("COLUMN_ROLE"),
     permissions: t("COLUMN_PERMISSIONS"),
   }
 
-  // Render search, filters, role actions, the role table, and pagination.
   return (
     <div className="flex w-full flex-col justify-start gap-4">
-      {/* Interactive Toolbar */}
       <div className="flex w-full items-center gap-2">
-        {/* Search Input */}
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -421,7 +497,6 @@ export function RolesTable({
             </Button>
           )}
 
-          {/* Mobile Filter Tabs */}
           <div className="block sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -476,7 +551,6 @@ export function RolesTable({
             </DropdownMenu>
           </div>
 
-          {/* Desktop Filter Pills */}
           <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
             <button
               type="button"
@@ -542,7 +616,6 @@ export function RolesTable({
             </button>
           </div>
 
-          {/* Column Visibility Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -558,7 +631,6 @@ export function RolesTable({
             <DropdownMenuContent align="end" className="w-40 text-xs">
               {table
                 .getAllColumns()
-                /* Include only columns that support hiding. */
                 .filter((col) => col.getCanHide())
                 .map((col) => (
                   <DropdownMenuCheckboxItem
@@ -574,7 +646,6 @@ export function RolesTable({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Dual Responsive CTA Button */}
           <Link href={APP_ROUTES.DASHBOARD.TEAM.CREATE_ROLES}>
             <Button
               variant="default"
@@ -597,7 +668,6 @@ export function RolesTable({
         </div>
       </div>
 
-      {/* Table Shell */}
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <Table className="w-full">
@@ -658,7 +728,6 @@ export function RolesTable({
         </div>
       </div>
 
-      {/* Standard pagination footer */}
       <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
@@ -735,6 +804,7 @@ export function RolesTable({
           </Button>
           <Button
             variant="outline"
+            size="icon"
             className="hidden size-7 p-0 sm:flex sm:size-8"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}

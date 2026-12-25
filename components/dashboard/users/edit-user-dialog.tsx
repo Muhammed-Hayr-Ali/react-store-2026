@@ -44,6 +44,7 @@ import { updateUser } from "@/lib/actions/users/mutations/update-user"
 import { updateUserSchema } from "@/lib/actions/users/schemas"
 import { deleteBucketImages } from "@/lib/actions/storage"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { StorageImage } from "@/components/shared/storage-image"
 
 type EditUserFormValues = z.infer<typeof updateUserSchema>
 
@@ -137,7 +138,9 @@ export function EditUserDialog({
         })
         if (!res.success) {
           toast.error(
-            res.error ? translateActionError(res.error) : t("GENERIC_ERROR_TOAST")
+            res.error
+              ? translateActionError(res.error)
+              : t("GENERIC_ERROR_TOAST")
           )
           return
         }
@@ -282,7 +285,7 @@ export function EditUserDialog({
                 <AlertTitle className="text-xs font-semibold">
                   {t("ALERT_TITLE")}
                 </AlertTitle>
-                <AlertDescription className="text-xs text-destructive-foreground/90">
+                <AlertDescription className="text-destructive-foreground/90 text-xs">
                   {errorMessage}
                 </AlertDescription>
                 <button
@@ -300,15 +303,17 @@ export function EditUserDialog({
               <div className="flex items-center gap-3">
                 <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/40">
                   {avatarValue ? (
-                    <img
+                    <StorageImage
                       src={avatarValue}
+                      bucket="avatars"
                       alt={t("AVATAR_LABEL")}
+                      nativeImg
                       className="size-full object-cover"
                     />
                   ) : (
                     <ImageIcon className="size-5 text-muted-foreground" />
                   )}
-                </div>
+                </div>{" "}
                 <div className="space-y-0.5">
                   <p className="text-xs font-medium">{t("AVATAR_LABEL")}</p>
                   <p className="text-[11px] text-muted-foreground">
@@ -402,10 +407,7 @@ export function EditUserDialog({
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel
-                        htmlFor="edit-user-phone"
-                        className="text-xs"
-                      >
+                      <FieldLabel htmlFor="edit-user-phone" className="text-xs">
                         {t("PHONE_NUMBER_LABEL")}
                       </FieldLabel>
                       <Input

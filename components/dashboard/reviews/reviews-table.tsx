@@ -56,7 +56,6 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Label } from "@/components/ui/label"
 import {
   DropdownMenu,
@@ -82,6 +81,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { DeleteReviewDialog } from "./delete-review-dialog"
@@ -304,18 +304,20 @@ export function ReviewsTable({
 
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-7 shrink-0 rounded-full after:rounded-full">
-                {imageUrl && (
-                  <AvatarImage
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+                {imageUrl ? (
+                  <StorageImage
                     src={imageUrl}
+                    bucket="avatars"
                     alt={fullName}
-                    className="rounded-full"
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
                   />
-                )}
-                <AvatarFallback className="rounded-full bg-secondary">
+                ) : (
                   <UserIcon className="size-3.5 text-primary" />
-                </AvatarFallback>
-              </Avatar>
+                )}
+              </div>
               <div className="flex min-w-0 flex-col items-start">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}

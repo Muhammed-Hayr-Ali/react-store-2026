@@ -63,6 +63,7 @@ export type OrderItemUpdate = TablesUpdate<"order_items">
 
 export interface OrderWithItems extends OrderRow {
   items: OrderItemRow[]
+  customer_avatar?: string | null
 }
 
 export type OrderActionResult<T = void> =

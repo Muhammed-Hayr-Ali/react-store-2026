@@ -52,7 +52,6 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Label } from "@/components/ui/label"
 import {
   DropdownMenu,
@@ -78,9 +77,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { StorageImage } from "@/components/shared/storage-image"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import { BrandFormSheet } from "./brand-form"
 import { DeleteBrandDialog } from "./delete-brand-dialog"
@@ -288,22 +287,23 @@ export function BrandsTable({
         enableHiding: false,
         cell: ({ row }) => {
           const brand = row.original
-          const imageUrl = getSiteAssetUrl(brand.image_url)
 
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
-                {imageUrl && (
-                  <AvatarImage
-                    src={imageUrl}
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+                {brand.image_url ? (
+                  <StorageImage
+                    src={brand.image_url}
+                    bucket="public"
                     alt={brand.image_alt || brand.name}
-                    className="rounded-lg"
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
                   />
-                )}
-                <AvatarFallback className="rounded-lg bg-secondary">
+                ) : (
                   <TagsIcon className="size-3.5 text-primary" />
-                </AvatarFallback>
-              </Avatar>
+                )}
+              </div>
               <div className="flex min-w-0 flex-col items-start">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}

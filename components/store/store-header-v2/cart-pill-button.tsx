@@ -6,7 +6,6 @@
  */
 
 import * as React from "react"
-import Image from "next/image"
 import { useLocale, useTranslations } from "next-intl"
 
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { CartIcon, XIcon } from "@/components/shared/icons"
+import { StorageImage } from "@/components/shared/storage-image"
 import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
 import { cn } from "@/lib/utils"
 import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
@@ -145,17 +145,14 @@ export function CartPillButton() {
                     onClick={() => setOpen(false)}
                     className="group relative size-14 shrink-0 overflow-hidden rounded-[50%] border border-border/50 bg-muted/25 corner-squircle"
                   >
-                    <Image
+                    <StorageImage
                       fill
                       sizes="56px"
+                      bucket="public"
                       src={imageSrc}
+                      fallbackSrc={FALLBACK_IMAGE_SRC}
                       alt={item.product_name}
-                      className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105 "
-                      onError={(e) => {
-                        if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC))
-                          return
-                        e.currentTarget.src = FALLBACK_IMAGE_SRC
-                      }}
+                      className="size-full object-cover object-center transition-transform duration-200 group-hover:scale-105"
                     />
                   </Link>
                   <div className="min-w-0 flex-1 text-xs">

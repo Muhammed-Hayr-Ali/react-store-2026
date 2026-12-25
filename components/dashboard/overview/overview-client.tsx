@@ -64,6 +64,7 @@ import {
   MotionCard,
   MotionStaggerGroup,
 } from "@/components/dashboard/dashboard-motion"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface OverviewClientProps {
   data: DashboardOverviewData
@@ -90,6 +91,8 @@ const LEGEND_ORDER_STATUSES = [
   "cancelled",
 ] as const
 
+
+
 function CustomerAvatarCircle({
   name,
   avatarUrl,
@@ -101,23 +104,29 @@ function CustomerAvatarCircle({
 
   if (avatarUrl) {
     return (
-      <img
-        src={avatarUrl}
-        alt={name}
-        className="size-8 shrink-0 rounded-full border border-border object-cover"
-      />
+      <div className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border border-border bg-muted corner-squircle">
+        <StorageImage
+          src={avatarUrl}
+          bucket="avatars"
+          alt={name}
+          nativeImg
+          className="size-full object-cover"
+        />
+      </div>
     )
   }
 
   return (
     <div
       aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-primary/10 text-xs font-bold text-primary"
+      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border border-border bg-primary/10 text-xs font-bold text-primary corner-squircle"
     >
       {initial}
     </div>
   )
 }
+
+
 
 function ComparisonBadge({
   changePercent,

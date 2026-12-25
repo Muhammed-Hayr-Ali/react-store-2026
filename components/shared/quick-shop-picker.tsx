@@ -25,6 +25,7 @@ import {
 } from "@/components/shared/bottom-sheet"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import { CartIcon } from "./icons"
+import { StorageImage } from "@/components/shared/storage-image"
 
 export interface QuickShopVariant {
   id: string
@@ -375,7 +376,11 @@ export function QuickShopPicker({
 
       const actions = latestKeyActionsRef.current
 
-      if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") {
+      if (
+        event.key === "+" ||
+        event.key === "=" ||
+        event.code === "NumpadAdd"
+      ) {
         if (!actions.canIncrease) return
         event.preventDefault()
         actions.handleIncreaseQuantity()
@@ -452,13 +457,14 @@ export function QuickShopPicker({
             <div className="px-4 py-1">
               <div className="flex w-full items-center gap-3.5 rounded-2xl border border-primary/80 bg-primary/5 p-3.5 text-start ring-1 ring-primary/30">
                 {imageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <StorageImage
                     src={imageUrl}
+                    bucket="public"
                     alt={productName}
+                    nativeImg
                     loading="lazy"
                     decoding="async"
-                    className="size-14 shrink-0 rounded-[50%] corner-squircle bg-background object-cover object-center"
+                    className="size-14 shrink-0 rounded-[50%] bg-background object-cover object-center corner-squircle"
                   />
                 )}
 
@@ -542,7 +548,8 @@ export function QuickShopPicker({
                       price: variant.compare_at_price,
                       pricingCurrency: variantCurrency,
                     })
-                    const hasValidVariantPrice = Number.isFinite(variantPriceSyp)
+                    const hasValidVariantPrice =
+                      Number.isFinite(variantPriceSyp)
                     const showVariantCompare =
                       hasValidVariantPrice &&
                       Number.isFinite(variantCompareSyp) &&
@@ -583,13 +590,14 @@ export function QuickShopPicker({
                         )}
                       >
                         {thumb && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
+                          <StorageImage
                             src={thumb}
+                            bucket="public"
                             alt={`${productName} — ${title}`}
+                            nativeImg
                             loading="lazy"
                             decoding="async"
-                            className="size-12 shrink-0 rounded-[50%] corner-squircle bg-muted/60 object-cover object-center"
+                            className="size-12 shrink-0 rounded-[50%] bg-muted/60 object-cover object-center corner-squircle"
                           />
                         )}
 

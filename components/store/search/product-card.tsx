@@ -21,6 +21,7 @@ import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
 import type { ExploreProductItem } from "@/lib/actions/store/storefront-products/types"
 import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface ProductCardProps {
   product: ExploreProductItem
@@ -138,8 +139,10 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
       <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
-          <Image
+          <StorageImage
             src={imageUrl}
+            bucket="public"
+            fallbackSrc={FALLBACK_IMAGE_SRC}
             alt={trimmedName}
             fill
             loading={priority ? "eager" : "lazy"}
@@ -149,10 +152,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
               "size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
               !inStock && "opacity-40 grayscale"
             )}
-            onError={(e) => {
-              if (e.currentTarget.src.endsWith(FALLBACK_IMAGE_SRC)) return
-              e.currentTarget.src = FALLBACK_IMAGE_SRC
-            }}
+            onError={() => setFailedImageUrl(imageUrl)}
           />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground/30">

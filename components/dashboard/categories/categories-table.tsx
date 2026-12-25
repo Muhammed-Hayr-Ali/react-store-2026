@@ -54,7 +54,6 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Label } from "@/components/ui/label"
 import {
   DropdownMenu,
@@ -80,9 +79,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { Category } from "@/lib/actions/categories"
-import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
 import { CategoryForm } from "./category-form"
 import { DeleteCategoryDialog } from "./delete-category-dialog"
 
@@ -346,7 +345,6 @@ export function CategoriesTable({
         cell: ({ row }) => {
           const category = row.original
           const depth = categoryDepthById.get(category.id) ?? 0
-          const imageUrl = getSiteAssetUrl(category.image_url)
 
           return (
             <div
@@ -359,18 +357,20 @@ export function CategoriesTable({
                   className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-y-180"
                 />
               )}
-              <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
-                {imageUrl && (
-                  <AvatarImage
-                    src={imageUrl}
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+                {category.image_url ? (
+                  <StorageImage
+                    src={category.image_url}
+                    bucket="public"
                     alt={category.image_alt || category.name}
-                    className="rounded-lg"
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
                   />
-                )}
-                <AvatarFallback className="rounded-lg bg-secondary">
+                ) : (
                   <TagsIcon className="size-3.5 text-primary" />
-                </AvatarFallback>
-              </Avatar>
+                )}
+              </div>
               <div className="flex min-w-0 flex-col items-start">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}
@@ -544,7 +544,10 @@ export function CategoriesTable({
                           ? t("FILTER_ACTIVE")
                           : t("FILTER_INACTIVE")}
                     </span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
                       {value === "all"
                         ? categories.length
                         : value === "active"

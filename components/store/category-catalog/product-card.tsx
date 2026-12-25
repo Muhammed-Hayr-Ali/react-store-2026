@@ -17,6 +17,7 @@ import { CartIcon } from "@/components/shared/icons"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import type { CategoryProduct } from "./types"
 import { WishlistButton } from "./wishlist-button"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface ProductCardProps {
   product: CategoryProduct
@@ -85,9 +86,9 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
       <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <StorageImage
             src={imageUrl}
+            bucket="public"
             alt={product.imageAlt || trimmedName}
             loading="lazy"
             onError={() => setFailedImageUrl(imageUrl)}
@@ -102,7 +103,6 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
             <span className="text-xs text-muted-foreground">{noImageText}</span>
           </div>
         )}
-
         {hasDiscount && (
           <span className="absolute inset-e-2.5 top-2.5 z-20 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
             {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}

@@ -76,7 +76,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
 
 import type { AdminUserSummary, UserStatus } from "@/lib/actions/users/types"
@@ -222,22 +222,26 @@ export function UsersTable({
             .join(" ")
           return (
             <div className="flex items-center gap-2.5">
-              <Avatar className="size-7 shrink-0 rounded-lg after:rounded-lg">
-                {row.original.avatar && (
-                  <AvatarImage
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+                {row.original.avatar ? (
+                  <StorageImage
                     src={row.original.avatar}
+                    bucket="avatars"
                     alt={fullName || t("ANONYMOUS_USER")}
-                    className="rounded-lg"
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
                   />
+                ) : (
+                  <span className="text-xs font-bold text-foreground uppercase">
+                    {row.original.first_name ? (
+                      row.original.first_name[0]
+                    ) : (
+                      <UserCheckIcon className="size-3.5" />
+                    )}
+                  </span>
                 )}
-                <AvatarFallback className="rounded-lg bg-secondary text-xs font-bold text-foreground uppercase">
-                  {row.original.first_name ? (
-                    row.original.first_name[0]
-                  ) : (
-                    <UserCheckIcon className="size-3.5" />
-                  )}
-                </AvatarFallback>
-              </Avatar>
+              </div>
               <div className="flex flex-col">
                 <span className="text-sm font-normal text-foreground">
                   {fullName || t("ANONYMOUS_USER")}

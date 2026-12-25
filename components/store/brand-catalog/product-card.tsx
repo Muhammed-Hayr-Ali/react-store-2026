@@ -13,11 +13,11 @@ import { Link } from "@/i18n/navigation"
 import { cn } from "@/lib/utils"
 import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
-import { CartIcon } from "@/components/shared/icons"
-import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import type { BrandProduct } from "./types"
 import { WishlistButton } from "./wishlist-button"
-
+import { CartIcon } from "@/components/shared/icons"
+import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
+import { StorageImage } from "@/components/shared/storage-image"
 interface ProductCardProps {
   product: BrandProduct
   noImageText: string
@@ -83,9 +83,9 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
       <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <StorageImage
             src={imageUrl}
+            bucket="public"
             alt={product.imageAlt || trimmedName}
             loading="lazy"
             onError={() => setFailedImageUrl(imageUrl)}

@@ -12,6 +12,7 @@ import { ApiResult } from "../../types/utils"
 export interface AdminSupportTicketRow extends SupportTicketRow {
   customer_name: string | null
   customer_email: string | null
+  customer_avatar: string | null
   order_number: string | null
 }
 
@@ -70,7 +71,7 @@ export async function listAdminSupportTicketsAction(): Promise<
   const [profilesRes, ordersRes] = await Promise.all([
     admin
       .from("profiles")
-      .select("id, first_name, last_name, email")
+      .select("id, first_name, last_name, email, avatar")
       .in("id", userIds),
     orderIds.length > 0
       ? admin.from("orders").select("id, order_number").in("id", orderIds)
@@ -79,18 +80,20 @@ export async function listAdminSupportTicketsAction(): Promise<
 
   const profileMap = new Map<
     string,
-    { name: string | null; email: string | null }
+    { name: string | null; email: string | null; avatar: string | null }
   >()
   for (const p of (profilesRes.data ?? []) as {
     id: string
     first_name: string | null
     last_name: string | null
     email: string | null
+    avatar: string | null
   }[]) {
     const fullName = [p.first_name, p.last_name].filter(Boolean).join(" ").trim()
     profileMap.set(p.id, {
       name: fullName || null,
       email: p.email ?? null,
+      avatar: p.avatar ?? null,
     })
   }
 
@@ -108,6 +111,7 @@ export async function listAdminSupportTicketsAction(): Promise<
       ...ticket,
       customer_name: profile?.name ?? null,
       customer_email: profile?.email ?? null,
+      customer_avatar: profile?.avatar ?? null,
       order_number: ticket.order_id ? (orderMap.get(ticket.order_id) ?? null) : null,
     }
   })

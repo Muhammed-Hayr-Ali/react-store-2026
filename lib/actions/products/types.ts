@@ -112,7 +112,7 @@ export function resolveProductImageUrl(
 
 export type AdminProductSummary = Pick<
   ProductRecord,
-  "id" | "name" | "slug" | "is_active"
+  "id" | "name" | "slug" | "is_active" | "default_image_url"
 > & {
   category_name: string | null
   brand_name: string | null

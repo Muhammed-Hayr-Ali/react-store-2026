@@ -11,6 +11,7 @@ import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import type { StoreBrandBase } from "@/lib/actions/store/get-all-brands/types"
+import { StorageImage } from "@/components/shared/storage-image"
 import { focusRing } from "./brand-carousel-styles"
 
 interface BrandCardProps {
@@ -35,15 +36,17 @@ export function BrandCard({ brand, isRtl }: BrandCardProps) {
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-muted/50 sm:rounded-2xl">
         {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <StorageImage
             src={brand.image_url!}
+            bucket="public"
             alt={brand.image_alt || title}
+            fill
+            sizes="(min-width: 1024px) 20vw, (min-width: 768px) 22vw, (min-width: 640px) 25vw, 29vw"
             loading="lazy"
             decoding="async"
             draggable={false}
             onError={() => setFailedUrl(brand.image_url ?? null)}
-            className="size-full scale-[1.12] object-center transition-transform duration-500 ease-out group-hover/brand:scale-[1.18] motion-reduce:transition-none"
+            className="size-full scale-[1.12] object-cover object-center transition-transform duration-500 ease-out group-hover/brand:scale-[1.18] motion-reduce:transition-none"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground/40">

@@ -94,7 +94,7 @@ import {
   type PromoBanner,
 } from "@/lib/actions/promo-banners"
 import { PERMISSIONS } from "@/lib/actions/role"
-import { getSiteAssetUrl } from "@/lib/database/supabase/storage"
+import { getSiteAssetUrl } from "@/lib/actions/storage/public-url.ts"
 
 import { DeletePromoBannerDialog } from "./delete-promo-banner-dialog"
 import { PromoBannerForm } from "./promo-banner-form"
@@ -199,9 +199,7 @@ function PromoBannerRowActions({
               ) : (
                 <ToggleRightIcon className="me-2 size-3.5" />
               )}
-              {banner.is_active
-                ? t("DEACTIVATE_ACTION")
-                : t("ACTIVATE_ACTION")}
+              {banner.is_active ? t("DEACTIVATE_ACTION") : t("ACTIVATE_ACTION")}
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => onDelete(banner)}
@@ -342,10 +340,13 @@ export function PromoBannersTable({
     setPagination((current) => ({ ...current, pageIndex: 0 }))
   }, [])
 
-  const openEditBanner = React.useCallback((banner: AdminPromoBannerSummary) => {
-    setEditingBanner(banner)
-    setFormOpen(true)
-  }, [])
+  const openEditBanner = React.useCallback(
+    (banner: AdminPromoBannerSummary) => {
+      setEditingBanner(banner)
+      setFormOpen(true)
+    },
+    []
+  )
 
   const handleSaved = (savedBanner: PromoBanner): void => {
     setBanners((current: AdminPromoBannerSummary[]) => {
@@ -671,7 +672,10 @@ export function PromoBannersTable({
                     className="flex cursor-pointer items-center justify-between"
                   >
                     <span>{t(`FILTER_${value.toUpperCase()}`)}</span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
                       {counts[value]}
                     </Badge>
                   </DropdownMenuItem>
@@ -840,9 +844,7 @@ export function PromoBannersTable({
               className="h-8 w-18 shrink-0 text-xs"
               id="promo-banner-rows-per-page"
             >
-              <SelectValue
-                placeholder={table.getState().pagination.pageSize}
-              />
+              <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side="top" className="text-xs">
               <SelectGroup>

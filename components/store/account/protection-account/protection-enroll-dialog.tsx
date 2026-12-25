@@ -9,12 +9,7 @@
 
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
-import {
-  CheckIcon,
-  CopyIcon,
-  PlusIcon,
-  SmartphoneIcon,
-} from "lucide-react"
+import { CheckIcon, CopyIcon, PlusIcon, SmartphoneIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -36,6 +31,7 @@ import { Input } from "@/components/ui/input"
 import { IconInput } from "@/components/ui/icon-input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface ProtectionEnrollDialogProps {
   open: boolean
@@ -190,13 +186,14 @@ export function ProtectionEnrollDialog({
         {enrollment ? (
           <div className="space-y-5">
             <div className="mx-auto flex size-44 items-center justify-center overflow-hidden rounded-lg border bg-white p-3">
-              <img
+              <StorageImage
                 src={enrollment.qrCode}
                 alt={t("QR_CODE_ALT")}
+                nativeImg
+                unoptimized
                 className="size-full object-contain"
               />
             </div>
-
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">
                 {t("MANUAL_KEY_LABEL")}

@@ -15,6 +15,7 @@ import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { useCurrency } from "@/lib/context/currency-context"
 import { focusRing, revealClass, type FeaturedSlide } from "./slider-utils"
 import { CartIcon } from "@/components/shared/icons"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface FeaturedSlideItemProps {
   slide: FeaturedSlide
@@ -103,10 +104,11 @@ export function FeaturedSlideItem({
           />
 
           {showImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <StorageImage
               src={imageUrl}
+              bucket="public"
               alt={slide.name}
+              nativeImg
               loading={index === 0 ? "eager" : "lazy"}
               fetchPriority={index === 0 ? "high" : "auto"}
               decoding="async"

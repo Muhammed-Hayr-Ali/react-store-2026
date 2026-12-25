@@ -66,6 +66,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { ImageCropDialog } from "@/components/shared/image-crop-dialog"
+import { StorageImage } from "@/components/shared/storage-image"
 import {
   manageStorageFolder,
   type FolderEntry,
@@ -731,10 +732,12 @@ export function MediaManager({
                         : "border-transparent hover:border-foreground/30"
                     }`}
                   >
-                    {isImage && file.publicUrl ? (
-                      <img
-                        src={file.publicUrl}
+                    {isImage && (file.publicUrl || file.path) ? (
+                      <StorageImage
+                        src={file.publicUrl ?? file.path}
+                        bucket={bucket}
                         alt=""
+                        nativeImg
                         loading="lazy"
                         draggable={false}
                         className="size-full object-cover"

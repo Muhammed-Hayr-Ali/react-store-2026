@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
+import { StorageImage } from "@/components/shared/storage-image"
 import { ProductVariantDetail } from "@/lib/actions/store/product-details/types"
 
 export interface GalleryItem {
@@ -243,10 +244,11 @@ export function ProductGallery({
 
               <div className="flex h-full w-full items-center justify-center">
                 {activeImage && !isMainImageFailed ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
+                  <StorageImage
                     src={activeImage}
+                    bucket="public"
                     alt={activeAlt}
+                    nativeImg
                     onError={() => markImageAsFailed(activeImage)}
                     className="max-h-[75vh] max-w-full object-cover object-center transition-transform duration-500"
                   />
@@ -296,10 +298,11 @@ export function ProductGallery({
                       }`}
                     >
                       {!isFailed ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
+                        <StorageImage
                           src={item.url}
+                          bucket="public"
                           alt={item.altText}
+                          nativeImg
                           onError={() => markImageAsFailed(item.url)}
                           className="size-full object-cover object-center"
                         />
@@ -328,10 +331,11 @@ export function ProductGallery({
         >
           {activeImage && !isMainImageFailed ? (
             <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <StorageImage
                 src={activeImage}
+                bucket="public"
                 alt={activeAlt}
+                nativeImg
                 onError={() => markImageAsFailed(activeImage)}
                 className="size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
@@ -416,10 +420,11 @@ export function ProductGallery({
                   aria-pressed={isSelected}
                 >
                   {!isFailed ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
+                    <StorageImage
                       src={item.url}
+                      bucket="public"
                       alt={item.altText}
+                      nativeImg
                       onError={() => markImageAsFailed(item.url)}
                       className="size-full object-cover object-center transition-transform duration-500 group-hover:scale-95"
                     />

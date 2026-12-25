@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import type { StoreCategoryBase } from "@/lib/actions/store/get-all-categories/types"
 import { focusRing } from "./category-carousel-styles"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface CategoryCardProps {
   category: StoreCategoryBase
@@ -36,15 +37,17 @@ export function CategoryCard({ category, isRtl }: CategoryCardProps) {
     >
       <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-muted/50 sm:rounded-2xl">
         {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <StorageImage
             src={category.image_url!}
+            bucket="public"
             alt={category.image_alt || title}
+            fill
+            sizes="(min-width: 1024px) 20vw, (min-width: 768px) 22vw, (min-width: 640px) 25vw, 29vw"
             loading="lazy"
             decoding="async"
             draggable={false}
             onError={() => setFailedUrl(category.image_url ?? null)}
-            className="size-full scale-[1.12] object-center transition-transform duration-500 ease-out group-hover/cat:scale-[1.18] motion-reduce:transition-none"
+            className="size-full scale-[1.12] object-cover object-center transition-transform duration-500 ease-out group-hover/cat:scale-[1.18] motion-reduce:transition-none"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground/40">

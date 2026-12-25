@@ -43,6 +43,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { AddressFormDialog } from "./address-form-dialog"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface AddressCardProps {
   address: AddressRow
@@ -170,15 +171,20 @@ export function AddressCard({ address }: AddressCardProps) {
               {title}
             </h2>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              {matchedCountry && (
-                <Image
-                  src={matchedCountry.flag}
-                  alt=""
-                  width={16}
-                  height={12}
-                  className="h-3 w-4 shrink-0 rounded-xs object-cover"
-                />
-              )}
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {matchedCountry && (
+                  <StorageImage
+                    src={matchedCountry.flag}
+                    alt=""
+                    width={16}
+                    height={12}
+                    nativeImg
+                    unoptimized
+                    className="h-3 w-4 shrink-0 rounded-xs object-cover"
+                  />
+                )}
+                <span className="truncate">{regionLine}</span>
+              </p>
               <span className="truncate">{regionLine}</span>
             </p>
           </div>
@@ -262,9 +268,7 @@ export function AddressCard({ address }: AddressCardProps) {
 
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>
-                  {t("DELETE_CONFIRM_TITLE")}
-                </AlertDialogTitle>
+                <AlertDialogTitle>{t("DELETE_CONFIRM_TITLE")}</AlertDialogTitle>
                 <AlertDialogDescription className="text-xs">
                   {t("DELETE_CONFIRM_DESCRIPTION")}
                 </AlertDialogDescription>

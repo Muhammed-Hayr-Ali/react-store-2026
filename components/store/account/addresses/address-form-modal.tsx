@@ -56,6 +56,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { formatPhoneDisplay, normalizePhoneInput } from "@/lib/utils/phone"
+import { StorageImage } from "@/components/shared/storage-image"
 
 export interface AddressFormProps {
   address?: AddressRow | null
@@ -312,11 +313,13 @@ export function AddressForm({
                         className="cursor-pointer text-xs"
                       >
                         <span className="flex items-center gap-2">
-                          <Image
+                          <StorageImage
                             src={country.flag}
                             alt={country.name}
                             width={16}
                             height={12}
+                            nativeImg
+                            unoptimized
                             className="h-3 w-4 rounded-xs object-cover"
                           />
                           <span>
@@ -478,7 +481,9 @@ export function AddressForm({
                 <Checkbox
                   id="is_default"
                   checked={Boolean(field.value)}
-                  onCheckedChange={(checked) => field.onChange(checked === true)}
+                  onCheckedChange={(checked) =>
+                    field.onChange(checked === true)
+                  }
                   onBlur={field.onBlur}
                   disabled={isSubmitting}
                 />

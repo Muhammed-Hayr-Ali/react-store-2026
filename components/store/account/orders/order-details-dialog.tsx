@@ -32,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { ORDER_STATUS_STYLES } from "./order-card"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface OrderDetailsDialogProps {
   order: OrderWithItems | null
@@ -180,8 +181,9 @@ export function OrderDetailsDialog({
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30">
                           {item.image_url ? (
-                            <Image
+                            <StorageImage
                               src={item.image_url}
+                              bucket="public"
                               alt={item.product_name}
                               width={48}
                               height={48}
@@ -192,7 +194,6 @@ export function OrderDetailsDialog({
                             <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
                           )}
                         </div>
-
                         <div className="min-w-0 space-y-0.5">
                           <p className="truncate text-xs font-medium text-foreground">
                             {item.product_name}

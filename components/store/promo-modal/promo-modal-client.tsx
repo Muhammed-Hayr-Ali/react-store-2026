@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import type { ActivePromoBanner } from "@/lib/actions/store/queries/get-active-promo-banner"
 import { Button } from "@/components/ui/button"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface PromoModalClientProps {
   banner: ActivePromoBanner
@@ -37,7 +38,9 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
   const isRtl = locale === "ar"
 
   const [open, setOpen] = React.useState(false)
-  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(null)
+  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
+    null
+  )
 
   const storageKey = `${STORAGE_KEY_PREFIX}${banner.id}`
 
@@ -95,7 +98,11 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
     banner.badge_text_ar,
     banner.badge_text
   )
-  const ctaLabel = pickLocalizedText(isRtl, banner.cta_label_ar, banner.cta_label)
+  const ctaLabel = pickLocalizedText(
+    isRtl,
+    banner.cta_label_ar,
+    banner.cta_label
+  )
   const ctaHref = banner.cta_href?.trim() || null
   const showCta = Boolean(ctaLabel && ctaHref)
 
@@ -120,7 +127,7 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
       />
 
       {/* بطاقة الإعلان المتمركزة في منتصف الشاشة */}
-      <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl border border-border/60 bg-background/95 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative z-10 w-full max-w-lg animate-in overflow-hidden rounded-3xl border border-border/60 bg-background/95 shadow-2xl backdrop-blur-xl duration-200 zoom-in-95 fade-in">
         {/* زر الإغلاق */}
         <button
           type="button"
@@ -134,10 +141,11 @@ export function PromoModalClient({ banner }: PromoModalClientProps) {
         {/* صورة الإعلان العلوية إن وجدت */}
         {showImage && imageUrl && (
           <div className="relative aspect-video w-full overflow-hidden bg-muted/50">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <StorageImage
               src={imageUrl}
+              bucket="public"
               alt={banner.image_alt?.trim() || title || ""}
+              nativeImg
               onError={() => setFailedImageUrl(imageUrl)}
               className="size-full object-cover"
             />

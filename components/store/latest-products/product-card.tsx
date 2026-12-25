@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import type { LatestProductsItem } from "@/lib/actions/store/get-latest-products/types"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface ProductCardProps {
   product: LatestProductsItem
@@ -136,8 +137,9 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
       <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
-          <Image
+          <StorageImage
             src={imageUrl}
+            bucket="public"
             alt={trimmedName}
             fill
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
@@ -152,7 +154,6 @@ export function ProductCard({ product }: ProductCardProps) {
             <ImageIcon aria-hidden="true" className="size-10 stroke-1" />
           </div>
         )}
-
         {showDiscountBadge && (
           <span className="absolute inset-e-2.5 top-2.5 z-20 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
             {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}

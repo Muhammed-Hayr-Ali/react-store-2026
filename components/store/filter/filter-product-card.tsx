@@ -6,12 +6,12 @@
 
 import * as React from "react"
 import Link from "next/link"
-import Image from "next/image"
 import { useTranslations } from "next-intl"
 import { StarIcon } from "lucide-react"
 import type { FilterProduct } from "@/lib/actions/store/filter"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCurrency } from "@/lib/context/currency-context"
+import { StorageImage } from "@/components/shared/storage-image"
 
 const FALLBACK_IMAGE_SRC = "/images/product-placeholder.png"
 
@@ -25,14 +25,6 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
   const isRtl = locale.startsWith("ar")
   const currencySymbol = isRtl ? "ل.س" : "SYP"
   const { toSypPrice, getDiscount } = useCurrency()
-
-  const initialSrc = product.imageUrl?.trim() || FALLBACK_IMAGE_SRC
-  const [imgSrc, setImgSrc] = React.useState(initialSrc)
-
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setImgSrc(product.imageUrl?.trim() || FALLBACK_IMAGE_SRC)
-  }, [product.imageUrl])
 
   const productHref = `/${locale}${APP_ROUTES.PRODUCTS ?? "/products"}/${product.slug}`
 
@@ -62,16 +54,13 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
         href={productHref}
         className="relative aspect-square w-full overflow-hidden bg-muted/25"
       >
-        <Image
+        <StorageImage
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-          src={imgSrc}
+          bucket="public"
+          src={product.imageUrl}
+          fallbackSrc={FALLBACK_IMAGE_SRC}
           alt={product.imageAlt}
-          onError={() => {
-            if (imgSrc !== FALLBACK_IMAGE_SRC) {
-              setImgSrc(FALLBACK_IMAGE_SRC)
-            }
-          }}
           className="object-cover object-center p-2.5 transition-transform duration-200 group-hover:scale-105"
         />
         {!product.inStock ? (

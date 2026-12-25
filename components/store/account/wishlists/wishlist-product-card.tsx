@@ -23,6 +23,7 @@ import type { WishlistProductItem } from "@/lib/actions/wishlists/types"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { CartIcon } from "@/components/shared/icons"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface WishlistProductCardProps {
   item: WishlistProductItem
@@ -128,8 +129,9 @@ export function WishlistProductCard({
           }`}
         >
           {product.default_image_url ? (
-            <Image
+            <StorageImage
               src={product.default_image_url}
+              bucket="public"
               alt=""
               width={240}
               height={240}
@@ -185,7 +187,7 @@ export function WishlistProductCard({
             </p>
           )}
           {hasDiscount && (
-            <p className="inline-flex items-baseline gap-0.5 text-xs text-muted-foreground line-through tabular-nums">
+            <p className="inline-flex items-baseline gap-0.5 text-xs text-muted-foreground tabular-nums line-through">
               <bdi>{resolvedCompareAt}</bdi>
               <span>{currencySymbol}</span>
             </p>

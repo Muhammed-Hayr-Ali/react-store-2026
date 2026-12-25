@@ -45,6 +45,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { DeliveryQrDialog } from "./delivery-qr-dialog"
+import { StorageImage } from "@/components/shared/storage-image"
 
 interface OrderCardProps {
   order: OrderWithItems
@@ -56,16 +57,13 @@ interface OrderCardProps {
 export const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
   pending:
     "border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  confirmed:
-    "border-sky-600/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  confirmed: "border-sky-600/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
   processing:
     "border-indigo-600/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
-  shipped:
-    "border-blue-600/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+  shipped: "border-blue-600/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
   delivered:
     "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
-  cancelled:
-    "border-destructive/30 bg-destructive/10 text-destructive",
+  cancelled: "border-destructive/30 bg-destructive/10 text-destructive",
 }
 
 export function OrderCard({
@@ -240,8 +238,9 @@ export function OrderCard({
                   className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-card bg-muted/40"
                 >
                   {item.image_url ? (
-                    <Image
+                    <StorageImage
                       src={item.image_url}
+                      bucket="public"
                       alt={item.product_name}
                       width={44}
                       height={44}
@@ -250,7 +249,7 @@ export function OrderCard({
                     />
                   ) : (
                     <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
-                  )}
+                  )}{" "}
                 </div>
               ))}
 

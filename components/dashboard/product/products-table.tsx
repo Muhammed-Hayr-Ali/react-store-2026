@@ -80,6 +80,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { StorageImage } from "@/components/shared/storage-image"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 
@@ -246,14 +247,31 @@ export function ProductsTable({
         ),
         cell: ({ row }) => {
           const product = row.original
+          const productRecord = product as AdminProductSummary & {
+            default_image_url?: string | null
+            image_url?: string | null
+          }
+          const imageSrc =
+            productRecord.default_image_url ?? productRecord.image_url ?? null
           const packHint =
             product.units_per_pack && product.units_per_pack > 1
               ? `${product.units_per_pack}x`
               : null
           return (
             <div className="flex items-center gap-2.5">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
-                <PackageIcon className="size-3.5 text-primary" />
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+                {imageSrc ? (
+                  <StorageImage
+                    src={imageSrc}
+                    bucket="public"
+                    alt={product.name}
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <PackageIcon className="size-3.5 text-primary" />
+                )}
               </div>
               <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
                 <Link

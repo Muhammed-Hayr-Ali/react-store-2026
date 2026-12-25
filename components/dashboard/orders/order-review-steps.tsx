@@ -1,4 +1,3 @@
-
 "use client"
 
 /**
@@ -7,7 +6,6 @@
  */
 
 import * as React from "react"
-import Image from "next/image"
 import { useTranslations } from "next-intl"
 import {
   ExternalLinkIcon,
@@ -23,6 +21,7 @@ import {
 import type { OrderWithItems } from "@/lib/actions/orders"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { cn } from "@/lib/utils"
+import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -105,7 +104,7 @@ export function PaymentStep({
         </div>
       ) : receipt.url ? (
         <div className="flex justify-center">
-          <Image
+          <StorageImage
             src={receipt.url}
             alt="Payment Receipt"
             width={640}
@@ -113,7 +112,7 @@ export function PaymentStep({
             unoptimized
             onClick={() => setZoomed((prev) => !prev)}
             className={cn(
-              "h-auto w-auto max-w-full rounded-lg object-cover object-center  transition-all",
+              "h-auto w-auto max-w-full rounded-lg object-cover object-center transition-all",
               zoomed
                 ? "max-h-[65dvh] cursor-zoom-out"
                 : "max-h-[38dvh] cursor-zoom-in"
@@ -242,8 +241,9 @@ export function ItemsStep({
 
                 <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
                   {item.image_url ? (
-                    <Image
+                    <StorageImage
                       src={item.image_url}
+                      bucket="public"
                       alt={item.product_name}
                       width={44}
                       height={44}

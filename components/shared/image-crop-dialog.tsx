@@ -28,6 +28,7 @@ import {
   type CropImageOptions,
   type PixelCropArea,
 } from "@/lib/utils/image-optimizer"
+import { StorageImage } from "@/components/shared/storage-image"
 
 export interface ImageCropDialogProps {
   open: boolean
@@ -41,8 +42,10 @@ export interface ImageCropDialogProps {
   onConfirm: (croppedFile: File) => void | Promise<void>
 }
 
-interface ImageCropDialogContentProps
-  extends Omit<ImageCropDialogProps, "open"> {
+interface ImageCropDialogContentProps extends Omit<
+  ImageCropDialogProps,
+  "open"
+> {
   imageSrc: string
 }
 
@@ -177,9 +180,7 @@ function ImageCropDialogContent({
           <DialogTitle className="text-sm font-semibold">
             {resolvedTitle}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            {t("HINT")}
-          </DialogDescription>
+          <DialogDescription className="text-xs">{t("HINT")}</DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 space-y-4 overflow-y-auto p-5">
@@ -200,11 +201,12 @@ function ImageCropDialogContent({
               aspectRatio: "1 / 1",
               maxWidth: FRAME_SIZE,
             }}
-            className="relative mx-auto aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-xl bg-muted outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
+            className="relative mx-auto aspect-square w-full cursor-grab touch-none overflow-hidden rounded-xl bg-muted ring-1 ring-border outline-none select-none focus-visible:ring-2 focus-visible:ring-primary active:cursor-grabbing"
           >
-            <img
+            <StorageImage
               src={imageSrc}
               alt=""
+              nativeImg
               draggable={false}
               onLoad={(event) =>
                 setNatural({
@@ -315,5 +317,7 @@ export function ImageCropDialog({
 }: ImageCropDialogProps) {
   if (!open || !imageSrc) return null
 
-  return <ImageCropDialogContent key={imageSrc} imageSrc={imageSrc} {...props} />
+  return (
+    <ImageCropDialogContent key={imageSrc} imageSrc={imageSrc} {...props} />
+  )
 }

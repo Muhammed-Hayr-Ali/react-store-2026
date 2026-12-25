@@ -2,7 +2,7 @@
 
 /**
  * @file lib/actions/orders/queries/get-admin-orders.ts
- * @role Fetches all store orders with their items and viewport detection for the admin orders page.
+ * @role Fetches all store orders with their items, customer avatar, and viewport detection for the admin orders page.
  * @inputs None (no parameters).
  * @outputs Promise<ApiResult<AdminOrdersPageData>>
  */
@@ -25,12 +25,17 @@ import {
   type PaymentStatus,
 } from "../types"
 
+interface OrderProfileSummary {
+  avatar: string | null
+}
+
 interface AdminOrderQueryRow
   extends Omit<OrderRow, "status" | "payment_status" | "payment_method"> {
   status: string
   payment_status: string
   payment_method: string
   order_items: OrderItemRow[]
+  profiles?: OrderProfileSummary | OrderProfileSummary[] | null
 }
 
 export interface AdminOrdersPageData {
@@ -56,6 +61,16 @@ function normalizePaymentMethod(value: string): PaymentMethod {
     : "sham_cash"
 }
 
+function extractCustomerAvatar(
+  profiles: AdminOrderQueryRow["profiles"]
+): string | null {
+  if (!profiles) return null
+  if (Array.isArray(profiles)) {
+    return profiles[0]?.avatar ?? null
+  }
+  return profiles.avatar ?? null
+}
+
 export async function getAdminOrders(): Promise<
   ApiResult<AdminOrdersPageData>
 > {
@@ -75,7 +90,7 @@ export async function getAdminOrders(): Promise<
     const supabase = await createServerClient()
     const { data, error } = await supabase
       .from("orders")
-      .select("*, order_items(*)")
+      .select("*, order_items(*), profiles!orders_user_id_fkey(avatar)")
       .order("created_at", { ascending: false })
       .returns<AdminOrderQueryRow[]>()
 
@@ -90,6 +105,7 @@ export async function getAdminOrders(): Promise<
     const orders: OrderWithItems[] = (data ?? []).map((row) => {
       const {
         order_items,
+        profiles,
         status,
         payment_status,
         payment_method,
@@ -102,6 +118,7 @@ export async function getAdminOrders(): Promise<
         payment_status: normalizePaymentStatus(payment_status),
         payment_method: normalizePaymentMethod(payment_method),
         items: order_items ?? [],
+        customer_avatar: extractCustomerAvatar(profiles),
       }
     })
 
