@@ -2,21 +2,20 @@
 
 /**
  * @file components/store/product-listing/product-card.tsx
- * @description Product card using shadcn/ui Button and Badge, edge-to-edge image top, and QuickShopPicker for option & quantity selection across devices.
+ * @description Product card using shadcn/ui Button, edge-to-edge image top, unified currency/discount pricing, and QuickShopPicker for option & quantity selection across devices.
  */
 
 import * as React from "react"
 import Image from "next/image"
 import { Link, useRouter } from "@/i18n/navigation"
-import { useFormatter, useLocale, useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { ImageIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
-import { Badge } from "@/components/ui/badge"
+import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
 import { CartIcon, FavoriteIcon } from "@/components/shared/icons"
@@ -42,10 +41,9 @@ const isAuthError = (error?: string): boolean => {
 export function ProductCard({ product, priority = false }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
   const locale = useLocale()
-  const format = useFormatter()
   const router = useRouter()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
+  const { toSypPrice, getDiscount } = useCurrency()
 
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
     null
@@ -65,24 +63,25 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
 
-  const isUsd = product.pricing_currency === "USD"
-  const toDisplaySyp = (
-    amount: number | string | null | undefined
-  ): number | null => {
-    if (amount == null) return null
-    const numeric = Number(amount)
-    if (!Number.isFinite(numeric)) return null
-    if (!isUsd) return Math.round(numeric)
-    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
-  }
+  const resolvedPrice = toSypPrice({
+    price: product.price,
+    pricingCurrency: product.pricing_currency,
+  })
+  const resolvedCompareAt = toSypPrice({
+    price: product.compare_at_price,
+    pricingCurrency: product.pricing_currency,
+  })
+  const discount = getDiscount({
+    price: product.price,
+    compareAtPrice: product.compare_at_price,
+    returnType: "percent",
+  })
 
-  const price = toDisplaySyp(product.price)
-  const compareAtPrice = toDisplaySyp(product.compare_at_price)
-  const hasDiscount =
-    price != null && compareAtPrice != null && compareAtPrice > price
-  const discountPercent = hasDiscount
-    ? Math.floor(((compareAtPrice - price) / compareAtPrice) * 100)
-    : 0
+  const hasValidPrice = Number.isFinite(resolvedPrice)
+  const hasValidCompareAt = Number.isFinite(resolvedCompareAt)
+  const showCompareAt =
+    hasValidPrice && hasValidCompareAt && resolvedCompareAt > resolvedPrice
+  const showDiscountBadge = showCompareAt && discount !== null && discount > 0
 
   const wishlisted = isInWishlist(product.id)
   const wishlistBusy = isWishlistPending(product.id)
@@ -161,19 +160,10 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
           </div>
         )}
 
-        {inStock && discountPercent > 0 && (
-          <Badge
-            variant="destructive"
-            className="pointer-events-none absolute inset-e-0 top-2.5 z-20 h-auto gap-0.5 rounded-none border-transparent bg-red-600/90 px-0.5 py-0.5 text-[10px] leading-none font-normal text-white"
-          >
-            <span>
-              {t("DISCOUNT_BADGE", {
-                percent: format.number(discountPercent / 100, {
-                  style: "percent",
-                }),
-              })}
-            </span>
-          </Badge>
+        {showDiscountBadge && (
+          <span className="absolute inset-e-2.5 top-2.5 z-20 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+            {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}
+          </span>
         )}
 
         <Button
@@ -222,32 +212,26 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            {price == null ? (
+            {product.price == null ? (
               <span className="text-[11px] text-muted-foreground sm:text-xs">
                 {t("PRICE_UNAVAILABLE")}
               </span>
             ) : (
               <>
-                <span className="inline-flex items-baseline gap-0.5 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
+                <span className="inline-flex items-baseline gap-1 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
                   <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
-                  <bdi>
-                    {format.number(price, { maximumFractionDigits: 0 })}
-                  </bdi>
-                  <bdi className="text-[10px] font-normal text-muted-foreground sm:text-[11px]">
-                    {currencySymbol}
-                  </bdi>
+                  <bdi>{hasValidPrice ? resolvedPrice : "—"}</bdi>
+                  {hasValidPrice && (
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      {currencySymbol}
+                    </span>
+                  )}
                 </span>
-                {hasDiscount && (
+                {showCompareAt && (
                   <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
                     <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
-                    <bdi>
-                      {format.number(compareAtPrice, {
-                        maximumFractionDigits: 0,
-                      })}
-                    </bdi>
-                    <bdi className="text-[9px] sm:text-[10px]">
-                      {currencySymbol}
-                    </bdi>
+                    <bdi>{resolvedCompareAt}</bdi>
+                    <span>{currencySymbol}</span>
                   </del>
                 )}
               </>

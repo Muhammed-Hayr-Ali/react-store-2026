@@ -22,7 +22,6 @@ import {
 
 import type { OrderStatus, OrderWithItems } from "@/lib/actions/orders"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
-import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -49,6 +48,10 @@ const PROGRESS_STEPS: Exclude<OrderStatus, "cancelled">[] = [
   "delivered",
 ]
 
+function isValidAmount(value: number | string | null | undefined): boolean {
+  return value != null && Number.isFinite(Number(value))
+}
+
 export function OrderDetailsDialog({
   order,
   open,
@@ -60,8 +63,10 @@ export function OrderDetailsDialog({
 
   if (!order) return null
 
-  const dir = locale === "ar" ? "rtl" : "ltr"
-  const separator = locale === "ar" ? "، " : ", "
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const dir = isRtl ? "rtl" : "ltr"
+  const separator = isRtl ? "، " : ", "
   const isCancelled = order.status === "cancelled"
   const currentStepIndex =
     order.status === "cancelled" ? -1 : PROGRESS_STEPS.indexOf(order.status)
@@ -75,6 +80,13 @@ export function OrderDetailsDialog({
   ]
     .filter(Boolean)
     .join(separator)
+
+  const hasValidSubtotal = isValidAmount(order.subtotal_amount)
+  const hasValidDeliveryFee = isValidAmount(order.delivery_fee)
+  const hasDeliveryFee = hasValidDeliveryFee && Number(order.delivery_fee) > 0
+  const hasDiscount =
+    isValidAmount(order.discount_amount) && Number(order.discount_amount) > 0
+  const hasValidTotal = isValidAmount(order.total_amount)
 
   const title = `${t("ORDER_DETAILS_TITLE")} #${order.order_number}`
   const subtitle = format.dateTime(new Date(order.created_at), {
@@ -156,52 +168,62 @@ export function OrderDetailsDialog({
               </h3>
 
               <ul className="divide-y divide-border/60 rounded-xl border border-border/70 bg-card">
-                {order.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30">
-                        {item.image_url ? (
-                          <Image
-                            src={item.image_url}
-                            alt={item.product_name}
-                            width={48}
-                            height={48}
-                            unoptimized
-                            className="size-full object-cover"
-                          />
-                        ) : (
-                          <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
-                        )}
-                      </div>
+                {order.items.map((item) => {
+                  const hasValidUnitPrice = isValidAmount(item.unit_price)
+                  const hasValidLineTotal = isValidAmount(item.line_total)
 
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="truncate text-xs font-medium text-foreground">
-                          {item.product_name}
-                        </p>
-                        {item.variant_name && (
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {item.variant_name}
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30">
+                          {item.image_url ? (
+                            <Image
+                              src={item.image_url}
+                              alt={item.product_name}
+                              width={48}
+                              height={48}
+                              unoptimized
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate text-xs font-medium text-foreground">
+                            {item.product_name}
                           </p>
-                        )}
-                        <p className="text-[11px] text-muted-foreground tabular-nums">
-                          <bdi>
-                            {formatOrderAmount(item.unit_price, "SYP", locale)}
-                          </bdi>{" "}
-                          × {item.quantity}
-                        </p>
+                          {item.variant_name && (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {item.variant_name}
+                            </p>
+                          )}
+                          <p className="text-[11px] text-muted-foreground tabular-nums">
+                            <bdi>
+                              {hasValidUnitPrice
+                                ? `${item.unit_price} ${currencySymbol}`
+                                : "—"}
+                            </bdi>{" "}
+                            × {item.quantity}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <p className="shrink-0 text-xs font-semibold text-foreground tabular-nums">
-                      <bdi>
-                        {formatOrderAmount(item.line_total, "SYP", locale)}
-                      </bdi>
-                    </p>
-                  </li>
-                ))}
+                      <p className="inline-flex shrink-0 items-baseline gap-1 text-xs font-semibold text-foreground tabular-nums">
+                        <bdi>{hasValidLineTotal ? item.line_total : "—"}</bdi>
+                        {hasValidLineTotal && (
+                          <span className="text-[10px] font-medium text-muted-foreground">
+                            {currencySymbol}
+                          </span>
+                        )}
+                      </p>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
 
@@ -269,34 +291,46 @@ export function OrderDetailsDialog({
             <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-4 text-xs">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{t("SUBTOTAL_LABEL")}</span>
-                <bdi className="tabular-nums">
-                  {formatOrderAmount(order.subtotal_amount, "SYP", locale)}
-                </bdi>
+                <span className="inline-flex items-baseline gap-1 tabular-nums">
+                  <bdi>{hasValidSubtotal ? order.subtotal_amount : "—"}</bdi>
+                  {hasValidSubtotal && <span>{currencySymbol}</span>}
+                </span>
               </div>
 
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{t("DELIVERY_FEE_LABEL")}</span>
-                <bdi className="tabular-nums">
-                  {order.delivery_fee > 0
-                    ? formatOrderAmount(order.delivery_fee, "SYP", locale)
-                    : t("FREE_DELIVERY")}
-                </bdi>
+                <span className="inline-flex items-baseline gap-1 tabular-nums">
+                  {hasDeliveryFee ? (
+                    <>
+                      <bdi>{order.delivery_fee}</bdi>
+                      <span>{currencySymbol}</span>
+                    </>
+                  ) : (
+                    <span>{t("FREE_DELIVERY")}</span>
+                  )}
+                </span>
               </div>
 
-              {order.discount_amount > 0 && (
+              {hasDiscount && (
                 <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
                   <span>{t("DISCOUNT_LABEL")}</span>
-                  <bdi dir="ltr" className="tabular-nums">
-                    -{formatOrderAmount(order.discount_amount, "SYP", locale)}
-                  </bdi>
+                  <span className="inline-flex items-baseline gap-1 tabular-nums">
+                    <bdi dir="ltr">-{order.discount_amount}</bdi>
+                    <span>{currencySymbol}</span>
+                  </span>
                 </div>
               )}
 
               <div className="flex items-center justify-between border-t border-border/60 pt-2.5 text-sm font-bold text-foreground">
                 <span>{t("TOTAL_LABEL")}</span>
-                <bdi className="tabular-nums">
-                  {formatOrderAmount(order.total_amount, "SYP", locale)}
-                </bdi>
+                <span className="inline-flex items-baseline gap-1 tabular-nums">
+                  <bdi>{hasValidTotal ? order.total_amount : "—"}</bdi>
+                  {hasValidTotal && (
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {currencySymbol}
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
           </div>

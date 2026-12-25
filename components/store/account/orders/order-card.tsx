@@ -29,7 +29,6 @@ import {
 } from "@/lib/actions/orders"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { useCart } from "@/lib/context/cart-context"
-import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -79,6 +78,8 @@ export function OrderCard({
   const t = useTranslations("Orders")
   const format = useFormatter()
   const locale = useLocale()
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const router = useRouter()
   const { addItem } = useCart()
 
@@ -98,6 +99,9 @@ export function OrderCard({
       ? statusOverride.nextStatus
       : order.status
 
+  const hasValidTotal =
+    order.total_amount != null && Number.isFinite(Number(order.total_amount))
+
   const canCancel = currentStatus === "pending"
   const canConfirmReceipt = currentStatus === "shipped"
   const canReorder = order.items.some((item) => Boolean(item.product_id))
@@ -108,7 +112,7 @@ export function OrderCard({
   const visibleItems = order.items.slice(0, 3)
   const extraItemsCount = Math.max(0, order.items.length - visibleItems.length)
 
-  const separator = locale === "ar" ? "، " : ", "
+  const separator = isRtl ? "، " : ", "
   const locationLine = [order.city, order.area].filter(Boolean).join(separator)
 
   async function handleCancel(event: React.MouseEvent<HTMLButtonElement>) {
@@ -274,8 +278,13 @@ export function OrderCard({
             <p className="text-[11px] text-muted-foreground">
               {t("TOTAL_LABEL")}
             </p>
-            <p className="text-sm font-bold text-foreground tabular-nums">
-              <bdi>{formatOrderAmount(order.total_amount, "SYP", locale)}</bdi>
+            <p className="inline-flex items-baseline gap-1 text-sm font-bold text-foreground tabular-nums">
+              <bdi>{hasValidTotal ? order.total_amount : "—"}</bdi>
+              {hasValidTotal && (
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {currencySymbol}
+                </span>
+              )}
             </p>
           </div>
         </div>

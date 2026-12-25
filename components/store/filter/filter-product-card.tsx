@@ -1,6 +1,6 @@
 /**
  * @file components/store/filter/filter-product-card.tsx
- * @role بطاقة منتج لصفحة الفلترة مع fallback آمن للصور ودعم SYP/USD.
+ * @role بطاقة منتج لصفحة الفلترة مع fallback آمن للصور وتطبيق نظام التسعير والخصومات الموحّد.
  */
 "use client"
 
@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl"
 import { StarIcon } from "lucide-react"
 import type { FilterProduct } from "@/lib/actions/store/filter"
 import { APP_ROUTES } from "@/lib/config/app-routes"
+import { useCurrency } from "@/lib/context/currency-context"
 
 const FALLBACK_IMAGE_SRC = "/images/product-placeholder.png"
 
@@ -19,19 +20,12 @@ interface FilterProductCardProps {
   product: FilterProduct
 }
 
-function formatPrice(amount: number, currency: "SYP" | "USD", locale: string) {
-  const formatted = new Intl.NumberFormat(
-    locale.startsWith("ar") ? "ar-SY" : "en-US",
-    {
-      maximumFractionDigits: currency === "USD" ? 2 : 0,
-    }
-  ).format(amount)
-
-  return currency === "USD" ? `$${formatted}` : `${formatted} ل.س`
-}
-
 export function FilterProductCard({ locale, product }: FilterProductCardProps) {
   const t = useTranslations("FilterPage")
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const { toSypPrice, getDiscount } = useCurrency()
+
   const initialSrc = product.imageUrl?.trim() || FALLBACK_IMAGE_SRC
   const [imgSrc, setImgSrc] = React.useState(initialSrc)
 
@@ -41,6 +35,26 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
   }, [product.imageUrl])
 
   const productHref = `/${locale}${APP_ROUTES.PRODUCTS ?? "/products"}/${product.slug}`
+
+  const resolvedPrice = toSypPrice({
+    price: product.priceInCents,
+    pricingCurrency: product.pricingCurrency,
+  })
+  const resolvedCompareAt = toSypPrice({
+    price: product.compareAtPriceInCents,
+    pricingCurrency: product.pricingCurrency,
+  })
+  const discount = getDiscount({
+    price: product.priceInCents,
+    compareAtPrice: product.compareAtPriceInCents,
+    returnType: "percent",
+  })
+
+  const hasValidPrice = Number.isFinite(resolvedPrice)
+  const hasValidCompareAt = Number.isFinite(resolvedCompareAt)
+  const showCompareAt =
+    hasValidPrice && hasValidCompareAt && resolvedCompareAt > resolvedPrice
+  const showDiscountBadge = showCompareAt && discount !== null && discount > 0
 
   return (
     <li className="group flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card transition-colors hover:border-border">
@@ -58,7 +72,7 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
               setImgSrc(FALLBACK_IMAGE_SRC)
             }
           }}
-          className="object-cover object-center  p-2.5 transition-transform duration-200 group-hover:scale-105"
+          className="object-cover object-center p-2.5 transition-transform duration-200 group-hover:scale-105"
         />
         {!product.inStock ? (
           <span className="absolute top-2 inset-s-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-medium text-muted-foreground ring-1 ring-border/60">
@@ -67,6 +81,12 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
         ) : product.isFeatured ? (
           <span className="absolute top-2 inset-s-2 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
             {t("FEATURED")}
+          </span>
+        ) : null}
+
+        {showDiscountBadge ? (
+          <span className="absolute top-2 inset-e-2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+            {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}
           </span>
         ) : null}
       </Link>
@@ -89,18 +109,20 @@ export function FilterProductCard({ locale, product }: FilterProductCardProps) {
           ) : null}
         </div>
 
-        <div className="flex items-baseline gap-1.5 pt-1">
-          <span className="text-xs font-semibold text-foreground sm:text-sm">
-            {formatPrice(product.priceInCents, product.pricingCurrency, locale)}
+        <div className="flex flex-wrap items-baseline gap-x-1.5 pt-1 tabular-nums">
+          <span className="inline-flex items-baseline gap-1 text-xs font-semibold text-foreground sm:text-sm">
+            <bdi>{hasValidPrice ? resolvedPrice : "—"}</bdi>
+            {hasValidPrice ? (
+              <span className="text-[10px] font-medium text-muted-foreground">
+                {currencySymbol}
+              </span>
+            ) : null}
           </span>
-          {product.compareAtPriceInCents ? (
-            <span className="text-[11px] text-muted-foreground line-through">
-              {formatPrice(
-                product.compareAtPriceInCents,
-                product.pricingCurrency,
-                locale
-              )}
-            </span>
+          {showCompareAt ? (
+            <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground">
+              <bdi>{resolvedCompareAt}</bdi>
+              <span>{currencySymbol}</span>
+            </del>
           ) : null}
         </div>
       </div>

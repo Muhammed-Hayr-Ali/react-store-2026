@@ -36,6 +36,7 @@ import {
 } from "@/lib/actions/checkout"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -45,21 +46,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { AddressForm } from "@/components/store/account/addresses/address-form-modal"
 import { CheckoutStepper } from "./checkout-stepper"
 import { ShamCashPaymentPanel } from "./sham-cash-payment-panel"
-
-const SYP_SYMBOL_AR = "ل.س"
-const SYP_SYMBOL_EN = "SYP"
-
-function normalizeSypAmount(amount: number): number {
-  return Number.isFinite(amount) ? Math.max(0, Math.round(amount)) : 0
-}
-
-function formatSypPrice(amount: number, locale: string): string {
-  const formatted = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 0,
-  }).format(normalizeSypAmount(amount))
-  const symbol = locale.startsWith("ar") ? SYP_SYMBOL_AR : SYP_SYMBOL_EN
-  return `${formatted} ${symbol}`
-}
 
 interface CheckoutSectionProps {
   initialSummary: CheckoutSummaryData
@@ -77,8 +63,11 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
   const locale = useLocale()
   const router = useRouter()
   const { refreshCart } = useCart()
+  const { toSypPrice } = useCurrency()
 
-  const separator = locale === "ar" ? "، " : ", "
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const separator = isRtl ? "، " : ", "
 
   const [addedAddresses, setAddedAddresses] = React.useState<
     CheckoutAddressRow[]
@@ -116,17 +105,79 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
     )
   }, [localAddresses, selectedAddressId, initialSummary.defaultAddress])
 
-  const subtotalAmount = normalizeSypAmount(initialSummary.subtotal)
-  const totalAmount = normalizeSypAmount(initialSummary.total)
+  const resolvedItems = React.useMemo(() => {
+    return initialSummary.items.map((item) => {
+      const record = item as typeof item & {
+        pricing_currency?: string | null
+        unit_price?: number | string | null
+        price?: number | string | null
+      }
+      const currency = record.pricing_currency ?? "SYP"
+      const unitSource = record.unit_price ?? record.price
+
+      let lineTotalSyp: number
+      if (unitSource != null) {
+        const unitSyp = toSypPrice({
+          price: unitSource,
+          pricingCurrency: currency,
+        })
+        lineTotalSyp = Number.isFinite(unitSyp)
+          ? unitSyp * item.quantity
+          : Number.NaN
+      } else {
+        lineTotalSyp = toSypPrice({
+          price: item.line_total,
+          pricingCurrency: currency,
+        })
+      }
+
+      return {
+        ...item,
+        resolvedLineTotal: Number.isFinite(lineTotalSyp) ? lineTotalSyp : Number.NaN,
+      }
+    })
+  }, [initialSummary.items, toSypPrice])
+
+  const subtotalAmount = React.useMemo(() => {
+    if (resolvedItems.length === 0) return 0
+    return resolvedItems.reduce((sum, item) => {
+      return Number.isFinite(item.resolvedLineTotal)
+        ? sum + item.resolvedLineTotal
+        : sum
+    }, 0)
+  }, [resolvedItems])
+
+  const rawSubtotal = toSypPrice({
+    price: initialSummary.subtotal,
+    pricingCurrency: "SYP",
+  })
+  const rawTotal = toSypPrice({
+    price: initialSummary.total,
+    pricingCurrency: "SYP",
+  })
+
   const deliveryFeeAmount = initialSummary.shipping.isFreeShipping
     ? 0
-    : Math.max(0, totalAmount - subtotalAmount)
+    : Number.isFinite(rawTotal) && Number.isFinite(rawSubtotal)
+      ? Math.max(0, rawTotal - rawSubtotal)
+      : 0
 
-  const remainingForFreeShipping = Math.max(
-    0,
-    (initialSummary.shipping as { amountRemainingForFree?: number })
-      .amountRemainingForFree ?? 0
-  )
+  const totalAmount = Number.isFinite(subtotalAmount)
+    ? subtotalAmount + deliveryFeeAmount
+    : Number.NaN
+
+  const remainingForFreeShipping = toSypPrice({
+    price:
+      (initialSummary.shipping as { amountRemainingForFree?: number })
+        .amountRemainingForFree ?? 0,
+    pricingCurrency: "SYP",
+  })
+
+  const hasValidSubtotal = Number.isFinite(subtotalAmount)
+  const hasValidTotal = Number.isFinite(totalAmount)
+  const safeRemainingForFree = Number.isFinite(remainingForFreeShipping)
+    ? Math.max(0, remainingForFreeShipping)
+    : 0
 
   if (completedOrder) {
     return (
@@ -293,8 +344,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
       />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-
-        <div className="order-2 md:order-first  space-y-6 lg:col-span-8">
+        <div className="order-2 space-y-6 md:order-first lg:col-span-8">
           <motion.section
             layout="position"
             transition={addressPanelTransition}
@@ -479,9 +529,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             onSubmit={handleSubmitOrder}
             className="space-y-4 rounded-2xl border border-border/70 bg-card p-5"
           >
-           
-           
-           <div className="space-y-2">
+            <div className="space-y-2">
               <div className="flex items-center gap-2.5">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <CreditCardIcon className="size-4" />
@@ -496,7 +544,6 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 <span>{t("PREPAID_NOTICE")}</span>
               </div>
             </div>
-            
 
             <div className="divide-y divide-border/60 rounded-xl border border-border/70 bg-background">
               {comingSoonMethods.map((method) => {
@@ -559,20 +606,20 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 </div>
 
                 <ShamCashPaymentPanel
-                  totalAmount={totalAmount}
+                  totalAmount={hasValidTotal ? totalAmount : 0}
                   receiptFile={receiptFile}
                   onReceiptFileChange={setReceiptFile}
                   transactionReference={transactionReference}
                   onTransactionReferenceChange={setTransactionReference}
                   isSubmitting={isSubmitting}
-                  disabled={!selectedAddress || showInlineAddressForm}
+                  disabled={!selectedAddress || showInlineAddressForm || !hasValidTotal}
                 />
               </div>
             </div>
           </motion.form>
         </div>
 
-        <aside className="order-first md:order-2 space-y-4 rounded-2xl border border-border/70 bg-card p-5 lg:sticky lg:top-28 lg:col-span-4">
+        <aside className="order-first space-y-4 rounded-2xl border border-border/70 bg-card p-5 md:order-2 lg:sticky lg:top-28 lg:col-span-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">
               {t("SUMMARY_TITLE")}
@@ -589,7 +636,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 {initialSummary.shipping.isFreeShipping
                   ? t("FREE_SHIPPING_UNLOCKED")
                   : t("FREE_SHIPPING_REMAINING", {
-                      amount: formatSypPrice(remainingForFreeShipping, locale),
+                      amount: safeRemainingForFree,
                     })}
               </span>
             </div>
@@ -602,49 +649,62 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
           </div>
 
           <ul className="max-h-64 divide-y divide-border/50 overflow-y-auto pe-1">
-            {initialSummary.items.map((item) => (
-              <li
-                key={item.cart_item_id}
-                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
-                    {item.image_url ? (
-                      <Image
-                        src={item.image_url}
-                        alt={item.product_name}
-                        width={40}
-                        height={40}
-                        unoptimized
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
-                    )}
+            {resolvedItems.map((item) => {
+              const hasValidLineTotal = Number.isFinite(item.resolvedLineTotal)
+              return (
+                <li
+                  key={item.cart_item_id}
+                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
+                      {item.image_url ? (
+                        <Image
+                          src={item.image_url}
+                          alt={item.product_name}
+                          width={40}
+                          height={40}
+                          unoptimized
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-foreground">
+                        {item.product_name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                        {item.variant_name ? `${item.variant_name} • ` : ""}×{" "}
+                        {item.quantity}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">
-                      {item.product_name}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground tabular-nums">
-                      {item.variant_name ? `${item.variant_name} • ` : ""}×{" "}
-                      {item.quantity}
-                    </p>
-                  </div>
-                </div>
 
-                <bdi className="shrink-0 text-xs font-semibold text-foreground tabular-nums">
-                  {formatSypPrice(item.line_total, locale)}
-                </bdi>
-              </li>
-            ))}
+                  <span className="inline-flex shrink-0 items-baseline gap-1 text-xs font-semibold text-foreground tabular-nums">
+                    <bdi>{hasValidLineTotal ? item.resolvedLineTotal : "—"}</bdi>
+                    {hasValidLineTotal && (
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        {currencySymbol}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
 
           <dl className="space-y-2 border-t border-border/60 pt-3.5 text-xs">
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">{t("SUBTOTAL_LABEL")}</dt>
-              <dd className="font-medium text-foreground tabular-nums">
-                <bdi>{formatSypPrice(subtotalAmount, locale)}</bdi>
+              <dd className="inline-flex items-baseline gap-1 font-medium text-foreground tabular-nums">
+                <bdi>{hasValidSubtotal ? subtotalAmount : "—"}</bdi>
+                {hasValidSubtotal && (
+                  <span className="text-[10px] text-muted-foreground">
+                    {currencySymbol}
+                  </span>
+                )}
               </dd>
             </div>
 
@@ -652,21 +712,31 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
               <dt className="text-muted-foreground">
                 {t("DELIVERY_FEE_LABEL")}
               </dt>
-              <dd className="font-medium text-foreground tabular-nums">
+              <dd className="inline-flex items-baseline gap-1 font-medium text-foreground tabular-nums">
                 {initialSummary.shipping.isFreeShipping ? (
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {t("FREE_LABEL")}
                   </span>
                 ) : (
-                  <bdi>{formatSypPrice(deliveryFeeAmount, locale)}</bdi>
+                  <>
+                    <bdi>{deliveryFeeAmount}</bdi>
+                    <span className="text-[10px] text-muted-foreground">
+                      {currencySymbol}
+                    </span>
+                  </>
                 )}
               </dd>
             </div>
 
             <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-foreground">
               <dt>{t("TOTAL_LABEL")}</dt>
-              <dd className="tabular-nums">
-                <bdi>{formatSypPrice(totalAmount, locale)}</bdi>
+              <dd className="inline-flex items-baseline gap-1 tabular-nums">
+                <bdi>{hasValidTotal ? totalAmount : "—"}</bdi>
+                {hasValidTotal && (
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {currencySymbol}
+                  </span>
+                )}
               </dd>
             </div>
           </dl>

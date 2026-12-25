@@ -2,7 +2,11 @@
  * @file lib/actions/wishlists/types.ts
  * @role Domain and database types for the wishlists feature.
  */
-import type { Tables, TablesInsert, TablesUpdate } from "@/lib/database/supabase/database.types"
+import type {
+  Tables,
+  TablesInsert,
+  TablesUpdate,
+} from "@/lib/database/supabase/database.types"
 
 export type WishlistRow = Tables<"wishlists">
 export type WishlistInsert = TablesInsert<"wishlists">
@@ -19,11 +23,8 @@ export type WishlistProductSummary = Pick<
   | "stock_quantity"
   | "track_inventory"
   | "is_active"
+  | "pricing_currency"
 >
-
-
-
-
 
 export type WishlistItemWithProduct = {
   id: string

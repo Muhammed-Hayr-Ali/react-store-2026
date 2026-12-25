@@ -17,8 +17,8 @@ import {
   HeartIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { useWishlist } from "@/lib/context/wishlist-context"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import { cn } from "@/lib/utils"
@@ -37,12 +37,11 @@ export function ProductActions({
 }: ProductActionsProps) {
   const t = useTranslations("ProductDetails")
   const locale = useLocale()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
-  const { addItem, isPending } = useCart()
-  const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
-
   const isRtl = locale.startsWith("ar")
   const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const { addItem, isPending } = useCart()
+  const { toSypPrice } = useCurrency()
+  const { isInWishlist, toggleWishlist, isWishlistPending } = useWishlist()
 
   const [quantity, setQuantity] = React.useState(1)
 
@@ -82,15 +81,13 @@ export function ProductActions({
     : Number.POSITIVE_INFINITY
 
   const safeQuantity = isOutOfStock ? 0 : Math.min(quantity, maxQuantity)
-  const unitPriceSyp =
-    variant.pricing_currency === "USD" && hasValidRate
-      ? convertUsdToSyp(variant.price)
-      : Math.round(variant.price)
-  const totalPriceSyp = unitPriceSyp * safeQuantity
-
-  const formattedTotal = new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 0,
-  }).format(totalPriceSyp)
+  const resolvedUnitPrice = toSypPrice({
+    price: variant.price,
+    pricingCurrency: variant.pricing_currency,
+  })
+  const hasValidUnitPrice = Number.isFinite(resolvedUnitPrice)
+  const totalPrice = hasValidUnitPrice ? resolvedUnitPrice * safeQuantity : NaN
+  const hasValidTotal = Number.isFinite(totalPrice)
 
   const wishlisted = isInWishlist(productId)
   const wishlistBusy = isWishlistPending(productId)
@@ -213,11 +210,16 @@ export function ProductActions({
           {!isDisabled && (
             <span
               className={cn(
-                "shrink-0 tabular-nums",
+                "inline-flex shrink-0 items-baseline gap-1 tabular-nums",
                 isFloating && "max-md:hidden"
               )}
             >
-              {formattedTotal} {currencySymbol}
+              <bdi>{hasValidTotal ? totalPrice : "—"}</bdi>
+              {hasValidTotal && (
+                <span className="text-xs font-normal opacity-80">
+                  {currencySymbol}
+                </span>
+              )}
             </span>
           )}
         </Button>

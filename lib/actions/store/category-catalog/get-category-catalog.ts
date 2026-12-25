@@ -33,6 +33,22 @@ function normalizeCurrency(
   return value === "USD" || value === "SYP" ? value : fallback
 }
 
+function resolveCompareAtPrice(
+  price: number,
+  rawCompareAt: number | string | null | undefined
+): number | null {
+  if (!Number.isFinite(price) || price <= 0 || rawCompareAt == null) {
+    return null
+  }
+
+  const compare = Number(rawCompareAt)
+  if (!Number.isFinite(compare) || compare <= price) {
+    return null
+  }
+
+  return compare
+}
+
 /** تجمع معرف التصنيف ومعرفات كل التصنيفات المتفرعة منه بكل المستويات. */
 function collectCategoryTreeIds(
   rootId: string,
@@ -69,20 +85,27 @@ function mapToCategoryProduct(row: ProductCatalogRow): CategoryProduct | null {
   const priced = activeVariant ?? row
   const reviewCount = row.reviews.length
   const price = Number(priced.price)
-  const compare = Number(priced.compare_at_price ?? 0)
   const productCurrency = normalizeCurrency(row.pricing_currency, "SYP")
   const pricingCurrency = normalizeCurrency(
     activeVariant?.pricing_currency,
     productCurrency
   )
 
+  const candidateCompareAt =
+    priced.compare_at_price ??
+    (activeVariant && pricingCurrency === productCurrency
+      ? row.compare_at_price
+      : null)
+
+  const compareAtPriceInCents = resolveCompareAtPrice(price, candidateCompareAt)
+
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
     variantId: activeVariant?.id ?? null,
-    priceInCents: price,
-    compareAtPriceInCents: compare > price ? compare : null,
+    priceInCents: Number.isFinite(price) ? price : 0,
+    compareAtPriceInCents,
     pricingCurrency,
     stockQuantity: priced.stock_quantity,
     trackInventory: priced.track_inventory,
@@ -163,7 +186,7 @@ const fetchCategoryCatalogCached = unstable_cache(
       pageSize: CATEGORY_PAGE_SIZE,
     })
   },
-  ["category-catalog-v2"],
+  ["category-catalog-v3"],
   {
     revalidate: REVALIDATE_SECONDS,
     tags: [CACHE_TAG.PRODUCTS, CACHE_TAG.CATEGORIES],

@@ -1,17 +1,17 @@
 /**
  * @file lib/actions/cart/queries/get-cart.ts
- * @role Retrieves the current guest or user cart with product details and normalized SYP pricing.
+ * @role Retrieves the current guest or user cart with product details and raw pricing.
  */
 "use server"
 
 import type { ApiResult } from "@/lib/actions/types/utils"
 import { resolveProductImageUrl } from "@/lib/actions/products/types"
-import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
 import { createClient } from "@/lib/database/supabase/server"
 
 import { getGuestCartFromCookie } from "../cookie-cart"
 import type { CartDisplayItem, CartQueryResult } from "../types"
 import { buildGuestItemId, normalizePricingCurrency } from "@/lib/actions/cart/utils"
+
 interface CartItemRow {
   id: string
   product_id: string
@@ -164,7 +164,6 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
     { data: products, error: productsErr },
     { data: activeVariants, error: variantsErr },
     { data: variantProducts, error: simpleCheckErr },
-    rateRes,
   ] = await Promise.all([
     supabase
       .from("products")
@@ -175,7 +174,6 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       .eq("is_active", true),
     variantsQuery,
     simpleProductVariantsQuery,
-    getStoreExchangeRate(),
   ])
 
   const queryError = productsErr ?? variantsErr ?? simpleCheckErr
@@ -186,9 +184,6 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
     })
     return { success: false, error: "CART_LOAD_ERROR" }
   }
-
-  const rawRate = rateRes.success ? Number(rateRes.data?.store_rate ?? 0) : 0
-  const storeRate = Number.isFinite(rawRate) && rawRate > 0 ? rawRate : null
 
   const productMap = new Map((products ?? []).map((p) => [p.id, p]))
   const variantMap = new Map((activeVariants ?? []).map((v) => [v.id, v]))
@@ -226,22 +221,10 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       productCurrency
     )
 
-    const sourcePrice = Number(source.price) || 0
-    const canConvertUsd = pricingCurrency === "USD" && storeRate !== null
-    const unitPrice = canConvertUsd
-      ? Math.ceil(sourcePrice * storeRate)
-      : Math.round(sourcePrice)
-    const exchangeRateUsed = canConvertUsd ? storeRate : null
+    const unitPrice = Number(source.price) || 0
     const lineTotal = unitPrice * clampedQty
-
-    const compareAtRaw =
-      source.compare_at_price != null ? Number(source.compare_at_price) : null
     const compareAtPrice =
-      compareAtRaw != null
-        ? canConvertUsd
-          ? Math.ceil(compareAtRaw * storeRate)
-          : Math.round(compareAtRaw)
-        : null
+      source.compare_at_price != null ? Number(source.compare_at_price) : null
 
     items.push({
       id: entry.id,
@@ -254,8 +237,8 @@ export async function getCart(): Promise<ApiResult<CartQueryResult>> {
       sku: source.sku,
       price: unitPrice,
       pricing_currency: pricingCurrency,
-      source_price: sourcePrice,
-      exchange_rate_used: exchangeRateUsed,
+      source_price: unitPrice,
+      exchange_rate_used: null,
       compare_at_price: compareAtPrice,
       stock_quantity: source.stock_quantity,
       track_inventory: source.track_inventory,

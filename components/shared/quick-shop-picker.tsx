@@ -6,7 +6,7 @@
  */
 
 import * as React from "react"
-import { useFormatter, useLocale, useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { CheckIcon, Loader2Icon, MinusIcon, PlusIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -71,19 +71,6 @@ export interface QuickShopPickerProps {
 
 const MAX_UNTRACKED_QUANTITY = 99
 const DEFAULT_LOW_STOCK_THRESHOLD = 5
-
-function normalizeCurrency(
-  value: unknown,
-  fallback: PricingCurrency = "SYP"
-): PricingCurrency {
-  if (typeof value === "string") {
-    const normalized = value.trim().toUpperCase()
-    if (normalized === "USD" || normalized === "SYP") {
-      return normalized
-    }
-  }
-  return fallback
-}
 
 const NAMED_COLORS = new Set(
   "black white red green blue yellow orange purple pink brown gray grey silver gold beige navy teal maroon olive cyan magenta ivory khaki violet indigo turquoise coral crimson lavender".split(
@@ -172,16 +159,6 @@ const getMaxQuantity = (item: StockInfo) =>
     ? Math.max(1, item.stock_quantity)
     : MAX_UNTRACKED_QUANTITY
 
-function getDiscountPercent(
-  price: number | null,
-  compareAt: number | null
-): number | null {
-  if (price == null || compareAt == null || price <= 0 || compareAt <= price) {
-    return null
-  }
-  return Math.round(((compareAt - price) / compareAt) * 100)
-}
-
 interface VariantPresentation {
   title: string
   primarySwatch: string | null
@@ -191,7 +168,7 @@ interface VariantPresentation {
 function getVariantPresentation(
   variant: QuickShopVariant,
   fallbackLabel: string,
-  formattedPrice: string,
+  priceLabel: string,
   stockLabel: string
 ): VariantPresentation {
   const rawAttributes =
@@ -227,7 +204,7 @@ function getVariantPresentation(
     title,
     variant.sku?.trim() ? `SKU: ${variant.sku.trim()}` : null,
     stockLabel,
-    formattedPrice,
+    priceLabel,
   ].filter(Boolean)
 
   return {
@@ -250,18 +227,17 @@ export function QuickShopPicker({
   stockQuantity,
   trackInventory,
   lowStockThreshold = null,
-  pricingCurrency = "SYP",
+  pricingCurrency = null,
   variants = [],
   onOpenChange,
   children,
 }: QuickShopPickerProps) {
   const locale = useLocale()
-  const format = useFormatter()
   const isRtl = locale.startsWith("ar")
   const currencySymbol = isRtl ? "ل.س" : "SYP"
   const t = useTranslations("QuickShop")
   const { addItem, isPending } = useCart()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
+  const { toSypPrice, getDiscount } = useCurrency()
   const [open, setOpen] = React.useState(false)
 
   const onOpenChangeRef = React.useRef(onOpenChange)
@@ -270,22 +246,7 @@ export function QuickShopPicker({
   }, [onOpenChange])
 
   const productName = name.trim()
-  const productCurrency = normalizeCurrency(pricingCurrency, "SYP")
   const isSimple = variants.length === 0
-
-  const toDisplaySyp = (
-    amount: number | string | null | undefined,
-    currency: PricingCurrency
-  ): number | null => {
-    if (amount == null) return null
-    const numeric = Number(amount)
-    if (!Number.isFinite(numeric)) return null
-    if (currency !== "USD") return Math.round(numeric)
-    return hasValidRate ? convertUsdToSyp(numeric) : Math.round(numeric)
-  }
-
-  const formatAmount = (amount: number) =>
-    `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`
 
   const getStockBadge = (item: StockInfo) => {
     if (isOut(item)) {
@@ -336,16 +297,13 @@ export function QuickShopPicker({
   const maxStock = getMaxQuantity(sellable)
   const safeQuantity = Math.min(quantity, maxStock)
 
-  const unitCurrency = normalizeCurrency(
-    selectedVariant?.pricing_currency,
-    productCurrency
-  )
-  const unitPrice = selectedVariant?.price ?? price ?? null
-  const unitPriceSyp = toDisplaySyp(unitPrice, unitCurrency)
-  const subtotalLabel =
-    unitPriceSyp != null && !isOutOfStock
-      ? formatAmount(unitPriceSyp * safeQuantity)
-      : null
+  const activeCurrency = selectedVariant?.pricing_currency ?? pricingCurrency
+  const activeUnitSyp = toSypPrice({
+    price: selectedVariant?.price ?? price,
+    pricingCurrency: activeCurrency,
+  })
+  const hasValidSubtotal = !isOutOfStock && Number.isFinite(activeUnitSyp)
+  const subtotalValue = hasValidSubtotal ? activeUnitSyp * safeQuantity : null
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -430,7 +388,6 @@ export function QuickShopPicker({
         event.preventDefault()
         actions.handleDecreaseQuantity()
       } else if (event.key === "Enter" || event.code === "NumpadEnter") {
-        // اترك أزرار اختيار المتغيرات (aria-pressed) والروابط تتصرف بشكلها الطبيعي عند التركيز عليها
         if (activeElement?.getAttribute("aria-pressed") !== null) return
         if (activeElement?.tagName === "A") return
         if (actions.isDisabled) return
@@ -444,9 +401,21 @@ export function QuickShopPicker({
   }, [open])
 
   const simpleStockBadge = getStockBadge(productStock)
-  const simplePriceSyp = toDisplaySyp(price, productCurrency)
-  const simpleCompareSyp = toDisplaySyp(compareAtPrice, productCurrency)
-  const simpleDiscount = getDiscountPercent(simplePriceSyp, simpleCompareSyp)
+  const simplePriceSyp = toSypPrice({ price, pricingCurrency })
+  const simpleCompareSyp = toSypPrice({
+    price: compareAtPrice,
+    pricingCurrency,
+  })
+  const hasValidSimplePrice = Number.isFinite(simplePriceSyp)
+  const showSimpleCompare =
+    hasValidSimplePrice &&
+    Number.isFinite(simpleCompareSyp) &&
+    simpleCompareSyp > simplePriceSyp
+  const simpleDiscount = getDiscount({
+    price,
+    compareAtPrice,
+    returnType: "percent",
+  })
 
   const heading = isSimple ? t("CHOOSE_QUANTITY") : t("SELECT_OPTION")
 
@@ -469,9 +438,10 @@ export function QuickShopPicker({
             >
               {productName}
             </BottomSheetTitle>
-            {subtotalLabel && (
-              <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
-                <bdi>{subtotalLabel}</bdi>
+            {subtotalValue != null && (
+              <span className="inline-flex shrink-0 items-baseline gap-1 text-xs font-semibold text-muted-foreground tabular-nums">
+                <bdi>{subtotalValue}</bdi>
+                <span className="text-[10px]">{currencySymbol}</span>
               </span>
             )}
           </div>
@@ -520,22 +490,27 @@ export function QuickShopPicker({
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end gap-0.5 text-end">
-                  {simplePriceSyp != null && (
-                    <bdi className="text-sm font-bold text-foreground tabular-nums">
-                      {formatAmount(simplePriceSyp)}
-                    </bdi>
-                  )}
-                  {simpleDiscount != null && simpleCompareSyp != null && (
+                  <span className="inline-flex items-baseline gap-1 text-sm font-bold text-foreground tabular-nums">
+                    <bdi>{hasValidSimplePrice ? simplePriceSyp : "—"}</bdi>
+                    {hasValidSimplePrice && (
+                      <span className="text-[10px] font-medium text-muted-foreground">
+                        {currencySymbol}
+                      </span>
+                    )}
+                  </span>
+                  {showSimpleCompare && (
                     <div className="flex items-center gap-1.5">
                       <del className="text-xs text-muted-foreground/70 tabular-nums">
-                        <bdi>{formatAmount(simpleCompareSyp)}</bdi>
+                        <bdi>{simpleCompareSyp}</bdi>
                       </del>
-                      <span
-                        dir="ltr"
-                        className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
-                      >
-                        -{simpleDiscount}%
-                      </span>
+                      {simpleDiscount != null && simpleDiscount > 0 && (
+                        <span
+                          dir="ltr"
+                          className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+                        >
+                          -{simpleDiscount}%
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -557,32 +532,36 @@ export function QuickShopPicker({
                     const selected = variant.id === selectedVariant?.id
                     const thumb = variant.image_url || imageUrl
 
-                    const variantCurrency = normalizeCurrency(
-                      variant.pricing_currency,
-                      productCurrency
-                    )
-                    const variantPriceSyp = toDisplaySyp(
-                      variant.price,
-                      variantCurrency
-                    )
-                    const variantCompareSyp = toDisplaySyp(
-                      variant.compare_at_price,
-                      variantCurrency
-                    )
-                    const formattedPrice =
-                      variantPriceSyp != null
-                        ? formatAmount(variantPriceSyp)
-                        : ""
-                    const discount = getDiscountPercent(
-                      variantPriceSyp,
-                      variantCompareSyp
-                    )
+                    const variantCurrency =
+                      variant.pricing_currency ?? pricingCurrency
+                    const variantPriceSyp = toSypPrice({
+                      price: variant.price,
+                      pricingCurrency: variantCurrency,
+                    })
+                    const variantCompareSyp = toSypPrice({
+                      price: variant.compare_at_price,
+                      pricingCurrency: variantCurrency,
+                    })
+                    const hasValidVariantPrice = Number.isFinite(variantPriceSyp)
+                    const showVariantCompare =
+                      hasValidVariantPrice &&
+                      Number.isFinite(variantCompareSyp) &&
+                      variantCompareSyp > variantPriceSyp
+                    const discount = getDiscount({
+                      price: variant.price,
+                      compareAtPrice: variant.compare_at_price,
+                      returnType: "percent",
+                    })
+
+                    const priceLabel = hasValidVariantPrice
+                      ? `${variantPriceSyp} ${currencySymbol}`
+                      : ""
 
                     const { title, primarySwatch, accessibleLabel } =
                       getVariantPresentation(
                         variant,
                         t("OPTION_FALLBACK", { index: idx + 1 }),
-                        formattedPrice,
+                        priceLabel,
                         stockBadge.label
                       )
 
@@ -659,22 +638,29 @@ export function QuickShopPicker({
                         </span>
 
                         <span className="flex shrink-0 flex-col items-end gap-0.5 text-end">
-                          {variantPriceSyp != null && (
-                            <bdi className="text-sm font-semibold text-foreground tabular-nums">
-                              {formatAmount(variantPriceSyp)}
+                          <span className="inline-flex items-baseline gap-1 text-sm font-semibold text-foreground tabular-nums">
+                            <bdi>
+                              {hasValidVariantPrice ? variantPriceSyp : "—"}
                             </bdi>
-                          )}
-                          {discount != null && variantCompareSyp != null && (
+                            {hasValidVariantPrice && (
+                              <span className="text-[10px] font-medium text-muted-foreground">
+                                {currencySymbol}
+                              </span>
+                            )}
+                          </span>
+                          {showVariantCompare && (
                             <span className="flex items-center gap-1">
                               <del className="text-xs text-muted-foreground/70 tabular-nums">
-                                <bdi>{formatAmount(variantCompareSyp)}</bdi>
+                                <bdi>{variantCompareSyp}</bdi>
                               </del>
-                              <span
-                                dir="ltr"
-                                className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
-                              >
-                                -{discount}%
-                              </span>
+                              {discount != null && discount > 0 && (
+                                <span
+                                  dir="ltr"
+                                  className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+                                >
+                                  -{discount}%
+                                </span>
+                              )}
                             </span>
                           )}
                         </span>

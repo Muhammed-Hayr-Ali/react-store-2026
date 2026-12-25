@@ -53,8 +53,8 @@ function resolvePriceToSypInt(
   const num = typeof value === "number" ? value : Number(value)
   if (!Number.isFinite(num) || num <= 0) return 0
   if (currency === "USD") {
-    if (!storeRate || storeRate <= 0) return Math.round(num)
-    return Math.ceil(num * storeRate)
+    if (!storeRate || storeRate <= 0) return 0
+    return Math.ceil(Number(((num * storeRate) / 100).toFixed(6)))
   }
   return Math.round(num)
 }

@@ -168,14 +168,66 @@ function normalizePricingCurrency(value: unknown): PricingCurrency {
   return value === "USD" ? "USD" : "SYP"
 }
 
-function computeUnitCost(
+/**
+ * يحوّل القيمة المكتوبة من المستخدم إلى القيمة الصحيحة المخزّنة في قاعدة البيانات:
+ * - عند `USD`: يسمح بالكسور (مثل `1.5`) ويحوّلها إلى سنتات صحيحة (`150`).
+ * - عند `SYP`: يسمح بالأرقام الصحيحة فقط ويقرّبها.
+ */
+function parseMoneyInputToStored(
+  raw: string,
+  currency: PricingCurrency,
+  emptyValue: number | null
+): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return emptyValue
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed) || parsed < 0) return emptyValue
+  if (currency === "USD") {
+    return Math.round(Number((parsed * 100).toFixed(6)))
+  }
+  return Math.round(parsed)
+}
+
+/**
+ * يحوّل القيمة المخزّنة (bigint) إلى نص مناسب لعرضه في حقل الإدخال:
+ * - عند `USD`: `150` -> `"1.5"`.
+ * - عند `SYP`: `15000` -> `"15000"`.
+ */
+function formatStoredMoneyForInput(
+  value: string | number | bigint | null | undefined,
+  currency: PricingCurrency
+): string {
+  if (value === null || value === undefined || value === "") return ""
+  const numeric =
+    typeof value === "bigint" ? Number(value) : Number(String(value).trim())
+  if (!Number.isFinite(numeric)) return ""
+  if (currency === "USD") {
+    return String(Number((numeric / 100).toFixed(2)))
+  }
+  return String(Math.round(numeric))
+}
+
+function getMoneyInputProps(currency: PricingCurrency): {
+  step: "0.01" | "1"
+  inputMode: "decimal" | "numeric"
+} {
+  return currency === "USD"
+    ? { step: "0.01", inputMode: "decimal" }
+    : { step: "1", inputMode: "numeric" }
+}
+
+/**
+ * يحسب تكلفة القطعة الواحدة بنفس وحدة التخزين (سنت للـ USD، ليرة للـ SYP).
+ */
+function computeUnitCostStored(
   packCost: string | number | bigint | null | undefined,
   unitsPerPack: number | string | bigint | null | undefined
 ): number | null {
   if (packCost === null || packCost === undefined || packCost === "") {
     return null
   }
-  const cost = typeof packCost === "bigint" ? Number(packCost) : Number(packCost)
+  const cost =
+    typeof packCost === "bigint" ? Number(packCost) : Number(packCost)
   const units =
     typeof unitsPerPack === "bigint"
       ? Number(unitsPerPack)
@@ -188,7 +240,7 @@ function computeUnitCost(
   ) {
     return null
   }
-  return Math.round((cost / units) * 100) / 100
+  return Math.round(cost / units)
 }
 
 function flattenCategoryTree(categories: Category[]): CategoryTreeRow[] {
@@ -592,12 +644,16 @@ export default function ProductForm({
   const productPricingCurrency = normalizePricingCurrency(
     useWatch({ control, name: "pricing_currency" })
   )
+  const productMoneyInputProps = getMoneyInputProps(productPricingCurrency)
   const productPrice = Number(useWatch({ control, name: "price" }) ?? 0)
   const productPackCost = useWatch({ control, name: "pack_cost" })
   const productUnitsPerPack = useWatch({ control, name: "units_per_pack" })
-  const productUnitCost = computeUnitCost(productPackCost, productUnitsPerPack)
+  const productUnitCostStored = computeUnitCostStored(
+    productPackCost,
+    productUnitsPerPack
+  )
   const isProductPriceBelowCost =
-    productUnitCost !== null && productPrice < productUnitCost
+    productUnitCostStored !== null && productPrice < productUnitCostStored
 
   const productTracksInventory =
     useWatch({ control, name: "track_inventory" }) ?? false
@@ -819,7 +875,6 @@ export default function ProductForm({
     packFollowersRef.current = (getValues("variants") ?? []).flatMap(
       (variant, index) =>
         (variant[name] ?? null) === productValue &&
-        // A cost is only comparable within the same currency.
         (name === "units_per_pack" ||
           normalizePricingCurrency(variant.pricing_currency) === currency)
           ? [index]
@@ -1976,9 +2031,7 @@ export default function ProductForm({
                   name="price"
                   control={control}
                   render={({ field, fieldState }) => (
-                    <Field
-                      data-invalid={fieldState.invalid}
-                    >
+                    <Field data-invalid={fieldState.invalid}>
                       <FieldLabel htmlFor="product-price" className="text-xs">
                         {t("PRICE")} ({productPricingCurrency}){" "}
                         <span className="text-destructive">*</span>
@@ -1986,19 +2039,22 @@ export default function ProductForm({
                       <Input
                         id="product-price"
                         type="number"
-                        step="1"
                         min="0"
-                        inputMode="numeric"
+                        step={productMoneyInputProps.step}
+                        inputMode={productMoneyInputProps.inputMode}
                         aria-invalid={fieldState.invalid}
                         className="h-8 text-xs tabular-nums"
-                        value={
-                          field.value === null || field.value === undefined
-                            ? ""
-                            : String(field.value)
-                        }
+                        value={formatStoredMoneyForInput(
+                          field.value,
+                          productPricingCurrency
+                        )}
                         onChange={(e) => {
                           field.onChange(
-                            parseIntegerFieldValue(e.target.value, 0)
+                            parseMoneyInputToStored(
+                              e.target.value,
+                              productPricingCurrency,
+                              0
+                            )
                           )
                           void trigger("compare_at_price")
                         }}
@@ -2032,19 +2088,22 @@ export default function ProductForm({
                       <Input
                         id="product-compare-at-price"
                         type="number"
-                        step="1"
                         min="0"
-                        inputMode="numeric"
+                        step={productMoneyInputProps.step}
+                        inputMode={productMoneyInputProps.inputMode}
                         placeholder={t("OPTIONAL")}
                         className="h-8 text-xs tabular-nums"
-                        value={
-                          field.value === null || field.value === undefined
-                            ? ""
-                            : String(field.value)
-                        }
+                        value={formatStoredMoneyForInput(
+                          field.value,
+                          productPricingCurrency
+                        )}
                         onChange={(e) =>
                           field.onChange(
-                            parseIntegerFieldValue(e.target.value, null)
+                            parseMoneyInputToStored(
+                              e.target.value,
+                              productPricingCurrency,
+                              null
+                            )
                           )
                         }
                         onFocus={(e) => e.target.select()}
@@ -2072,19 +2131,19 @@ export default function ProductForm({
                       <Input
                         id="product-pack-cost"
                         type="number"
-                        step="1"
                         min="0"
-                        inputMode="numeric"
+                        step={productMoneyInputProps.step}
+                        inputMode={productMoneyInputProps.inputMode}
                         placeholder={t("OPTIONAL")}
                         className="h-8 text-xs tabular-nums"
-                        value={
-                          field.value === null || field.value === undefined
-                            ? ""
-                            : String(field.value)
-                        }
+                        value={formatStoredMoneyForInput(
+                          field.value,
+                          productPricingCurrency
+                        )}
                         onChange={(e) => {
-                          const next = parseIntegerFieldValue(
+                          const next = parseMoneyInputToStored(
                             e.target.value,
+                            productPricingCurrency,
                             null
                           )
                           field.onChange(next)
@@ -2159,9 +2218,10 @@ export default function ProductForm({
                     readOnly
                     tabIndex={-1}
                     aria-readonly="true"
-                    value={
-                      productUnitCost === null ? "" : String(productUnitCost)
-                    }
+                    value={formatStoredMoneyForInput(
+                      productUnitCostStored,
+                      productPricingCurrency
+                    )}
                     placeholder="—"
                     className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
                   />
@@ -2823,6 +2883,7 @@ function VariantCard({
   const variantCurrency = normalizePricingCurrency(
     useWatch({ control, name: `variants.${index}.pricing_currency` })
   )
+  const variantMoneyInputProps = getMoneyInputProps(variantCurrency)
   const variantPrice = Number(
     useWatch({ control, name: `variants.${index}.price` }) ?? 0
   )
@@ -2834,9 +2895,12 @@ function VariantCard({
     control,
     name: `variants.${index}.units_per_pack`,
   })
-  const variantUnitCost = computeUnitCost(variantPackCost, variantUnitsPerPack)
+  const variantUnitCostStored = computeUnitCostStored(
+    variantPackCost,
+    variantUnitsPerPack
+  )
   const isVariantPriceBelowCost =
-    variantUnitCost !== null && variantPrice < variantUnitCost
+    variantUnitCostStored !== null && variantPrice < variantUnitCostStored
 
   const tracksInventory = useWatch({
     control,
@@ -3074,27 +3138,27 @@ function VariantCard({
           name={`variants.${index}.price`}
           control={control}
           render={({ field, fieldState }) => (
-            <Field
-              data-invalid={fieldState.invalid}
-            >
+            <Field data-invalid={fieldState.invalid}>
               <FieldLabel className="text-xs">
                 {t("PRICE")} ({variantCurrency}){" "}
                 <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
                 type="number"
-                step="1"
                 min="0"
-                inputMode="numeric"
+                step={variantMoneyInputProps.step}
+                inputMode={variantMoneyInputProps.inputMode}
                 aria-invalid={fieldState.invalid}
                 className="h-8 text-xs tabular-nums"
-                value={
-                  field.value === null || field.value === undefined
-                    ? ""
-                    : String(field.value)
-                }
+                value={formatStoredMoneyForInput(field.value, variantCurrency)}
                 onChange={(e) => {
-                  field.onChange(parseIntegerFieldValue(e.target.value, 0))
+                  field.onChange(
+                    parseMoneyInputToStored(
+                      e.target.value,
+                      variantCurrency,
+                      0
+                    )
+                  )
                   void trigger(`variants.${index}.compare_at_price`)
                 }}
                 onFocus={(e) => e.target.select()}
@@ -3123,18 +3187,20 @@ function VariantCard({
               </FieldLabel>
               <Input
                 type="number"
-                step="1"
                 min="0"
-                inputMode="numeric"
+                step={variantMoneyInputProps.step}
+                inputMode={variantMoneyInputProps.inputMode}
                 placeholder={t("OPTIONAL")}
                 className="h-8 text-xs tabular-nums"
-                value={
-                  field.value === null || field.value === undefined
-                    ? ""
-                    : String(field.value)
-                }
+                value={formatStoredMoneyForInput(field.value, variantCurrency)}
                 onChange={(e) =>
-                  field.onChange(parseIntegerFieldValue(e.target.value, null))
+                  field.onChange(
+                    parseMoneyInputToStored(
+                      e.target.value,
+                      variantCurrency,
+                      null
+                    )
+                  )
                 }
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -3157,18 +3223,20 @@ function VariantCard({
               </FieldLabel>
               <Input
                 type="number"
-                step="1"
                 min="0"
-                inputMode="numeric"
+                step={variantMoneyInputProps.step}
+                inputMode={variantMoneyInputProps.inputMode}
                 placeholder={t("OPTIONAL")}
                 className="h-8 text-xs tabular-nums"
-                value={
-                  field.value === null || field.value === undefined
-                    ? ""
-                    : String(field.value)
-                }
+                value={formatStoredMoneyForInput(field.value, variantCurrency)}
                 onChange={(e) =>
-                  field.onChange(parseIntegerFieldValue(e.target.value, null))
+                  field.onChange(
+                    parseMoneyInputToStored(
+                      e.target.value,
+                      variantCurrency,
+                      null
+                    )
+                  )
                 }
                 onFocus={(e) => e.target.select()}
                 onWheel={(e) => e.currentTarget.blur()}
@@ -3221,7 +3289,10 @@ function VariantCard({
             readOnly
             tabIndex={-1}
             aria-readonly="true"
-            value={variantUnitCost === null ? "" : String(variantUnitCost)}
+            value={formatStoredMoneyForInput(
+              variantUnitCostStored,
+              variantCurrency
+            )}
             placeholder="—"
             className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
           />

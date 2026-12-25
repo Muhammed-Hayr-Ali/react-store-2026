@@ -15,8 +15,8 @@ import { toast } from "sonner"
 
 import { Link, useRouter } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
-import { useCurrency } from "@/lib/context/currency-context"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { removeFromWishlist } from "@/lib/actions/wishlists/mutations/remove-from-wishlist"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import type { WishlistProductItem } from "@/lib/actions/wishlists/types"
@@ -37,30 +37,16 @@ export function WishlistProductCard({
   const tProduct = useTranslations("LatestProducts")
   const tErrors = useTranslations("ActionErrors")
   const locale = useLocale()
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const router = useRouter()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
   const { addItem } = useCart()
+  const { toSypPrice, getDiscount } = useCurrency()
   const [isRemoving, startRemoveTransition] = React.useTransition()
   const [isAddingToCart, setIsAddingToCart] = React.useState(false)
 
   const product = item.product
   if (!product) return null
-
-  const isRtl = locale.startsWith("ar")
-  const currencySymbol = isRtl ? "ل.س" : "SYP"
-  const isUsd =
-    (product as WishlistProductItem["product"] & { pricing_currency?: unknown })
-      ?.pricing_currency === "USD"
-
-  const toDisplaySyp = (amount: number): number => {
-    if (!Number.isFinite(amount) || amount <= 0) return 0
-    if (!isUsd) return Math.round(amount)
-    return hasValidRate ? convertUsdToSyp(amount) : Math.round(amount)
-  }
-
-  const formatSyp = (amount: number): string => {
-    return `${toDisplaySyp(amount)} ${currencySymbol}`
-  }
 
   const trimmedName = product.name.trim()
   const productHref = product.slug
@@ -72,16 +58,26 @@ export function WishlistProductCard({
       (typeof product.stock_quantity === "number" &&
         product.stock_quantity > 0))
 
-  const displayPrice = toDisplaySyp(product.price)
-  const displayCompareAt =
-    product.compare_at_price != null
-      ? toDisplaySyp(product.compare_at_price)
-      : null
+  const resolvedPrice = toSypPrice({
+    price: product.price,
+    pricingCurrency: product.pricing_currency,
+  })
+  const resolvedCompareAt = toSypPrice({
+    price: product.compare_at_price,
+    pricingCurrency: product.pricing_currency,
+  })
+
+  const discount = getDiscount({
+    price: product.price,
+    compareAtPrice: product.compare_at_price,
+    returnType: "percent",
+  })
+
+  const hasValidPrice = Number.isFinite(resolvedPrice)
   const hasDiscount =
-    displayCompareAt != null && displayCompareAt > displayPrice
-  const discount = hasDiscount
-    ? Math.round((1 - displayPrice / displayCompareAt) * 100)
-    : 0
+    discount !== null &&
+    Number.isFinite(resolvedCompareAt) &&
+    resolvedCompareAt > resolvedPrice
 
   const handleAddToCart = async () => {
     if (!isAvailable || isAddingToCart) return
@@ -145,9 +141,9 @@ export function WishlistProductCard({
           )}
         </Link>
 
-        {discount > 0 && (
-          <span className="absolute inset-s-2 top-2 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive tabular-nums">
-            <bdi dir="ltr">-{discount}%</bdi>
+        {discount !== null && discount > 0 && (
+          <span className="absolute inset-s-2 top-2 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+            {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}
           </span>
         )}
 
@@ -178,14 +174,20 @@ export function WishlistProductCard({
         </Link>
 
         <div className="mt-auto flex min-h-5 flex-wrap items-baseline gap-x-2">
-          {product.price > 0 && (
-            <p className="text-sm font-bold text-foreground tabular-nums">
-              <bdi>{formatSyp(product.price)}</bdi>
+          {product.price != null && (
+            <p className="inline-flex items-baseline gap-1 text-sm font-bold text-foreground tabular-nums">
+              <bdi>{hasValidPrice ? resolvedPrice : "—"}</bdi>
+              {hasValidPrice && (
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {currencySymbol}
+                </span>
+              )}
             </p>
           )}
-          {hasDiscount && product.compare_at_price != null && (
-            <p className="text-xs text-muted-foreground line-through tabular-nums">
-              <bdi>{formatSyp(product.compare_at_price)}</bdi>
+          {hasDiscount && (
+            <p className="inline-flex items-baseline gap-0.5 text-xs text-muted-foreground line-through tabular-nums">
+              <bdi>{resolvedCompareAt}</bdi>
+              <span>{currencySymbol}</span>
             </p>
           )}
         </div>

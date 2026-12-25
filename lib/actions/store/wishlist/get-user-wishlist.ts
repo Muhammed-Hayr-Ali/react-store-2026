@@ -37,7 +37,7 @@ export async function getUserWishlist(): Promise<
         compare_at_price,
         default_image_url,
         stock_quantity,
-        track_inventory,
+        track_inventory,pricing_currency,
         pricing_currency,
         is_active
       )

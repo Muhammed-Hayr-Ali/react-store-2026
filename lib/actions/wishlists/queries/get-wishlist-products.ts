@@ -40,6 +40,7 @@ export async function getWishlistProducts(): Promise<
         compare_at_price,
         default_image_url,
         stock_quantity,
+        pricingCurrency,
         track_inventory,
         is_active
       )

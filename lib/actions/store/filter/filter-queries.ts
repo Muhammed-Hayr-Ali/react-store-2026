@@ -37,6 +37,22 @@ function normalizeCurrency(
   return value === "USD" || value === "SYP" ? value : fallback
 }
 
+function resolveCompareAtPrice(
+  price: number,
+  rawCompareAt: number | string | null | undefined
+): number | null {
+  if (!Number.isFinite(price) || price <= 0 || rawCompareAt == null) {
+    return null
+  }
+
+  const compare = Number(rawCompareAt)
+  if (!Number.isFinite(compare) || compare <= price) {
+    return null
+  }
+
+  return compare
+}
+
 function isProductInStock(row: FilterProductRow): boolean {
   const activeVariants = row.variants.filter((v) => v.is_active)
 
@@ -62,12 +78,20 @@ function mapToFilterProduct(row: FilterProductRow): FilterProduct | null {
   const priced = primaryVariant ?? row
   const reviewCount = row.reviews.length
   const price = Number(priced.price)
-  const compare = Number(priced.compare_at_price ?? 0)
+
   const productCurrency = normalizeCurrency(row.pricing_currency, "SYP")
   const pricingCurrency = normalizeCurrency(
     primaryVariant?.pricing_currency,
     productCurrency
   )
+
+  const candidateCompareAt =
+    priced.compare_at_price ??
+    (primaryVariant && pricingCurrency === productCurrency
+      ? row.compare_at_price
+      : null)
+
+  const compareAtPriceInCents = resolveCompareAtPrice(price, candidateCompareAt)
 
   return {
     id: row.id,
@@ -76,8 +100,8 @@ function mapToFilterProduct(row: FilterProductRow): FilterProduct | null {
     categoryId: row.category_id,
     brandId: row.brand_id,
     variantId: primaryVariant?.id ?? null,
-    priceInCents: price,
-    compareAtPriceInCents: compare > price ? compare : null,
+    priceInCents: Number.isFinite(price) ? price : 0,
+    compareAtPriceInCents,
     pricingCurrency,
     imageUrl: primaryVariant?.image_url || row.default_image_url || null,
     imageAlt: row.name,
@@ -271,7 +295,7 @@ const fetchFilteredProductsCached = unstable_cache(
       pageSize: filters.pageSize,
     })
   },
-  ["filter-catalog-v1"],
+  ["filter-catalog-v2"],
   {
     revalidate: REVALIDATE_SECONDS,
     tags: [CACHE_TAG.PRODUCTS, CACHE_TAG.CATEGORIES],

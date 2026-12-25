@@ -7,14 +7,14 @@
 
 import * as React from "react"
 import { ArrowLeftIcon, ArrowRightIcon, ImageIcon } from "lucide-react"
-import { useFormatter, useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 import { Link } from "@/i18n/navigation"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
+import { useCurrency } from "@/lib/context/currency-context"
 import { focusRing, revealClass, type FeaturedSlide } from "./slider-utils"
 import { CartIcon } from "@/components/shared/icons"
-import { useCurrency } from "@/lib/context/currency-context"
 
 interface FeaturedSlideItemProps {
   slide: FeaturedSlide
@@ -34,43 +34,39 @@ export function FeaturedSlideItem({
   onPickerOpenChange,
 }: FeaturedSlideItemProps) {
   const t = useTranslations("FeaturedHeroSlider")
-  const format = useFormatter()
-  const { convertUsdToSyp, hasValidRate } = useCurrency()
+  const { toSypPrice, getDiscount } = useCurrency()
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const imageUrl = slide.default_image_url?.trim() || null
   const showImage = imageUrl !== null && failedUrl !== imageUrl
 
-  const { price, compare_at_price: compareAtPrice } = slide
-  const isUsd = slide.pricing_currency === "USD"
-
-  const toDisplaySyp = (amount: number): number => {
-    if (!Number.isFinite(amount)) return 0
-    if (!isUsd) return amount
-    return hasValidRate ? convertUsdToSyp(amount) : amount
-  }
-
-  const displayPrice = price != null ? toDisplaySyp(price) : null
-  const displayCompareAtPrice =
-    compareAtPrice != null ? toDisplaySyp(compareAtPrice) : null
-
   const currencySymbol = isRtl ? "ل.س" : "SYP"
-  const formatAmount = (amount: number) =>
-    `${format.number(amount, { maximumFractionDigits: 0 })} ${currencySymbol}`
+
+  const resolvedPrice = toSypPrice({
+    price: slide.price,
+    pricingCurrency: slide.pricing_currency,
+  })
+  const resolvedCompareAt = toSypPrice({
+    price: slide.compare_at_price,
+    pricingCurrency: slide.pricing_currency,
+  })
+
+  const discount = getDiscount({
+    price: slide.price,
+    compareAtPrice: slide.compare_at_price,
+    returnType: "percent",
+  })
+
+  const hasValidPrice = Number.isFinite(resolvedPrice)
+  const hasDiscount =
+    discount !== null &&
+    Number.isFinite(resolvedCompareAt) &&
+    resolvedCompareAt > resolvedPrice
 
   const stockSources =
     slide.product_variants.length > 0 ? slide.product_variants : [slide]
   const inStock = stockSources.some(
     (item) => !item.track_inventory || item.stock_quantity > 0
   )
-  const hasDiscount =
-    displayPrice != null &&
-    displayCompareAtPrice != null &&
-    displayCompareAtPrice > displayPrice
-  const discount = hasDiscount
-    ? Math.floor(
-        ((displayCompareAtPrice - displayPrice) / displayCompareAtPrice) * 100
-      )
-    : 0
 
   const productHref = `/product/${slide.slug}`
   const ArrowIcon = isRtl ? ArrowLeftIcon : ArrowRightIcon
@@ -117,7 +113,7 @@ export function FeaturedSlideItem({
               draggable={false}
               onError={() => setFailedUrl(imageUrl)}
               className={cn(
-                "absolute inset-0 size-full object-contain object-center  p-4 drop-shadow-xl transition-[scale,opacity] duration-700 ease-out group-hover/card:scale-105 motion-reduce:transition-none md:p-8",
+                "absolute inset-0 size-full object-contain object-center p-4 drop-shadow-xl transition-[scale,opacity] duration-700 ease-out group-hover/card:scale-105 motion-reduce:transition-none md:p-8",
                 isActive ? "opacity-100" : "opacity-0 motion-safe:scale-95"
               )}
             />
@@ -127,7 +123,7 @@ export function FeaturedSlideItem({
             </div>
           )}
 
-          {discount > 0 && (
+          {discount !== null && discount > 0 && (
             <span className="absolute inset-e-3 top-3 rounded-full bg-destructive px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
               {isRtl
                 ? `خصم \u2066${discount}%\u2069`
@@ -163,15 +159,21 @@ export function FeaturedSlideItem({
               "pointer-events-none relative z-20 mt-auto flex w-full flex-wrap items-center justify-between gap-3 delay-200 md:mt-2 md:w-auto md:justify-start md:gap-6"
             )}
           >
-            {displayPrice != null && (
+            {slide.price != null && (
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <bdi className="text-xl font-bold text-foreground tabular-nums md:text-2xl">
-                  {formatAmount(displayPrice)}
-                </bdi>
-                {hasDiscount && displayCompareAtPrice != null && (
-                  <del className="text-xs text-muted-foreground tabular-nums md:text-sm">
+                <span className="inline-flex items-baseline gap-1 text-xl font-bold text-foreground tabular-nums md:text-2xl">
+                  <bdi>{hasValidPrice ? resolvedPrice : "—"}</bdi>
+                  {hasValidPrice && (
+                    <span className="text-xs font-medium text-muted-foreground md:text-sm">
+                      {currencySymbol}
+                    </span>
+                  )}
+                </span>
+                {hasDiscount && (
+                  <del className="inline-flex items-baseline gap-0.5 text-xs text-muted-foreground tabular-nums md:text-sm">
                     <span className="sr-only">{t("oldPrice")}: </span>
-                    <bdi>{formatAmount(displayCompareAtPrice)}</bdi>
+                    <bdi>{resolvedCompareAt}</bdi>
+                    <span>{currencySymbol}</span>
                   </del>
                 )}
               </p>

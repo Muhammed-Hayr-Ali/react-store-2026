@@ -1,16 +1,20 @@
+"use client"
+
 /**
  * @file components/store/brand-catalog/product-card.tsx
- * @role بطاقة المنتج: الصورة والخصم والاسم والتقييم، مع السعر المحلي وزري المفضلة والسلة.
+ * @description Product card for brand catalog matching the unified latest-products design,
+ * with unified currency/discount pricing, WishlistButton, and QuickShopPicker.
  */
 
-import { StarIcon } from "lucide-react"
-import { useTranslations } from "next-intl"
+import * as React from "react"
+import { StarIcon, ImageIcon } from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
 import { Link } from "@/i18n/navigation"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/lib/context/currency-context"
 import { Button } from "@/components/ui/button"
 import { CartIcon } from "@/components/shared/icons"
 import { QuickShopPicker } from "@/components/shared/quick-shop-picker"
-import { ProductPrice } from "./product-price"
 import type { BrandProduct } from "./types"
 import { WishlistButton } from "./wishlist-button"
 
@@ -21,25 +25,54 @@ interface ProductCardProps {
 
 export function ProductCard({ product, noImageText }: ProductCardProps) {
   const t = useTranslations("LatestProducts")
+  const locale = useLocale()
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
+  const { toSypPrice, getDiscount } = useCurrency()
+
+  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
+    null
+  )
+
   const { priceInCents, compareAtPriceInCents, pricingCurrency } = product
+  const trimmedName = product.name.trim()
+  const productHref = `/product/${product.slug}`
+
+  const imageUrl = product.imageUrl?.trim() || null
+  const showImage = imageUrl !== null && failedImageUrl !== imageUrl
 
   const stockQuantity = product.stockQuantity ?? 1
   const trackInventory = product.trackInventory ?? false
   const inStock = !trackInventory || stockQuantity > 0
 
-  const discount = compareAtPriceInCents
-    ? Math.round(
-        ((compareAtPriceInCents - priceInCents) / compareAtPriceInCents) * 100
-      )
-    : 0
+  const resolvedPrice = toSypPrice({
+    price: priceInCents,
+    pricingCurrency,
+  })
+  const resolvedCompareAt = toSypPrice({
+    price: compareAtPriceInCents,
+    pricingCurrency,
+  })
+  const discount = getDiscount({
+    price: priceInCents,
+    compareAtPrice: compareAtPriceInCents,
+    returnType: "percent",
+  })
 
-  const cartButton = (
+  const hasValidPrice = Number.isFinite(resolvedPrice)
+  const hasDiscount =
+    discount !== null &&
+    discount > 0 &&
+    Number.isFinite(resolvedCompareAt) &&
+    resolvedCompareAt > resolvedPrice
+
+  const cartButtonNode = (
     <Button
       type="button"
       size="icon"
       variant={inStock ? "secondary" : "destructive"}
       disabled={!inStock}
-      aria-label={t("ADD_TO_CART_ARIA", { name: product.name })}
+      aria-label={t("ADD_TO_CART_ARIA", { name: trimmedName })}
       className={cn("group-hover:bg-primary/10 active:scale-95")}
     >
       <CartIcon className="size-5 text-foreground transition-colors group-hover:text-primary" />
@@ -47,68 +80,104 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
   )
 
   return (
-    <article className="group relative flex flex-col gap-2">
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-        {product.imageUrl ? (
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
+      <div className="relative aspect-square overflow-hidden bg-muted/60">
+        {showImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.imageUrl}
-            alt={product.imageAlt}
+            src={imageUrl}
+            alt={product.imageAlt || trimmedName}
             loading="lazy"
-            className="size-full object-cover object-center  transition-transform duration-500 group-hover:scale-105"
+            onError={() => setFailedImageUrl(imageUrl)}
+            className={cn(
+              "size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
+              !inStock && "opacity-40 grayscale"
+            )}
           />
         ) : (
-          <div className="flex size-full items-center justify-center text-xs text-muted-foreground">
-            {noImageText}
+          <div className="flex size-full flex-col items-center justify-center gap-1 text-muted-foreground/40">
+            <ImageIcon aria-hidden="true" className="size-10 stroke-1" />
+            <span className="text-xs text-muted-foreground">{noImageText}</span>
           </div>
         )}
 
-        {discount > 0 && (
-          <span
-            dir="ltr"
-            className="absolute inset-s-2 top-2 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-medium text-destructive backdrop-blur-md"
-          >
-            -{discount}%
+        {hasDiscount && (
+          <span className="absolute inset-e-2.5 top-2.5 z-20 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+            {isRtl ? `خصم \u2066${discount}%\u2069` : `-${discount}%`}
           </span>
         )}
+
+        {/* z-20 لتبقى زر المفضلة فوق رابط البطاقة */}
+        <div className="absolute inset-s-2.5 top-2.5 z-20">
+          <WishlistButton productId={product.id} />
+        </div>
       </div>
 
-      {/* z-10 لتبقى الأزرار فوق رابط البطاقة */}
-      <div className="absolute inset-s-2 top-2 z-10">
-        <WishlistButton productId={product.id} />
-      </div>
+      <div className="flex flex-1 flex-col rounded-b-lg px-2.5 pt-1.5 pb-2.5">
+        {!inStock && (
+          <p className="mb-1 truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
+            {t("OUT_OF_STOCK_BADGE")}
+          </p>
+        )}
 
-      <div className="flex flex-1 flex-col justify-between gap-2 px-1">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="line-clamp-1 text-sm font-semibold text-foreground group-hover:text-primary">
+        <div className="mt-1 flex items-start justify-between gap-2">
+          <h3
+            dir="auto"
+            className={cn(
+              "line-clamp-2 min-w-0 flex-1 text-xs leading-4 sm:text-sm",
+              isRtl ? "text-right" : "text-left"
+            )}
+          >
             <Link
-              href={`/product/${product.slug}`}
-              className="after:absolute after:inset-0"
+              href={productHref}
+              className="outline-none after:absolute after:inset-0 after:z-10"
             >
-              {product.name}
+              <bdi>{trimmedName}</bdi>
             </Link>
-          </h2>
+          </h3>
 
           {product.reviewCount > 0 && (
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
               <StarIcon className="size-3 fill-amber-500 text-amber-500" />
               {product.rating.toFixed(1)} ({product.reviewCount})
             </span>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <ProductPrice
-            priceInCents={priceInCents}
-            compareAtPriceInCents={compareAtPriceInCents}
-            pricingCurrency={pricingCurrency}
-          />
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            {priceInCents == null ? (
+              <span className="text-[11px] text-muted-foreground sm:text-xs">
+                {t("PRICE_UNAVAILABLE")}
+              </span>
+            ) : (
+              <>
+                <span className="inline-flex items-baseline gap-1 text-xs font-semibold text-foreground tabular-nums sm:text-[13px]">
+                  <span className="sr-only">{t("CURRENT_PRICE_LABEL")} </span>
+                  <bdi>{hasValidPrice ? resolvedPrice : "—"}</bdi>
+                  {hasValidPrice && (
+                    <span className="text-[10px] font-medium text-muted-foreground">
+                      {currencySymbol}
+                    </span>
+                  )}
+                </span>
+                {hasDiscount && (
+                  <del className="inline-flex items-baseline gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:text-xs">
+                    <span className="sr-only">{t("OLD_PRICE_LABEL")} </span>
+                    <bdi>{resolvedCompareAt}</bdi>
+                    <span>{currencySymbol}</span>
+                  </del>
+                )}
+              </>
+            )}
+          </div>
 
           <div className="relative z-20 shrink-0">
             {inStock ? (
               <QuickShopPicker
                 productId={product.id}
-                name={product.name}
-                imageUrl={product.imageUrl}
+                name={trimmedName}
+                imageUrl={imageUrl}
                 price={priceInCents}
                 compareAtPrice={compareAtPriceInCents}
                 stockQuantity={stockQuantity}
@@ -123,17 +192,17 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
                           compare_at_price: compareAtPriceInCents,
                           stock_quantity: stockQuantity,
                           track_inventory: trackInventory,
-                          image_url: product.imageUrl,
+                          image_url: imageUrl,
                           pricing_currency: pricingCurrency,
                         },
                       ]
                     : []
                 }
               >
-                {cartButton}
+                {cartButtonNode}
               </QuickShopPicker>
             ) : (
-              cartButton
+              cartButtonNode
             )}
           </div>
         </div>

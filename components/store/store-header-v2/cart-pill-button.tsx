@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { useCart } from "@/lib/context/cart-context"
+import { useCurrency } from "@/lib/context/currency-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
@@ -28,38 +29,41 @@ import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
 
 const MAX_PREVIEW_ITEMS = 5
 
-function formatSypAmount(amount: number, locale: string): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(
-    safe
-  )
-}
-
 export function CartPillButton() {
   const isMobile = useIsMobile()
   const pathname = usePathname()
   const router = useRouter()
   const locale = useLocale()
+  const isRtl = locale.startsWith("ar")
+  const currencySymbol = isRtl ? "ل.س" : "SYP"
   const tHeader = useTranslations("StoreHeader")
   const tCart = useTranslations("Cart")
   const { cart, totalItemsCount: count, removeItem, isPending } = useCart()
+  const { toSypPrice } = useCurrency()
 
-  const currencySymbol = locale.startsWith("ar") ? "ل.س" : "SYP"
   const [open, setOpen] = React.useState(false)
 
   const isOnCartPage = pathname === APP_ROUTES.CART
-  const items = cart?.items as CartDisplayItem[]
+  const items = React.useMemo<CartDisplayItem[]>(
+    () => cart?.items ?? [],
+    [cart?.items]
+  )
   const recentItems = items.slice(-MAX_PREVIEW_ITEMS)
 
   const subtotal = React.useMemo(
     () =>
-      items.reduce(
-        (sum, item) => sum + (Number(item.price) || 0) * item.quantity,
-        0
-      ),
-    [items]
+      items.reduce((sum, item) => {
+        const unitPriceSyp = toSypPrice({
+          price: item.price,
+          pricingCurrency: item.pricing_currency,
+        })
+        if (!Number.isFinite(unitPriceSyp)) return sum
+        return sum + unitPriceSyp * item.quantity
+      }, 0),
+    [items, toSypPrice]
   )
 
+  const hasValidSubtotal = Number.isFinite(subtotal)
   const badgeLabel = count > 99 ? "99+" : count
 
   const trigger = (
@@ -127,7 +131,11 @@ export function CartPillButton() {
               const href = item.product_slug
                 ? `/product/${item.product_slug}`
                 : APP_ROUTES.HOME
-              const unitPrice = Number(item.price) || 0
+              const unitPriceSyp = toSypPrice({
+                price: item.price,
+                pricingCurrency: item.pricing_currency,
+              })
+              const hasValidUnitPrice = Number.isFinite(unitPriceSyp)
               const imageSrc = item.image_url?.trim() || FALLBACK_IMAGE_SRC
 
               return (
@@ -158,12 +166,12 @@ export function CartPillButton() {
                     >
                       <bdi>{item.product_name}</bdi>
                     </Link>
-                    {unitPrice > 0 && (
-                      <p className="mt-0.5 text-muted-foreground tabular-nums">
+                    {hasValidUnitPrice && unitPriceSyp > 0 && (
+                      <p className="mt-0.5 inline-flex items-baseline gap-1 text-muted-foreground tabular-nums">
                         <bdi>
-                          {item.quantity} &times;{" "}
-                          {formatSypAmount(unitPrice, locale)} {currencySymbol}
+                          {item.quantity} &times; {unitPriceSyp}
                         </bdi>
+                        <span className="text-[10px]">{currencySymbol}</span>
                       </p>
                     )}
                   </div>
@@ -187,12 +195,15 @@ export function CartPillButton() {
         {recentItems.length > 0 && (
           <div className="mt-3 flex flex-col gap-3 text-xs">
             <Separator />
-            {subtotal > 0 && (
+            {hasValidSubtotal && subtotal > 0 && (
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{tCart("SUBTOTAL")}</span>
-                <bdi className="font-semibold text-foreground tabular-nums">
-                  {formatSypAmount(subtotal, locale)} {currencySymbol}
-                </bdi>
+                <span className="inline-flex items-baseline gap-1 font-semibold text-foreground tabular-nums">
+                  <bdi>{subtotal}</bdi>
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    {currencySymbol}
+                  </span>
+                </span>
               </div>
             )}
             <Button asChild className="h-9 w-full rounded-full font-medium">

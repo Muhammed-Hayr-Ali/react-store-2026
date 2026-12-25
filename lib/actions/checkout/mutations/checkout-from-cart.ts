@@ -51,6 +51,27 @@ function normalizeSypInt(value: unknown): number {
   return Math.round(num)
 }
 
+function toServerSypPrice(
+  price: number | string | null | undefined,
+  pricingCurrency: PricingCurrency | string | null | undefined,
+  storeRate: number | null
+): number {
+  if (price == null) return Number.NaN
+  const numeric = Number(price)
+  if (!Number.isFinite(numeric)) return Number.NaN
+
+  if (pricingCurrency === "SYP") return Math.round(numeric)
+
+  if (pricingCurrency === "USD") {
+    if (!storeRate || storeRate <= 0) return Number.NaN
+    if (numeric <= 0) return 0
+    // toFixed(6) يمنع أخطاء الفاصلة العائمة قبل Math.ceil (مطابق لـ CurrencyProvider)
+    return Math.ceil(Number(((numeric * storeRate) / 100).toFixed(6)))
+  }
+
+  return Number.NaN
+}
+
 function getFileExtension(mimeType: string): string {
   if (mimeType === "image/png") return "png"
   if (mimeType === "image/webp") return "webp"
@@ -174,15 +195,14 @@ export async function checkoutFromCart(
     let estimatedSubtotal = 0
     for (const row of itemsRes.data) {
       if (!row.product?.is_active) continue
+      if (row.variant && !row.variant.is_active) continue
+
       const currency =
         row.variant?.pricing_currency ?? row.product.pricing_currency ?? "SYP"
-      const rawPrice = Number(row.variant ? row.variant.price : row.product.price)
-      if (!Number.isFinite(rawPrice) || rawPrice <= 0) continue
+      const rawPrice = row.variant ? row.variant.price : row.product.price
+      const unitSyp = toServerSypPrice(rawPrice, currency, storeRate)
 
-      const unitSyp =
-        currency === "USD" && storeRate
-          ? Math.ceil(rawPrice * storeRate)
-          : Math.round(rawPrice)
+      if (!Number.isFinite(unitSyp) || unitSyp <= 0) continue
       estimatedSubtotal += unitSyp * row.quantity
     }
 
@@ -434,7 +454,8 @@ export async function checkoutFromCart(
         items: createdItems,
       },
     }
-  } catch {
+  } catch (error) {
+    console.error("[checkoutFromCart] Unexpected error", error)
     if (receiptStoragePath) {
       try {
         const supabase = await createClient()
