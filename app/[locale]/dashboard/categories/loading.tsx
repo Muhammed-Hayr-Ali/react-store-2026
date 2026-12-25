@@ -30,7 +30,7 @@ export default function Loading() {
       </div>
 
       {/* Summary Cards (3 columns matching RolesSummary) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
         {Array.from({ length: 3 }, (_, index) => (
           <div
             key={index}

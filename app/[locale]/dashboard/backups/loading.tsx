@@ -20,7 +20,7 @@ export default function Loading() {
       </div>
 
       {/* Summary cards skeleton */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <div
             key={i}
