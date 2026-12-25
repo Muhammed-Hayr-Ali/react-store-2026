@@ -323,7 +323,8 @@
     "MARK_ALL_NOTIFICATIONS_READ_ERROR": "تعذّر تحديث جميع الإشعارات كمقروءة.",
     "DELETE_NOTIFICATION_ERROR": "تعذّر حذف الإشعار.",
     "INVALID_NOTIFICATION_LINK": "رابط الإشعار غير صالح.",
-    "ORDER_CANCEL_FORBIDDEN": "ليس لديك صلاحية لإلغاء هذا الطلب."
+    "ORDER_CANCEL_FORBIDDEN": "ليس لديك صلاحية لإلغاء هذا الطلب.",
+    "DELETE_READ_NOTIFICATIONS_ERROR": "تعذّر حذف الإشعارات، يرجى المحاولة مرة أخرى."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
@@ -3298,6 +3299,8 @@
   "Notifications": {
     "TITLE": "الإشعارات",
     "MARK_ALL_READ": "تحديد الكل كمقروء",
+    "DELETE_ALL": "حذف الكل",
+    "DELETE_ALL_CONFIRM": "اضغط مرة أخرى لتأكيد الحذف",
     "EMPTY": "لا توجد إشعارات حالياً.",
     "ORDER_STATUS_TITLE": "تحديث حالة الطلب #{order_number}",
     "ORDER_STATUS_BODY": "أصبحت حالة الطلب: {status}.",
@@ -3319,7 +3322,8 @@
     "NEW_REVIEW_TITLE": "تقييم جديد بانتظار المراجعة",
     "NEW_REVIEW_BODY": "قيّم {customer_name} المنتج {product_name} بـ {rating} من 5.",
     "NEWSLETTER_SUBSCRIBER_TITLE": "مشترك جديد في النشرة البريدية",
-    "NEWSLETTER_SUBSCRIBER_BODY": "اشترك البريد الإلكتروني {email} في النشرة البريدية."
+    "NEWSLETTER_SUBSCRIBER_BODY": "اشترك البريد الإلكتروني {email} في النشرة البريدية.",
+    "DELETE_READ": "حذف الإشعارات المقروءة"
   },
   "Support": {
     "META_TITLE": "طلبات الدعم",

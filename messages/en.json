@@ -323,7 +323,8 @@
     "MARK_ALL_NOTIFICATIONS_READ_ERROR": "Failed to mark all notifications as read.",
     "DELETE_NOTIFICATION_ERROR": "Failed to delete notification.",
     "INVALID_NOTIFICATION_LINK": "Invalid notification link.",
-    "ORDER_CANCEL_FORBIDDEN": "You do not have permission to cancel this order."
+    "ORDER_CANCEL_FORBIDDEN": "You do not have permission to cancel this order.",
+    "DELETE_READ_NOTIFICATIONS_ERROR": "Couldn't delete notifications. Please try again."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -1249,7 +1250,6 @@
     "REMOVE_FROM_WISHLIST": "Remove from favorites",
     "ADD_TO_WISHLIST": "Add to favorites"
   },
-
   "product_attributes": {
     "color": "Color",
     "size": "Size",
@@ -3298,6 +3298,8 @@
   "Notifications": {
     "TITLE": "Notifications",
     "MARK_ALL_READ": "Mark all as read",
+    "DELETE_ALL": "Delete all",
+    "DELETE_ALL_CONFIRM": "Press again to confirm",
     "EMPTY": "No notifications yet.",
     "ORDER_STATUS_TITLE": "Order #{order_number} updated",
     "ORDER_STATUS_BODY": "Order status is now: {status}.",
@@ -3319,7 +3321,8 @@
     "NEW_REVIEW_TITLE": "New review pending approval",
     "NEW_REVIEW_BODY": "{customer_name} rated {product_name} {rating}/5.",
     "NEWSLETTER_SUBSCRIBER_TITLE": "New newsletter subscriber",
-    "NEWSLETTER_SUBSCRIBER_BODY": "{email} subscribed to the newsletter."
+    "NEWSLETTER_SUBSCRIBER_BODY": "{email} subscribed to the newsletter.",
+    "DELETE_READ": "Delete read notifications"
   },
   "Support": {
     "META_TITLE": "Support Tickets",

@@ -20,6 +20,7 @@ import {
   PackageIcon,
   ShoppingBagIcon,
   StarIcon,
+  Trash2Icon,
   UserPlusIcon,
   XCircleIcon,
 } from "lucide-react"
@@ -38,7 +39,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   Tooltip,
   TooltipContent,
@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/tooltip"
 import { createClient } from "@/lib/database/supabase/client"
 import {
+  deleteReadNotifications,
   getNotifications,
   markAllNotificationsAsRead,
   markNotificationAsRead,
@@ -156,6 +157,12 @@ export function NotificationsPopover({
     initialItems.length > 0
   )
   const [isMarkingAll, setIsMarkingAll] = React.useState(false)
+  const [isDeletingRead, setIsDeletingRead] = React.useState(false)
+
+  const readCount = React.useMemo(
+    () => items.filter((n) => n.is_read).length,
+    [items]
+  )
 
   const refreshNotifications = React.useCallback(async () => {
     setIsLoading(true)
@@ -243,6 +250,24 @@ export function NotificationsPopover({
           })
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const deleted = payload.old as { id?: string }
+          if (!deleted?.id) return
+          setItems((prev) => {
+            const next = prev.filter((n) => n.id !== deleted.id)
+            setUnreadCount(next.filter((n) => !n.is_read).length)
+            return next
+          })
+        }
+      )
       .subscribe()
 
     return () => {
@@ -296,6 +321,27 @@ export function NotificationsPopover({
       }
     } finally {
       setIsMarkingAll(false)
+    }
+  }
+
+  const handleDeleteRead = async () => {
+    if (readCount === 0 || isDeletingRead) return
+
+    const previousItems = items
+    const previousUnread = unreadCount
+
+    setIsDeletingRead(true)
+    setItems((prev) => prev.filter((n) => !n.is_read))
+
+    try {
+      const result = await deleteReadNotifications()
+      if (!result.success) {
+        setItems(previousItems)
+        setUnreadCount(previousUnread)
+        toast.error(translateError(result.error))
+      }
+    } finally {
+      setIsDeletingRead(false)
     }
   }
 
@@ -380,50 +426,80 @@ export function NotificationsPopover({
     </div>
   )
 
-  const markAllButton = (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      disabled={unreadCount === 0 || isMarkingAll}
-      onClick={() => void handleMarkAllRead()}
-      className="h-7 shrink-0 cursor-pointer gap-1 px-2 text-xs"
-    >
-      <CheckCheckIcon className="size-3.5" />
-      {t("MARK_ALL_READ")}
-    </Button>
+  const headerActions = (
+    <div className="flex shrink-0 items-center gap-1">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("MARK_ALL_READ")}
+            disabled={unreadCount === 0 || isMarkingAll}
+            onClick={() => void handleMarkAllRead()}
+            className="size-7 cursor-pointer"
+          >
+            <CheckCheckIcon className="size-3.5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}>
+          {t("MARK_ALL_READ")}
+        </TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("DELETE_READ")}
+            disabled={readCount === 0 || isDeletingRead}
+            onClick={() => void handleDeleteRead()}
+            className="size-7 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2Icon className="size-3.5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}>
+          {t("DELETE_READ")}
+        </TooltipContent>
+      </Tooltip>
+    </div>
   )
 
   if (isMobile) {
     return (
-      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-        <DialogTrigger asChild>{triggerNode}</DialogTrigger>
-        <DialogContent
-          dir={dir}
-          className={cn(
-            "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start",
-            className
-          )}
-        >
-          <DialogHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b border-border/60 px-4 py-3.5 pe-12 text-start">
-            <div className="flex items-center gap-2">
-              <DialogTitle className="text-base font-medium">
-                {t("TITLE")}
-              </DialogTitle>
-              {unreadCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </div>
-            {markAllButton}
-          </DialogHeader>
+      <TooltipProvider delayDuration={250} disableHoverableContent>
+        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+          <DialogTrigger asChild>{triggerNode}</DialogTrigger>
+          <DialogContent
+            dir={dir}
+            className={cn(
+              "flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start",
+              className
+            )}
+          >
+            <DialogHeader className="shrink-0 flex-row items-center justify-between gap-2 border-b border-border/60 px-4 py-3.5 pe-12 text-start">
+              <div className="flex items-center gap-2">
+                <DialogTitle className="text-base font-medium">
+                  {t("TITLE")}
+                </DialogTitle>
+                {unreadCount > 0 && (
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </div>
+              {headerActions}
+            </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {notificationsList}
-          </div>
-        </DialogContent>
-      </Dialog>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {notificationsList}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </TooltipProvider>
     )
   }
 
@@ -461,7 +537,7 @@ export function NotificationsPopover({
                 </span>
               )}
             </div>
-            {markAllButton}
+            {headerActions}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
