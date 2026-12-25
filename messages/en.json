@@ -2375,7 +2375,7 @@
     "META_DESCRIPTION": "Browse every product category available at Marketna.",
     "EMPTY": "No categories are available right now."
   },
-  "InfoPages": {
+"InfoPages": {
     "common": {
       "needHelp": "Still need help?",
       "contactUs": "Contact our support team"
@@ -2433,8 +2433,112 @@
           "body": "Availability is updated from our stock. If an item sells out, it stays visible with an out-of-stock badge until it is restocked."
         },
         "prices": {
-          "heading": "Which currency are the prices in?",
-          "body": "Prices are stored in USD and can be displayed in the local currency using the currency selector in the header."
+          "heading": "In which currency are prices displayed?",
+          "body": "We use the Syrian Pound (SYP) for displaying prices and calculating orders across the store. Some prices may be stored in USD internally for administrative or accounting purposes only, then converted to SYP using the store's approved exchange rate."
+        },
+        "currencySwitch": {
+          "heading": "Is there a currency selector in the header?",
+          "body": "No. Prices and checkout are displayed uniformly in Syrian Pounds (SYP) across all pages to avoid any confusion with invoices or transfer amounts."
+        },
+        "exchangeRateUpdates": {
+          "heading": "Can the displayed price change before checkout?",
+          "body": "Yes. For items linked to a reference exchange rate, the converted SYP price may update when the store's approved exchange rate is refreshed."
+        },
+        "exchangeRateLock": {
+          "heading": "Will my order total change after confirmation if the exchange rate shifts?",
+          "body": "No. Once an order is created and recorded, its final SYP total is locked and unaffected by later exchange rate changes."
+        },
+        "roundingRule": {
+          "heading": "How are converted SYP prices rounded?",
+          "body": "All final SYP prices are displayed as whole numbers without decimals to make reading and payment matching easier."
+        },
+        "discounts": {
+          "heading": "How are discounts and compare-at prices calculated?",
+          "body": "When a compare-at price is available, we show the current SYP price alongside the previous price and discount badge so your savings are clear."
+        },
+        "discountPercentCalculation": {
+          "heading": "Is the discount percentage calculated before or after conversion?",
+          "body": "The discount percentage is calculated from the reference values before rounding so it stays accurate, while savings and final prices are displayed in SYP."
+        },
+        "pricesIncludeShipping": {
+          "heading": "Do product prices include delivery fees?",
+          "body": "No. Listed prices cover the product only. Delivery fees (or free shipping eligibility) are shown in the order summary before you confirm."
+        },
+        "howToOrder": {
+          "heading": "How do I place a new order?",
+          "body": "Select the product and preferred variant, choose the quantity, and add it to your cart. Then go to checkout, pick a delivery address, and upload your payment receipt."
+        },
+        "quickShopPicker": {
+          "heading": "Can I choose a flavor or quantity directly from the product card?",
+          "body": "Yes. The cart button on a product card opens a quick picker so you can select options and quantity and add straight to your cart without leaving the page."
+        },
+        "variants": {
+          "heading": "What if a specific option or variant is unavailable?",
+          "body": "Stock is tracked separately for each variant. You can choose another available option or check back later once it is restocked."
+        },
+        "maxQuantity": {
+          "heading": "Is there a maximum quantity I can order for one item?",
+          "body": "The maximum depends on available stock, and quantities are automatically adjusted if you try to exceed what is in stock."
+        },
+        "searchAndFilter": {
+          "heading": "How can I quickly find a specific product?",
+          "body": "Use the search bar at the top of the store by product name or SKU, or browse categories and sort by newest or price."
+        },
+        "wishlist": {
+          "heading": "Can I save items to buy later?",
+          "body": "Yes. You can add any product to your wishlist for quick access later when signed in."
+        },
+        "savedAddresses": {
+          "heading": "Can I save multiple delivery addresses in my account?",
+          "body": "Yes. You can save multiple addresses (such as home and shop) and set one as your default to be selected automatically at checkout."
+        },
+        "cartSync": {
+          "heading": "Why did my cart quantity change or an item disappear?",
+          "body": "This can happen when stock runs out, a product or variant is deactivated, or a previous checkout clears the cart."
+        },
+        "paymentMethods": {
+          "heading": "Which payment methods are available?",
+          "body": "Checkout displays the currently active payment option (prepaid transfer via Sham Cash with a receipt upload), and additional methods will appear once enabled."
+        },
+        "cashOnDelivery": {
+          "heading": "Is cash on delivery available?",
+          "body": "The store currently uses prepaid Sham Cash transfers to confirm and prepare orders immediately. Any future payment methods will be announced once enabled."
+        },
+        "receiptUpload": {
+          "heading": "Why do I need to upload a payment receipt?",
+          "body": "The receipt and optional reference number help our team match the transfer and confirm payment accurately before fulfillment begins."
+        },
+        "receiptFormats": {
+          "heading": "Which receipt image formats and file sizes are accepted?",
+          "body": "We accept JPG, PNG, and WebP receipt images up to 10 MB per file."
+        },
+        "transactionReference": {
+          "heading": "Is entering the transaction reference number required?",
+          "body": "Entering the reference number is optional, but it helps speed up verification and matching with your uploaded receipt."
+        },
+        "orderConfirmationTime": {
+          "heading": "When is my order confirmed after uploading the receipt?",
+          "body": "Preparation begins once the receipt is reviewed and payment is confirmed. You can track the status from My Orders."
+        },
+        "shippingFees": {
+          "heading": "How are delivery fees and free shipping calculated?",
+          "body": "Shipping fees are calculated from the SYP subtotal according to the active shipping policy, and free shipping activates automatically once you meet the threshold."
+        },
+        "deliveryNotes": {
+          "heading": "Can I add delivery notes for the driver?",
+          "body": "Yes. There is a dedicated delivery notes field at checkout where you can mention building details, nearby landmarks, or preferred pickup time."
+        },
+        "modifyOrder": {
+          "heading": "Can I update my address or delivery notes after ordering?",
+          "body": "Contact support as soon as possible before preparation or dispatch starts to check if changes are still possible."
+        },
+        "orderUpdates": {
+          "heading": "How can I track my order status?",
+          "body": "You can track order and payment statuses from My Orders in your account, and receive instant notifications whenever an update occurs."
+        },
+        "notificationsBell": {
+          "heading": "How do I manage store notifications in my account?",
+          "body": "From the bell icon in the header, you can view new alerts, mark all notifications as read, or delete read notifications."
         },
         "reviews": {
           "heading": "How do reviews work?",
@@ -3297,7 +3401,7 @@
   },
   "Notifications": {
     "TITLE": "Notifications",
-    "MARK_ALL_READ": "Mark all as read",
+    "MARK_ALL_READ": "Delete read notifications",
     "DELETE_ALL": "Delete all",
     "DELETE_ALL_CONFIRM": "Press again to confirm",
     "EMPTY": "No notifications yet.",
