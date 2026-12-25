@@ -88,7 +88,7 @@ import { DeleteReviewDialog } from "./delete-review-dialog"
 import { ReviewStatusDialog } from "./review-status-dialog"
 
 type ReviewFilter = "all" | "approved" | "pending"
-const HIDEABLE_COLUMNS = ["product", "rating", "content", "status", "created_at"]
+const HIDEABLE_COLUMNS = ["product", "rating", "content", "created_at"]
 
 interface SavedScrollPosition {
   windowY: number

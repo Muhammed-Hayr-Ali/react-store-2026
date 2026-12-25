@@ -40,7 +40,7 @@ export function PromoBannersSummary({
   const t = useTranslations("PromoBannersManagement")
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {/* 1. إجمالي البنرات */}
       <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
         <div className="flex items-center justify-between">

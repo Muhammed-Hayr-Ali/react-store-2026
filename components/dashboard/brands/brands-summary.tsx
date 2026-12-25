@@ -32,7 +32,7 @@ export function BrandsSummary({
   const t = useTranslations("BrandsManagement")
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
       {/* 1. بطاقة إجمالي العلامات التجارية */}
       <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3">
         <div className="flex items-center justify-between">

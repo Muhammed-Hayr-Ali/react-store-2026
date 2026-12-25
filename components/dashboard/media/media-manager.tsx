@@ -412,7 +412,7 @@ export function MediaManager({
     <TooltipProvider delayDuration={150}>
       <div className="w-full min-w-0 space-y-4">
         {/* إحصائيات بسيطة */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="hidden sm:grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
             <p className="text-[11px] text-muted-foreground">
               {t("STATS_FILES")}
