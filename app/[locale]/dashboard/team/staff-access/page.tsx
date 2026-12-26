@@ -8,7 +8,6 @@ import { getStaffAccessPageData } from "@/lib/actions/staff-access"
 
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { StaffAccessTable } from "@/components/dashboard/staff-access/staff-access-table"
-import { StaffAccessSummary } from "@/components/dashboard/staff-access/staff-access-summary"
 
 interface PageProps {
   params: Promise<{
@@ -39,17 +38,17 @@ export default async function Page({ params }: PageProps) {
 
   const pageDataResult = await getStaffAccessPageData()
   if (!pageDataResult.success) {
-    throw new Error(
-      errorT(getActionErrorKey(pageDataResult.error))
-    )
+    throw new Error(errorT(getActionErrorKey(pageDataResult.error)))
   }
 
   const { users, roles, summary } = pageDataResult.data
+  const { total, assigned, unassigned } = summary
+  const hasSummary = total > 0 || assigned > 0 || unassigned > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <UsersIcon className="size-4 text-foreground" />
@@ -58,17 +57,37 @@ export default async function Page({ params }: PageProps) {
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {total.toLocaleString(locale)}
+                </span>{" "}
+                {t("TOTAL_STAFF_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {assigned.toLocaleString(locale)}
+                </span>{" "}
+                {t("ASSIGNED_STAFF_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {unassigned.toLocaleString(locale)}
+                </span>{" "}
+                {t("UNASSIGNED_STAFF_COUNT")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <StaffAccessSummary
-        totalCount={summary.total}
-        assignedCount={summary.assigned}
-        unassignedCount={summary.unassigned}
-      />
 
       <StaffAccessTable initialUsers={users} availableRoles={roles} />
     </div>

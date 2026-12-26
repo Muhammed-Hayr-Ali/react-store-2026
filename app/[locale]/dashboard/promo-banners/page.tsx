@@ -3,7 +3,6 @@ import { headers } from "next/headers"
 import { notFound } from "next/navigation"
 import { MegaphoneIcon } from "lucide-react"
 
-import { PromoBannersSummary } from "@/components/dashboard/promo-banners/promo-banners-summary"
 import { PromoBannersTable } from "@/components/dashboard/promo-banners/promo-banners-table"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { getAdminPromoBannersList } from "@/lib/actions/promo-banners"
@@ -61,30 +60,67 @@ export default async function Page({ params }: PageProps) {
       userAgent
     )
 
+  const { total, active, scheduled, expired, inactive } = summaryResult.data
+  const hasSummary =
+    total > 0 || active > 0 || scheduled > 0 || expired > 0 || inactive > 0
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
-      <header className="flex items-center gap-2 border-b border-border/40 pb-4">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
-          <MegaphoneIcon className="size-4" />
-        </span>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            {t("PAGE_TITLE")}
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+      <header className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
+              <MegaphoneIcon className="size-4 text-foreground" />
+            </span>
+            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+              {t("PAGE_TITLE")}
+            </h1>
+          </div>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {total.toLocaleString(locale)}
+                </span>{" "}
+                {t("FILTER_ALL")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {active.toLocaleString(locale)}
+                </span>{" "}
+                {t("FILTER_ACTIVE")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {scheduled.toLocaleString(locale)}
+                </span>{" "}
+                {t("FILTER_SCHEDULED")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {expired.toLocaleString(locale)}
+                </span>{" "}
+                {t("FILTER_EXPIRED")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-destructive">
+                  {inactive.toLocaleString(locale)}
+                </span>{" "}
+                {t("FILTER_INACTIVE")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </header>
-
-      <PromoBannersSummary
-        summary={summaryResult.data}
-        totalLabel={t("FILTER_ALL")}
-        activeLabel={t("FILTER_ACTIVE")}
-        scheduledLabel={t("FILTER_SCHEDULED")}
-        expiredLabel={t("FILTER_EXPIRED")}
-        inactiveLabel={t("FILTER_INACTIVE")}
-      />
 
       <PromoBannersTable
         initialBanners={listResult.data}

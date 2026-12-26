@@ -12,7 +12,6 @@ import { createMetadata } from "@/lib/config/metadata_generator"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { BACKUP_TABLES, type BackupTableName } from "@/lib/backup/schema"
 import { getBackupTableCounts } from "@/lib/backup/server"
-import { BackupsSummary } from "@/components/dashboard/backups/backups-summary"
 import {
   BackupsTable,
   type BackupTableGroup,
@@ -78,13 +77,16 @@ export default async function Page({ params }: PageProps) {
     status: "ready",
   }))
 
-  const catalogCount = initialRows.filter((r) => r.group === "catalog").length
-  const operationalCount = initialRows.length - catalogCount
+  const totalTables = initialRows.length
+  const catalogTables = initialRows.filter((r) => r.group === "catalog").length
+  const operationalTables = totalTables - catalogTables
+  const hasSummary =
+    totalTables > 0 || catalogTables > 0 || operationalTables > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <DatabaseBackupIcon className="size-4 text-foreground" />
@@ -93,20 +95,37 @@ export default async function Page({ params }: PageProps) {
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {totalTables.toLocaleString(locale)}
+                </span>{" "}
+                {t("TOTAL_TABLES")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {catalogTables.toLocaleString(locale)}
+                </span>{" "}
+                {t("CATALOG_TABLES")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {operationalTables.toLocaleString(locale)}
+                </span>{" "}
+                {t("OPERATIONAL_TABLES")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <BackupsSummary
-        totalTables={initialRows.length}
-        catalogTables={catalogCount}
-        salesAndAuthTables={operationalCount}
-        totalLabel={t("TOTAL_TABLES")}
-        catalogLabel={t("CATALOG_TABLES")}
-        operationalLabel={t("OPERATIONAL_TABLES")}
-      />
 
       <BackupsTable initialRows={initialRows} />
     </div>

@@ -5,7 +5,6 @@ import { MailIcon } from "lucide-react"
 import { notFound } from "next/navigation"
 
 import { NewsletterSubscribersTable } from "@/components/dashboard/newsletter/newsletter-subscribers-table"
-import { SubscribersSummary } from "@/components/dashboard/newsletter/subscribers-summary"
 import { getNewsletterSubscribers } from "@/lib/actions/newsletter"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_CONFIG } from "@/lib/config/app_config"
@@ -48,15 +47,18 @@ export default async function Page({ params }: PageProps) {
   }
 
   const subscribers = subscribersResult.data
+  const totalCount = subscribers.length
   const activeCount = subscribers.filter((s) => s.status === "active").length
   const unsubscribedCount = subscribers.filter(
     (s) => s.status === "unsubscribed"
   ).length
+  const hasSummary =
+    totalCount > 0 || activeCount > 0 || unsubscribedCount > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <MailIcon className="size-4 text-foreground" />
@@ -65,17 +67,37 @@ export default async function Page({ params }: PageProps) {
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {totalCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("TOTAL_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {activeCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("ACTIVE_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-muted-foreground">
+                  {unsubscribedCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("UNSUBSCRIBED_COUNT")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <SubscribersSummary
-        totalCount={subscribers.length}
-        activeCount={activeCount}
-        unsubscribedCount={unsubscribedCount}
-      />
 
       <NewsletterSubscribersTable initialSubscribers={subscribers} />
     </div>

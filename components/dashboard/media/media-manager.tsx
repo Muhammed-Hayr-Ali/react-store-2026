@@ -65,7 +65,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { MediaSummary } from "@/components/dashboard/media/media-summary"
 import { ImageCropDialog } from "@/components/shared/image-crop-dialog"
 import { StorageImage } from "@/components/shared/storage-image"
 import {
@@ -401,13 +400,7 @@ export function MediaManager({
   return (
     <TooltipProvider delayDuration={150}>
       <div className="w-full min-w-0 space-y-4">
-        {/* إحصائيات المكتبة */}
-        <MediaSummary
-          fileCount={stats.fileCount}
-          folderCount={stats.subFolderCount}
-          totalBytes={stats.totalBytes}
-        />
-
+     
         {/* حاوية المتصفح */}
         <section
           aria-label={t("PAGE_TITLE")}

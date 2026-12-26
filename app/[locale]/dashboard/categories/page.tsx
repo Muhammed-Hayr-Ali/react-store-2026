@@ -2,7 +2,6 @@ import { getTranslations } from "next-intl/server"
 import { TagsIcon } from "lucide-react"
 
 import { CategoriesTable } from "@/components/dashboard/categories/categories-table"
-import { CategoriesSummary } from "@/components/dashboard/categories/categories-summary"
 import { getCategoriesPageData } from "@/lib/actions/categories/queries/get-categories-page-data"
 import { getCategoriesSummary } from "@/lib/actions/categories/queries/get-categories-summary"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
@@ -43,7 +42,6 @@ export default async function Page({ params }: PageProps) {
   })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
 
-  // Fetch pre-processed page data and business logic
   const [pageDataResult, summaryResult] = await Promise.all([
     getCategoriesPageData(),
     getCategoriesSummary(),
@@ -61,11 +59,13 @@ export default async function Page({ params }: PageProps) {
   }
 
   const { categories, categoryImages, isMobile } = pageDataResult.data
+  const { total, active, inactive } = summaryResult.data
+  const hasSummary = total > 0 || active > 0 || inactive > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <TagsIcon className="size-4 text-foreground" />
@@ -74,20 +74,37 @@ export default async function Page({ params }: PageProps) {
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {total.toLocaleString(locale)}
+                </span>{" "}
+                {t("TOTAL_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {active.toLocaleString(locale)}
+                </span>{" "}
+                {t("ACTIVE_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {inactive.toLocaleString(locale)}
+                </span>{" "}
+                {t("INACTIVE_COUNT")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <CategoriesSummary
-        totalCount={summaryResult.data.total}
-        activeCount={summaryResult.data.active}
-        inactiveCount={summaryResult.data.inactive}
-        totalLabel={t("TOTAL_COUNT")}
-        activeLabel={t("ACTIVE_COUNT")}
-        inactiveLabel={t("INACTIVE_COUNT")}
-      />
 
       <CategoriesTable
         initialCategories={categories}

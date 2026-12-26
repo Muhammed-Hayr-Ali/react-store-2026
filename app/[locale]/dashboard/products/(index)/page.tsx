@@ -6,9 +6,7 @@ import { getAdminProductsSummary } from "@/lib/actions/products/queries/get-admi
 import type { AdminProductSummary } from "@/lib/actions/products"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import {} from "@/lib/config/app-routes"
 import { DataTable } from "@/components/dashboard/product/products-table"
-import { ProductsSummary } from "@/components/dashboard/product/products-summary"
 import { getTranslations } from "next-intl/server"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
@@ -40,8 +38,8 @@ export default async function Page({
   }
 
   const { locale } = await params
-  const t = await getTranslations({ locale, namespace: "ProductsManagement" })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
+  const t = await getTranslations({ locale, namespace: "ProductsManagement" })
 
   const headersList = await headers()
   const userAgent = headersList.get("user-agent") || ""
@@ -71,11 +69,13 @@ export default async function Page({
   }
 
   const products: AdminProductSummary[] = result.data
+  const { active, expiringSoon, lowStock } = summaryResult.data
+  const hasSummary = active > 0 || expiringSoon > 0 || lowStock > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <PackageIcon className="size-4 text-foreground" />
@@ -84,20 +84,37 @@ export default async function Page({
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {active.toLocaleString(locale)}
+                </span>{" "}
+                {t("ACTIVE_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-orange-600 dark:text-orange-400">
+                  {expiringSoon.toLocaleString(locale)}
+                </span>{" "}
+                {t("EXPIRING_SOON_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {lowStock.toLocaleString(locale)}
+                </span>{" "}
+                {t("LOW_STOCK_COUNT")}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <ProductsSummary
-        activeCount={summaryResult.data.active}
-        lowStockCount={summaryResult.data.lowStock}
-        expiringSoonCount={summaryResult.data.expiringSoon}
-        activeLabel={t("ACTIVE_COUNT")}
-        lowStockLabel={t("LOW_STOCK_COUNT")}
-        expiringSoonLabel={t("EXPIRING_SOON_COUNT")}
-      />
 
       <DataTable data={products} initialIsMobile={isMobile} />
     </div>

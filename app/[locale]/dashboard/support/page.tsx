@@ -2,7 +2,6 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { HeadsetIcon } from "lucide-react"
 
-import { SupportSummary } from "@/components/dashboard/support/support-summary"
 import { SupportTicketsTable } from "@/components/dashboard/support/support-tickets-table"
 import {
   listAdminSupportTicketsAction,
@@ -53,6 +52,7 @@ export default async function Page({ params }: PageProps) {
   }
 
   const tickets: AdminSupportTicketRow[] = ticketsResult.data
+  const totalCount = tickets.length
   const openCount = tickets.filter((ticket) => ticket.status === "open").length
   const answeredCount = tickets.filter(
     (ticket) => ticket.status === "answered"
@@ -60,11 +60,13 @@ export default async function Page({ params }: PageProps) {
   const closedCount = tickets.filter(
     (ticket) => ticket.status === "closed"
   ).length
+  const hasSummary =
+    totalCount > 0 || openCount > 0 || answeredCount > 0 || closedCount > 0
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
       <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
               <HeadsetIcon className="size-4 text-foreground" />
@@ -73,18 +75,50 @@ export default async function Page({ params }: PageProps) {
               {t("PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            {t("PAGE_DESCRIPTION")}
-          </p>
+
+          {hasSummary ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+              <span>
+                <span className="font-semibold text-foreground">
+                  {totalCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("TOTAL_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
+                  {openCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("OPEN_COUNT")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                  {answeredCount.toLocaleString(locale)}
+                </span>{" "}
+                {t("ANSWERED_COUNT")}
+              </span>
+              {closedCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <span className="font-semibold text-muted-foreground">
+                      {closedCount.toLocaleString(locale)}
+                    </span>{" "}
+                    {t("STATUS_LEGEND_ANSWERED_CLOSED", {
+                      closed: closedCount.toLocaleString(locale),
+                    })}
+                  </span>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {t("PAGE_DESCRIPTION")}
+            </p>
+          )}
         </div>
       </div>
-
-      <SupportSummary
-        totalCount={tickets.length}
-        openCount={openCount}
-        answeredCount={answeredCount}
-        closedCount={closedCount}
-      />
 
       <SupportTicketsTable initialTickets={tickets} />
     </div>
