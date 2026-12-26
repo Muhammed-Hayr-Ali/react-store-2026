@@ -10,12 +10,12 @@
 import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
-  ShoppingBagIcon,
   PlusIcon,
   MinusIcon,
   LoaderCircleIcon,
   HeartIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
@@ -23,6 +23,7 @@ import { useWishlist } from "@/lib/context/wishlist-context"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import { cn } from "@/lib/utils"
 import { isVariantOutOfStock, type SellableItem } from "./variant-utils"
+import { CartIcon } from "@/components/shared/icons"
 
 interface ProductActionsProps {
   productId: string
@@ -35,6 +36,7 @@ export function ProductActions({
   variant,
   isProductActive,
 }: ProductActionsProps) {
+  const tActErr = useTranslations("ActionErrors")
   const t = useTranslations("ProductDetails")
   const locale = useLocale()
   const isRtl = locale.startsWith("ar")
@@ -101,9 +103,14 @@ export function ProductActions({
     })
   }, [addItem, isDisabled, productId, safeQuantity, variant.variantId])
 
-  const handleToggleWishlist = async () => {
-    await toggleWishlist(productId)
-  }
+  const handleToggleWishlist = React.useCallback(async () => {
+    if (wishlistBusy) return
+
+    const result = await toggleWishlist(productId)
+    if (!result.success) {
+      toast.error(tActErr(result.error ?? "UNEXPECTED_ERROR"))
+    }
+  }, [productId, tActErr, toggleWishlist, wishlistBusy])
 
   const handleIncreaseQuantity = React.useCallback(() => {
     if (isDisabled || safeQuantity >= maxQuantity) return
@@ -130,7 +137,11 @@ export function ProductActions({
         return
       }
 
-      if (event.key === "+" || event.key === "=" || event.code === "NumpadAdd") {
+      if (
+        event.key === "+" ||
+        event.key === "=" ||
+        event.code === "NumpadAdd"
+      ) {
         if (isDisabled || safeQuantity >= maxQuantity) return
         event.preventDefault()
         handleIncreaseQuantity()
@@ -191,7 +202,7 @@ export function ProductActions({
           type="button"
           size="lg"
           className={cn(
-            "h-12 min-w-0 flex-1 justify-between gap-2 rounded-lg px-4 text-sm font-semibold active:scale-[0.99]",
+            "h-12 min-w-0 flex-1 gap-2 rounded-lg px-4 text-sm font-semibold active:scale-[0.99]",
             isFloating &&
               "max-md:h-10 max-md:justify-center max-md:bg-transparent max-md:px-2 max-md:font-medium max-md:text-foreground max-md:hover:bg-muted/60"
           )}
@@ -199,18 +210,23 @@ export function ProductActions({
           aria-busy={isPending}
           onClick={handleAddToCart}
         >
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2 text-xs">
             {isPending ? (
               <LoaderCircleIcon className="size-4 shrink-0 animate-spin" />
             ) : (
-              <ShoppingBagIcon className="size-4 shrink-0" />
+              <CartIcon
+                className={cn(
+                  "size-4 shrink-0",
+                  isFloating ? "text-foreground" : "text-background"
+                )}
+              />
             )}
             <span className="truncate">{buttonLabel}</span>
           </span>
           {!isDisabled && (
             <span
               className={cn(
-                "inline-flex shrink-0 items-baseline gap-1 tabular-nums",
+                "hidden shrink-0 items-baseline gap-1 tabular-nums md:inline-flex",
                 isFloating && "max-md:hidden"
               )}
             >
@@ -281,13 +297,20 @@ export function ProductActions({
               "max-md:ms-1 max-md:size-9 max-md:bg-transparent max-md:hover:bg-transparent"
           )}
         >
-          <HeartIcon
-            aria-hidden="true"
-            className={cn(
-              "size-5 transition-transform duration-200",
-              wishlisted && "scale-105 fill-current"
-            )}
-          />
+          {wishlistBusy ? (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              className="size-4 animate-spin"
+            />
+          ) : (
+            <HeartIcon
+              aria-hidden="true"
+              className={cn(
+                "size-5 transition-transform duration-200",
+                wishlisted && "scale-105 fill-current"
+              )}
+            />
+          )}
         </Button>
       </div>
     </div>

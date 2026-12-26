@@ -12,23 +12,22 @@ import { toast } from "sonner"
 import { useWishlist } from "@/lib/context/wishlist-context"
 
 export function WishlistButton({ productId }: { productId: string }) {
-  const t = useTranslations("Wishlist")
+   const tActErr = useTranslations("ActionErrors")
   const { isInWishlist, isWishlistPending, toggleWishlist } = useWishlist()
 
   const isActive = isInWishlist(productId)
 
   const handleClick = async () => {
     const result = await toggleWishlist(productId)
-    if (result.success) return
-
-    toast.error(
-      t(
-        result.error === "AUTH_REQUIRED"
-          ? "AUTH_REQUIRED_TITLE"
-          : "GENERAL_ERROR"
-      )
-    )
+    if (!result.success) {
+      toast.error(tActErr(result.error ?? "UNEXPECTED_ERROR"))
+    }
   }
+
+
+
+
+
 
   return (
     <button
@@ -36,7 +35,6 @@ export function WishlistButton({ productId }: { productId: string }) {
       onClick={handleClick}
       disabled={isWishlistPending(productId)}
       aria-pressed={isActive}
-      aria-label={t("BUTTON_LABEL")}
       className="flex size-8 items-center justify-center rounded-full bg-background/80 shadow-xs backdrop-blur-md transition-transform active:scale-95"
     >
       <HeartIcon

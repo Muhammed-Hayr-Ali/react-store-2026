@@ -6,6 +6,7 @@
  */
 
 import * as React from "react"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import {
   addToWishlist,
   getWishlistProductIds,
@@ -16,16 +17,14 @@ import {
 export interface ToggleWishlistResult {
   /** هل نجحت العملية على الخادم؟ */
   success: boolean
-  /** رمز الخطأ عند الفشل. */
-  error?: string
+  /** رمز الخطأ من قائمة ActionErrors عند الفشل. */
+  error?: ActionErrorKey
 }
 
 interface WishlistContextType {
   /** معرفات المنتجات في المفضلة، وتشمل التغييرات التي لم يؤكدها الخادم بعد. */
   wishlistIds: string[]
-  /**
-   * هل المنتج في المفضلة؟ مناسب لتلوين أيقونة القلب.
-   */
+  /** هل المنتج في المفضلة؟ مناسب لتلوين أيقونة القلب. */
   isInWishlist: (productId: string) => boolean
   /**
    * يضيف المنتج أو يزيله. تتغير الواجهة فوراً، ثم تتراجع إذا فشل الطلب.
@@ -33,14 +32,9 @@ interface WishlistContextType {
    * لا يعرض إشعارات؛ اعرضها حسب النتيجة.
    */
   toggleWishlist: (productId: string) => Promise<ToggleWishlistResult>
-  /**
-   * هل يوجد طلب جارٍ لهذا المنتج؟ مناسب لتعطيل زر المفضلة مؤقتاً.
-   */
+  /** هل يوجد طلب جارٍ لهذا المنتج؟ مناسب لتعطيل زر المفضلة مؤقتاً. */
   isWishlistPending: (productId: string) => boolean
-  /**
-   * يجلب المفضلة من الخادم ويزامنها.
-   * عند الفشل تبقى القائمة الحالية كما هي.
-   */
+  /** يجلب المفضلة من الخادم ويزامنها. عند الفشل تبقى القائمة الحالية كما هي. */
   refreshWishlist: () => Promise<void>
 }
 
@@ -48,13 +42,48 @@ const WishlistContext = React.createContext<WishlistContextType | undefined>(
   undefined
 )
 
-const setMembership = (ids: string[], productId: string, included: boolean) => {
-  const others = ids.filter((id) => id !== productId)
-  return included ? [...others, productId] : others
+const updateMembership = (
+  ids: string[],
+  productId: string,
+  included: boolean
+): string[] => {
+  const withoutProduct = ids.filter((id) => id !== productId)
+  return included ? [...withoutProduct, productId] : withoutProduct
 }
 
-const areStringArraysEqual = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((val, idx) => val === b[idx])
+const areStringArraysEqual = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index])
+
+function normalizeWishlistError(
+  shouldAdd: boolean,
+  error: unknown
+): ActionErrorKey {
+  const fallback: ActionErrorKey = shouldAdd
+    ? "ADD_TO_WISHLIST_ERROR"
+    : "REMOVE_FROM_WISHLIST_ERROR"
+
+  if (typeof error !== "string" || !error) {
+    return fallback
+  }
+
+  if (error === "AUTH_REQUIRED" || error === "UNAUTHORIZED") {
+    return "AUTH_REQUIRED"
+  }
+  if (error === "ACCOUNT_BANNED") {
+    return "ACCOUNT_BANNED"
+  }
+  if (
+    error === "PRODUCT_NOT_FOUND" ||
+    error === "INVALID_PRODUCT_ID" ||
+    error === "WISHLIST_ITEM_ALREADY_EXISTS" ||
+    error === "WISHLIST_ITEM_NOT_FOUND" ||
+    error === "VALIDATION_ERROR"
+  ) {
+    return error
+  }
+
+  return fallback
+}
 
 /**
  * يوفر المفضلة لكل المكونات الفرعية.
@@ -67,17 +96,17 @@ export function WishlistProvider({
   initialWishlistIds: string[]
   children: React.ReactNode
 }) {
-  // ما أكده الخادم
   const [savedIds, setSavedIds] = React.useState<string[]>(initialWishlistIds)
-  // التغييرات المتفائلة: معرف المنتج ← الحالة المطلوبة
   const [optimistic, setOptimistic] = React.useState<Record<string, boolean>>(
     {}
   )
-  const requestsRef = React.useRef(
-    new Map<string, Promise<ToggleWishlistResult>>()
+  const pendingRequests = React.useRef(
+    new Map<
+      string,
+      { id: symbol; promise: Promise<ToggleWishlistResult> }
+    >()
   )
 
-  // مزامنة الحالة عند تغير initialWishlistIds (مثل تسجيل الدخول أو الخروج)
   const [prevInitialIds, setPrevInitialIds] =
     React.useState<string[]>(initialWishlistIds)
   if (!areStringArraysEqual(prevInitialIds, initialWishlistIds)) {
@@ -89,7 +118,8 @@ export function WishlistProvider({
   const wishlistIds = React.useMemo(
     () =>
       Object.entries(optimistic).reduce(
-        (ids, [productId, included]) => setMembership(ids, productId, included),
+        (ids, [productId, included]) =>
+          updateMembership(ids, productId, included),
         savedIds
       ),
     [savedIds, optimistic]
@@ -121,44 +151,49 @@ export function WishlistProvider({
 
   const toggleWishlist = React.useCallback(
     (productId: string): Promise<ToggleWishlistResult> => {
-      const running = requestsRef.current.get(productId)
-      if (running) return running
+      const inFlight = pendingRequests.current.get(productId)
+      if (inFlight) return inFlight.promise
 
       const shouldAdd = !idSet.has(productId)
-      setOptimistic((current) => ({ ...current, [productId]: shouldAdd }))
+      const requestId = Symbol(productId)
+      setOptimistic((prev) => ({ ...prev, [productId]: shouldAdd }))
 
-      const request = (async (): Promise<ToggleWishlistResult> => {
+      const promise = (async (): Promise<ToggleWishlistResult> => {
         try {
-          const result: ToggleWishlistResult = shouldAdd
+          const actionResult = shouldAdd
             ? await addToWishlist({ product_id: productId })
             : await removeFromWishlist({ product_id: productId })
 
-          if (result.success) {
-            setSavedIds((ids) => setMembership(ids, productId, shouldAdd))
+          if (actionResult.success) {
+            setSavedIds((ids) => updateMembership(ids, productId, shouldAdd))
+            return { success: true }
           }
 
-          return result
+          return {
+            success: false,
+            error: normalizeWishlistError(shouldAdd, actionResult.error),
+          }
         } catch (error) {
           console.error("[wishlist] toggle failed", error)
-          return { success: false, error: "UNEXPECTED_ERROR" }
+          return {
+            success: false,
+            error: normalizeWishlistError(shouldAdd, "UNEXPECTED_ERROR"),
+          }
         } finally {
-          setOptimistic((current) => {
-            if (!(productId in current)) return current
-            const next = { ...current }
+          setOptimistic((prev) => {
+            if (!(productId in prev)) return prev
+            const next = { ...prev }
             delete next[productId]
             return next
           })
+          if (pendingRequests.current.get(productId)?.id === requestId) {
+            pendingRequests.current.delete(productId)
+          }
         }
       })()
 
-      requestsRef.current.set(productId, request)
-      void request.finally(() => {
-        if (requestsRef.current.get(productId) === request) {
-          requestsRef.current.delete(productId)
-        }
-      })
-
-      return request
+      pendingRequests.current.set(productId, { id: requestId, promise })
+      return promise
     },
     [idSet]
   )
@@ -187,9 +222,7 @@ export function WishlistProvider({
   )
 }
 
-/**
- * قائمة المفضلة وعملياتها.
- */
+/** قائمة المفضلة وعملياتها. */
 export function useWishlist() {
   const context = React.useContext(WishlistContext)
   if (!context) {
