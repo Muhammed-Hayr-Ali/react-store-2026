@@ -48,40 +48,7 @@ export default function Loading() {
         </div>
       </div>
 
-      {/* Summary cards (ProductsSummary) */}
-      <div className="hidden grid-cols-1 gap-3 sm:grid sm:grid-cols-3">
-        {SUMMARY_CARDS.map((card) => (
-          <div
-            key={card.id}
-            className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3"
-          >
-            <div className="flex items-center justify-between">
-              <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                <div className="flex h-4 items-center">
-                  <Skeleton className="h-3 w-24 rounded-md" />
-                </div>
-                <div className="flex h-7 items-center">
-                  <Skeleton className="h-5 w-10 rounded-md" />
-                </div>
-              </div>
-              <Skeleton className="size-7 shrink-0 rounded-lg sm:size-8" />
-            </div>
-            <div
-              className={cn(
-                "mt-3 flex items-center border-t border-border/50 pt-2",
-                card.legendClassName
-              )}
-            >
-              {card.legend.map((width, index) => (
-                <div key={index} className="flex h-3.75 items-center gap-1">
-                  <Skeleton className="size-2 rounded-full" />
-                  <Skeleton className={cn("h-2.5 rounded-md", width)} />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+     
 
       {/* DataTable wrapper: toolbar, table and pagination are spaced by gap-4 */}
       <div className="flex w-full flex-col justify-start gap-4">
