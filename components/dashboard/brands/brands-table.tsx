@@ -85,7 +85,7 @@ import { BrandFormSheet } from "./brand-form"
 import { DeleteBrandDialog } from "./delete-brand-dialog"
 
 type BrandFilter = "all" | "active" | "inactive"
-const HIDEABLE_COLUMNS = ["sort_order", "status"]
+const HIDEABLE_COLUMNS = ["sort_order"]
 
 interface SavedScrollPosition {
   windowY: number

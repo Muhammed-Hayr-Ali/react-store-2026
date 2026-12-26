@@ -91,7 +91,7 @@ const GROUP_FILTERS: readonly GroupFilter[] = [
   "support",
   "auth",
 ]
-const HIDEABLE_COLUMNS = ["group", "rowsInBundle", "status"]
+const HIDEABLE_COLUMNS = ["group"]
 
 interface GroupColorStyle {
   boxClass: string

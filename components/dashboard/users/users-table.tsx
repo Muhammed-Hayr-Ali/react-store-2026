@@ -85,7 +85,7 @@ import { DeleteUserDialog } from "./delete-user-dialog"
 import { CreateUser } from "./create-user"
 import { EditUserDialog } from "./edit-user-dialog"
 
-const HIDEABLE_COLUMNS = ["phone", "gender", "roles", "status", "created_at"]
+const HIDEABLE_COLUMNS = ["phone", "gender", "roles", "created_at"]
 
 interface SavedScrollPosition {
   windowY: number

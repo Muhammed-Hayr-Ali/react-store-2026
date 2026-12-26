@@ -86,7 +86,7 @@ import { CategoryForm } from "./category-form"
 import { DeleteCategoryDialog } from "./delete-category-dialog"
 
 type CategoryFilter = "all" | "active" | "inactive"
-const HIDEABLE_COLUMNS = ["sort_order", "status"]
+const HIDEABLE_COLUMNS = ["sort_order"]
 
 interface SavedScrollPosition {
   windowY: number
@@ -388,7 +388,7 @@ export function CategoriesTable({
           return (
             <div
               className="flex min-w-0 items-center gap-2.5"
-              style={{ paddingInlineStart: `${depth * 16}px` }}
+              style={{ paddingInlineStart: `${depth * 6}px` }}
             >
               {depth > 0 && (
                 <CornerDownRightIcon

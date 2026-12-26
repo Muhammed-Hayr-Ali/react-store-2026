@@ -87,12 +87,17 @@ import type {
 } from "@/lib/actions/staff-access/types"
 import { removeRoleFromUser } from "@/lib/actions/staff-access/mutations/remove-user-role"
 
-const HIDEABLE_COLUMNS = ["roles"]
+const HIDEABLE_COLUMNS = [""]
 
 interface SavedScrollPosition {
   windowY: number
   containerLeft: number
   containerTop: number
+}
+
+function formatEmailHandle(email: string): string {
+  const localPart = email.split("@")[0] ?? email
+  return `@${localPart}`
 }
 
 function SortableHeader({
@@ -346,8 +351,14 @@ export function StaffAccessTable({
                 >
                   {fullName || t("ANONYMOUS_USER")}
                 </button>
-                <span className="truncate font-mono text-[11px] text-muted-foreground">
-                  {row.original.email || t("NO_EMAIL")}
+                <span
+                  dir={row.original.email ? "ltr" : undefined}
+                  title={row.original.email || undefined}
+                  className="truncate font-mono text-[11px] text-muted-foreground"
+                >
+                  {row.original.email
+                    ? formatEmailHandle(row.original.email)
+                    : t("NO_EMAIL")}
                 </span>
               </div>
             </div>
@@ -414,12 +425,14 @@ export function StaffAccessTable({
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               onClick={() => setAssignDialogUser(row.original)}
-              className="h-7 gap-1.5 text-xs"
+              className="size-7 text-xs sm:h-7 sm:w-auto sm:gap-1.5 sm:px-2.5"
+              title={t("ASSIGN_ROLE_BUTTON")}
+              aria-label={t("ASSIGN_ROLE_BUTTON")}
             >
               <ShieldIcon className="size-3.5" />
-              <span>{t("ASSIGN_ROLE_BUTTON")}</span>
+              <span className="hidden sm:inline">{t("ASSIGN_ROLE_BUTTON")}</span>
             </Button>
           </div>
         ),

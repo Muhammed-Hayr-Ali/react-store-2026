@@ -6,8 +6,22 @@
  */
 
 import * as React from "react"
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type Column,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -53,7 +67,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
 import {
   deleteNewsletterSubscriber,
@@ -61,20 +75,60 @@ import {
   type NewsletterStatus,
   type NewsletterSubscriber,
 } from "@/lib/actions/newsletter"
+import { cn } from "@/lib/utils"
 import { DeleteSubscriberDialog } from "./delete-subscriber-dialog"
 import { SendNewsletterDialog } from "./send-newsletter-dialog"
 
 const NEWSLETTER_EMAIL_BATCH_LIMIT = 50
 
 type StatusFilter = "all" | NewsletterStatus
-type HideableColumn = "status" | "joined" | "reason"
-
-const HIDEABLE_COLUMNS: HideableColumn[] = ["status", "joined", "reason"]
+const HIDEABLE_COLUMNS = ["joined", "reason"]
 
 interface SavedScrollPosition {
   windowY: number
   containerLeft: number
   containerTop: number
+}
+
+const SUBSCRIBER_ICON_STYLES: Record<NewsletterStatus, string> = {
+  active: "bg-emerald-600 border-emerald-700/40",
+  unsubscribed: "bg-slate-500 border-slate-600/40",
+}
+
+function normalizeSubscriberStatus(status: string | null): NewsletterStatus {
+  return status === "active" ? "active" : "unsubscribed"
+}
+
+function formatEmailHandle(email: string): string {
+  const localPart = email.split("@")[0] ?? email
+  return `@${localPart}`
+}
+
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<NewsletterSubscriber, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
 }
 
 interface NewsletterSubscribersTableProps {
@@ -89,20 +143,26 @@ export function NewsletterSubscribersTable({
   const t = useTranslations("NewsletterSubscribersManagement")
   const translateActionError = useActionErrorTranslator()
   const displayLocale = useLocale()
+  const isMobile = useIsMobile()
 
-  const [subscribers, setSubscribers] = React.useState(initialSubscribers)
-  const [query, setQuery] = React.useState("")
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all")
-  const [columnVisibility, setColumnVisibility] = React.useState<
-    Record<HideableColumn, boolean>
-  >(() => ({
-    status: !initialIsMobile,
-    joined: !initialIsMobile,
-    reason: !initialIsMobile,
-  }))
+  const [subscribers, setSubscribers] =
+    React.useState<NewsletterSubscriber[]>(initialSubscribers)
+  const [search, setSearch] = React.useState("")
+  const [filter, setFilter] = React.useState<StatusFilter>("all")
+  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [columnVisibility, setColumnVisibility] =
+    React.useState<VisibilityState>(() => {
+      const initial: VisibilityState = {}
+      HIDEABLE_COLUMNS.forEach((column) => {
+        initial[column] = !initialIsMobile
+      })
+      return initial
+    })
+  const [pagination, setPagination] = React.useState({
+    pageIndex: 0,
+    pageSize: initialIsMobile ? 20 : 10,
+  })
   const [selectedIds, setSelectedIds] = React.useState<string[]>([])
-  const [pageIndex, setPageIndex] = React.useState(0)
-  const [pageSize, setPageSize] = React.useState(initialIsMobile ? 20 : 10)
   const [composeOpen, setComposeOpen] = React.useState(false)
   const [recipientIds, setRecipientIds] = React.useState<string[]>([])
   const [isUpdating, startUpdating] = React.useTransition()
@@ -143,191 +203,459 @@ export function NewsletterSubscribersTable({
   }, [subscribers])
 
   React.useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 767px)")
-    const handleBreakpointChange = () => {
-      const mobile = mediaQuery.matches
-      setColumnVisibility({
-        status: !mobile,
-        joined: !mobile,
-        reason: !mobile,
+    setColumnVisibility((current) => {
+      const next: VisibilityState = { ...current }
+      HIDEABLE_COLUMNS.forEach((column) => {
+        next[column] = !isMobile
       })
-      setPageSize(mobile ? 20 : 10)
-      setPageIndex(0)
+      return next
+    })
+    setPagination((current) => ({
+      ...current,
+      pageSize: isMobile ? 20 : 10,
+      pageIndex: 0,
+    }))
+  }, [isMobile])
+
+  const counts = React.useMemo(() => {
+    let active = 0
+    let unsubscribed = 0
+    for (const subscriber of subscribers) {
+      if (subscriber.status === "active") active += 1
+      else unsubscribed += 1
     }
-
-    mediaQuery.addEventListener("change", handleBreakpointChange)
-    return () =>
-      mediaQuery.removeEventListener("change", handleBreakpointChange)
-  }, [])
-
-  const activeCount = React.useMemo(
-    () =>
-      subscribers.filter((subscriber) => subscriber.status === "active").length,
-    [subscribers]
-  )
-  const unsubscribedCount = subscribers.length - activeCount
+    return { all: subscribers.length, active, unsubscribed }
+  }, [subscribers])
 
   const filteredSubscribers = React.useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase()
+    const q = search.trim().toLocaleLowerCase()
     return subscribers.filter((subscriber) => {
-      const matchesStatus =
-        statusFilter === "all" || subscriber.status === statusFilter
-      const matchesQuery =
-        !normalizedQuery ||
-        subscriber.email.toLocaleLowerCase().includes(normalizedQuery) ||
-        (subscriber.unsubscribe_reason || "")
-          .toLocaleLowerCase()
-          .includes(normalizedQuery)
-      return matchesStatus && matchesQuery
+      if (filter !== "all" && subscriber.status !== filter) return false
+      if (!q) return true
+      return (
+        subscriber.email.toLocaleLowerCase().includes(q) ||
+        (subscriber.unsubscribe_reason || "").toLocaleLowerCase().includes(q)
+      )
     })
-  }, [query, statusFilter, subscribers])
+  }, [subscribers, filter, search])
 
-  const hasActiveFilters = statusFilter !== "all" || Boolean(query.trim())
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
 
   const resetFilters = React.useCallback(() => {
-    setStatusFilter("all")
-    setQuery("")
-    setPageIndex(0)
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
   }, [])
 
-  const pageCount = Math.max(
-    1,
-    Math.ceil(filteredSubscribers.length / pageSize)
-  )
-  const effectivePageIndex = Math.min(pageIndex, pageCount - 1)
-  const pageSubscribers = filteredSubscribers.slice(
-    effectivePageIndex * pageSize,
-    (effectivePageIndex + 1) * pageSize
-  )
-  const activeOnPage = pageSubscribers.filter(
-    (subscriber) => subscriber.status === "active"
-  )
-  const selectedOnPage = activeOnPage.filter((subscriber) =>
-    selectedIds.includes(subscriber.id)
-  ).length
-
-  function openComposer(ids: string[]) {
+  const openComposer = React.useCallback((ids: string[]) => {
     setRecipientIds(ids)
     setComposeOpen(true)
-  }
+  }, [])
 
-  function toggleSubscriberSelection(id: string, checked: boolean) {
-    if (
-      checked &&
-      !selectedIds.includes(id) &&
-      selectedIds.length >= NEWSLETTER_EMAIL_BATCH_LIMIT
-    ) {
-      toast.error(
-        t("BATCH_LIMIT_REACHED", { limit: NEWSLETTER_EMAIL_BATCH_LIMIT })
-      )
-      return
-    }
-
-    setSelectedIds((current) => {
-      if (checked) {
-        if (current.includes(id)) return current
-        return [...current, id]
-      }
-      return current.filter((selectedId) => selectedId !== id)
-    })
-  }
-
-  function togglePageSelection(checked: boolean) {
-    const pageIds = activeOnPage.map((subscriber) => subscriber.id)
-    const missingIds = pageIds.filter((id) => !selectedIds.includes(id))
-    const availableSlots = NEWSLETTER_EMAIL_BATCH_LIMIT - selectedIds.length
-    if (checked && missingIds.length > availableSlots) {
-      toast.error(
-        t("BATCH_LIMIT_REACHED", { limit: NEWSLETTER_EMAIL_BATCH_LIMIT })
-      )
-    }
-
-    setSelectedIds((current) => {
-      if (!checked) {
-        return current.filter((id) => !pageIds.includes(id))
+  const toggleSubscriberSelection = React.useCallback(
+    (id: string, checked: boolean) => {
+      if (
+        checked &&
+        !selectedIds.includes(id) &&
+        selectedIds.length >= NEWSLETTER_EMAIL_BATCH_LIMIT
+      ) {
+        toast.error(
+          t("BATCH_LIMIT_REACHED", { limit: NEWSLETTER_EMAIL_BATCH_LIMIT })
+        )
+        return
       }
 
-      return [...current, ...missingIds.slice(0, Math.max(availableSlots, 0))]
-    })
-  }
-
-  function handleStatusChange(subscriber: NewsletterSubscriber) {
-    const nextStatus =
-      subscriber.status === "active" ? "unsubscribed" : "active"
-    startUpdating(async () => {
-      try {
-        const result = await updateNewsletterSubscriber({
-          id: subscriber.id,
-          status: nextStatus,
-          unsubscribeReason:
-            nextStatus === "active" ? null : subscriber.unsubscribe_reason,
-        })
-        if (!result.success) {
-          toast.error(translateActionError(result.error))
-          return
+      setSelectedIds((current) => {
+        if (checked) {
+          if (current.includes(id)) return current
+          return [...current, id]
         }
+        return current.filter((selectedId) => selectedId !== id)
+      })
+    },
+    [selectedIds, t]
+  )
 
-        captureScrollPosition()
-        setSubscribers((current) =>
-          current.map((item) =>
-            item.id === subscriber.id
-              ? {
-                  ...item,
-                  status: nextStatus,
-                  unsubscribe_reason:
-                    nextStatus === "active" ? null : item.unsubscribe_reason,
+  const handleStatusChange = React.useCallback(
+    (subscriber: NewsletterSubscriber) => {
+      const nextStatus =
+        subscriber.status === "active" ? "unsubscribed" : "active"
+      startUpdating(async () => {
+        try {
+          const result = await updateNewsletterSubscriber({
+            id: subscriber.id,
+            status: nextStatus,
+            unsubscribeReason:
+              nextStatus === "active" ? null : subscriber.unsubscribe_reason,
+          })
+          if (!result.success) {
+            toast.error(translateActionError(result.error))
+            return
+          }
+
+          captureScrollPosition()
+          setSubscribers((current) =>
+            current.map((item) =>
+              item.id === subscriber.id
+                ? {
+                    ...item,
+                    status: nextStatus,
+                    unsubscribe_reason:
+                      nextStatus === "active" ? null : item.unsubscribe_reason,
+                  }
+                : item
+            )
+          )
+          if (nextStatus !== "active") {
+            setSelectedIds((current) =>
+              current.filter((id) => id !== subscriber.id)
+            )
+          }
+          toast.success(
+            nextStatus === "active"
+              ? t("REACTIVATED_TOAST")
+              : t("UNSUBSCRIBED_TOAST")
+          )
+        } catch {
+          toast.error(t("UNEXPECTED_ERROR"))
+        }
+      })
+    },
+    [captureScrollPosition, t, translateActionError]
+  )
+
+  const columns = React.useMemo<ColumnDef<NewsletterSubscriber>[]>(
+    () => [
+      {
+        id: "select",
+        enableSorting: false,
+        enableHiding: false,
+        header: ({ table }) => {
+          const activeRows = table
+            .getRowModel()
+            .rows.map((r) => r.original)
+            .filter((subscriber) => subscriber.status === "active")
+          const selectedOnPage = activeRows.filter((subscriber) =>
+            selectedIds.includes(subscriber.id)
+          ).length
+
+          return (
+            <Checkbox
+              aria-label={t("SELECT_PAGE")}
+              checked={
+                activeRows.length > 0 && selectedOnPage === activeRows.length
+              }
+              onCheckedChange={(checked) => {
+                const pageIds = activeRows.map((subscriber) => subscriber.id)
+                const missingIds = pageIds.filter(
+                  (id) => !selectedIds.includes(id)
+                )
+                const availableSlots =
+                  NEWSLETTER_EMAIL_BATCH_LIMIT - selectedIds.length
+                if (checked === true && missingIds.length > availableSlots) {
+                  toast.error(
+                    t("BATCH_LIMIT_REACHED", {
+                      limit: NEWSLETTER_EMAIL_BATCH_LIMIT,
+                    })
+                  )
                 }
-              : item
+
+                setSelectedIds((current) => {
+                  if (checked !== true) {
+                    return current.filter((id) => !pageIds.includes(id))
+                  }
+                  return [
+                    ...current,
+                    ...missingIds.slice(0, Math.max(availableSlots, 0)),
+                  ]
+                })
+              }}
+            />
           )
-        )
-        if (nextStatus !== "active") {
-          setSelectedIds((current) =>
-            current.filter((id) => id !== subscriber.id)
+        },
+        cell: ({ row }) => {
+          const subscriber = row.original
+          const isActive = subscriber.status === "active"
+          const isSelected = selectedIds.includes(subscriber.id)
+          const atLimit =
+            selectedIds.length >= NEWSLETTER_EMAIL_BATCH_LIMIT && !isSelected
+
+          return (
+            <div onClick={(event) => event.stopPropagation()}>
+              <Checkbox
+                aria-label={t("SELECT_SUBSCRIBER", {
+                  email: subscriber.email,
+                })}
+                checked={isSelected}
+                disabled={!isActive || atLimit}
+                onCheckedChange={(checked) =>
+                  toggleSubscriberSelection(subscriber.id, checked === true)
+                }
+              />
+            </div>
           )
-        }
-        toast.success(
-          nextStatus === "active"
-            ? t("REACTIVATED_TOAST")
-            : t("UNSUBSCRIBED_TOAST")
-        )
-      } catch {
-        toast.error(t("UNEXPECTED_ERROR"))
-      }
-    })
+        },
+      },
+      {
+        id: "email",
+        accessorFn: (subscriber) => subscriber.email,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_EMAIL")} />
+        ),
+        enableHiding: false,
+        cell: ({ row }) => {
+          const subscriber = row.original
+          const status = normalizeSubscriberStatus(subscriber.status)
+          return (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div
+                className={cn(
+                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  SUBSCRIBER_ICON_STYLES[status]
+                )}
+              >
+                <MailIcon className="size-3.5 text-white" />
+              </div>
+              <span
+                dir="ltr"
+                title={subscriber.email}
+                className="truncate text-sm font-normal text-foreground"
+              >
+                {formatEmailHandle(subscriber.email)}
+              </span>
+            </div>
+          )
+        },
+      },
+      {
+        id: "status",
+        accessorFn: (subscriber) => normalizeSubscriberStatus(subscriber.status),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
+        enableHiding: false,
+        cell: ({ row }) => {
+          const isActive = row.original.status === "active"
+          return (
+            <Badge
+              variant="outline"
+              className={cn(
+                "gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal",
+                isActive
+                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                  : "border-border text-muted-foreground"
+              )}
+            >
+              {isActive ? (
+                <UserCheckIcon className="size-3 text-emerald-500" />
+              ) : (
+                <UserXIcon className="size-3 text-muted-foreground" />
+              )}
+              <span>
+                {isActive ? t("STATUS_ACTIVE") : t("STATUS_UNSUBSCRIBED")}
+              </span>
+            </Badge>
+          )
+        },
+      },
+      {
+        id: "joined",
+        accessorFn: (subscriber) => new Date(subscriber.created_at).getTime(),
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_JOINED")} />
+        ),
+        cell: ({ row }) => (
+          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+            {new Date(row.original.created_at).toLocaleDateString(displayLocale)}
+          </span>
+        ),
+      },
+      {
+        id: "reason",
+        accessorFn: (subscriber) => subscriber.unsubscribe_reason || "",
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_REASON")} />
+        ),
+        cell: ({ row }) => (
+          <span className="block max-w-52 truncate text-xs text-muted-foreground">
+            {row.original.unsubscribe_reason || "—"}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => null,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => {
+          const subscriber = row.original
+          const isActive = subscriber.status === "active"
+          return (
+            <div
+              className="flex justify-end"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                    aria-label={t("ACTIONS_LABEL")}
+                  >
+                    <MoreHorizontalIcon className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44 text-xs">
+                  {isActive && (
+                    <DropdownMenuItem
+                      onClick={() => openComposer([subscriber.id])}
+                      className="cursor-pointer"
+                    >
+                      <MailIcon className="me-2 size-3.5" />
+                      {t("SEND_INDIVIDUAL")}
+                    </DropdownMenuItem>
+                  )}
+
+                  <DropdownMenuItem
+                    disabled={isUpdating}
+                    onClick={() => handleStatusChange(subscriber)}
+                    className="cursor-pointer"
+                  >
+                    {isActive ? (
+                      <UserXIcon className="me-2 size-3.5 text-muted-foreground" />
+                    ) : (
+                      <UserCheckIcon className="me-2 size-3.5 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    {isActive
+                      ? t("UNSUBSCRIBE_ACTION")
+                      : t("REACTIVATE_ACTION")}
+                  </DropdownMenuItem>
+
+                  <DeleteSubscriberDialog
+                    subscriber={subscriber}
+                    isDeleting={isDeleting}
+                    onDelete={(deletedId) => {
+                      startDeleting(async () => {
+                        try {
+                          const result = await deleteNewsletterSubscriber({
+                            id: deletedId,
+                          })
+                          if (!result.success) {
+                            toast.error(translateActionError(result.error))
+                            return
+                          }
+                          captureScrollPosition()
+                          setSubscribers((current) =>
+                            current.filter((item) => item.id !== deletedId)
+                          )
+                          setSelectedIds((current) =>
+                            current.filter((id) => id !== deletedId)
+                          )
+                          toast.success(t("DELETE_SUCCESS_TOAST"))
+                        } catch {
+                          toast.error(t("UNEXPECTED_ERROR"))
+                        }
+                      })
+                    }}
+                    trigger={
+                      <DropdownMenuItem
+                        onSelect={(event) => event.preventDefault()}
+                        className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      >
+                        <Trash2Icon className="me-2 size-3.5" />
+                        {t("DELETE_ACTION")}
+                      </DropdownMenuItem>
+                    }
+                  />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )
+        },
+      },
+    ],
+    [
+      captureScrollPosition,
+      displayLocale,
+      handleStatusChange,
+      isDeleting,
+      isUpdating,
+      openComposer,
+      selectedIds,
+      t,
+      toggleSubscriberSelection,
+      translateActionError,
+    ]
+  )
+
+  const table = useReactTable({
+    autoResetPageIndex: false,
+    data: filteredSubscribers,
+    columns,
+    state: { sorting, columnVisibility, pagination },
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    onPaginationChange: setPagination,
+    getRowId: (subscriber) => subscriber.id,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  })
+
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
+
+  const columnLabels: Record<string, string> = {
+    joined: t("COLUMN_JOINED"),
+    reason: t("COLUMN_REASON"),
   }
+
+  const filterTabs: { key: StatusFilter; label: string; count: number }[] = [
+    { key: "all", label: t("ALL"), count: counts.all },
+    { key: "active", label: t("ACTIVE"), count: counts.active },
+    {
+      key: "unsubscribed",
+      label: t("UNSUBSCRIBED"),
+      count: counts.unsubscribed,
+    },
+  ]
 
   return (
-    <div className="space-y-5">
-      <div className="flex w-full min-w-0 items-center gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-nowrap items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <SearchIcon className="pointer-events-none absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            value={query}
+            value={search}
             onChange={(event) => {
-              setQuery(event.target.value)
-              setPageIndex(0)
+              setSearch(event.target.value)
+              setPagination((current) => ({ ...current, pageIndex: 0 }))
             }}
             placeholder={t("SEARCH_PLACEHOLDER")}
-            className="h-8 ps-8 pe-8 text-xs"
+            aria-label={t("SEARCH_PLACEHOLDER")}
+            className="h-8 w-full ps-8 pe-8 text-xs"
           />
-          {query && (
-            <Button
+          {search && (
+            <button
               type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="absolute inset-e-1 top-1/2 -translate-y-1/2"
               onClick={() => {
-                setQuery("")
-                setPageIndex(0)
+                setSearch("")
+                setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               aria-label={t("CLEAR_SEARCH")}
             >
-              <XIcon />
-            </Button>
+              <XIcon className="size-3.5" />
+            </button>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           {hasActiveFilters && (
             <Button
               type="button"
@@ -341,80 +669,64 @@ export function NewsletterSubscribersTable({
             </Button>
           )}
 
-          <div className="sm:hidden">
+          <div className="shrink-0 sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
                   className="size-8"
-                  title={t("FILTER_BUTTON")}
+                  aria-label={t("FILTER_BUTTON")}
                 >
                   <FilterIcon className="size-3.5" />
-                  <span className="sr-only">{t("FILTER_BUTTON")}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40 text-xs">
-                {(["all", "active", "unsubscribed"] as const).map((filter) => {
-                  const filterLabel = t(filter.toUpperCase())
-                  return (
-                    <DropdownMenuItem
-                      key={filter}
-                      onClick={() => {
-                        setStatusFilter(filter)
-                        setPageIndex(0)
-                      }}
-                      className="flex cursor-pointer items-center justify-between"
-                    >
-                      <span>{filterLabel}</span>
-                      <Badge
-                        variant="secondary"
-                        className="px-1 py-0 text-[10px]"
-                      >
-                        {filter === "all"
-                          ? subscribers.length
-                          : filter === "active"
-                            ? activeCount
-                            : unsubscribedCount}
-                      </Badge>
-                    </DropdownMenuItem>
-                  )
-                })}
+                {filterTabs.map((tab) => (
+                  <DropdownMenuItem
+                    key={tab.key}
+                    onClick={() => {
+                      setFilter(tab.key)
+                      setPagination((current) => ({ ...current, pageIndex: 0 }))
+                    }}
+                    className="flex cursor-pointer items-center justify-between"
+                  >
+                    <span>{tab.label}</span>
+                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      {tab.count}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(["all", "active", "unsubscribed"] as const).map((filter) => {
-              const filterLabel = t(filter.toUpperCase())
-              return (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(filter)
-                    setPageIndex(0)
-                  }}
-                  className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                    statusFilter === filter
-                      ? "bg-muted font-semibold text-foreground shadow-xs"
-                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                  }`}
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {filterTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setFilter(tab.key)
+                  setPagination((current) => ({ ...current, pageIndex: 0 }))
+                }}
+                aria-pressed={filter === tab.key}
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors",
+                  filter === tab.key
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                )}
+              >
+                {tab.label}
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
                 >
-                  {filterLabel}
-                  <Badge
-                    variant="secondary"
-                    className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                  >
-                    {filter === "all"
-                      ? subscribers.length
-                      : filter === "active"
-                        ? activeCount
-                        : unsubscribedCount}
-                  </Badge>
-                </button>
-              )
-            })}
+                  {tab.count}
+                </Badge>
+              </button>
+            ))}
           </div>
 
           <DropdownMenu>
@@ -429,34 +741,28 @@ export function NewsletterSubscribersTable({
                 <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44 text-xs">
-              {HIDEABLE_COLUMNS.map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column}
-                  checked={columnVisibility[column]}
-                  onCheckedChange={(visible) =>
-                    setColumnVisibility((current) => ({
-                      ...current,
-                      [column]: Boolean(visible),
-                    }))
-                  }
-                >
-                  {t(
-                    column === "status"
-                      ? "COLUMN_STATUS"
-                      : column === "joined"
-                        ? "COLUMN_JOINED"
-                        : "COLUMN_REASON"
-                  )}
-                </DropdownMenuCheckboxItem>
-              ))}
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
 
           <Button
             type="button"
             size="sm"
-            className="h-8 shrink-0 gap-1.5 px-2 text-xs sm:px-3"
+            className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
             disabled={selectedIds.length === 0}
             onClick={() => openComposer(selectedIds)}
             title={t("SEND_SELECTED", { count: selectedIds.length })}
@@ -495,210 +801,48 @@ export function NewsletterSubscribersTable({
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table>
+          <Table className="w-full">
             <TableHeader className="bg-muted/40">
-              <TableRow>
-                <TableHead className="w-10">
-                  <Checkbox
-                    aria-label={t("SELECT_PAGE")}
-                    checked={
-                      activeOnPage.length > 0 &&
-                      selectedOnPage === activeOnPage.length
-                    }
-                    onCheckedChange={(checked) =>
-                      togglePageSelection(checked === true)
-                    }
-                  />
-                </TableHead>
-                <TableHead className="text-xs">{t("COLUMN_EMAIL")}</TableHead>
-                {columnVisibility.status && (
-                  <TableHead className="text-xs">
-                    {t("COLUMN_STATUS")}
-                  </TableHead>
-                )}
-                {columnVisibility.joined && (
-                  <TableHead className="text-xs">
-                    {t("COLUMN_JOINED")}
-                  </TableHead>
-                )}
-                {columnVisibility.reason && (
-                  <TableHead className="text-xs">
-                    {t("COLUMN_REASON")}
-                  </TableHead>
-                )}
-                <TableHead className="text-end text-xs">
-                  {t("ACTIONS_LABEL")}
-                </TableHead>
-              </TableRow>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead
+                      key={header.id}
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
             </TableHeader>
             <TableBody>
-              {pageSubscribers.length > 0 ? (
-                pageSubscribers.map((subscriber) => {
-                  const isActive = subscriber.status === "active"
-                  const isSelected = selectedIds.includes(subscriber.id)
-                  const atLimit =
-                    selectedIds.length >= NEWSLETTER_EMAIL_BATCH_LIMIT &&
-                    !isSelected
-
-                  return (
-                    <TableRow key={subscriber.id} className="hover:bg-muted/20">
-                      <TableCell className="w-10">
-                        <Checkbox
-                          aria-label={t("SELECT_SUBSCRIBER", {
-                            email: subscriber.email,
-                          })}
-                          checked={isSelected}
-                          disabled={!isActive || atLimit}
-                          onCheckedChange={(checked) =>
-                            toggleSubscriberSelection(
-                              subscriber.id,
-                              checked === true
-                            )
-                          }
-                        />
+              {table.getRowModel().rows.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="transition-colors hover:bg-muted/20"
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="py-2.5">
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
                       </TableCell>
-                      <TableCell className="min-w-52">
-                        <span className="text-sm font-normal text-foreground">
-                          {subscriber.email}
-                        </span>
-                      </TableCell>
-                      {columnVisibility.status && (
-                        <TableCell>
-                          <div className="flex justify-center">
-                            <Badge
-                              variant="outline"
-                              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
-                                isActive
-                                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                                  : "border-muted-foreground/30 text-muted-foreground"
-                              }`}
-                            >
-                              {isActive ? (
-                                <UserCheckIcon className="size-3" />
-                              ) : (
-                                <UserXIcon className="size-3" />
-                              )}
-                              <span>
-                                {isActive
-                                  ? t("STATUS_ACTIVE")
-                                  : t("STATUS_UNSUBSCRIBED")}
-                              </span>
-                            </Badge>
-                          </div>
-                        </TableCell>
-                      )}
-                      {columnVisibility.joined && (
-                        <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
-                          {new Date(subscriber.created_at).toLocaleDateString(
-                            displayLocale
-                          )}
-                        </TableCell>
-                      )}
-                      {columnVisibility.reason && (
-                        <TableCell className="max-w-52 truncate text-xs text-muted-foreground">
-                          {subscriber.unsubscribe_reason || "—"}
-                        </TableCell>
-                      )}
-                      <TableCell>
-                        <div className="flex justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="size-7 text-muted-foreground data-[state=open]:bg-muted"
-                                aria-label={t("ACTIONS_LABEL")}
-                              >
-                                <MoreHorizontalIcon className="size-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className="w-44 text-xs"
-                            >
-                              {isActive && (
-                                <DropdownMenuItem
-                                  onClick={() => openComposer([subscriber.id])}
-                                  className="cursor-pointer"
-                                >
-                                  <MailIcon className="me-2 size-3.5" />
-                                  {t("SEND_INDIVIDUAL")}
-                                </DropdownMenuItem>
-                              )}
-
-                              <DropdownMenuItem
-                                disabled={isUpdating}
-                                onClick={() => handleStatusChange(subscriber)}
-                                className="cursor-pointer"
-                              >
-                                {isActive ? (
-                                  <UserXIcon className="me-2 size-3.5 text-muted-foreground" />
-                                ) : (
-                                  <UserCheckIcon className="me-2 size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                )}
-                                {isActive
-                                  ? t("UNSUBSCRIBE_ACTION")
-                                  : t("REACTIVATE_ACTION")}
-                              </DropdownMenuItem>
-
-                              <DeleteSubscriberDialog
-                                subscriber={subscriber}
-                                isDeleting={isDeleting}
-                                onDelete={(deletedId) => {
-                                  startDeleting(async () => {
-                                    try {
-                                      const result =
-                                        await deleteNewsletterSubscriber({
-                                          id: deletedId,
-                                        })
-                                      if (!result.success) {
-                                        toast.error(
-                                          translateActionError(result.error)
-                                        )
-                                        return
-                                      }
-                                      captureScrollPosition()
-                                      setSubscribers((current) =>
-                                        current.filter(
-                                          (item) => item.id !== deletedId
-                                        )
-                                      )
-                                      setSelectedIds((current) =>
-                                        current.filter((id) => id !== deletedId)
-                                      )
-                                      toast.success(t("DELETE_SUCCESS_TOAST"))
-                                    } catch {
-                                      toast.error(t("UNEXPECTED_ERROR"))
-                                    }
-                                  })
-                                }}
-                                trigger={
-                                  <DropdownMenuItem
-                                    onSelect={(event) => event.preventDefault()}
-                                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
-                                  >
-                                    <Trash2Icon className="me-2 size-3.5" />
-                                    {t("DELETE_ACTION")}
-                                  </DropdownMenuItem>
-                                }
-                              />
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
+                    ))}
+                  </TableRow>
+                ))
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={
-                      3 +
-                      HIDEABLE_COLUMNS.filter(
-                        (column) => columnVisibility[column]
-                      ).length
-                    }
-                    className="h-24 text-center text-xs text-muted-foreground"
+                    colSpan={columns.length}
+                    className="h-28 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_SUBSCRIBERS_FOUND")}
                   </TableCell>
@@ -709,80 +853,90 @@ export function NewsletterSubscribersTable({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Label htmlFor="newsletter-page-size" className="text-xs">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+        <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
+          <Label
+            htmlFor="newsletter-rows-per-page"
+            className="text-xs font-medium whitespace-nowrap max-sm:sr-only"
+          >
             {t("ROWS_PER_PAGE")}
           </Label>
           <Select
-            value={`${pageSize}`}
-            onValueChange={(value) => {
-              setPageSize(Number(value))
-              setPageIndex(0)
-            }}
+            value={`${table.getState().pagination.pageSize}`}
+            onValueChange={(value) => table.setPageSize(Number(value))}
           >
             <SelectTrigger
               size="sm"
               className="h-8 w-18 shrink-0 text-xs"
-              id="newsletter-page-size"
+              id="newsletter-rows-per-page"
             >
-              <SelectValue placeholder={pageSize} />
+              <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side="top" className="text-xs">
               <SelectGroup>
-                {[10, 20, 50].map((size) => (
-                  <SelectItem key={size} value={`${size}`}>
-                    {size}
+                {[10, 20, 30, 40, 50].map((pageSize) => (
+                  <SelectItem
+                    key={pageSize}
+                    value={`${pageSize}`}
+                    className="text-xs"
+                  >
+                    {pageSize}
                   </SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span>
+          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
             {t("PAGE_COUNTER", {
-              page: effectivePageIndex + 1,
-              total: pageCount,
+              page: table.getState().pagination.pageIndex + 1,
+              total: table.getPageCount() || 1,
             })}
           </span>
         </div>
-        <div className="flex items-center gap-1">
+
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
             variant="outline"
-            size="icon-sm"
-            aria-label={t("FIRST_PAGE")}
-            disabled={effectivePageIndex === 0}
-            onClick={() => setPageIndex(0)}
+            className="hidden size-8 p-0 sm:flex"
+            onClick={() => table.setPageIndex(0)}
+            disabled={!table.getCanPreviousPage()}
+            title={t("FIRST_PAGE")}
           >
-            <ChevronsLeftIcon className="rtl:rotate-180" />
+            <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
-            size="icon-sm"
-            aria-label={t("PREVIOUS_PAGE")}
-            disabled={effectivePageIndex === 0}
-            onClick={() => setPageIndex(Math.max(0, effectivePageIndex - 1))}
+            size="icon"
+            className="size-8"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+            title={t("PREVIOUS_PAGE")}
           >
-            <ChevronLeftIcon className="rtl:rotate-180" />
+            <ChevronLeftIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
-            size="icon-sm"
-            aria-label={t("NEXT_PAGE")}
-            disabled={effectivePageIndex + 1 >= pageCount}
-            onClick={() =>
-              setPageIndex(Math.min(pageCount - 1, effectivePageIndex + 1))
-            }
+            size="icon"
+            className="size-8"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+            title={t("NEXT_PAGE")}
           >
-            <ChevronRightIcon className="rtl:rotate-180" />
+            <ChevronRightIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
-            size="icon-sm"
-            aria-label={t("LAST_PAGE")}
-            disabled={effectivePageIndex + 1 >= pageCount}
-            onClick={() => setPageIndex(pageCount - 1)}
+            size="icon"
+            className="hidden size-8 sm:flex"
+            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            disabled={!table.getCanNextPage()}
+            title={t("LAST_PAGE")}
           >
-            <ChevronsRightIcon className="rtl:rotate-180" />
+            <ChevronsRightIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("LAST_PAGE")}</span>
           </Button>
         </div>
       </div>

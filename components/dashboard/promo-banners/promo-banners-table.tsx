@@ -102,7 +102,7 @@ import { PromoBannerForm } from "./promo-banner-form"
 type PromoBannerFilter = "all" | "active" | "scheduled" | "expired" | "inactive"
 type PromoBannerStatus = Exclude<PromoBannerFilter, "all">
 
-const HIDEABLE_COLUMNS = ["priority", "schedule", "status", "cta"]
+const HIDEABLE_COLUMNS = ["priority", "schedule", "cta"]
 const PROMO_BANNERS_TABLE_ACCENT = "bg-amber-600 border-amber-700/40"
 
 interface SavedScrollPosition {
@@ -504,14 +504,14 @@ export function PromoBannersTable({
                     : banner.title}
                 </span>
                 <span className="flex min-w-0 items-center gap-1">
-                  {(locale === "ar" ? banner.title : banner.title_ar) && (
+                  {/* {(locale === "ar" ? banner.title : banner.title_ar) && (
                     <span
                       dir={locale === "ar" ? "ltr" : "rtl"}
                       className="truncate text-[11px] text-muted-foreground"
                     >
                       {locale === "ar" ? banner.title : banner.title_ar}
                     </span>
-                  )}
+                  )} */}
                   {banner.badge_text && (
                     <Badge
                       variant="secondary"

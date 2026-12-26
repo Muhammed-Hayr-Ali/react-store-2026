@@ -99,7 +99,7 @@ const MOBILE_HIDDEN_COLUMNS = [
   "brand_name",
   "pack_cost",
   "pricing_currency",
-  "is_active",
+  // "is_active",
 ]
 
 interface SavedScrollPosition {
@@ -321,7 +321,7 @@ export function ProductsTable({
                 >
                   {product.name}
                 </Link>
-                <span className="truncate font-mono text-[11px] text-muted-foreground">
+                <span className="truncate font-mono text-[11px] text-muted-foreground hidden sm:flex">
                   /{product.slug}
                   {packHint ? ` · ${packHint}` : ""}
                 </span>

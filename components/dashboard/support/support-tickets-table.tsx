@@ -74,7 +74,7 @@ import { TicketThreadDialog } from "./ticket-thread-dialog"
 import { CloseTicketDialog } from "./close-ticket-dialog"
 
 type TicketFilter = "all" | AdminSupportTicketRow["status"]
-const HIDEABLE_COLUMNS = ["subject", "last_message_at", "status"]
+const HIDEABLE_COLUMNS = ["subject", "last_message_at"]
 
 interface SavedScrollPosition {
   windowY: number
@@ -271,7 +271,7 @@ export function SupportTicketsTable({
               <div
                 className={cn(
                   "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
-                  SUPPORT_TABLE_ACCENT
+                  
                 )}
               >
                 {ticket.customer_avatar ? (

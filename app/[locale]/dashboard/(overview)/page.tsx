@@ -1,8 +1,9 @@
 import { getTranslations } from "next-intl/server"
 
+import { getDashboardOverviewData } from "@/lib/actions/dashboard/overview"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
-import { OverviewLoader } from "@/components/dashboard/overview/overview-loader"
+import { Overview } from "@/components/dashboard/overview/overview"
 
 interface PageProps {
   params: Promise<{
@@ -23,6 +24,7 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function DashboardOverviewPage({ params }: PageProps) {
   const { locale } = await params
+  const data = await getDashboardOverviewData(locale)
 
-  return <OverviewLoader locale={locale} />
+  return <Overview data={data} locale={locale} />
 }

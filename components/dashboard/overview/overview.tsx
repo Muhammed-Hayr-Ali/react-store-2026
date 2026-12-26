@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * @file components/dashboard/overview/overview-client.tsx
+ * @file components/dashboard/overview/overview.tsx
  * @role Client view rendering User & Admin dashboard KPI cards, 30-day SYP sales chart, exchange rate bar chart with manual refresh, responsive recent orders table, stock alerts, and Motion animations.
  */
 
@@ -66,7 +66,7 @@ import {
 } from "@/components/dashboard/dashboard-motion"
 import { StorageImage } from "@/components/shared/storage-image"
 
-interface OverviewClientProps {
+interface OverviewProps {
   data: DashboardOverviewData
   locale: string
 }
@@ -609,7 +609,7 @@ function ExchangeRate30DaysCard({
   )
 }
 
-export function OverviewClient({ data, locale }: OverviewClientProps) {
+export function Overview({ data, locale }: OverviewProps) {
   const tOrders = useTranslations("OrdersManagement")
   const t = useTranslations("DashboardPage")
   const format = useFormatter()

@@ -78,7 +78,7 @@ import { APP_ROUTES } from "@/lib/config/app-routes"
 import { cn } from "@/lib/utils"
 import { DeleteRoleDialog } from "./delete-role-dialog"
 
-const HIDEABLE_COLUMNS = ["permissions"]
+const HIDEABLE_COLUMNS = [""]
 
 interface SavedScrollPosition {
   windowY: number
@@ -398,7 +398,7 @@ export function RolesTable({
                 <span className="truncate text-sm font-normal text-foreground capitalize">
                   {row.original.name}
                 </span>
-                <span className="truncate font-mono text-[11px] text-muted-foreground">
+                <span className="truncate font-mono text-[11px] text-muted-foreground hidden md:flex">
                   {row.original.description || t("NO_DESCRIPTION")}
                 </span>
               </div>

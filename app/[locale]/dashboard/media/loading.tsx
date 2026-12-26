@@ -1,69 +1,104 @@
 /**
  * @file app/[locale]/dashboard/media/loading.tsx
- * @role Loading skeleton for media management page matching summary cards and grid layout.
+ * @role Loading skeleton mirroring the media page header and MediaManager layout.
  */
 
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
+
+const FILE_TILES = 11
+
+/**
+ * Text placeholder. It is an inline span, so the surrounding element keeps the
+ * same line height as the real text.
+ */
+function Text({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-block h-[0.75em] max-w-full animate-pulse rounded-sm bg-muted align-middle",
+        className
+      )}
+    />
+  )
+}
 
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-7xl animate-pulse space-y-6 px-2 py-4 md:px-4 md:py-6">
-      <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Skeleton className="size-7 rounded-lg" />
-            <Skeleton className="h-7 w-40 rounded-md sm:h-8" />
-          </div>
-          <Skeleton className="mt-2 h-4 w-80 max-w-full rounded-md" />
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
+      {/* Page header */}
+      <header className="flex items-center gap-2 border-b border-border/40 pb-4">
+        <Skeleton className="size-7 shrink-0 rounded-lg" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl sm:text-2xl">
+            <Text className="w-40" />
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm">
+            <Text className="w-80" />
+          </p>
         </div>
-      </div>
+      </header>
 
-      {/* بطاقات الملخص الثلاث */}
-      <div className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <div
-            key={index}
-            className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3"
-          >
-            <div className="flex items-center justify-between">
-              <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                <Skeleton className="h-2.5 w-16 rounded-md sm:h-3 sm:w-24" />
-                <Skeleton className="h-5 w-8 rounded-md sm:h-6 sm:w-12" />
+      {/* MediaManager */}
+      <div className="w-full min-w-0 space-y-4">
+        {/* Stats: files, folders, size */}
+        <div className="hidden grid-cols-1 gap-2.5 sm:grid sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div
+              key={index}
+              className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5"
+            >
+              <p className="text-[11px]">
+                <Text className="w-20" />
+              </p>
+              <p className="mt-0.5 text-base">
+                <Text className="w-12" />
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Browser */}
+        <section className="space-y-2.5">
+          {/* Toolbar: bucket select + create folder, select all, refresh */}
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+            <Skeleton className="h-8 w-36 rounded-md" />
+            <div className="flex items-center gap-1">
+              {Array.from({ length: 3 }, (_, index) => (
+                <Skeleton key={index} className="size-8 rounded-md" />
+              ))}
+            </div>
+          </div>
+
+          {/* Breadcrumb bar */}
+          <div className="flex min-h-9 items-center rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-xs">
+            <div className="flex items-center gap-1 px-2">
+              <Skeleton className="size-3.5 rounded-sm" />
+              <span>
+                <Text className="w-12" />
+              </span>
+            </div>
+          </div>
+
+          {/* Grid: upload tile + files */}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <div className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-xs">
+              <Skeleton className="size-5 rounded-md" />
+              <span>
+                <Text className="w-16" />
+              </span>
+            </div>
+
+            {Array.from({ length: FILE_TILES }, (_, index) => (
+              <div key={index} className="space-y-1">
+                <Skeleton className="aspect-square w-full rounded-lg" />
+                <div className="px-0.5 text-[11px]">
+                  <Text className="w-3/4" />
+                </div>
               </div>
-              <Skeleton className="size-7 shrink-0 rounded-lg sm:size-8" />
-            </div>
-            <div className="mt-3 flex items-center gap-2 border-t border-border/50 pt-2">
-              <Skeleton className="size-2 rounded-full" />
-              <Skeleton className="h-2.5 w-24 rounded-md" />
-            </div>
+            ))}
           </div>
-        ))}
-      </div>
-
-      {/* شريط التحكم بالمجلدات والدلو */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-36 rounded-md" />
-          <Skeleton className="h-8 w-44 rounded-md" />
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-20 rounded-md" />
-        </div>
-      </div>
-
-      {/* شبكة العناصر */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">
-        {Array.from({ length: 12 }, (_, index) => (
-          <div
-            key={index}
-            className="space-y-2 rounded-xl border border-border bg-card p-2 shadow-xs"
-          >
-            <Skeleton className="aspect-square w-full rounded-lg" />
-            <Skeleton className="h-3 w-3/4 rounded-md" />
-          </div>
-        ))}
+        </section>
       </div>
     </div>
   )
