@@ -34,12 +34,10 @@ import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import { formatOrderAmount } from "@/lib/utils/format-order-amount"
-import { SCROLL_AREA } from "@/lib/config/app_config"
 import { cn } from "@/lib/utils"
 import { ORDER_STATUS_STYLES } from "@/components/store/account/orders/order-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Dialog,
@@ -495,13 +493,7 @@ function OrderReviewBody({
             })}
           </div>
 
-          <ScrollArea
-            dir={dir}
-            className={cn(
-              "min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:h-full",
-              SCROLL_AREA
-            )}
-          >
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
               {errorMessage && (
                 <div
@@ -548,8 +540,7 @@ function OrderReviewBody({
                 />
               )}
             </div>
-            <ScrollBar orientation="vertical" className="my-3 w-1.5 p-0" />
-          </ScrollArea>
+          </div>
 
           <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t bg-card/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
             <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">

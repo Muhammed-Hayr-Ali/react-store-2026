@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/orders/order-review-parts.tsx
- * @role Small shared pieces of the order review dialog: card style, status select, copy button, receipt URL hook.
+ * @role Small shared pieces of the order review dialog: status select, copy button, receipt URL hook.
  */
 
 import * as React from "react"
@@ -19,8 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-
-export const CARD = "rounded-xl border border-border/70 bg-card p-3.5 sm:p-4"
 
 // A compact select; labels come from `${labelPrefix}${OPTION}` or the raw option.
 export function StatusSelect<T extends string>({
@@ -50,7 +48,7 @@ export function StatusSelect<T extends string>({
     >
       <SelectTrigger
         aria-label={ariaLabel}
-        className={cn("h-8 rounded-lg bg-background text-xs", className)}
+        className={cn("h-8 rounded-lg text-xs", className)}
       >
         <SelectValue />
       </SelectTrigger>
