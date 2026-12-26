@@ -3370,7 +3370,9 @@
     "FOLDER_COPIED": "تم نسخ المجلد",
     "FOLDER_DELETED": "تم حذف المجلد",
     "FILES_DELETED": "تم حذف الملفات"
-  },
+  ,"STATS_FILES_LEGEND": "ملفات الموقع الحالي",
+"STATS_FOLDERS_LEGEND": "المجلدات الفرعية",
+"STATS_SIZE_LEGEND": "المساحة المستخدمة"},
   "Calculator": {
     "TITLE": "الآلة الحاسبة",
     "DESCRIPTION": "إجراء العمليات الحسابية الأساسية",

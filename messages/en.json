@@ -2375,7 +2375,7 @@
     "META_DESCRIPTION": "Browse every product category available at Marketna.",
     "EMPTY": "No categories are available right now."
   },
-"InfoPages": {
+  "InfoPages": {
     "common": {
       "needHelp": "Still need help?",
       "contactUs": "Contact our support team"
@@ -3368,7 +3368,10 @@
     "FOLDER_RENAMED": "Folder renamed",
     "FOLDER_COPIED": "Folder copied",
     "FOLDER_DELETED": "Folder deleted",
-    "FILES_DELETED": "Files deleted"
+    "FILES_DELETED": "Files deleted",
+    "STATS_FILES_LEGEND": "Files in this location",
+    "STATS_FOLDERS_LEGEND": "Subfolders",
+    "STATS_SIZE_LEGEND": "Storage used"
   },
   "Calculator": {
     "TITLE": "Calculator",

@@ -65,6 +65,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { MediaSummary } from "@/components/dashboard/media/media-summary"
 import { ImageCropDialog } from "@/components/shared/image-crop-dialog"
 import { StorageImage } from "@/components/shared/storage-image"
 import {
@@ -148,17 +149,6 @@ async function downloadFile(url: string, fileName: string) {
   if (link.href.startsWith("blob:")) {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return "0 B"
-  const units = ["B", "KB", "MB", "GB"]
-  const exp = Math.min(
-    Math.floor(Math.log(bytes) / Math.log(1024)),
-    units.length - 1
-  )
-  const val = bytes / Math.pow(1024, exp)
-  return `${val >= 10 || exp === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[exp]}`
 }
 
 export function MediaManager({
@@ -411,35 +401,12 @@ export function MediaManager({
   return (
     <TooltipProvider delayDuration={150}>
       <div className="w-full min-w-0 space-y-4">
-        {/* إحصائيات بسيطة */}
-        <div className="hidden sm:grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
-            <p className="text-[11px] text-muted-foreground">
-              {t("STATS_FILES")}
-            </p>
-            <p className="mt-0.5 text-base font-semibold tabular-nums">
-              {stats.fileCount}
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
-            <p className="text-[11px] text-muted-foreground">
-              {t("STATS_FOLDERS")}
-            </p>
-            <p className="mt-0.5 text-base font-semibold tabular-nums">
-              {stats.subFolderCount}
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5">
-            <p className="text-[11px] text-muted-foreground">
-              {t("STATS_SIZE")}
-            </p>
-            <p className="mt-0.5 text-base font-semibold tabular-nums">
-              {formatBytes(stats.totalBytes)}
-            </p>
-          </div>
-        </div>
+        {/* إحصائيات المكتبة */}
+        <MediaSummary
+          fileCount={stats.fileCount}
+          folderCount={stats.subFolderCount}
+          totalBytes={stats.totalBytes}
+        />
 
         {/* حاوية المتصفح */}
         <section

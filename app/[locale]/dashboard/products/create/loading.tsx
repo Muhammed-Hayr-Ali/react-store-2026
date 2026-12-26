@@ -93,7 +93,7 @@ function ToggleRow() {
           <Text className="w-36" />
         </p>
       </div>
-      <Skeleton className="h-[18px] w-8 shrink-0 rounded-full" />
+      <Skeleton className="h-4.5 w-8 shrink-0 rounded-full" />
     </div>
   )
 }
@@ -173,7 +173,7 @@ export default function Loading() {
                   <span>
                     <Text className="w-28" />
                   </span>
-                  <Skeleton className="h-[18px] w-8 rounded-full" />
+                  <Skeleton className="h-4.5 w-8 rounded-full" />
                 </div>
                 <div className="grid grid-cols-1 gap-4 rounded-lg border border-border/70 bg-muted/10 p-3.5 sm:grid-cols-3">
                   <FieldSkeleton />

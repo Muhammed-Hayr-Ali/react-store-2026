@@ -41,19 +41,30 @@ export default function Loading() {
 
       {/* MediaManager */}
       <div className="w-full min-w-0 space-y-4">
-        {/* Stats: files, folders, size */}
-        <div className="hidden grid-cols-1 gap-2.5 sm:grid sm:grid-cols-3">
+        {/* MediaSummary: files, folders, size */}
+        <div className="hidden grid-cols-1 gap-3 sm:grid sm:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
             <div
               key={index}
-              className="rounded-lg border border-border/70 bg-card px-3.5 py-2.5"
+              className="flex flex-col justify-between rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs sm:px-4 sm:py-3"
             >
-              <p className="text-[11px]">
-                <Text className="w-20" />
-              </p>
-              <p className="mt-0.5 text-base">
-                <Text className="w-12" />
-              </p>
+              <div className="flex items-center justify-between">
+                <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                  <p className="text-[10px] sm:text-xs">
+                    <Text className="w-20" />
+                  </p>
+                  <p className="text-base sm:text-xl">
+                    <Text className="w-10" />
+                  </p>
+                </div>
+                <Skeleton className="size-7 shrink-0 rounded-lg sm:size-8" />
+              </div>
+              <div className="mt-3 flex items-center gap-1 border-t border-border/50 pt-2 text-[10px]">
+                <Skeleton className="size-2 rounded-full" />
+                <span>
+                  <Text className="w-24" />
+                </span>
+              </div>
             </div>
           ))}
         </div>
