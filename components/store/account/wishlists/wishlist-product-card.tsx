@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { CartIcon } from "@/components/shared/icons"
 import { StorageImage } from "@/components/shared/storage-image"
+import { useWishlist } from "@/lib/context/wishlist-context"
 
 interface WishlistProductCardProps {
   item: WishlistProductItem
@@ -45,6 +46,8 @@ export function WishlistProductCard({
   const { toSypPrice, getDiscount } = useCurrency()
   const [isRemoving, startRemoveTransition] = React.useTransition()
   const [isAddingToCart, setIsAddingToCart] = React.useState(false)
+  const { toggleWishlist } = useWishlist()
+  const tActErr = useTranslations("ActionErrors")
 
   const product = item.product
   if (!product) return null
@@ -115,6 +118,13 @@ export function WishlistProductCard({
         toast.error(tErrors("GENERIC_ERROR"))
       }
     })
+  }
+
+  const handleClick = async () => {
+    const result = await toggleWishlist(item.product_id)
+    if (!result.success) {
+      toast.error(tActErr(result.error ?? "UNEXPECTED_ERROR"))
+    }
   }
 
   return (
