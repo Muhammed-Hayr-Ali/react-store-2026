@@ -394,7 +394,9 @@
     "signUp": "إنشاء حساب",
     "dashboard": "لوحة التحكم",
     "deliveryConfirm": "تأكيد التسليم",
-    "log_out": "تسجيل الخروج"
+    "log_out": "تسجيل الخروج",
+    "getStarted": "ابدأ الآن",
+    "authMenuSubtitle": "سجّل دخولك أو أنشئ حساباً جديداً"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "بالمتابعة، فإنك توافق على",
@@ -1012,7 +1014,8 @@
     "SUPPORT_TICKETS": "تذاكر الدعم",
     "SHORT_SUPPORT": "الدعم",
     "MEDIA_MANAGEMENT": "إدارة الوسائط",
-    "BACKUPS_MANAGEMENT": "النسخ الاحتياطي والاستعادة"
+    "BACKUPS_MANAGEMENT": "النسخ الاحتياطي والاستعادة",
+    "SECTION_MAIN": "القائمة الرئيسية"
   },
   "Footer": {
     "app_description": "ماركتنا: وجهتك الذكية للمستلزمات اليومية حيث تجتمع الجودة والتنوع والسرعة.",
@@ -3369,10 +3372,11 @@
     "FOLDER_RENAMED": "تمت إعادة تسمية المجلد",
     "FOLDER_COPIED": "تم نسخ المجلد",
     "FOLDER_DELETED": "تم حذف المجلد",
-    "FILES_DELETED": "تم حذف الملفات"
-  ,"STATS_FILES_LEGEND": "ملفات الموقع الحالي",
-"STATS_FOLDERS_LEGEND": "المجلدات الفرعية",
-"STATS_SIZE_LEGEND": "المساحة المستخدمة"},
+    "FILES_DELETED": "تم حذف الملفات",
+    "STATS_FILES_LEGEND": "ملفات الموقع الحالي",
+    "STATS_FOLDERS_LEGEND": "المجلدات الفرعية",
+    "STATS_SIZE_LEGEND": "المساحة المستخدمة"
+  },
   "Calculator": {
     "TITLE": "الآلة الحاسبة",
     "DESCRIPTION": "إجراء العمليات الحسابية الأساسية",

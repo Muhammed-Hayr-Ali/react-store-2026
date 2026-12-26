@@ -7,7 +7,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { Flame, LogInIcon, SearchIcon, UserPlusIcon } from "lucide-react"
+import { Flame, SearchIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Link, usePathname } from "@/i18n/navigation"
@@ -17,6 +17,7 @@ import { useUser } from "@/lib/context/user-context"
 import type { SimplifiedRootCategory } from "@/lib/actions/store/get-all-categories/types"
 import { focusRing } from "@/components/store/store-header-v2/store-header-shared"
 import { AccountMenuV2 } from "./account-menu-v2"
+import { AuthMenuV2 } from "./auth-menu-v2"
 import { CartPillButton } from "./cart-pill-button"
 import { StoreCategories } from "./store-categories"
 import { StoreSearchOverlay } from "./store-search-overlay"
@@ -131,21 +132,29 @@ export function StoreHeaderV2Client({
               />
               <Link
                 href={APP_ROUTES.COLLECTIONS.NEWEST}
-                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.NEWEST) ? "page" : undefined}
+                aria-current={
+                  isCurrent(APP_ROUTES.COLLECTIONS.NEWEST) ? "page" : undefined
+                }
                 className={pillLinkClass}
               >
                 {t("newest")}
               </Link>
               <Link
                 href={APP_ROUTES.COLLECTIONS.FEATURED}
-                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.FEATURED) ? "page" : undefined}
+                aria-current={
+                  isCurrent(APP_ROUTES.COLLECTIONS.FEATURED)
+                    ? "page"
+                    : undefined
+                }
                 className={pillLinkClass}
               >
                 {t("featured")}
               </Link>
               <Link
                 href={APP_ROUTES.COLLECTIONS.OFFERS}
-                aria-current={isCurrent(APP_ROUTES.COLLECTIONS.OFFERS) ? "page" : undefined}
+                aria-current={
+                  isCurrent(APP_ROUTES.COLLECTIONS.OFFERS) ? "page" : undefined
+                }
                 className={cn(
                   pillLinkClass,
                   "text-primary hover:text-primary aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"
@@ -170,36 +179,7 @@ export function StoreHeaderV2Client({
             </nav>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
-              {user ? (
-                <AccountMenuV2 />
-              ) : (
-                <>
-                  <Link
-                    href={APP_ROUTES.AUTH.LOGIN}
-                    aria-label={t("signIn")}
-                    title={t("signIn")}
-                    className={cn(
-                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap text-foreground/85 transition-colors hover:bg-muted/60 hover:text-foreground sm:w-auto sm:px-3",
-                      focusRing
-                    )}
-                  >
-                    <LogInIcon aria-hidden="true" className="size-4 sm:hidden" />
-                    <span className="hidden sm:inline">{t("signIn")}</span>
-                  </Link>
-                  <Link
-                    href={APP_ROUTES.AUTH.SIGNUP}
-                    aria-label={t("signUp")}
-                    title={t("signUp")}
-                    className={cn(
-                      "inline-flex size-9 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 sm:w-auto sm:px-4",
-                      focusRing
-                    )}
-                  >
-                    <UserPlusIcon aria-hidden="true" className="size-4 sm:hidden" />
-                    <span className="hidden sm:inline">{t("signUp")}</span>
-                  </Link>
-                </>
-              )}
+              {user ? <AccountMenuV2 /> : <AuthMenuV2 />}
               <CartPillButton />
             </div>
           </div>

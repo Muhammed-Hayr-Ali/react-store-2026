@@ -335,55 +335,19 @@ function OrderReviewBody({
         )
 
       case "dispatch":
-        if (status === "delivered") {
+        // Handing off to delivery is the last admin action.
+        if (status === "shipped" || status === "delivered") {
           return (
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <span className="text-center text-xs font-medium text-emerald-700 sm:text-start dark:text-emerald-400">
-                {t("ORDER_LIFECYCLE_FINISHED")}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isUpdating}
-                onClick={() => handleOpenChange(false)}
-                className={PILL}
-              >
-                {t("CLOSE_BUTTON")}
-              </Button>
-            </div>
-          )
-        }
-
-        if (status === "shipped") {
-          return (
-            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isUpdating}
-                onClick={() =>
-                  update("delivered", "paid", { closeOnSuccess: true })
-                }
-                className={cn(
-                  PILL,
-                  "border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
-                )}
-              >
-                {spinnerOr(<CheckCircle2Icon className="size-3.5" />)}
-                {t("ACTION_MARK_DELIVERED")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isUpdating}
-                onClick={() => handleOpenChange(false)}
-                className={cn(PILL, "font-semibold")}
-              >
-                {t("CLOSE_BUTTON")}
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isUpdating}
+              onClick={() => handleOpenChange(false)}
+              className={PILL}
+            >
+              {t("CLOSE_BUTTON")}
+            </Button>
           )
         }
 
@@ -428,9 +392,10 @@ function OrderReviewBody({
           className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-3xl"
         >
           <DialogHeader className="shrink-0 border-b bg-card/60 px-4 py-3 text-start sm:px-6">
-            <div className="flex items-center justify-between gap-x-3 gap-y-1.5">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                <DialogTitle className="font-mono text-base font-bold">
+            {/* Mobile: title + close, then all badges. Desktop: a single row. */}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 sm:flex sm:items-center sm:gap-x-2.5">
+              <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
+                <DialogTitle className="truncate font-mono text-base font-bold">
                   <bdi dir="ltr">#{order.order_number}</bdi>
                 </DialogTitle>
                 <DialogDescription className="text-xs">
@@ -439,16 +404,16 @@ function OrderReviewBody({
                     timeStyle: "short",
                   })}
                 </DialogDescription>
+              </div>
+
+              <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1.5 sm:flex-1">
                 <Badge variant="outline" className="rounded-full text-[11px]">
                   {t(`PAYMENT_${order.payment_method.toUpperCase()}`)}
                 </Badge>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-1.5">
                 <Badge
                   variant="outline"
                   className={cn(
-                    "hidden rounded-full text-[11px] sm:inline-flex",
+                    "rounded-full text-[11px] sm:ms-auto",
                     ORDER_STATUS_STYLES[status]
                   )}
                 >
@@ -457,53 +422,33 @@ function OrderReviewBody({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "hidden rounded-full text-[11px] sm:inline-flex",
+                    "rounded-full text-[11px]",
                     PAYMENT_STATUS_STYLES[paymentStatus]
                   )}
                 >
                   {t(`PAYMENT_STATUS_${paymentStatus.toUpperCase()}`)}
                 </Badge>
-                <DialogClose asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    disabled={isUpdating}
-                    aria-label={t("CLOSE_BUTTON")}
-                    className="ms-1 size-8 rounded-full bg-muted hover:bg-muted/70"
-                  >
-                    <XIcon className="size-4" />
-                  </Button>
-                </DialogClose>
               </div>
-            </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:hidden">
-              <Badge
-                variant="outline"
-                className={cn(
-                  "rounded-full text-[11px]",
-                  ORDER_STATUS_STYLES[status]
-                )}
-              >
-                {t(`STATUS_${status.toUpperCase()}`)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "rounded-full text-[11px]",
-                  PAYMENT_STATUS_STYLES[paymentStatus]
-                )}
-              >
-                {t(`PAYMENT_STATUS_${paymentStatus.toUpperCase()}`)}
-              </Badge>
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={isUpdating}
+                  aria-label={t("CLOSE_BUTTON")}
+                  className="col-start-2 row-start-1 size-8 shrink-0 rounded-full bg-muted hover:bg-muted/70 sm:ms-1"
+                >
+                  <XIcon className="size-4" />
+                </Button>
+              </DialogClose>
             </div>
           </DialogHeader>
 
           <div
             role="tablist"
             aria-label={t("WORKFLOW_STEPS_ARIA")}
-            className="flex shrink-0 gap-1 overflow-x-auto border-b bg-muted/25 px-4 py-2.5 sm:px-6"
+            className="grid shrink-0 grid-cols-4 gap-1 border-b bg-muted/25 px-2 py-2 sm:flex sm:overflow-x-auto sm:px-6 sm:py-2.5"
           >
             {STEPS.map((s, index) => {
               const Icon = s.icon
@@ -521,7 +466,7 @@ function OrderReviewBody({
                   }
                   onClick={() => handleSelectStep(s.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs transition-colors disabled:pointer-events-none disabled:opacity-50",
+                    "flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] leading-tight transition-colors disabled:pointer-events-none disabled:opacity-50 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-3 sm:text-xs",
                     selected
                       ? "bg-background font-semibold shadow-xs ring-1 ring-border"
                       : done
@@ -531,7 +476,7 @@ function OrderReviewBody({
                 >
                   <span
                     className={cn(
-                      "flex size-5 items-center justify-center rounded-full text-[10px] font-bold",
+                      "flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold sm:size-5",
                       selected
                         ? "bg-foreground text-background"
                         : done
@@ -541,8 +486,10 @@ function OrderReviewBody({
                   >
                     {done ? <CheckIcon className="size-3" /> : index + 1}
                   </span>
-                  <Icon className="size-3.5 shrink-0" />
-                  <span className="whitespace-nowrap">{t(s.titleKey)}</span>
+                  <Icon className="hidden size-3.5 shrink-0 sm:block" />
+                  <span className="line-clamp-2 text-center sm:line-clamp-none sm:whitespace-nowrap">
+                    {t(s.titleKey)}
+                  </span>
                 </button>
               )
             })}

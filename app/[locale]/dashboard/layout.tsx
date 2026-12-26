@@ -77,6 +77,9 @@ export default async function DashboardLayout({
     ? notificationsFeed.data.unreadCount
     : 0
 
+  const hasUtilityActions =
+    showNotifications || showQuickNote || showCalendar || showCalculator
+
   return (
     <SidebarProvider>
       <AppSidebar side={side} />
@@ -84,7 +87,7 @@ export default async function DashboardLayout({
       <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
         <header
           dir={dir}
-          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 sm:gap-3 sm:px-4"
+          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-2">
             <MobileMenuTrigger />
@@ -96,56 +99,56 @@ export default async function DashboardLayout({
             <DashboardBreadcrumb />
           </div>
 
-          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3 md:gap-4">
-            {showNotifications && (
-              <>
-                <div className="flex">
-                  <NotificationsPopover
-                    userId={currentUser.id}
-                    initialItems={initialNotifications}
-                    initialUnreadCount={initialUnreadNotifications}
-                  />
+          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+              {hasUtilityActions && (
+                <div className="flex items-center gap-1">
+                  {showNotifications && (
+                    <NotificationsPopover
+                      userId={currentUser.id}
+                      initialItems={initialNotifications}
+                      initialUnreadCount={initialUnreadNotifications}
+                    />
+                  )}
+                  {showQuickNote && (
+                    <div className="hidden md:flex md:items-center">
+                      {showNotifications && (
+                        <span
+                          aria-hidden
+                          className="mx-1 h-4 w-px bg-border/60"
+                        />
+                      )}
+                      <QuickNotePopover />
+                    </div>
+                  )}
+                  {showCalendar && (
+                    <div className="hidden md:flex md:items-center">
+                      {(showNotifications || showQuickNote) && (
+                        <span
+                          aria-hidden
+                          className="mx-1 h-4 w-px bg-border/60"
+                        />
+                      )}
+                      <CalendarPopover />
+                    </div>
+                  )}
+                  {showCalculator && (
+                    <div className="hidden md:flex md:items-center">
+                      {(showNotifications || showQuickNote || showCalendar) && (
+                        <span
+                          aria-hidden
+                          className="mx-1 h-4 w-px bg-border/60"
+                        />
+                      )}
+                      <CalculatorDialog />
+                    </div>
+                  )}
                 </div>
-                <div
-                  aria-hidden
-                  className="h-4 w-px shrink-0 bg-border/70"
-                />
-              </>
-            )}
-            {showQuickNote && (
-              <>
-                <div className="hidden md:flex">
-                  <QuickNotePopover />
-                </div>
-                <div
-                  aria-hidden
-                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
-                />
-              </>
-            )}
-            {showCalendar && (
-              <>
-                <div className="hidden md:flex">
-                  <CalendarPopover />
-                </div>
-                <div
-                  aria-hidden
-                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
-                />
-              </>
-            )}
-            {showCalculator && (
-              <>
-                <div className="hidden md:flex">
-                  <CalculatorDialog />
-                </div>
-                <div
-                  aria-hidden
-                  className="hidden h-4 w-px shrink-0 bg-border/70 md:block"
-                />
-              </>
-            )}
-            <NavUser />
+              )}
+
+              <div aria-hidden className="h-4 w-px shrink-0 bg-border/60" />
+              <NavUser />
+            </div>
           </div>
         </header>
 

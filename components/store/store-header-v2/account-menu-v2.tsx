@@ -68,11 +68,11 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   const rowClass = cn(
-    "flex items-center justify-between gap-3 rounded-xl px-2",
+    "flex items-center justify-between gap-3 px-1",
     isMobile ? "min-h-11 py-1.5" : "min-h-9 py-1"
   )
   const labelWrapClass = cn(
-    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/90",
+    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/85",
     isMobile ? "text-[14px]" : "text-[12.5px]"
   )
   const iconClass = cn(
@@ -80,7 +80,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isMobile ? "size-[18px]" : "size-4"
   )
   const trackClass = cn(
-    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/90 p-0.5 ring-1 ring-border/60",
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-muted/60 p-0.5",
     isMobile ? "h-8.5" : "h-7.5"
   )
 
@@ -97,7 +97,7 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/40 bg-muted/40 p-1.5",
+        "border-t border-border/50 pt-2.5",
         isMobile ? "space-y-1" : "space-y-0.5"
       )}
     >
@@ -201,7 +201,7 @@ export function AccountMenuV2() {
       "group flex w-full items-center justify-between rounded-xl text-start font-medium transition-colors",
       focusRing,
       isMobile
-        ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+        ? "min-h-12 px-3 py-2.5 text-[15px]"
         : "min-h-10 px-3 py-2 text-[13px]",
       active
         ? "bg-primary/10 text-primary"
@@ -218,15 +218,13 @@ export function AccountMenuV2() {
   )
 
   const menuBody = (
-    <div className={cn(isMobile ? "space-y-2.5" : "space-y-2")}>
-      <div
-        className={cn(
-          "flex items-center gap-3 rounded-2xl border border-border/50 bg-muted/45",
-          isMobile ? "px-3.5 py-3" : "px-3 py-2.5"
-        )}
-      >
+    <div className={cn(isMobile ? "space-y-3" : "space-y-2.5")}>
+      <div className="flex items-center gap-3 px-1">
         <Avatar
-          className={cn("shrink-0 ring-1 ring-border/60", isMobile ? "size-11" : "size-9")}
+          className={cn(
+            "shrink-0 ring-1 ring-border/60",
+            isMobile ? "size-11" : "size-9"
+          )}
         >
           <AvatarImage
             src={user.avatar}
@@ -258,7 +256,10 @@ export function AccountMenuV2() {
         </div>
       </div>
 
-      <nav aria-label={t("accountMenu")} className="space-y-0.5">
+      <nav
+        aria-label={t("accountMenu")}
+        className="space-y-0.5 border-t border-border/50 pt-2"
+      >
         {navItems.map(({ href, label, icon: Icon, match }) => (
           <Link
             key={href}
@@ -272,7 +273,9 @@ export function AccountMenuV2() {
                 aria-hidden="true"
                 className={cn(
                   iconClass,
-                  match ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                  match
+                    ? "text-primary"
+                    : "text-muted-foreground group-hover:text-foreground"
                 )}
               />
               <span className="truncate">{label}</span>
@@ -300,10 +303,14 @@ export function AccountMenuV2() {
           <Link
             href={APP_ROUTES.DASHBOARD.OVERVIEW}
             aria-current={
-              pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW) ? "page" : undefined
+              pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW)
+                ? "page"
+                : undefined
             }
             onClick={() => setOpen(false)}
-            className={itemClass(pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW))}
+            className={itemClass(
+              pathname.startsWith(APP_ROUTES.DASHBOARD.OVERVIEW)
+            )}
           >
             <span className="flex min-w-0 items-center gap-3">
               <LayoutDashboard aria-hidden="true" className={iconClass} />
@@ -316,15 +323,15 @@ export function AccountMenuV2() {
 
       <InlinePreferences isMobile={isMobile} />
 
-      <div className="pt-0.5">
+      <div className="border-t border-border/50 pt-1.5">
         <LogoutAlertDialog onSuccess={() => setOpen(false)}>
           <button
             type="button"
             className={cn(
-              "flex w-full items-center gap-3 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+              "flex w-full cursor-pointer items-center gap-3 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
               focusRing,
               isMobile
-                ? "min-h-12 px-3.5 py-2.5 text-[15px]"
+                ? "min-h-12 px-3 py-2.5 text-[15px]"
                 : "min-h-10 px-3 py-2 text-[13px]"
             )}
           >
@@ -342,7 +349,7 @@ export function AccountMenuV2() {
       aria-label={t("accountMenu")}
       title={user.name}
       className={cn(
-        "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0 transition-all duration-200",
+        "relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all duration-200",
         focusRing,
         open ? "ring-2 ring-primary/50" : "hover:ring-2 hover:ring-border"
       )}

@@ -1,7 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { LanguagesIcon, LogOutIcon, SunMoonIcon } from "lucide-react"
+import {
+  ChevronLeftIcon,
+  LanguagesIcon,
+  LogOutIcon,
+  SunMoonIcon,
+} from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
@@ -67,11 +72,11 @@ function HeaderInlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   const activeTheme = themeMounted ? (theme ?? "system") : "system"
 
   const rowClass = cn(
-    "flex items-center justify-between gap-3 rounded-xl px-2",
+    "flex items-center justify-between gap-3 px-1",
     isMobile ? "min-h-11 py-1.5" : "min-h-9 py-1"
   )
   const labelWrapClass = cn(
-    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/90",
+    "flex min-w-0 items-center gap-2.5 font-medium text-foreground/85",
     isMobile ? "text-[14px]" : "text-[12.5px]"
   )
   const iconClass = cn(
@@ -79,7 +84,7 @@ function HeaderInlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
     isMobile ? "size-[18px]" : "size-4"
   )
   const trackClass = cn(
-    "inline-flex w-fit shrink-0 items-center rounded-full bg-background/80 p-0.5 ring-1 ring-border/50",
+    "inline-flex w-fit shrink-0 items-center rounded-full bg-muted/60 p-0.5",
     isMobile ? "h-8.5" : "h-7.5"
   )
 
@@ -95,13 +100,13 @@ function HeaderInlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
   return (
     <div
       className={cn(
-        "rounded-2xl bg-muted/40 p-1.5",
+        "border-t border-border/50 pt-2.5",
         isMobile ? "space-y-1" : "space-y-0.5"
       )}
     >
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <LanguagesIcon className={iconClass} />
+          <LanguagesIcon aria-hidden="true" className={iconClass} />
           <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
         </div>
 
@@ -131,7 +136,7 @@ function HeaderInlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
 
       <div className={rowClass}>
         <div className={labelWrapClass}>
-          <SunMoonIcon className={iconClass} />
+          <SunMoonIcon aria-hidden="true" className={iconClass} />
           <span className="truncate">
             {t(PREFERENCES_CONFIG.appearance.name)}
           </span>
@@ -179,24 +184,23 @@ export function NavUser() {
   const dir: "rtl" | "ltr" = RTL_LOCALES.has(baseLocale) ? "rtl" : "ltr"
 
   const itemClass = cn(
-    "group flex w-full items-center gap-2.5 rounded-xl text-start font-medium text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted",
+    "group flex w-full items-center justify-between rounded-xl text-start font-medium text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted",
     isMobile
-      ? "min-h-12 px-3.5 py-2.5 text-[15px]"
-      : "min-h-9 px-2.5 py-2 text-[13px]"
+      ? "min-h-12 px-3 py-2.5 text-[15px]"
+      : "min-h-10 px-3 py-2 text-[13px]"
   )
   const iconClass = cn(
     "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
     isMobile ? "size-[18px]" : "size-4"
   )
+  const chevronClass = cn(
+    "shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 ltr:rotate-180",
+    isMobile ? "size-4" : "size-3.5"
+  )
 
   const menuBody = (
-    <div className={cn("space-y-1.5", isMobile && "space-y-2.5")}>
-      <div
-        className={cn(
-          "flex items-center gap-2.5 rounded-2xl bg-muted/45",
-          isMobile ? "px-3.5 py-3" : "px-2.5 py-2"
-        )}
-      >
+    <div className={cn(isMobile ? "space-y-3" : "space-y-2.5")}>
+      <div className="flex items-center gap-3 px-1">
         <Avatar
           className={cn(
             "shrink-0 rounded-full after:border-0 after:content-none",
@@ -208,7 +212,7 @@ export function NavUser() {
             alt={user.name}
             className="object-cover"
           />
-          <AvatarFallback className="rounded-full bg-background text-xs font-semibold text-foreground ring-1 ring-border/60">
+          <AvatarFallback className="rounded-full bg-muted text-xs font-semibold text-foreground">
             {user.initials}
           </AvatarFallback>
         </Avatar>
@@ -247,7 +251,10 @@ export function NavUser() {
         )}
       </div>
 
-      <nav className="space-y-0.5">
+      <nav
+        aria-label={t("accountMenu")}
+        className="space-y-0.5 border-t border-border/50 pt-2"
+      >
         {SIDEBAR_CONFIG.NAV_USER.map((item) => {
           const Icon = item.icon
           const link = (
@@ -257,8 +264,11 @@ export function NavUser() {
               onClick={() => setOpen(false)}
               className={itemClass}
             >
-              <Icon className={iconClass} />
-              <span className="truncate">{t(item.label)}</span>
+              <span className="flex min-w-0 items-center gap-3">
+                <Icon aria-hidden="true" className={iconClass} />
+                <span className="truncate">{t(item.label)}</span>
+              </span>
+              <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
             </Link>
           )
 
@@ -274,25 +284,28 @@ export function NavUser() {
 
       <HeaderInlinePreferences isMobile={isMobile} />
 
-      <LogoutAlertDialog onSuccess={() => setOpen(false)}>
-        <button
-          type="button"
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
-            isMobile
-              ? "min-h-12 px-3.5 py-2.5 text-[15px]"
-              : "min-h-9 px-2.5 py-2 text-[13px]"
-          )}
-        >
-          <LogOutIcon
+      <div className="border-t border-border/50 pt-1.5">
+        <LogoutAlertDialog onSuccess={() => setOpen(false)}>
+          <button
+            type="button"
             className={cn(
-              "shrink-0 text-destructive",
-              isMobile ? "size-4.5" : "size-4"
+              "flex w-full cursor-pointer items-center gap-3 rounded-xl text-start font-medium text-destructive transition-colors hover:bg-destructive/10 active:bg-destructive/15",
+              isMobile
+                ? "min-h-12 px-3 py-2.5 text-[15px]"
+                : "min-h-10 px-3 py-2 text-[13px]"
             )}
-          />
-          <span>{t("log_out")}</span>
-        </button>
-      </LogoutAlertDialog>
+          >
+            <LogOutIcon
+              aria-hidden="true"
+              className={cn(
+                "shrink-0 text-destructive",
+                isMobile ? "size-4.5" : "size-4"
+              )}
+            />
+            <span>{t("log_out")}</span>
+          </button>
+        </LogoutAlertDialog>
+      </div>
     </div>
   )
 
@@ -345,7 +358,7 @@ export function NavUser() {
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-72 rounded-2xl border-border/70 bg-background p-2.5 shadow-xl"
+        className="w-72 rounded-2xl border-border/70 bg-background/95 p-3 shadow-xl backdrop-blur-md"
       >
         {menuBody}
       </PopoverContent>

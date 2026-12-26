@@ -394,7 +394,9 @@
     "signUp": "Sign Up",
     "dashboard": "Dashboard",
     "deliveryConfirm": "Confirm Delivery",
-    "log_out": "Log Out"
+    "log_out": "Log Out",
+    "getStarted": "Get Started",
+    "authMenuSubtitle": "Sign in or create a new account"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "By continuing, you agree to our",
@@ -1012,7 +1014,8 @@
     "SUPPORT_TICKETS": "Support Tickets",
     "SHORT_SUPPORT": "Support",
     "MEDIA_MANAGEMENT": "Media Management",
-    "BACKUPS_MANAGEMENT": "Backup & Restore"
+    "BACKUPS_MANAGEMENT": "Backup & Restore",
+    "SECTION_MAIN": "Main Menu"
   },
   "Footer": {
     "app_description": "Marketna: Your smart destination for everyday essentials where quality, variety, and speed come together.",

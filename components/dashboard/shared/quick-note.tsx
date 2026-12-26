@@ -195,25 +195,26 @@ export function QuickNotePopover({
 
   const hasNote = note.trim().length > 0
 
-  const triggerNode = children ?? (
+const triggerNode = children ?? (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       aria-label={t("TITLE")}
-      className="relative size-8 rounded-full"
+      className="relative size-8 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
     >
       <StickyNoteIcon className="size-4" />
       {hasNote && (
         <span
           aria-hidden
-          className="absolute top-1 inset-e-1 size-1.5 rounded-full bg-primary"
+          className="absolute top-1.5 inset-e-1.5 size-1.5 rounded-full bg-primary ring-2 ring-background"
         />
       )}
       <span className="sr-only">{t("TITLE")}</span>
     </Button>
   )
 
+  
   return (
     <TooltipProvider delayDuration={250} disableHoverableContent>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>

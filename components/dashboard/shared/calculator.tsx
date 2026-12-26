@@ -35,6 +35,17 @@ interface CalculatorDialogProps {
   onOpenChange?: (open: boolean) => void
 }
 
+const KEYPAD_BASE_CLASS =
+  "h-11 rounded-xl font-mono tabular-nums transition-all active:scale-[0.98]"
+const DIGIT_KEY_CLASS = cn(
+  KEYPAD_BASE_CLASS,
+  "border border-border/70 bg-card/70 text-base font-medium text-foreground shadow-2xs hover:bg-muted/70"
+)
+const UTILITY_KEY_CLASS = cn(
+  KEYPAD_BASE_CLASS,
+  "border border-border/50 bg-muted/60 text-sm font-medium text-foreground hover:bg-muted"
+)
+
 export function CalculatorDialog({
   children,
   className,
@@ -145,7 +156,14 @@ export function CalculatorDialog({
       setWaitingForSecond(true)
       setOperator(nextOperator)
     },
-    [display, firstOperand, operator, waitingForSecond, handleClear, formatResult]
+    [
+      display,
+      firstOperand,
+      operator,
+      waitingForSecond,
+      handleClear,
+      formatResult,
+    ]
   )
 
   const handleEquals = React.useCallback(() => {
@@ -206,13 +224,22 @@ export function CalculatorDialog({
     "/": "÷",
   }
 
+  const getOperatorClass = (op: Exclude<Operator, null>) =>
+    cn(
+      KEYPAD_BASE_CLASS,
+      "border text-base font-semibold",
+      operator === op
+        ? "border-primary bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+        : "border-border/60 bg-secondary/75 text-foreground hover:bg-secondary"
+    )
+
   const triggerNode = children ?? (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       aria-label={t("TITLE")}
-      className="size-8 rounded-full"
+      className="size-8 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
     >
       <CalculatorIcon className="size-4" />
       <span className="sr-only">{t("TITLE")}</span>
@@ -247,8 +274,8 @@ export function CalculatorDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4" dir="ltr">
-            <div className="rounded-xl bg-muted/50 px-4 py-3">
+          <div className="space-y-3.5" dir="ltr">
+            <div className="rounded-xl border border-border/60 bg-muted/45 px-4 py-3">
               <div className="min-h-4 text-end text-xs font-medium text-muted-foreground">
                 {firstOperand !== null && operator
                   ? `${firstOperand} ${operatorSymbol[operator]}`
@@ -265,41 +292,44 @@ export function CalculatorDialog({
             <div className="grid grid-cols-4 gap-2">
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 onClick={handleClear}
                 aria-label={t("CLEAR_LABEL")}
                 title={t("CLEAR_LABEL")}
-                className="h-11 text-sm font-semibold text-destructive"
+                className={cn(
+                  UTILITY_KEY_CLASS,
+                  "font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
+                )}
               >
                 C
               </Button>
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 onClick={handlePercent}
                 aria-label={t("PERCENT_LABEL")}
                 title={t("PERCENT_LABEL")}
-                className="h-11 text-sm font-medium"
+                className={UTILITY_KEY_CLASS}
               >
                 %
               </Button>
               <Button
                 type="button"
-                variant="secondary"
+                variant="ghost"
                 onClick={handleBackspace}
                 aria-label={t("BACKSPACE_LABEL")}
                 title={t("BACKSPACE_LABEL")}
-                className="h-11"
+                className={UTILITY_KEY_CLASS}
               >
                 <DeleteIcon className="size-4" />
               </Button>
               <Button
                 type="button"
-                variant={operator === "/" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => handleOperator("/")}
                 aria-label={t("DIVIDE_LABEL")}
                 title={t("DIVIDE_LABEL")}
-                className="h-11 text-base font-semibold"
+                className={getOperatorClass("/")}
               >
                 ÷
               </Button>
@@ -310,18 +340,18 @@ export function CalculatorDialog({
                   type="button"
                   variant="ghost"
                   onClick={() => handleDigit(num)}
-                  className="h-11 border border-border/60 text-base font-medium"
+                  className={DIGIT_KEY_CLASS}
                 >
                   {num}
                 </Button>
               ))}
               <Button
                 type="button"
-                variant={operator === "*" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => handleOperator("*")}
                 aria-label={t("MULTIPLY_LABEL")}
                 title={t("MULTIPLY_LABEL")}
-                className="h-11 text-base font-semibold"
+                className={getOperatorClass("*")}
               >
                 ×
               </Button>
@@ -332,18 +362,18 @@ export function CalculatorDialog({
                   type="button"
                   variant="ghost"
                   onClick={() => handleDigit(num)}
-                  className="h-11 border border-border/60 text-base font-medium"
+                  className={DIGIT_KEY_CLASS}
                 >
                   {num}
                 </Button>
               ))}
               <Button
                 type="button"
-                variant={operator === "-" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => handleOperator("-")}
                 aria-label={t("SUBTRACT_LABEL")}
                 title={t("SUBTRACT_LABEL")}
-                className="h-11 text-base font-semibold"
+                className={getOperatorClass("-")}
               >
                 −
               </Button>
@@ -354,18 +384,18 @@ export function CalculatorDialog({
                   type="button"
                   variant="ghost"
                   onClick={() => handleDigit(num)}
-                  className="h-11 border border-border/60 text-base font-medium"
+                  className={DIGIT_KEY_CLASS}
                 >
                   {num}
                 </Button>
               ))}
               <Button
                 type="button"
-                variant={operator === "+" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => handleOperator("+")}
                 aria-label={t("ADD_LABEL")}
                 title={t("ADD_LABEL")}
-                className="h-11 text-base font-semibold"
+                className={getOperatorClass("+")}
               >
                 +
               </Button>
@@ -374,7 +404,7 @@ export function CalculatorDialog({
                 type="button"
                 variant="ghost"
                 onClick={() => handleDigit("0")}
-                className="col-span-2 h-11 border border-border/60 text-base font-medium"
+                className={cn(DIGIT_KEY_CLASS, "col-span-2")}
               >
                 0
               </Button>
@@ -384,7 +414,7 @@ export function CalculatorDialog({
                 onClick={handleDecimal}
                 aria-label={t("DECIMAL_LABEL")}
                 title={t("DECIMAL_LABEL")}
-                className="h-11 border border-border/60 text-base font-medium"
+                className={DIGIT_KEY_CLASS}
               >
                 .
               </Button>
@@ -393,7 +423,10 @@ export function CalculatorDialog({
                 onClick={handleEquals}
                 aria-label={t("EQUALS_LABEL")}
                 title={t("EQUALS_LABEL")}
-                className="h-11 text-base font-semibold"
+                className={cn(
+                  KEYPAD_BASE_CLASS,
+                  "text-base font-semibold shadow-xs"
+                )}
               >
                 =
               </Button>

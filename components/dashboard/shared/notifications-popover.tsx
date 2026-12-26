@@ -347,17 +347,17 @@ export function NotificationsPopover({
 
   const bellLabel = unreadCount > 99 ? "99+" : unreadCount
 
-  const triggerNode = children ?? (
+const triggerNode = children ?? (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       aria-label={t("TITLE")}
-      className="relative size-8 rounded-full"
+      className="relative size-8 cursor-pointer rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
     >
       <BellIcon className="size-4" />
       {unreadCount > 0 && (
-        <span className="absolute -inset-e-1 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-background bg-foreground px-1 text-[10px] leading-none font-bold text-background tabular-nums">
+        <span className="absolute -inset-e-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9px] leading-none font-bold text-primary-foreground tabular-nums">
           {bellLabel}
         </span>
       )}
@@ -365,6 +365,7 @@ export function NotificationsPopover({
     </Button>
   )
 
+  
   const notificationsList = isLoading ? (
     <div className="space-y-2 p-3">
       {[0, 1, 2].map((i) => (
@@ -428,8 +429,7 @@ export function NotificationsPopover({
 
   const headerActions = (
     <div className="flex shrink-0 items-center gap-1">
-      <Tooltip>
-        <TooltipTrigger asChild>
+    
           <Button
             type="button"
             variant="ghost"
@@ -441,14 +441,7 @@ export function NotificationsPopover({
           >
             <CheckCheckIcon className="size-3.5" />
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {t("MARK_ALL_READ")}
-        </TooltipContent>
-      </Tooltip>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
           <Button
             type="button"
             variant="ghost"
@@ -460,11 +453,6 @@ export function NotificationsPopover({
           >
             <Trash2Icon className="size-3.5" />
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {t("DELETE_READ")}
-        </TooltipContent>
-      </Tooltip>
     </div>
   )
 

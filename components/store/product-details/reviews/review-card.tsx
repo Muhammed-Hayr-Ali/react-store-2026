@@ -9,7 +9,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { PencilIcon, Trash2Icon } from "lucide-react"
+import { PencilIcon, Trash2Icon, UserRoundIcon } from "lucide-react"
 
 import { useUser } from "@/lib/context/user-context"
 import { Button } from "@/components/ui/button"
@@ -85,7 +85,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
               alt={reviewerName}
             />
             <AvatarFallback className="text-xs">
-              {getInitials(reviewerName)}
+              <UserRoundIcon/>
             </AvatarFallback>
           </Avatar>
 
@@ -145,7 +145,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
       {review.content && (
         <p
           dir="auto"
-          className="text-sm leading-relaxed wrap-break-word whitespace-pre-line text-muted-foreground"
+          className="text-sm leading-relaxed wrap-break-word whitespace-pre-line text-foreground/60"
         >
           {review.content}
         </p>

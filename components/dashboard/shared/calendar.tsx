@@ -143,13 +143,13 @@ export function CalendarPopover({
     }).format(selectedDate)
   }, [selectedDate, locale, t])
 
-  const triggerNode = children ?? (
+const triggerNode = children ?? (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       aria-label={t("TITLE")}
-      className="size-8 rounded-full font-mono text-base font-semibold tabular-nums"
+      className="size-8 cursor-pointer rounded-full font-mono text-xs font-semibold text-muted-foreground tabular-nums transition-colors hover:bg-background hover:text-foreground"
     >
       {showDayNumber ? (
         <span>{dayNumberLabel}</span>
@@ -160,6 +160,7 @@ export function CalendarPopover({
     </Button>
   )
 
+  
   return (
     <TooltipProvider delayDuration={250} disableHoverableContent>
       <Popover open={isOpen} onOpenChange={handleOpenChange}>
