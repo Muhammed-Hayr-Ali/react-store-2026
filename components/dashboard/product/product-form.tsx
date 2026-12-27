@@ -124,7 +124,7 @@ import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-di
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import { StorageImage } from "@/components/shared/storage-image"
-import { InlineScanner } from "@/components/pos/pos-screen/inline-scanner"
+
 
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 import {
@@ -145,6 +145,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { MoreVerticalIcon } from "@/components/shared/icons"
 import { cn } from "@/lib/utils"
+import { InlineScanner } from "./inline-scanner"
 
 type FormInputValues = z.input<typeof createProductSchema>
 type FormOutputValues = z.output<typeof createProductSchema>
@@ -187,15 +188,20 @@ function BarcodeScannerDialog({
   title: string
 }) {
   const isAr = useLocale().startsWith("ar")
+  const [torchSlot, setTorchSlot] = React.useState<HTMLDivElement | null>(null)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir={isAr ? "rtl" : "ltr"} className="sm:max-w-lg">
         <DialogHeader className="text-start">
-          <DialogTitle className="flex items-center gap-2 text-sm">
-            <ScanBarcodeIcon className="size-4 text-primary" />
-            <span>{title}</span>
-          </DialogTitle>
+          <div className="flex min-h-8 items-center gap-3 pe-8">
+            <DialogTitle className="flex items-center gap-2 text-sm">
+              <ScanBarcodeIcon className="size-4 text-primary" />
+              <span>{title}</span>
+            </DialogTitle>
+            {/* The scanner renders its torch button here. */}
+            <div ref={setTorchSlot} />
+          </div>
           <DialogDescription className="text-xs">
             {isAr
               ? "وجّه الكاميرا نحو الباركود ليتم التقاطه تلقائياً."
@@ -206,6 +212,7 @@ function BarcodeScannerDialog({
         {/* Same decoder as the POS: works without the browser's BarcodeDetector. */}
         <InlineScanner
           active={open}
+          torchSlot={torchSlot}
           onStop={() => onOpenChange(false)}
           onDetected={(code) => {
             onDetected(code)
@@ -3835,4 +3842,3 @@ function VariantAttributesManager({
     </div>
   )
 }
-
