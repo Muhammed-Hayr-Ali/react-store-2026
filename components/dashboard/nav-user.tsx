@@ -5,12 +5,15 @@ import {
   ChevronLeftIcon,
   LanguagesIcon,
   LogOutIcon,
+  ScanBarcodeIcon,
   SunMoonIcon,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
-import { Link } from "@/i18n/navigation"
+import { Link, usePathname } from "@/i18n/navigation"
+import { APP_ROUTES } from "@/lib/config/app-routes"
+import { PERMISSIONS } from "@/lib/actions/role/types"
 import { useUser } from "@/lib/context/user-context"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
@@ -175,6 +178,7 @@ export function NavUser() {
   const t = useTranslations("StoreHeader")
   const { user } = useUser()
   const locale = useLocale()
+  const pathname = usePathname()
   const isMobile = useIsMobile()
   const [open, setOpen] = React.useState(false)
 
@@ -183,16 +187,24 @@ export function NavUser() {
   const baseLocale = locale.split("-")[0]?.toLowerCase() ?? ""
   const dir: "rtl" | "ltr" = RTL_LOCALES.has(baseLocale) ? "rtl" : "ltr"
 
-  const itemClass = cn(
-    "group flex w-full items-center justify-between rounded-xl text-start font-medium text-foreground/85 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted",
-    isMobile
-      ? "min-h-12 px-3 py-2.5 text-[15px]"
-      : "min-h-10 px-3 py-2 text-[13px]"
-  )
-  const iconClass = cn(
-    "shrink-0 text-muted-foreground transition-colors group-hover:text-foreground",
-    isMobile ? "size-[18px]" : "size-4"
-  )
+  const getItemClass = (active: boolean) =>
+    cn(
+      "group flex w-full items-center justify-between rounded-xl text-start font-medium transition-colors active:bg-muted",
+      isMobile
+        ? "min-h-12 px-3 py-2.5 text-[15px]"
+        : "min-h-10 px-3 py-2 text-[13px]",
+      active
+        ? "bg-primary/10 text-primary"
+        : "text-foreground/85 hover:bg-muted/70 hover:text-foreground"
+    )
+  const getIconClass = (active: boolean) =>
+    cn(
+      "shrink-0 transition-colors",
+      isMobile ? "size-[18px]" : "size-4",
+      active
+        ? "text-primary"
+        : "text-muted-foreground group-hover:text-foreground"
+    )
   const chevronClass = cn(
     "shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 ltr:rotate-180",
     isMobile ? "size-4" : "size-3.5"
@@ -257,15 +269,20 @@ export function NavUser() {
       >
         {SIDEBAR_CONFIG.NAV_USER.map((item) => {
           const Icon = item.icon
+          const active = pathname === item.url
           const link = (
             <Link
               key={item.key}
               href={item.url}
+              aria-current={active ? "page" : undefined}
               onClick={() => setOpen(false)}
-              className={itemClass}
+              className={getItemClass(active)}
             >
               <span className="flex min-w-0 items-center gap-3">
-                <Icon aria-hidden="true" className={iconClass} />
+                <Icon
+                  aria-hidden="true"
+                  className={getIconClass(active)}
+                />
                 <span className="truncate">{t(item.label)}</span>
               </span>
               <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
@@ -280,6 +297,24 @@ export function NavUser() {
             link
           )
         })}
+
+        <Can permission={PERMISSIONS.MANAGE_POS}>
+          <Link
+            href={APP_ROUTES.POS}
+            aria-current={pathname === APP_ROUTES.POS ? "page" : undefined}
+            onClick={() => setOpen(false)}
+            className={getItemClass(pathname === APP_ROUTES.POS)}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <ScanBarcodeIcon
+                aria-hidden="true"
+                className={getIconClass(pathname === APP_ROUTES.POS)}
+              />
+              <span className="truncate">{t("POS")}</span>
+            </span>
+            <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
+          </Link>
+        </Can>
       </nav>
 
       <HeaderInlinePreferences isMobile={isMobile} />
