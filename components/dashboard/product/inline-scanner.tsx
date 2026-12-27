@@ -5,7 +5,7 @@ import { createPortal } from "react-dom"
 import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
 
 import { playScanBeep } from "@/components/pos/pos-screen/beep"
-import { usePosTranslations } from "@/components/pos/pos-screen/hooks"
+import { useTranslations } from "next-intl"
 
 type CameraErrorKey =
   | "ERRORS.CAMERA_PERMISSION"
@@ -63,7 +63,7 @@ export function InlineScanner({
   large = false,
   torchSlot,
 }: InlineScannerProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastScanRef = useRef<{ code: string; at: number } | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
