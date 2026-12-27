@@ -446,7 +446,15 @@ export function MobilePos({
             {total === null ? t("PRICE_UNAVAILABLE") : t("CHECKOUT_FAILED")}
           </p>
         )}
-        <div className="flex flex-row-reverse gap-2.5">
+        <div className="flex h-14 w-full items-center gap-1.5 rounded-full bg-foreground p-1 text-background">
+          <button
+            type="button"
+            disabled={empty || submitting || total === null}
+            onClick={checkout}
+            className="flex h-full min-w-0 flex-1 items-center justify-start rounded-full bg-transparent px-4 text-base font-semibold text-background transition-colors hover:bg-background/10 active:bg-background/15 disabled:opacity-40"
+          >
+            {submitting ? t("CHECKOUT_PENDING") : t("CHECKOUT")}
+          </button>
           <button
             type="button"
             aria-label={t("PRODUCTS")}
@@ -455,17 +463,9 @@ export function MobilePos({
               onQueryChange("")
               setProductsOpen(true)
             }}
-            className="grid size-14 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-foreground transition-colors active:bg-muted"
+            className="grid aspect-square h-full shrink-0 place-items-center rounded-full bg-background/10 text-background/80 transition-colors hover:bg-background/15 active:bg-background/20"
           >
             <LayoutGrid aria-hidden className="size-5" />
-          </button>
-          <button
-            type="button"
-            disabled={empty || submitting || total === null}
-            onClick={checkout}
-            className="h-14 min-w-0 flex-1 rounded-full bg-foreground px-4 text-base font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-40"
-          >
-            {submitting ? t("CHECKOUT_PENDING") : t("CHECKOUT")}
           </button>
         </div>
       </footer>

@@ -2,7 +2,7 @@
 
 /** The product browsing side: search, categories and product cards. */
 import type { RefObject } from "react"
-import { Camera, ChevronDown, ScanBarcode, X } from "lucide-react"
+import { Camera, ChevronDown, X } from "lucide-react"
 import { useLocale } from "next-intl"
 
 import { Input } from "@/components/ui/input"
@@ -45,10 +45,22 @@ export function SearchBar({
       }}
     >
       <div className="relative min-w-0 flex-1">
-        <ScanBarcode
-          aria-hidden
-          className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
+        <button
+          type="button"
+          aria-pressed={scannerOpen}
+          aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+          onClick={onToggleScanner}
+          className={`absolute inset-s-1.5 top-1/2 z-10 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full transition-colors ${
+            large ? "size-11" : "size-8"
+          } ${
+            scannerOpen
+              ? "bg-foreground text-background"
+              : "bg-foreground/90 text-background hover:bg-foreground"
+          }`}
+        >
+          <Camera aria-hidden className={large ? "size-5" : "size-4"} />
+        </button>
+
         <Input
           ref={inputRef}
           type="text"
@@ -62,10 +74,13 @@ export function SearchBar({
           onKeyDown={(event) => {
             if (event.key === "Escape") onChange("")
           }}
-          className={`rounded-full border-border/70 bg-muted/30 ps-10 pe-10 shadow-none focus-visible:bg-background ${
-            large ? "h-14 text-base md:text-base" : "h-11 text-sm"
+          className={`rounded-3xl border-transparent bg-input/50 shadow-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 ${
+            large
+              ? "h-14 ps-14 pe-11 text-base md:text-base"
+              : "h-11 ps-11 pe-10 text-sm"
           }`}
         />
+
         {value && (
           <button
             type="button"
@@ -74,33 +89,12 @@ export function SearchBar({
               onChange("")
               inputRef.current?.focus()
             }}
-            className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="absolute inset-e-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X aria-hidden className="size-4" />
           </button>
         )}
       </div>
-
-      <button
-        type="button"
-        aria-pressed={scannerOpen}
-        aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
-        onClick={onToggleScanner}
-        className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-medium transition-colors ${
-          large ? "size-14 bg-foreground text-background" : "h-11 px-4 text-xs"
-        } ${
-          scannerOpen
-            ? "border-foreground bg-foreground text-background"
-            : large
-              ? "border-foreground"
-              : "border-border/70 bg-background text-foreground hover:bg-muted/50"
-        }`}
-      >
-        <Camera aria-hidden className={large ? "size-6" : "size-4"} />
-        <span className={large ? "sr-only" : "hidden sm:inline"}>
-          {scannerOpen ? t("STOP_CAMERA") : t("SCAN_CAMERA")}
-        </span>
-      </button>
     </form>
   )
 }
@@ -176,7 +170,7 @@ export function CategoryBar({
           </select>
           <ChevronDown
             aria-hidden
-            className="pointer-events-none absolute end-3 top-3.5 size-4 text-muted-foreground"
+            className="pointer-events-none absolute inset-e-3 top-3.5 size-4 text-muted-foreground"
           />
         </div>
         {(hasSearch || filter.tab !== "all") && (
@@ -288,12 +282,12 @@ export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
         />
       </span>
       {cheapest.discount !== null && (
-        <span className="absolute start-3 top-3 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">
+        <span className="absolute inset-s-3 top-3 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">
           {t("DISCOUNT", { value: cheapest.discount })}
         </span>
       )}
       {inCart > 0 && (
-        <span className="absolute end-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium tabular-nums text-background">
+        <span className="absolute inset-e-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium tabular-nums text-background">
           {inCart}
         </span>
       )}

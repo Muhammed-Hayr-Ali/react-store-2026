@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
+import { Camera, Flashlight, FlashlightOff, Search } from "lucide-react"
 
 import { playScanBeep } from "./beep"
 import { usePosTranslations } from "./hooks"
@@ -15,6 +15,7 @@ type CameraErrorKey =
 interface InlineScannerProps {
   active: boolean
   onStop: () => void
+  onOpenSearch?: () => void
   onDetected: (code: string) => void
   /** Taller preview and bigger buttons for the mobile screen. */
   large?: boolean
@@ -53,6 +54,7 @@ async function createDetector() {
 export function InlineScanner({
   active,
   onStop,
+  onOpenSearch,
   onDetected,
   large = false,
 }: InlineScannerProps) {
@@ -60,7 +62,8 @@ export function InlineScanner({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastScanRef = useRef<{ code: string; at: number } | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
-  // The callback changes on every parent render; a ref keeps the camera running.
+  const streamRef = useRef<MediaStream | null>(null)
+
   const onDetectedRef = useRef(onDetected)
   useEffect(() => {
     onDetectedRef.current = onDetected
@@ -70,19 +73,33 @@ export function InlineScanner({
   const [torchSupported, setTorchSupported] = useState(false)
   const [errorKey, setErrorKey] = useState<CameraErrorKey | null>(null)
 
+  const stopCameraTracks = () => {
+    const stream = streamRef.current
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop())
+      streamRef.current = null
+    } else if (trackRef.current) {
+      trackRef.current.stop()
+    }
+    trackRef.current = null
+
+    const video = videoRef.current
+    if (video) {
+      video.pause()
+      video.srcObject = null
+    }
+  }
+
   useEffect(() => {
     if (!active) return
 
     let cancelled = false
     let timer: number | undefined
-    let stream: MediaStream | null = null
 
     const emit = (raw?: string) => {
       const code = raw?.trim()
       if (!code || cancelled) return
 
-      // A code held in front of the camera counts once: it must be out of view
-      // for 1.2s before it is accepted again.
       const now = Date.now()
       const last = lastScanRef.current
       lastScanRef.current = { code, at: now }
@@ -96,7 +113,8 @@ export function InlineScanner({
       const track = mediaStream?.getVideoTracks()?.[0] ?? null
       trackRef.current = track
       const caps = track?.getCapabilities?.() as
-        (MediaTrackCapabilities & { torch?: boolean }) | undefined
+        | (MediaTrackCapabilities & { torch?: boolean })
+        | undefined
       setTorchSupported(Boolean(caps?.torch))
     }
 
@@ -109,7 +127,7 @@ export function InlineScanner({
       if (!video) return
 
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
@@ -119,14 +137,14 @@ export function InlineScanner({
         })
 
         if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop())
+          mediaStream.getTracks().forEach((track) => track.stop())
           return
         }
 
-        video.srcObject = stream
+        streamRef.current = mediaStream
+        video.srcObject = mediaStream
         await video.play()
-        bindTorch(stream)
-        // Keep refocusing where supported; other devices reject or ignore it.
+        bindTorch(mediaStream)
         void trackRef.current
           ?.applyConstraints({
             advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
@@ -147,7 +165,6 @@ export function InlineScanner({
 
       try {
         const detector = await createDetector()
-        // After a pause, a code still in view must not be counted again.
         if (lastScanRef.current) lastScanRef.current.at = Date.now()
         const scan = async () => {
           if (cancelled) return
@@ -173,10 +190,7 @@ export function InlineScanner({
     return () => {
       cancelled = true
       window.clearTimeout(timer)
-      stream?.getTracks().forEach((track) => track.stop())
-      trackRef.current?.stop()
-      trackRef.current = null
-      if (videoRef.current) videoRef.current.srcObject = null
+      stopCameraTracks()
     }
   }, [active])
 
@@ -194,35 +208,58 @@ export function InlineScanner({
     }
   }
 
+  const handleStopClick = () => {
+    stopCameraTracks()
+    onStop()
+  }
+
+  const handleSearchClick = () => {
+    stopCameraTracks()
+    if (onOpenSearch) onOpenSearch()
+    else onStop()
+  }
+
   if (!active) return null
 
+  const hasError = errorKey !== null
+
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-muted/30">
-      {/* On mobile the controls sit on the video to leave room for the order. */}
+    <div className="relative overflow-hidden rounded-2xl bg-muted/30">
       <div
         className={`flex items-center text-xs ${
           large
-            ? "absolute inset-x-2 top-2 z-10 justify-end"
-            : "justify-between border-b border-border/60 px-3 py-2"
+            ? "absolute inset-x-2 top-2 z-20 justify-between"
+            : "justify-between px-3 py-2"
         }`}
       >
-        <span
-          className={
-            large
-              ? "sr-only"
-              : "flex items-center gap-1.5 font-medium text-foreground"
-          }
-        >
-          <Camera aria-hidden className="size-3.5" />
-          {t("CAMERA_SCANNER")}
-        </span>
+        {large && onOpenSearch ? (
+          <button
+            type="button"
+            onClick={handleSearchClick}
+            aria-label={t("SEARCH_LABEL")}
+            className="grid size-11 cursor-pointer place-items-center rounded-full bg-background/90 text-foreground shadow-xs hover:bg-background"
+          >
+            <Search aria-hidden className="size-5" />
+          </button>
+        ) : (
+          <span
+            className={
+              large
+                ? "sr-only"
+                : "flex items-center gap-1.5 font-medium text-foreground"
+            }
+          >
+            <Camera aria-hidden className="size-3.5" />
+            {t("CAMERA_SCANNER")}
+          </span>
+        )}
         <div className="flex items-center gap-1.5">
-          {torchSupported && (
+          {torchSupported && !hasError && (
             <button
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-              className={`grid place-items-center rounded-full border border-border/70 bg-background hover:bg-muted ${
+              className={`grid cursor-pointer place-items-center rounded-full bg-background hover:bg-muted ${
                 large ? "size-11" : "size-8"
               }`}
             >
@@ -235,38 +272,65 @@ export function InlineScanner({
           )}
           <button
             type="button"
-            onClick={onStop}
-            className={`inline-flex items-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
-              large ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs"
+            onClick={handleStopClick}
+            aria-label={t("STOP_CAMERA")}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
+              large ? "size-11" : "h-8 px-3 text-xs"
             }`}
           >
-            <Square  aria-hidden className="size-3" />
+            <Search aria-hidden className={large ? "size-4" : "size-3.5"} />
           </button>
         </div>
       </div>
 
       <div
-        className={`relative w-full bg-black ${large ? "h-40" : "h-40 sm:h-48"}`}
+        className={`relative w-full overflow-hidden ${
+          large ? "h-40" : "h-40 sm:h-48"
+        } ${
+          hasError
+            ? "bg-gradient-to-br from-rose-500/15 via-amber-500/10 to-sky-500/15"
+            : "bg-black"
+        }`}
       >
         <video
           ref={videoRef}
-          className="h-full w-full object-cover"
+          className={`h-full w-full object-cover ${hasError ? "hidden" : ""}`}
           playsInline
           muted
           autoPlay
         />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div
-            className={`h-16 w-60 rounded-xl border border-white/85 ${large ? "mt-10" : ""}`}
-          />
-        </div>
-      </div>
 
-      {errorKey && (
-        <p role="alert" className="px-3 py-2 text-xs text-destructive">
-          {t(errorKey)}
-        </p>
-      )}
+        {hasError && errorKey ? (
+          <>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -start-10 -top-10 size-36 rounded-full bg-rose-400/30 blur-2xl dark:bg-rose-500/20"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -bottom-10 end-4 size-40 rounded-full bg-sky-400/30 blur-2xl dark:bg-sky-500/20"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-1/3 top-1/4 size-28 rounded-full bg-amber-300/35 blur-2xl dark:bg-amber-400/20"
+            />
+            <div className="relative z-10 flex h-full w-full items-center justify-center px-6 text-center">
+              <p
+                role="alert"
+                className="max-w-sm rounded-2xl bg-background/85 px-4 py-2.5 text-xs font-medium text-destructive shadow-xs backdrop-blur-xs"
+              >
+                {t(errorKey)}
+              </p>
+            </div>
+          </>
+        ) : (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div
+              className={`h-16 w-60 rounded-xl border border-white/85 ${large ? "mt-10" : ""}`}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
