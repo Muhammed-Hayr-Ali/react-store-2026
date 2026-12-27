@@ -396,7 +396,8 @@
     "deliveryConfirm": "تأكيد التسليم",
     "log_out": "تسجيل الخروج",
     "getStarted": "ابدأ الآن",
-    "authMenuSubtitle": "سجّل الدخول أو أنشئ حساباً جديداً"
+    "authMenuSubtitle": "سجّل الدخول أو أنشئ حساباً جديداً",
+    "POS": "نقطة البيع"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "بالمتابعة، فإنك توافق على",
@@ -1972,7 +1973,19 @@
       "close_support_tickets": "إغلاق التذاكر",
       "close_support_tickets_desc": "السماح بإغلاق تذاكر الدعم المنتهية أو إعادة فتحها.",
       "manage_support_tickets": "إدارة كاملة للدعم",
-      "manage_support_tickets_desc": "منح جميع الصلاحيات المتعلقة بعرض وإدارة تذاكر الدعم."
+      "manage_support_tickets_desc": "منح جميع الصلاحيات المتعلقة بعرض وإدارة تذاكر الدعم.",
+      "pos_group": "إدارة نقطة البيع",
+      "pos_group_desc": "تنفيذ المبيعات المباشرة عبر الكاشير، وعرض الفواتير، وإصدار المرتجعات.",
+      "view_pos_dashboard": "عرض لوحة نقطة البيع",
+      "view_pos_dashboard_desc": "الوصول إلى صفحة نقطة البيع في لوحة التحكم.",
+      "read_pos_sales": "عرض مبيعات نقطة البيع",
+      "read_pos_sales_desc": "استعراض سجلات وفواتير البيع المباشر.",
+      "create_pos_sale": "تنفيذ بيع مباشر",
+      "create_pos_sale_desc": "إتمام عمليات البيع ومسح الباركود وتحصيل الفواتير.",
+      "refund_pos_sale": "استرجاع فاتورة بيع",
+      "refund_pos_sale_desc": "إلغاء أو استرجاع عمليات البيع المباشر.",
+      "manage_pos": "إدارة كاملة لنقطة البيع",
+      "manage_pos_desc": "منح جميع صلاحيات العرض والبيع والاسترجاع في نقطة البيع."
     },
     "no_roles_found": "لم يتم العثور على أدوار",
     "NO_DESCRIPTION": "لا يوجد وصف.",
@@ -3569,5 +3582,71 @@
     "PREVIOUS": "السابق",
     "NEXT": "التالي",
     "PAGE_NUMBER": "صفحة {page}"
+  },
+
+   "POS": {
+    "META_TITLE": "نقطة البيع",
+    "META_DESCRIPTION": "بيع المنتجات وإدارة الطلبات.",
+    "SEARCH_LABEL": "ابحث عن منتج أو امسح الباركود",
+    "SEARCH_PLACEHOLDER": "ابحث أو امسح الباركود",
+    "CLEAR_SEARCH": "مسح البحث",
+    "CATEGORIES": "التصنيفات",
+    "ALL_PRODUCTS": "الكل",
+    "ALL_IN_CATEGORY": "كل القسم",
+    "INACTIVE": "غير المفعّلة",
+    "STOCK": {
+      "AVAILABLE": "متاح",
+      "OUT": "نفد المخزون",
+      "LOW": "بقي {count} فقط",
+      "IN": "المخزون: {count}"
+    },
+    "OPTIONS_COUNT": "{count, plural, =0 {لا خيارات} one {خيار واحد} two {خياران} few {# خيارات} many {# خيارًا} other {# خيار}}",
+    "OPTION_N": "خيار {number}",
+    "CHOOSE_OPTION": "اختر النوع",
+    "IN_ORDER": "في الطلب: {count}",
+    "FROM_PRICE": "من {price}",
+    "MONEY": "{amount} ل.س",
+    "CURRENT_ORDER": "الطلب الحالي",
+    "VIEW_ORDER": "عرض الطلب",
+    "ITEMS_COUNT": "{count, plural, =0 {لا توجد قطع} one {قطعة واحدة} two {قطعتان} few {# قطع} many {# قطعة} other {# قطعة}}",
+    "CART_EMPTY": "الطلب فارغ",
+    "CART_EMPTY_HINT": "امسح باركود أو اضغط على منتج.",
+    "QUANTITY": "الكمية",
+    "INCREASE": "زيادة الكمية",
+    "DECREASE": "إنقاص الكمية",
+    "REMOVE": "حذف الصنف",
+    "SUBTOTAL": "المجموع",
+    "HOLD": "تعليق",
+    "CLEAR": "تفريغ",
+    "CONFIRM_CLEAR": "اضغط ثانية للتفريغ",
+    "CHECKOUT": "إتمام البيع",
+    "CHECKOUT_PENDING": "جارٍ التنفيذ…",
+    "CHECKOUT_FAILED": "لم يكتمل البيع. الطلب ما زال محفوظًا.",
+    "HELD_ORDERS": "الطلبات المعلّقة",
+    "RESUME_ORDER": "استئناف {time}",
+    "DISCARD_HELD": "حذف الطلب المعلّق",
+    "CLOSE": "إغلاق",
+    "NOTICE": {
+      "ADDED": "أضيف: {name}",
+      "NO_STOCK": "لا مخزون إضافي: {name}",
+      "NOT_FOUND": "لا يوجد منتج بهذا الباركود",
+      "INACTIVE": "هذا المنتج غير مفعّل"
+    },
+    "ERRORS": {
+      "CATEGORIES": "تعذّر تحميل التصنيفات. ما زال البحث والبيع متاحين.",
+      "PRODUCTS": "تعذّر تحميل المنتجات",
+      "PRODUCTS_HINT": "حدّث الصفحة للمحاولة مجددًا."
+    },
+    "EMPTY": {
+      "SEARCH": "لا نتائج",
+      "SEARCH_HINT": "جرّب اسمًا أو باركود آخر.",
+      "CATEGORY": "لا منتجات في هذا القسم",
+      "CATEGORY_HINT": "اختر قسمًا آخر.",
+      "CATALOG": "لا منتجات بعد",
+      "CATALOG_HINT": "ستظهر المنتجات المفعّلة هنا."
+    },
+    "OLD_PRICE": "السعر السابق",
+    "DISCOUNT": "خصم ⁦{value}%⁩",
+    "PRICE_UNAVAILABLE": "تعذّر حساب السعر. تحقق من سعر الصرف."
   }
 }

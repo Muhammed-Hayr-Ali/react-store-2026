@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOutIcon,
   PackageCheckIcon,
+  ScanBarcodeIcon,
   ShoppingBagIcon,
   SunMoonIcon,
   UserIcon,
@@ -104,7 +105,9 @@ function InlinePreferences({ isMobile = false }: { isMobile?: boolean }) {
       <div className={rowClass}>
         <div className={labelWrapClass}>
           <LanguagesIcon aria-hidden="true" className={iconClass} />
-          <span className="truncate">{t(PREFERENCES_CONFIG.language.name)}</span>
+          <span className="truncate">
+            {t(PREFERENCES_CONFIG.language.name)}
+          </span>
         </div>
         <div
           role="group"
@@ -213,7 +216,7 @@ export function AccountMenuV2() {
     isMobile ? "size-[18px]" : "size-4"
   )
   const chevronClass = cn(
-    "shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 ltr:rotate-180",
+    "shrink-0 text-muted-foreground/50 transition-transform duration-200 group-hover:translate-x-0.5 ltr:rotate-180 rtl:group-hover:-translate-x-0.5",
     isMobile ? "size-4" : "size-3.5"
   )
 
@@ -294,6 +297,21 @@ export function AccountMenuV2() {
             <span className="flex min-w-0 items-center gap-3">
               <PackageCheckIcon aria-hidden="true" className={iconClass} />
               <span className="truncate">{t("deliveryConfirm")}</span>
+            </span>
+            <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
+          </Link>
+        </Can>
+
+        <Can permission={PERMISSIONS.MANAGE_POS}>
+          <Link
+            href={APP_ROUTES.POS}
+            aria-current={pathname === APP_ROUTES.POS ? "page" : undefined}
+            onClick={() => setOpen(false)}
+            className={itemClass(pathname === APP_ROUTES.POS)}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <ScanBarcodeIcon aria-hidden="true" className={iconClass} />
+              <span className="truncate">{t("POS")}</span>
             </span>
             <ChevronLeftIcon aria-hidden="true" className={chevronClass} />
           </Link>

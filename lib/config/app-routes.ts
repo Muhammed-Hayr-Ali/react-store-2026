@@ -13,6 +13,7 @@ export const APP_ROUTES = {
   CHECKOUT: "/checkout",
   FILTER: "/filter",
   ACCOUNT: "/account",
+  POS: "/pos",
   ACCOUNT_SECTIONS: {
     PROFILE: "/account",
     ORDERS: "/account/orders",

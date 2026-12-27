@@ -118,7 +118,12 @@ export const PERMISSIONS = {
   CLOSE_SUPPORT_TICKETS: "close_support_tickets",
   MANAGE_SUPPORT_TICKETS: "manage_support_tickets",
 
-
+// --- 14. Point of Sale (POS) Management ---
+  VIEW_POS_DASHBOARD: "view_pos_dashboard",
+  READ_POS_SALES: "read_pos_sales",
+  CREATE_POS_SALE: "create_pos_sale",
+  REFUND_POS_SALE: "refund_pos_sale",
+  MANAGE_POS: "manage_pos",
   
 } as const
 

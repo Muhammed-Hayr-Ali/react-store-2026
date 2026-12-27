@@ -396,7 +396,8 @@
     "deliveryConfirm": "Confirm Delivery",
     "log_out": "Log Out",
     "getStarted": "Get Started",
-    "authMenuSubtitle": "Sign in or create a new account"
+    "authMenuSubtitle": "Sign in or create a new account",
+    "POS": "Point of Sale"
   },
   "AuthLayout": {
     "TERMS_PREFIX": "By continuing, you agree to our",
@@ -1971,7 +1972,19 @@
       "close_support_tickets": "Close Tickets",
       "close_support_tickets_desc": "Allow closing resolved support tickets or reopening them.",
       "manage_support_tickets": "Full Support Management",
-      "manage_support_tickets_desc": "Grant all permissions for viewing and managing support tickets."
+      "manage_support_tickets_desc": "Grant all permissions for viewing and managing support tickets.",
+      "pos_group": "Point of Sale Management",
+      "pos_group_desc": "Process direct cashier sales, review receipts, and issue refunds.",
+      "view_pos_dashboard": "View POS Dashboard",
+      "view_pos_dashboard_desc": "Access the Point of Sale page in the dashboard.",
+      "read_pos_sales": "Read POS Sales",
+      "read_pos_sales_desc": "Browse and view direct sales records and receipts.",
+      "create_pos_sale": "Create POS Sale",
+      "create_pos_sale_desc": "Complete walk-in sales, scan barcodes, and collect payments.",
+      "refund_pos_sale": "Refund POS Sale",
+      "refund_pos_sale_desc": "Cancel or refund direct sales transactions.",
+      "manage_pos": "Full POS Management",
+      "manage_pos_desc": "Grant full permissions for viewing, selling, and refunding in POS."
     },
     "no_roles_found": "No roles found",
     "NO_DESCRIPTION": "No description.",
@@ -3568,5 +3581,70 @@
     "PREVIOUS": "Previous",
     "NEXT": "Next",
     "PAGE_NUMBER": "Page {page}"
+  },
+ "POS": {
+    "META_TITLE": "Point of Sale",
+    "META_DESCRIPTION": "Sell products and manage orders.",
+    "SEARCH_LABEL": "Search products or scan a barcode",
+    "SEARCH_PLACEHOLDER": "Search or scan a barcode",
+    "CLEAR_SEARCH": "Clear search",
+    "CATEGORIES": "Categories",
+    "ALL_PRODUCTS": "All",
+    "ALL_IN_CATEGORY": "All in category",
+    "INACTIVE": "Inactive",
+    "STOCK": {
+      "AVAILABLE": "Available",
+      "OUT": "Out of stock",
+      "LOW": "Only {count} left",
+      "IN": "{count} in stock"
+    },
+    "OPTIONS_COUNT": "{count, plural, one {# option} other {# options}}",
+    "OPTION_N": "Option {number}",
+    "CHOOSE_OPTION": "Choose an option",
+    "IN_ORDER": "{count} in this order",
+    "FROM_PRICE": "From {price}",
+    "MONEY": "SYP {amount}",
+    "CURRENT_ORDER": "Current order",
+    "VIEW_ORDER": "View order",
+    "ITEMS_COUNT": "{count, plural, =0 {No items} one {# item} other {# items}}",
+    "CART_EMPTY": "No items yet",
+    "CART_EMPTY_HINT": "Scan a barcode or tap a product.",
+    "QUANTITY": "Quantity",
+    "INCREASE": "Increase quantity",
+    "DECREASE": "Decrease quantity",
+    "REMOVE": "Remove item",
+    "SUBTOTAL": "Subtotal",
+    "HOLD": "Hold",
+    "CLEAR": "Clear",
+    "CONFIRM_CLEAR": "Tap again to clear",
+    "CHECKOUT": "Checkout",
+    "CHECKOUT_PENDING": "Processing…",
+    "CHECKOUT_FAILED": "Checkout was not completed. Your order is still here.",
+    "HELD_ORDERS": "Held orders",
+    "RESUME_ORDER": "Resume {time}",
+    "DISCARD_HELD": "Delete held order",
+    "CLOSE": "Close",
+    "NOTICE": {
+      "ADDED": "Added: {name}",
+      "NO_STOCK": "No more stock: {name}",
+      "NOT_FOUND": "No product has this barcode",
+      "INACTIVE": "This product is inactive"
+    },
+    "ERRORS": {
+      "CATEGORIES": "Categories could not be loaded. You can still search and sell.",
+      "PRODUCTS": "Products could not be loaded",
+      "PRODUCTS_HINT": "Refresh the page to try again."
+    },
+    "EMPTY": {
+      "SEARCH": "No results",
+      "SEARCH_HINT": "Try another name or barcode.",
+      "CATEGORY": "Nothing in this category",
+      "CATEGORY_HINT": "Choose another category.",
+      "CATALOG": "No products yet",
+      "CATALOG_HINT": "Active products will appear here."
+    },
+    "OLD_PRICE": "Old price",
+    "DISCOUNT": "{value}% off",
+    "PRICE_UNAVAILABLE": "A price could not be calculated. Check the exchange rate."
   }
 }

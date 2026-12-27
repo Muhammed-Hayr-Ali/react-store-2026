@@ -573,5 +573,38 @@ export const PERMISSION_GROUPS = [
   },
 
 
-  
+  // ==========================================
+  // 14. Point of Sale (POS) Management
+  // ==========================================
+  {
+    id: "pos_group",
+    label: "pos_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_POS_DASHBOARD,
+        label: "view_pos_dashboard",
+        description: "view_pos_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_POS_SALES,
+        label: "read_pos_sales",
+        description: "read_pos_sales_desc",
+      },
+      {
+        key: PERMISSIONS.CREATE_POS_SALE,
+        label: "create_pos_sale",
+        description: "create_pos_sale_desc",
+      },
+      {
+        key: PERMISSIONS.REFUND_POS_SALE,
+        label: "refund_pos_sale",
+        description: "refund_pos_sale_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_POS,
+        label: "manage_pos",
+        description: "manage_pos_desc",
+      },
+    ],
+  },
 ] as const satisfies PermissionGroup[]
