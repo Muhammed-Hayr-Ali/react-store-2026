@@ -16,7 +16,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react"
-import { useFormatter, useLocale } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { CartIcon } from "@/components/shared/icons"
 import {
@@ -29,7 +29,6 @@ import {
   cartActions,
   useCheckout,
   useMoney,
-  usePosTranslations,
   usePricing,
   type HeldOrder,
 } from "./hooks"
@@ -128,7 +127,7 @@ export function MobilePos({
   quantities,
   onSelect,
 }: MobilePosProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const format = useFormatter()
   const money = useMoney()
@@ -195,7 +194,7 @@ export function MobilePos({
   return (
     <div
       dir={dir}
-      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-background text-start text-foreground"
+      className="flex h-dvh w-full flex-col overflow-hidden bg-background text-start text-foreground"
     >
       <h1 className="sr-only">{t("META_TITLE")}</h1>
 
@@ -316,7 +315,7 @@ export function MobilePos({
                       className={CARD_ICON_TOOL}
                     >
                       <Clock aria-hidden className="size-4" />
-                      <span className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-background px-1 text-[10px] font-semibold tabular-nums text-foreground">
+                      <span className="absolute -inset-e-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-background px-1 text-[10px] font-semibold tabular-nums text-foreground">
                         {held.length}
                       </span>
                     </button>

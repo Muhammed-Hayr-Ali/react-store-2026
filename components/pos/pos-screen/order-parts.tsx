@@ -3,7 +3,7 @@
 /** The order side: variant picker and cart panel. */
 import { useState } from "react"
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react"
-import { useFormatter } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 
@@ -11,7 +11,6 @@ import {
   cartActions,
   useCheckout,
   useMoney,
-  usePosTranslations,
   usePricing,
   type HeldOrder,
 } from "./hooks"
@@ -38,7 +37,7 @@ interface VariantPickerProps {
 
 /** Returns a readable label for a variant: attributes, then name, then index. */
 export function useVariantLabel() {
-  const t = usePosTranslations()
+   const t = useTranslations("POS")
   return (product: Product, variant: Variant): string =>
     variant.attributes.join(" · ") ||
     variant.name ||
@@ -51,7 +50,7 @@ export function VariantPicker({
   onPick,
   onClose,
 }: VariantPickerProps) {
-  const t = usePosTranslations()
+   const t = useTranslations("POS")
   const money = useMoney()
   const resolvePrice = usePricing()
   const variantLabel = useVariantLabel()
@@ -113,7 +112,7 @@ const STEP =
   "grid size-10 place-items-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
 
 export function CartPanel({ lines, held, products }: CartPanelProps) {
-  const t = usePosTranslations()
+   const t = useTranslations("POS")
   const format = useFormatter()
   const money = useMoney()
   const resolvePrice = usePricing()

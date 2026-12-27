@@ -2,12 +2,11 @@
 
 /** Small shared building blocks. */
 import { useState, type ReactNode } from "react"
-import Image from "next/image"
 import * as Dialog from "@radix-ui/react-dialog"
 import { Package, X } from "lucide-react"
-import { useLocale } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
+import { StorageImage } from "@/components/shared/storage-image"
 
-import { usePosTranslations } from "./hooks"
 
 /* ───── Pill ───── */
 
@@ -54,7 +53,7 @@ export function ProductImage({ src, sizes }: ProductImageProps) {
   }
 
   return (
-    <Image
+    <StorageImage
       src={src}
       alt=""
       fill
@@ -94,7 +93,7 @@ export function PosModal({
   variant,
   children,
 }: PosModalProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
 
   return (

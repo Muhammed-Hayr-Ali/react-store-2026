@@ -853,7 +853,7 @@ export function Overview({ data, locale }: OverviewProps) {
                                     />
                                   </div>
                                   <div className="min-w-0">
-                                    <div className="max-w-[120px] truncate font-medium text-foreground sm:max-w-[180px] md:max-w-none">
+                                    <div className="max-w-30 truncate font-medium text-foreground sm:max-w-45 md:max-w-none">
                                       {order.customer_full_name}
                                     </div>
                                     <div

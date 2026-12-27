@@ -6,19 +6,12 @@ import { useFormatter, useTranslations } from "next-intl"
 import { useCurrency } from "@/lib/context/currency-context"
 
 import {
-  I18N_NAMESPACE,
   submitOrder,
   type CartEntry,
   type CartLine,
   type Currency,
 } from "./logic"
 
-/* ───── Translations ───── */
-
-/** Every client component reads its text through this hook. */
-export function usePosTranslations() {
-  return useTranslations(I18N_NAMESPACE)
-}
 
 /* ───── Pricing ───── */
 
@@ -80,7 +73,7 @@ export function usePricing(): ResolvePrice {
 /** Formats a SYP amount; `null` (unconvertible) renders as a dash. */
 export function useMoney() {
   const format = useFormatter()
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
 
   return (value: number | null): string =>
     value === null

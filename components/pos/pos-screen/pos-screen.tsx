@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useLocale } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 
 import type {
   GetAllProductsResult,
@@ -19,7 +19,6 @@ import {
   cartActions,
   useCartStore,
   useIsDesktop,
-  usePosTranslations,
   usePricing,
 } from "./hooks"
 import { InlineScanner } from "./inline-scanner"
@@ -56,7 +55,7 @@ export default function POSScreen({
   categoriesResult,
   productsResult,
 }: POSScreenProps): React.JSX.Element {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const variantLabel = useVariantLabel()
   const resolvePrice = usePricing()
@@ -245,7 +244,7 @@ export default function POSScreen({
 
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-48 z-[60] flex justify-center px-4 lg:bottom-6"
+        className="pointer-events-none fixed inset-x-0 bottom-48 z-60 flex justify-center px-4 lg:bottom-6"
       >
         {notice && (
           <p
@@ -263,7 +262,7 @@ export default function POSScreen({
   )
 
   if (isDesktop === null) {
-    return <div aria-busy="true" className="h-[100dvh] bg-background" />
+    return <div aria-busy="true" className="h-dvh bg-background" />
   }
 
   if (!isDesktop) {
@@ -295,7 +294,7 @@ export default function POSScreen({
   return (
     <div
       dir={dir}
-      className="grid h-[100dvh] w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden bg-background text-start text-foreground lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_26rem]"
+      className="grid h-dvh w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden bg-background text-start text-foreground lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_26rem]"
     >
       <main className="flex min-h-0 min-w-0 flex-col">
         <h1 className="sr-only">{t("META_TITLE")}</h1>

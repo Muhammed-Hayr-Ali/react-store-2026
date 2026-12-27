@@ -3,11 +3,11 @@
 /** The product browsing side: search, categories and product cards. */
 import type { RefObject } from "react"
 import { Camera, ChevronDown, X } from "lucide-react"
-import { useLocale } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 
 import { Input } from "@/components/ui/input"
 
-import { useMoney, usePosTranslations, usePricing } from "./hooks"
+import { useMoney, usePricing } from "./hooks"
 import type { Category, Product } from "./logic"
 import { Pill, ProductImage } from "./ui"
 
@@ -33,7 +33,7 @@ export function SearchBar({
   onSubmit,
   large = false,
 }: SearchBarProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
 
   return (
     <form
@@ -128,7 +128,7 @@ export function CategoryBar({
   onClearAll,
   onChange,
 }: CategoryBarProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const arabic = useLocale().startsWith("ar")
   const label = (c: Category) => (arabic ? c.nameAr : c.nameEn)
 
@@ -184,7 +184,7 @@ export function CategoryBar({
         )}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] max-lg:hidden">
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin max-lg:hidden">
         <Pill active={filter.tab === "all" && !hasSearch} onClick={selectAll}>
           {t("ALL_PRODUCTS")}
         </Pill>
@@ -241,7 +241,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const money = useMoney()
   const resolvePrice = usePricing()
 

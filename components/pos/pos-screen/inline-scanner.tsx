@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Camera, Flashlight, FlashlightOff, Search } from "lucide-react"
 
 import { playScanBeep } from "./beep"
-import { usePosTranslations } from "./hooks"
+import { useTranslations } from "next-intl"
 
 type CameraErrorKey =
   | "ERRORS.CAMERA_PERMISSION"
@@ -58,7 +58,7 @@ export function InlineScanner({
   onDetected,
   large = false,
 }: InlineScannerProps) {
-  const t = usePosTranslations()
+  const t = useTranslations("POS")
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastScanRef = useRef<{ code: string; at: number } | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
@@ -113,8 +113,7 @@ export function InlineScanner({
       const track = mediaStream?.getVideoTracks()?.[0] ?? null
       trackRef.current = track
       const caps = track?.getCapabilities?.() as
-        | (MediaTrackCapabilities & { torch?: boolean })
-        | undefined
+        (MediaTrackCapabilities & { torch?: boolean }) | undefined
       setTorchSupported(Boolean(caps?.torch))
     }
 
@@ -254,6 +253,16 @@ export function InlineScanner({
           </span>
         )}
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleStopClick}
+            aria-label={t("STOP_CAMERA")}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
+              large ? "size-11" : "h-8 px-3 text-xs"
+            }`}
+          >
+            <Search aria-hidden className={large ? "size-4" : "size-3.5"} />
+          </button>{" "}
           {torchSupported && !hasError && (
             <button
               type="button"
@@ -270,16 +279,6 @@ export function InlineScanner({
               )}
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleStopClick}
-            aria-label={t("STOP_CAMERA")}
-            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
-              large ? "size-11" : "h-8 px-3 text-xs"
-            }`}
-          >
-            <Search aria-hidden className={large ? "size-4" : "size-3.5"} />
-          </button>
         </div>
       </div>
 
@@ -288,7 +287,7 @@ export function InlineScanner({
           large ? "h-40" : "h-40 sm:h-48"
         } ${
           hasError
-            ? "bg-gradient-to-br from-rose-500/15 via-amber-500/10 to-sky-500/15"
+            ? "bg-linear-to-br from-rose-500/15 via-amber-500/10 to-sky-500/15"
             : "bg-black"
         }`}
       >
@@ -304,11 +303,11 @@ export function InlineScanner({
           <>
             <div
               aria-hidden
-              className="pointer-events-none absolute -start-10 -top-10 size-36 rounded-full bg-rose-400/30 blur-2xl dark:bg-rose-500/20"
+              className="pointer-events-none absolute -inset-s-10 -top-10 size-36 rounded-full bg-rose-400/30 blur-2xl dark:bg-rose-500/20"
             />
             <div
               aria-hidden
-              className="pointer-events-none absolute -bottom-10 end-4 size-40 rounded-full bg-sky-400/30 blur-2xl dark:bg-sky-500/20"
+              className="pointer-events-none absolute inset-e-4 -bottom-10 size-40 rounded-full bg-sky-400/30 blur-2xl dark:bg-sky-500/20"
             />
             <div
               aria-hidden
