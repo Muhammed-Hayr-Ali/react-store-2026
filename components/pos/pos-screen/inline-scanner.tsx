@@ -240,8 +240,7 @@ export function InlineScanner({
               large ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs"
             }`}
           >
-            <Square aria-hidden className="size-3" />
-            {t("STOP_CAMERA")}
+            <Square  aria-hidden className="size-3" />
           </button>
         </div>
       </div>
