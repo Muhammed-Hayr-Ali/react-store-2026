@@ -1,9 +1,92 @@
 "use client"
 
-/** Active and held orders, persisted in localStorage so a refresh loses nothing. */
 import { useSyncExternalStore } from "react"
+import { useFormatter, useTranslations } from "next-intl"
 
-import type { CartEntry } from "./types"
+import { useCurrency } from "@/lib/context/currency-context"
+
+import { I18N_NAMESPACE, type CartEntry, type Currency } from "./logic"
+
+/* ───── Translations ───── */
+
+/** Every client component reads its text through this hook. */
+export function usePosTranslations() {
+  return useTranslations(I18N_NAMESPACE)
+}
+
+/* ───── Pricing ───── */
+
+/**
+ * The only place prices are converted. Follows the store's own logic in
+ * `useCurrency`: every price is shown and summed in SYP.
+ */
+
+export interface Priced {
+  price: number
+  compareAtPrice: number | null
+  currency: Currency
+}
+
+export interface ResolvedPrice {
+  /** SYP amount, or `null` when it cannot be converted (e.g. no rate). */
+  price: number | null
+  compareAt: number | null
+  discount: number | null
+}
+
+export type ResolvePrice = (source: Priced) => ResolvedPrice
+
+export function usePricing(): ResolvePrice {
+  const { toSypPrice, getDiscount } = useCurrency()
+
+  return (source) => {
+    const price = toSypPrice({
+      price: source.price,
+      pricingCurrency: source.currency,
+    })
+    const compareAt = toSypPrice({
+      price: source.compareAtPrice,
+      pricingCurrency: source.currency,
+    })
+    const discount = getDiscount({
+      price: source.price,
+      compareAtPrice: source.compareAtPrice,
+      returnType: "percent",
+    })
+    const valid = Number.isFinite(price)
+    const hasDiscount =
+      valid &&
+      discount !== null &&
+      discount > 0 &&
+      Number.isFinite(compareAt) &&
+      compareAt > price
+
+    return {
+      price: valid ? price : null,
+      compareAt: hasDiscount ? compareAt : null,
+      discount: hasDiscount ? discount : null,
+    }
+  }
+}
+
+/* ───── Money formatting ───── */
+
+/** Formats a SYP amount; `null` (unconvertible) renders as a dash. */
+export function useMoney() {
+  const format = useFormatter()
+  const t = usePosTranslations()
+
+  return (value: number | null): string =>
+    value === null
+      ? "—"
+      : t("MONEY", {
+          amount: format.number(value, { maximumFractionDigits: 2 }),
+        })
+}
+
+/* ───── Cart store ───── */
+
+/** Active and held orders, persisted in localStorage so a refresh loses nothing. */
 
 export interface HeldOrder {
   id: string
@@ -111,6 +194,23 @@ export const cartActions = {
   },
   clear() {
     update((state) => ({ ...state, entries: [] }))
+  },
+  /** The stored entries, to be passed to `completeOrder` after checkout. */
+  snapshot(): CartEntry[] {
+    return getSnapshot().entries
+  },
+  /** Removes what was sold and keeps anything added while it was submitting. */
+  completeOrder(sold: CartEntry[]) {
+    update((state) => ({
+      ...state,
+      entries: state.entries.flatMap((entry) => {
+        const done = sold.find((s) =>
+          same(s, entry.productId, entry.variantId)
+        )
+        const quantity = entry.quantity - (done?.quantity ?? 0)
+        return quantity > 0 ? [{ ...entry, quantity }] : []
+      }),
+    }))
   },
   hold() {
     update((state) =>

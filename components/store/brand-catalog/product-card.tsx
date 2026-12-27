@@ -87,6 +87,8 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
             src={imageUrl}
             bucket="public"
             alt={product.imageAlt || trimmedName}
+            width={100}
+            height={100}
             loading="lazy"
             onError={() => setFailedImageUrl(imageUrl)}
             className={cn(

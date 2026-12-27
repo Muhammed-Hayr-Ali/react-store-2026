@@ -90,8 +90,11 @@ export function ProductCard({ product, noImageText }: ProductCardProps) {
             src={imageUrl}
             bucket="public"
             alt={product.imageAlt || trimmedName}
+            width={100}
+            height={100}
             loading="lazy"
             onError={() => setFailedImageUrl(imageUrl)}
+
             className={cn(
               "size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
               !inStock && "opacity-40 grayscale"

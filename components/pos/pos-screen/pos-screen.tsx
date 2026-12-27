@@ -1,31 +1,42 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
-import { useLocale, useTranslations } from "next-intl"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useLocale } from "next-intl"
 
 import type {
   GetAllProductsResult,
   GetCategoriesResult,
 } from "@/lib/actions/pos/types"
 
-import { lineKey, maxQuantity, orderTotal, resolveLines } from "./lib/cart"
+import { unlockBeep } from "./beep"
+import {
+  CategoryBar,
+  ProductCard,
+  SearchBar,
+  type Filter,
+} from "./catalog-parts"
+import {
+  cartActions,
+  useCartStore,
+  useMoney,
+  usePosTranslations,
+  usePricing,
+} from "./hooks"
+import { InlineScanner } from "./inline-scanner"
 import {
   buildCatalog,
   findByBarcode,
+  lineKey,
   matchesProduct,
+  maxQuantity,
   normalizeText,
-} from "./lib/catalog"
-import type { Product, Variant } from "./lib/types"
-import { cartActions, useCartStore } from "./lib/use-cart-store"
-import { useMoney } from "./lib/use-money"
-import { usePricing } from "./lib/use-pricing"
-import { CartPanel } from "./parts/cart-panel"
-import { CategoryBar, type Filter } from "./parts/category-bar"
-import { PosModal } from "./parts/pos-modal"
-import { ProductCard } from "./parts/product-card"
-import { ProductImage } from "./parts/product-image"
-import { SearchBar } from "./parts/search-bar"
-import { useVariantLabel, VariantPicker } from "./parts/variant-picker"
+  orderTotal,
+  resolveLines,
+  type Product,
+  type Variant,
+} from "./logic"
+import { CartPanel, useVariantLabel, VariantPicker } from "./order-parts"
+import { PosModal, ProductImage } from "./ui"
 
 interface POSScreenProps {
   categoriesResult: GetCategoriesResult
@@ -44,7 +55,7 @@ export default function POSScreen({
   categoriesResult,
   productsResult,
 }: POSScreenProps) {
-  const t = useTranslations("POS")
+  const t = usePosTranslations()
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const variantLabel = useVariantLabel()
   const money = useMoney()
@@ -62,6 +73,7 @@ export default function POSScreen({
   const [filter, setFilter] = useState<Filter>({ tab: "all" })
   const [pickerProduct, setPickerProduct] = useState<Product | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const noticeTimer = useRef<number | undefined>(undefined)
@@ -99,40 +111,46 @@ export default function POSScreen({
   }
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
 
-  const announce = (text: string, error = false) => {
+  const announce = useCallback((text: string, error = false) => {
     window.clearTimeout(noticeTimer.current)
     setNotice({ text, error })
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2500)
-  }
+  }, [])
 
-  const add = (product: Product, variant: Variant | null) => {
-    const current =
-      lines.find((l) => l.key === lineKey(product.id, variant?.id ?? null))
-        ?.quantity ?? 0
-    const limit = maxQuantity(product, variant)
-    const name = variant
-      ? `${product.name} (${variantLabel(product, variant)})`
-      : product.name
+  const add = useCallback(
+    (product: Product, variant: Variant | null) => {
+      const current =
+        lines.find((l) => l.key === lineKey(product.id, variant?.id ?? null))
+          ?.quantity ?? 0
+      const limit = maxQuantity(product, variant)
+      const name = variant
+        ? `${product.name} (${variantLabel(product, variant)})`
+        : product.name
 
-    if (resolvePrice(variant ?? product).price === null) {
-      announce(t("PRICE_UNAVAILABLE"), true)
-      return
-    }
-    if (limit !== null && current >= limit) {
-      announce(t("NOTICE.NO_STOCK", { name }), true)
-      return
-    }
-    cartActions.setQuantity(product.id, variant?.id ?? null, current + 1)
-    announce(t("NOTICE.ADDED", { name }))
-  }
+      if (resolvePrice(variant ?? product).price === null) {
+        announce(t("PRICE_UNAVAILABLE"), true)
+        return
+      }
+      if (limit !== null && current >= limit) {
+        announce(t("NOTICE.NO_STOCK", { name }), true)
+        return
+      }
+      cartActions.setQuantity(product.id, variant?.id ?? null, current + 1)
+      announce(t("NOTICE.ADDED", { name }))
+    },
+    [announce, lines, resolvePrice, t, variantLabel]
+  )
 
-  const select = (product: Product) => {
-    if (product.variants.length > 0) setPickerProduct(product)
-    else add(product, null)
-  }
+  const select = useCallback(
+    (product: Product) => {
+      if (product.variants.length > 0) setPickerProduct(product)
+      else add(product, null)
+    },
+    [add]
+  )
 
   /** Enter / scanner: only an exact barcode adds something. */
-  const submitSearch = () => {
+  const submitSearch = useCallback(() => {
     if (!needle) return
     const match = findByBarcode(catalog.products, needle)
     if (match) {
@@ -145,9 +163,28 @@ export default function POSScreen({
       (p) => normalizeText(p.barcode) === needle
     )
     announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
-    // Select the text so the next scan replaces it.
     searchRef.current?.select()
-  }
+  }, [add, announce, catalog.inactive, catalog.products, needle, select, t])
+
+  const handleScannedCode = useCallback(
+    (code: string) => {
+      const normalized = normalizeText(code)
+      if (!normalized) return
+      const match = findByBarcode(catalog.products, normalized)
+      if (match) {
+        if (match.variant) add(match.product, match.variant)
+        else select(match.product)
+        setQuery("")
+        return
+      }
+      const isInactive = catalog.inactive.some(
+        (p) => normalizeText(p.barcode) === normalized
+      )
+      setQuery(code)
+      announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
+    },
+    [add, announce, catalog.inactive, catalog.products, select, t]
+  )
 
   // Send scanner keystrokes to the search box when nothing else is editable.
   useEffect(() => {
@@ -197,12 +234,22 @@ export default function POSScreen({
     >
       <main className="flex min-h-0 min-w-0 flex-col">
         <h1 className="sr-only">{t("META_TITLE")}</h1>
-        <div className="shrink-0 space-y-3 border-b p-3 lg:p-4">
+        <div className="shrink-0 space-y-3 border-b border-border/70 p-3 lg:p-4">
           <SearchBar
             inputRef={searchRef}
             value={query}
+            scannerOpen={scannerOpen}
+            onToggleScanner={() => {
+              unlockBeep()
+              setScannerOpen((prev) => !prev)
+            }}
             onChange={setQuery}
             onSubmit={submitSearch}
+          />
+          <InlineScanner
+            active={scannerOpen}
+            onStop={() => setScannerOpen(false)}
+            onDetected={handleScannedCode}
           />
           {catalog.categoriesFailed && (
             <p role="alert" className="text-sm text-destructive">
@@ -227,7 +274,7 @@ export default function POSScreen({
               {emptyState(t("ERRORS.PRODUCTS"), t("ERRORS.PRODUCTS_HINT"))}
             </div>
           ) : showingInactive ? (
-            <ul className="divide-y rounded-2xl border">
+            <ul className="divide-y divide-border/60 rounded-2xl border border-border/70">
               {inactive.map((product) => (
                 <li key={product.id} className="flex items-center gap-3 p-3">
                   <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-white">
@@ -271,15 +318,15 @@ export default function POSScreen({
 
       <aside
         aria-label={t("CURRENT_ORDER")}
-        className="hidden min-h-0 flex-col border-s lg:flex"
+        className="hidden min-h-0 flex-col border-s border-border/70 lg:flex"
       >
-        <h2 className="border-b px-4 py-4 text-base font-semibold">
+        <h2 className="border-b border-border/70 px-4 py-4 text-base font-semibold">
           {t("CURRENT_ORDER")}
         </h2>
         {cartPanel}
       </aside>
 
-      <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="border-t border-border/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <button
           type="button"
           onClick={() => setCartOpen(true)}
@@ -323,7 +370,9 @@ export default function POSScreen({
         {notice && (
           <p
             className={`rounded-full border bg-background px-4 py-2 text-sm ${
-              notice.error ? "border-destructive text-destructive" : ""
+              notice.error
+                ? "border-destructive text-destructive"
+                : "border-border/70"
             }`}
           >
             {notice.text}

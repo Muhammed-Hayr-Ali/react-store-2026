@@ -1,16 +1,87 @@
+/** Types and pure POS logic: catalog, cart and the checkout integration point. */
+import type { ResolvePrice } from "./hooks"
+
+/** The one translation namespace of the POS. Server-safe: no "use client" here. */
+export const I18N_NAMESPACE = "POS"
+
+/* ───── Types ───── */
+
+export type Currency = "SYP" | "USD"
+
+export interface Variant {
+  id: string
+  name: string | null
+  attributes: string[]
+  barcode: string
+  price: number
+  compareAtPrice: number | null
+  currency: Currency
+  imageUrl: string | null
+  stock: number
+  tracked: boolean
+}
+
+export interface Product {
+  id: string
+  name: string
+  barcode: string
+  categoryId: string | null
+  imageUrl: string | null
+  price: number
+  compareAtPrice: number | null
+  currency: Currency
+  stock: number
+  tracked: boolean
+  variants: Variant[]
+}
+
+export interface InactiveProduct {
+  id: string
+  name: string
+  barcode: string
+  imageUrl: string | null
+}
+
+export interface Category {
+  id: string
+  nameEn: string
+  nameAr: string
+  parentId: string | null
+  categoryIds: string[]
+}
+
+export interface Catalog {
+  categories: Category[]
+  rootCategories: Category[]
+  products: Product[]
+  inactive: InactiveProduct[]
+  categoriesFailed: boolean
+  productsFailed: boolean
+}
+
+export interface CartEntry {
+  productId: string
+  variantId: string | null
+  quantity: number
+}
+
+export interface CartLine extends CartEntry {
+  key: string
+  product: Product
+  variant: Variant | null
+  /** In SYP; `null` when the price cannot be converted. */
+  unitPrice: number | null
+  /** `null` when inventory is not tracked (no upper limit). */
+  maxQuantity: number | null
+}
+
+/* ───── Catalog, search and barcode ───── */
+
 /**
  * Runtime normalisation of the server results, plus search and barcode lookup.
  * Input is read as `unknown`, so the UI does not depend on the exact shape of
  * the action types and a malformed payload cannot crash the screen.
  */
-import type {
-  Catalog,
-  Category,
-  Currency,
-  InactiveProduct,
-  Product,
-  Variant,
-} from "./types"
 
 type Row = Record<string, unknown>
 
@@ -20,7 +91,8 @@ const isRow = (value: unknown): value is Row =>
 const rows = (value: unknown): Row[] =>
   Array.isArray(value) ? value.filter(isRow) : []
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "")
+const text = (value: unknown): string =>
+  typeof value === "string" ? value : ""
 
 const optionalText = (value: unknown): string | null => text(value) || null
 
@@ -56,8 +128,11 @@ function toCategory(row: Row): Category {
   }
 }
 
-function toVariant(row: Row, parent: Omit<Product, "variants">): Variant | null {
-  const price = amount(row.price) ?? parent.price
+function toVariant(
+  row: Row,
+  parent: Omit<Product, "variants">
+): Variant | null {
+  const ownPrice = amount(row.price)
   const id = text(row.id)
   if (!id) return null
   return {
@@ -69,9 +144,13 @@ function toVariant(row: Row, parent: Omit<Product, "variants">): Variant | null 
         )
       : [],
     barcode: text(row.barcode),
-    price,
+    price: ownPrice ?? parent.price,
     compareAtPrice: amount(row.compare_at_price),
-    currency: currency(row.pricing_currency, parent.currency),
+    // An inherited price keeps the parent's currency.
+    currency:
+      ownPrice === null
+        ? parent.currency
+        : currency(row.pricing_currency, parent.currency),
     imageUrl: optionalText(row.image_url),
     stock: amount(row.stock_quantity) ?? 0,
     tracked: row.track_inventory === true,
@@ -169,4 +248,84 @@ export function findByBarcode(
   }
   const product = products.find((p) => normalizeText(p.barcode) === code)
   return product ? { product, variant: null } : null
+}
+
+/* ───── Cart ───── */
+
+/** Pure cart logic. Only ids and quantities are stored; prices come from the catalog. */
+
+export const lineKey = (productId: string, variantId: string | null): string =>
+  `${productId}:${variantId ?? ""}`
+
+export function maxQuantity(
+  product: Product,
+  variant: Variant | null
+): number | null {
+  const source = variant ?? product
+  return source.tracked ? source.stock : null
+}
+
+export function resolveLines(
+  entries: CartEntry[],
+  products: Product[],
+  resolvePrice: ResolvePrice
+): CartLine[] {
+  const byId = new Map(products.map((p) => [p.id, p]))
+  return entries.flatMap((entry) => {
+    const product = byId.get(entry.productId)
+    if (!product) return []
+    const variant =
+      product.variants.find((v) => v.id === entry.variantId) ?? null
+    // Drop lines whose variant disappeared, or that now require a variant.
+    if (entry.variantId !== null && !variant) return []
+    if (entry.variantId === null && product.variants.length > 0) return []
+    const source = variant ?? product
+    const limit = maxQuantity(product, variant)
+    const quantity =
+      limit === null ? entry.quantity : Math.min(entry.quantity, limit)
+    if (quantity <= 0) return []
+    return [
+      {
+        ...entry,
+        quantity,
+        key: lineKey(entry.productId, entry.variantId),
+        product,
+        variant,
+        unitPrice: resolvePrice(source).price,
+        maxQuantity: limit,
+      },
+    ]
+  })
+}
+
+export function lineTotal(line: CartLine): number | null {
+  return line.unitPrice === null
+    ? null
+    : (Math.round(line.unitPrice * 100) * line.quantity) / 100
+}
+
+/** `null` if any line has no price, so a partial total is never shown. */
+export function orderTotal(lines: CartLine[]): number | null {
+  let minor = 0
+  for (const line of lines) {
+    const total = lineTotal(line)
+    if (total === null) return null
+    minor += Math.round(total * 100)
+  }
+  return minor / 100
+}
+
+/* ───── Checkout ───── */
+
+/**
+ * Checkout integration point. No order action exists yet, so this reports
+ * failure and the cart is kept. Replace the body with your server action; it
+ * must re-read prices and stock on the server and never trust client totals.
+ */
+
+export async function submitOrder(
+  entries: CartEntry[]
+): Promise<{ success: boolean }> {
+  void entries
+  return { success: false }
 }

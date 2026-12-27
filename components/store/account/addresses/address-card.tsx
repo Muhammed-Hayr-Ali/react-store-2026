@@ -166,28 +166,25 @@ export function AddressCard({ address }: AddressCardProps) {
             <MapPinIcon className="size-5" />
           </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="truncate text-sm font-semibold text-foreground">
-              {title}
-            </h2>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {matchedCountry && (
-                  <StorageImage
-                    src={matchedCountry.flag}
-                    alt=""
-                    width={16}
-                    height={12}
-                    nativeImg
-                    unoptimized
-                    className="h-3 w-4 shrink-0 rounded-xs object-cover"
-                  />
-                )}
-                <span className="truncate">{regionLine}</span>
-              </p>
-              <span className="truncate">{regionLine}</span>
-            </p>
-          </div>
+        <div className="min-w-0 flex-1 space-y-1">
+  <h2 className="truncate text-sm font-semibold text-foreground">
+    {title}
+  </h2>
+  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    {matchedCountry && (
+      <StorageImage
+        src={matchedCountry.flag}
+        alt=""
+        width={16}
+        height={12}
+        nativeImg
+        unoptimized
+        className="h-3 w-4 shrink-0 rounded-xs object-cover"
+      />
+    )}
+    <span className="truncate">{regionLine}</span>
+  </div>
+</div>
 
           {address.is_default && (
             <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">

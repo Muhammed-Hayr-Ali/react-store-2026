@@ -1,0 +1,310 @@
+"use client"
+
+/** The product browsing side: search, categories and product cards. */
+import type { RefObject } from "react"
+import { Camera, ChevronDown, ScanBarcode, X } from "lucide-react"
+import { useLocale } from "next-intl"
+
+import { Input } from "@/components/ui/input"
+
+import { useMoney, usePosTranslations, usePricing } from "./hooks"
+import type { Category, Product } from "./logic"
+import { Pill, ProductImage } from "./ui"
+
+/* ───── Search bar ───── */
+
+interface SearchBarProps {
+  inputRef: RefObject<HTMLInputElement | null>
+  value: string
+  scannerOpen: boolean
+  onToggleScanner: () => void
+  onChange: (value: string) => void
+  onSubmit: () => void
+}
+
+export function SearchBar({
+  inputRef,
+  value,
+  scannerOpen,
+  onToggleScanner,
+  onChange,
+  onSubmit,
+}: SearchBarProps) {
+  const t = usePosTranslations()
+
+  return (
+    <form
+      role="search"
+      className="flex items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit()
+      }}
+    >
+      <div className="relative min-w-0 flex-1">
+        <ScanBarcode
+          aria-hidden
+          className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          ref={inputRef}
+          type="text"
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          aria-label={t("SEARCH_LABEL")}
+          placeholder={t("SEARCH_PLACEHOLDER")}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") onChange("")
+          }}
+          className="h-11 rounded-full border-border/70 bg-muted/30 ps-10 pe-10 text-sm shadow-none focus-visible:bg-background"
+        />
+        {value && (
+          <button
+            type="button"
+            aria-label={t("CLEAR_SEARCH")}
+            onClick={() => {
+              onChange("")
+              inputRef.current?.focus()
+            }}
+            className="absolute end-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        )}
+      </div>
+
+      <button
+        type="button"
+        aria-pressed={scannerOpen}
+        aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+        onClick={onToggleScanner}
+        className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors ${
+          scannerOpen
+            ? "border-foreground bg-foreground text-background"
+            : "border-border/70 bg-background text-foreground hover:bg-muted/50"
+        }`}
+      >
+        <Camera aria-hidden className="size-4" />
+        <span className="hidden sm:inline">
+          {scannerOpen ? t("STOP_CAMERA") : t("SCAN_CAMERA")}
+        </span>
+      </button>
+    </form>
+  )
+}
+
+/* ───── Category bar ───── */
+
+export type Filter =
+  | { tab: "all" }
+  | { tab: "category"; rootId: string; childId: string | null }
+  | { tab: "inactive" }
+
+interface CategoryBarProps {
+  categories: Category[]
+  rootCategories: Category[]
+  filter: Filter
+  showInactive: boolean
+  onChange: (filter: Filter) => void
+}
+
+const ROW =
+  "flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+
+export function CategoryBar({
+  categories,
+  rootCategories,
+  filter,
+  showInactive,
+  onChange,
+}: CategoryBarProps) {
+  const t = usePosTranslations()
+  const arabic = useLocale().startsWith("ar")
+  const label = (c: Category) => (arabic ? c.nameAr : c.nameEn)
+
+  const rootId = filter.tab === "category" ? filter.rootId : null
+  const children = categories.filter(
+    (c) => rootId !== null && c.parentId === rootId
+  )
+  const selectRoot = (id: string) =>
+    onChange({ tab: "category", rootId: id, childId: null })
+
+  return (
+    <nav aria-label={t("CATEGORIES")} className="space-y-2">
+      {/* Mobile: one native picker, reachable with a thumb. */}
+      <div className="flex gap-2 lg:hidden">
+        <div className="relative min-w-0 flex-1">
+          <select
+            aria-label={t("CATEGORIES")}
+            value={filter.tab === "inactive" ? "inactive" : (rootId ?? "all")}
+            onChange={(event) => {
+              const value = event.target.value
+              if (value === "all" || value === "inactive") {
+                onChange({ tab: value })
+              } else selectRoot(value)
+            }}
+            className="h-11 w-full appearance-none rounded-xl border border-border/70 bg-background ps-3 pe-9 text-sm"
+          >
+            <option value="all">{t("ALL_PRODUCTS")}</option>
+            {rootCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {label(c)}
+              </option>
+            ))}
+            {showInactive && <option value="inactive">{t("INACTIVE")}</option>}
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="pointer-events-none absolute end-3 top-3.5 size-4 text-muted-foreground"
+          />
+        </div>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] max-lg:hidden">
+        <Pill
+          active={filter.tab === "all"}
+          onClick={() => onChange({ tab: "all" })}
+        >
+          {t("ALL_PRODUCTS")}
+        </Pill>
+        {rootCategories.map((c) => (
+          <Pill
+            key={c.id}
+            active={rootId === c.id}
+            onClick={() => selectRoot(c.id)}
+          >
+            {label(c)}
+          </Pill>
+        ))}
+        {showInactive && (
+          <Pill
+            active={filter.tab === "inactive"}
+            onClick={() => onChange({ tab: "inactive" })}
+          >
+            {t("INACTIVE")}
+          </Pill>
+        )}
+      </div>
+
+      {filter.tab === "category" && children.length > 0 && (
+        <div className={ROW}>
+          <Pill
+            active={filter.childId === null}
+            onClick={() => selectRoot(filter.rootId)}
+          >
+            {t("ALL_IN_CATEGORY")}
+          </Pill>
+          {children.map((c) => (
+            <Pill
+              key={c.id}
+              active={filter.childId === c.id}
+              onClick={() => onChange({ ...filter, childId: c.id })}
+            >
+              {label(c)}
+            </Pill>
+          ))}
+        </div>
+      )}
+    </nav>
+  )
+}
+
+/* ───── Product card ───── */
+
+const LOW_STOCK = 5
+
+interface ProductCardProps {
+  product: Product
+  inCart: number
+  onSelect: (product: Product) => void
+}
+
+export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
+  const t = usePosTranslations()
+  const money = useMoney()
+  const resolvePrice = usePricing()
+
+  const options = product.variants.length
+  const sources = options > 0 ? product.variants : [product]
+  // Compare after conversion: variants may be priced in different currencies.
+  const prices = sources.map(resolvePrice)
+  const cheapest = prices.reduce((a, b) =>
+    (b.price ?? Infinity) < (a.price ?? Infinity) ? b : a
+  )
+  const varies = prices.some((p) => p.price !== cheapest.price)
+  const unpriced = prices.every((p) => p.price === null)
+  const tracked = sources.some((s) => s.tracked)
+  const soldOut = sources.every((s) => s.tracked && s.stock <= 0)
+  const stock = sources.reduce((sum, s) => sum + (s.tracked ? s.stock : 0), 0)
+  const allTracked = sources.every((s) => s.tracked)
+
+  const stockLabel = soldOut
+    ? t("STOCK.OUT")
+    : !tracked || !allTracked
+      ? t("STOCK.AVAILABLE")
+      : stock <= LOW_STOCK
+        ? t("STOCK.LOW", { count: stock })
+        : t("STOCK.IN", { count: stock })
+
+  const price = money(cheapest.price)
+
+  return (
+    <button
+      type="button"
+      disabled={soldOut || unpriced}
+      onClick={() => onSelect(product)}
+      className="group relative flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card p-2 text-start transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+    >
+      {/* Product photos usually have a white background. */}
+      <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-white">
+        <ProductImage
+          src={product.imageUrl}
+          sizes="(min-width: 1280px) 16vw, (min-width: 640px) 25vw, 50vw"
+        />
+      </span>
+      {cheapest.discount !== null && (
+        <span className="absolute start-3 top-3 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">
+          {t("DISCOUNT", { value: cheapest.discount })}
+        </span>
+      )}
+      {inCart > 0 && (
+        <span className="absolute end-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium tabular-nums text-background">
+          {inCart}
+        </span>
+      )}
+      <span className="mt-2 line-clamp-2 min-h-10 px-1 text-sm leading-5">
+        <bdi>{product.name}</bdi>
+      </span>
+      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 px-1">
+        <bdi className="text-base font-semibold tabular-nums">
+          {varies ? t("FROM_PRICE", { price }) : price}
+        </bdi>
+        {cheapest.compareAt !== null && (
+          <del className="text-xs tabular-nums text-muted-foreground">
+            <span className="sr-only">{t("OLD_PRICE")}: </span>
+            <bdi>{money(cheapest.compareAt)}</bdi>
+          </del>
+        )}
+      </span>
+      <span className="mt-1 flex flex-wrap items-center justify-between gap-1 px-1 pb-1 text-xs text-muted-foreground">
+        <span
+          className={
+            soldOut || (allTracked && stock <= LOW_STOCK)
+              ? "text-destructive"
+              : undefined
+          }
+        >
+          {stockLabel}
+        </span>
+        {options > 0 && (
+          <span className="rounded-full border border-border/70 px-2">
+            {t("OPTIONS_COUNT", { count: options })}
+          </span>
+        )}
+      </span>
+    </button>
+  )
+}
