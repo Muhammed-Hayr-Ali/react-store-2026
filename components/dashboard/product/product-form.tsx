@@ -124,6 +124,7 @@ import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-di
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import { StorageImage } from "@/components/shared/storage-image"
+import { InlineScanner } from "@/components/pos/pos-screen/inline-scanner"
 
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 import {
@@ -174,18 +175,6 @@ interface CategoryTreeRow {
   depth: number
 }
 
-interface DetectedBarcode {
-  rawValue?: string
-}
-
-interface BarcodeDetectorInstance {
-  detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]>
-}
-
-type BarcodeDetectorConstructor = new (options?: {
-  formats?: string[]
-}) => BarcodeDetectorInstance
-
 function BarcodeScannerDialog({
   open,
   onOpenChange,
@@ -197,158 +186,10 @@ function BarcodeScannerDialog({
   onDetected: (code: string) => void
   title: string
 }) {
-  const locale = useLocale()
-  const videoRef = React.useRef<HTMLVideoElement | null>(null)
-  const [cameraError, setCameraError] = React.useState<string | null>(null)
-  const [manualCode, setManualCode] = React.useState("")
-  const isAr = locale.startsWith("ar")
-
-  const handleOpenChange = React.useCallback(
-    (nextOpen: boolean) => {
-      if (!nextOpen) {
-        setCameraError(null)
-        setManualCode("")
-      }
-      onOpenChange(nextOpen)
-    },
-    [onOpenChange]
-  )
-
-  React.useEffect(() => {
-    if (!open) return
-
-    let cancelled = false
-    let stream: MediaStream | null = null
-    let rafId: number | null = null
-
-    const stopAll = () => {
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId)
-        rafId = null
-      }
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop())
-        stream = null
-      }
-    }
-
-    const startCamera = async () => {
-      if (
-        typeof navigator === "undefined" ||
-        !navigator.mediaDevices?.getUserMedia
-      ) {
-        setCameraError(
-          isAr
-            ? "الكاميرا غير مدعومة في هذا المتصفح. يمكنك إدخال الباركود يدوياً."
-            : "Camera is not supported in this browser. Enter the barcode manually."
-        )
-        return
-      }
-
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        })
-
-        if (cancelled) {
-          stopAll()
-          return
-        }
-
-        const video = videoRef.current
-        if (video) {
-          video.srcObject = stream
-          await video.play()
-        }
-
-        const DetectorCtor = (
-          window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
-        ).BarcodeDetector
-
-        if (!DetectorCtor) {
-          setCameraError(
-            isAr
-              ? "قارئ الباركود التلقائي غير متوفر في هذا المتصفح؛ أدخل الرقم يدوياً."
-              : "Automatic BarcodeDetector is unavailable in this browser; enter manually."
-          )
-          return
-        }
-
-        const detector = new DetectorCtor({
-          formats: [
-            "ean_13",
-            "ean_8",
-            "upc_a",
-            "upc_e",
-            "code_128",
-            "code_39",
-            "codabar",
-            "itf",
-            "qr_code",
-          ],
-        })
-
-        const scanFrame = async () => {
-          if (cancelled) return
-          const el = videoRef.current
-          if (el && el.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
-            try {
-              const results = await detector.detect(el)
-              const value = results.find((item) => item.rawValue?.trim())
-                ?.rawValue
-                ?.trim()
-              if (value) {
-                stopAll()
-                onDetected(value)
-                handleOpenChange(false)
-                return
-              }
-            } catch {
-              // Ignore transient frame detection errors.
-            }
-          }
-          rafId = window.requestAnimationFrame(() => {
-            void scanFrame()
-          })
-        }
-
-        rafId = window.requestAnimationFrame(() => {
-          void scanFrame()
-        })
-      } catch {
-        if (!cancelled) {
-          setCameraError(
-            isAr
-              ? "تعذر الوصول إلى الكاميرا. تأكد من منح الإذن أو أدخل الباركود يدوياً."
-              : "Could not access the camera. Check permissions or enter manually."
-          )
-        }
-      }
-    }
-
-    void startCamera()
-
-    return () => {
-      cancelled = true
-      stopAll()
-    }
-  }, [handleOpenChange, isAr, onDetected, open])
-
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = manualCode.trim()
-    if (!trimmed) return
-    onDetected(trimmed)
-    handleOpenChange(false)
-  }
+  const isAr = useLocale().startsWith("ar")
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir={isAr ? "rtl" : "ltr"} className="sm:max-w-lg">
         <DialogHeader className="text-start">
           <DialogTitle className="flex items-center gap-2 text-sm">
@@ -362,39 +203,15 @@ function BarcodeScannerDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border bg-black">
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              autoPlay
-              className="size-full object-cover"
-            />
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="h-24 w-4/5 rounded-lg border-2 border-primary/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-            </div>
-          </div>
-
-          {cameraError && (
-            <p role="alert" className="text-xs text-destructive">
-              {cameraError}
-            </p>
-          )}
-
-          <form onSubmit={handleManualSubmit} className="flex gap-2">
-            <Input
-              value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
-              placeholder="6210000000000"
-              dir="ltr"
-              className="h-9 font-mono text-xs"
-            />
-            <Button type="submit" size="sm" className="h-9 shrink-0 text-xs">
-              {isAr ? "تأكيد" : "Apply"}
-            </Button>
-          </form>
-        </div>
+        {/* Same decoder as the POS: works without the browser's BarcodeDetector. */}
+        <InlineScanner
+          active={open}
+          onStop={() => onOpenChange(false)}
+          onDetected={(code) => {
+            onDetected(code)
+            onOpenChange(false)
+          }}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -4018,3 +3835,4 @@ function VariantAttributesManager({
     </div>
   )
 }
+
