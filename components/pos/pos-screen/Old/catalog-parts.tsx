@@ -2,7 +2,7 @@
 
 /** The product browsing side: search, categories and product cards. */
 import type { RefObject } from "react"
-import { Camera, ChevronDown, X } from "lucide-react"
+import { ChevronDown, PlusIcon, ScanBarcodeIcon, X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { Input } from "@/components/ui/input"
@@ -58,7 +58,7 @@ export function SearchBar({
               : "bg-foreground/90 text-background hover:bg-foreground"
           }`}
         >
-          <Camera aria-hidden className={large ? "size-5" : "size-4"} />
+          <ScanBarcodeIcon aria-hidden className="size-4" />
         </button>
 
         <Input
@@ -74,7 +74,7 @@ export function SearchBar({
           onKeyDown={(event) => {
             if (event.key === "Escape") onChange("")
           }}
-          className={`rounded-3xl border-transparent bg-input/50 shadow-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 ${
+          className={`rounded-3xl text-center border-transparent bg-input/50 shadow-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 ${
             large
               ? "h-14 ps-14 pe-11 text-base md:text-base"
               : "h-11 ps-11 pe-10 text-sm"
@@ -94,6 +94,22 @@ export function SearchBar({
             <X aria-hidden className="size-4" />
           </button>
         )}
+
+        <button
+          type="button"
+          aria-pressed={scannerOpen}
+          aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+          onClick={onToggleScanner}
+          className={`absolute inset-e-1.5 top-1/2 z-10 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full transition-colors ${
+            large ? "size-11" : "size-8"
+          } ${
+            scannerOpen
+              ? "bg-foreground text-background"
+              : "bg-foreground/90 text-background hover:bg-foreground"
+          }`}
+        >
+          <PlusIcon aria-hidden className="size-4" />
+        </button>
       </div>
     </form>
   )
@@ -184,7 +200,7 @@ export function CategoryBar({
         )}
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin max-lg:hidden">
+      <div className="flex scrollbar-thin gap-2 overflow-x-auto pb-1 max-lg:hidden">
         <Pill active={filter.tab === "all" && !hasSearch} onClick={selectAll}>
           {t("ALL_PRODUCTS")}
         </Pill>
@@ -287,7 +303,7 @@ export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
         </span>
       )}
       {inCart > 0 && (
-        <span className="absolute inset-e-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium tabular-nums text-background">
+        <span className="absolute inset-e-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums">
           {inCart}
         </span>
       )}
@@ -299,7 +315,7 @@ export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
           {varies ? t("FROM_PRICE", { price }) : price}
         </bdi>
         {cheapest.compareAt !== null && (
-          <del className="text-xs tabular-nums text-muted-foreground">
+          <del className="text-xs text-muted-foreground tabular-nums">
             <span className="sr-only">{t("OLD_PRICE")}: </span>
             <bdi>{money(cheapest.compareAt)}</bdi>
           </del>

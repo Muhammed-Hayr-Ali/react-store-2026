@@ -15,12 +15,13 @@ import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { notFound } from "next/navigation"
 import { getAllCategories } from "@/lib/actions/pos/queries/get-all-categories"
 import { getAllProducts } from "@/lib/actions/pos/queries/get-all-products"
-import { I18N_NAMESPACE } from "@/components/pos/pos-screen/logic"
+
 import POSScreen from "@/components/pos/pos-screen/pos-screen"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations(I18N_NAMESPACE)
+  const t = await getTranslations("POS")
 
+  
   return createMetadata({
     siteName: APP_CONFIG.NAME,
     title: t("META_TITLE"),
