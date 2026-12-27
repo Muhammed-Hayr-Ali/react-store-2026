@@ -1,11 +1,17 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 
 import { useCurrency } from "@/lib/context/currency-context"
 
-import { I18N_NAMESPACE, type CartEntry, type Currency } from "./logic"
+import {
+  I18N_NAMESPACE,
+  submitOrder,
+  type CartEntry,
+  type CartLine,
+  type Currency,
+} from "./logic"
 
 /* ───── Translations ───── */
 
@@ -204,9 +210,7 @@ export const cartActions = {
     update((state) => ({
       ...state,
       entries: state.entries.flatMap((entry) => {
-        const done = sold.find((s) =>
-          same(s, entry.productId, entry.variantId)
-        )
+        const done = sold.find((s) => same(s, entry.productId, entry.variantId))
         const quantity = entry.quantity - (done?.quantity ?? 0)
         return quantity > 0 ? [{ ...entry, quantity }] : []
       }),
@@ -244,4 +248,57 @@ export const cartActions = {
 
 export function useCartStore(): CartState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+}
+
+/* ───── Checkout ───── */
+
+/** Shared by the desktop panel and the mobile screen. */
+export function useCheckout(lines: CartLine[]) {
+  const [submitting, setSubmitting] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const checkout = async () => {
+    setSubmitting(true)
+    setFailed(false)
+    const sold = cartActions.snapshot()
+    try {
+      const result = await submitOrder(
+        lines.map(({ productId, variantId, quantity }) => ({
+          productId,
+          variantId,
+          quantity,
+        }))
+      )
+      if (result.success) cartActions.completeOrder(sold)
+      else setFailed(true)
+    } catch {
+      setFailed(true)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return { submitting, failed, checkout, resetFailed: () => setFailed(false) }
+}
+
+/* ───── Layout ───── */
+
+const DESKTOP = "(min-width: 1024px)"
+
+function subscribeDesktop(listener: () => void): () => void {
+  const query = window.matchMedia(DESKTOP)
+  query.addEventListener("change", listener)
+  return () => query.removeEventListener("change", listener)
+}
+
+/**
+ * `null` until the screen size is known. Only one layout is mounted, so there is
+ * never a second camera or search box.
+ */
+export function useIsDesktop(): boolean | null {
+  return useSyncExternalStore<boolean | null>(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP).matches,
+    () => null
+  )
 }

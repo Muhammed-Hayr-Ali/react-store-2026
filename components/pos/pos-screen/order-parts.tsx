@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 
 import {
   cartActions,
+  useCheckout,
   useMoney,
   usePosTranslations,
   usePricing,
@@ -20,7 +21,6 @@ import {
   maxQuantity,
   orderTotal,
   resolveLines,
-  submitOrder,
   type CartLine,
   type Product,
   type Variant,
@@ -119,36 +119,14 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
   const resolvePrice = usePricing()
   const variantLabel = useVariantLabel()
   const [confirmClear, setConfirmClear] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const { submitting, failed, checkout, resetFailed } = useCheckout(lines)
 
   const empty = lines.length === 0
   const total = orderTotal(lines)
 
   const change = (line: CartLine, quantity: number) => {
-    setFailed(false)
+    resetFailed()
     cartActions.setQuantity(line.productId, line.variantId, quantity)
-  }
-
-  const checkout = async () => {
-    setSubmitting(true)
-    setFailed(false)
-    const sold = cartActions.snapshot()
-    try {
-      const result = await submitOrder(
-        lines.map(({ productId, variantId, quantity }) => ({
-          productId,
-          variantId,
-          quantity,
-        }))
-      )
-      if (result.success) cartActions.completeOrder(sold)
-      else setFailed(true)
-    } catch {
-      setFailed(true)
-    } finally {
-      setSubmitting(false)
-    }
   }
 
   return (
@@ -305,7 +283,7 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
             onClick={() => {
               if (!confirmClear) return setConfirmClear(true)
               setConfirmClear(false)
-              setFailed(false)
+              resetFailed()
               cartActions.clear()
             }}
             className="rounded-full border-border/70 bg-background shadow-none"

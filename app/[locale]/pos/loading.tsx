@@ -14,8 +14,15 @@ export default function PosLoading() {
       aria-busy="true"
       className="grid h-[100dvh] w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] overflow-hidden bg-background lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_26rem]"
     >
+      {/* Mobile: search, then the order */}
+      <div className="min-h-0 space-y-4 overflow-hidden p-3 lg:hidden">
+        <Skeleton className="h-14 w-full rounded-full" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+      </div>
+
       {/* Catalog pane */}
-      <main className="flex min-h-0 min-w-0 flex-col">
+      <main className="hidden min-h-0 min-w-0 flex-col lg:flex">
         <div className="shrink-0 space-y-3 border-b border-border/70 p-3 lg:p-4">
           <div className="flex items-center gap-2">
             <Skeleton className="h-11 flex-1 rounded-full" />
@@ -97,7 +104,7 @@ export default function PosLoading() {
 
       {/* Mobile bottom cart bar */}
       <div className="border-t border-border/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
       </div>
     </div>
   )

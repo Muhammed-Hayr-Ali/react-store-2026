@@ -18,7 +18,7 @@ import {
 import {
   cartActions,
   useCartStore,
-  useMoney,
+  useIsDesktop,
   usePosTranslations,
   usePricing,
 } from "./hooks"
@@ -31,13 +31,13 @@ import {
   matchesProduct,
   maxQuantity,
   normalizeText,
-  orderTotal,
   resolveLines,
   type Product,
   type Variant,
 } from "./logic"
+import { MobilePos } from "./mobile-pos"
 import { CartPanel, useVariantLabel, VariantPicker } from "./order-parts"
-import { PosModal, ProductImage } from "./ui"
+import { ProductImage } from "./ui"
 
 interface POSScreenProps {
   categoriesResult: GetCategoriesResult
@@ -59,7 +59,6 @@ export default function POSScreen({
   const t = usePosTranslations()
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const variantLabel = useVariantLabel()
-  const money = useMoney()
   const resolvePrice = usePricing()
 
   const catalog = useMemo(
@@ -73,7 +72,8 @@ export default function POSScreen({
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<Filter>({ tab: "all" })
   const [pickerProduct, setPickerProduct] = useState<Product | null>(null)
-  const [cartOpen, setCartOpen] = useState(false)
+  const [lastKey, setLastKey] = useState<string | null>(null)
+  const isDesktop = useIsDesktop()
   const [scannerOpen, setScannerOpen] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -110,7 +110,6 @@ export default function POSScreen({
       (quantities.get(line.productId) ?? 0) + line.quantity
     )
   }
-  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0)
 
   const announce = useCallback((text: string, error = false) => {
     window.clearTimeout(noticeTimer.current)
@@ -137,6 +136,7 @@ export default function POSScreen({
         return
       }
       cartActions.setQuantity(product.id, variant?.id ?? null, current + 1)
+      setLastKey(lineKey(product.id, variant?.id ?? null))
       announce(t("NOTICE.ADDED", { name }))
     },
     [announce, lines, resolvePrice, t, variantLabel]
@@ -208,25 +208,86 @@ export default function POSScreen({
 
   useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
 
-  // Close the mobile receipt when the desktop layout takes over.
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)")
-    const onChange = () => desktop.matches && setCartOpen(false)
-    desktop.addEventListener("change", onChange)
-    return () => desktop.removeEventListener("change", onChange)
-  }, [])
-
   const showingInactive = filter.tab === "inactive" && !needle
-  const cartPanel = (
-    <CartPanel lines={lines} held={held} products={catalog.products} />
-  )
-
   const emptyState = (title: string, hint: string) => (
     <div className="grid place-items-center gap-1 px-6 py-20 text-center">
       <p className="font-medium">{title}</p>
       <p className="text-sm text-muted-foreground">{hint}</p>
     </div>
   )
+
+  const toggleScanner = () => {
+    unlockBeep()
+    // Closing the camera on mobile returns to the order, not an old search.
+    if (scannerOpen && !isDesktop) setQuery("")
+    setScannerOpen((prev) => !prev)
+  }
+
+  const changeFilter = (next: Filter) => {
+    setFilter(next)
+    setQuery("")
+  }
+
+  const overlays = (
+    <>
+      <VariantPicker
+        product={pickerProduct}
+        lines={lines}
+        onClose={() => setPickerProduct(null)}
+        onPick={(product, variant) => {
+          add(product, variant)
+          setPickerProduct(null)
+        }}
+      />
+
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-48 z-[60] flex justify-center px-4 lg:bottom-6"
+      >
+        {notice && (
+          <p
+            className={`rounded-full border bg-background px-4 py-2 text-base lg:text-sm ${
+              notice.error
+                ? "border-destructive text-destructive"
+                : "border-border/70"
+            }`}
+          >
+            {notice.text}
+          </p>
+        )}
+      </div>
+    </>
+  )
+
+  if (isDesktop === null) {
+    return <div aria-busy="true" className="h-[100dvh] bg-background" />
+  }
+
+  if (!isDesktop) {
+    return (
+      <>
+        <MobilePos
+          catalog={catalog}
+          lines={lines}
+          held={held}
+          lastKey={lastKey}
+          query={query}
+          onQueryChange={setQuery}
+          onSubmitSearch={submitSearch}
+          searchRef={searchRef}
+          scannerOpen={scannerOpen}
+          onToggleScanner={toggleScanner}
+          onDetected={handleScannedCode}
+          filter={filter}
+          onFilterChange={changeFilter}
+          visible={visible}
+          quantities={quantities}
+          onSelect={select}
+        />
+        {overlays}
+      </>
+    )
+  }
 
   return (
     <div
@@ -240,10 +301,7 @@ export default function POSScreen({
             inputRef={searchRef}
             value={query}
             scannerOpen={scannerOpen}
-            onToggleScanner={() => {
-              unlockBeep()
-              setScannerOpen((prev) => !prev)
-            }}
+            onToggleScanner={toggleScanner}
             onChange={setQuery}
             onSubmit={submitSearch}
           />
@@ -262,10 +320,7 @@ export default function POSScreen({
             rootCategories={catalog.rootCategories}
             filter={filter}
             showInactive={catalog.inactive.length > 0}
-            onChange={(next) => {
-              setFilter(next)
-              setQuery("")
-            }}
+            onChange={changeFilter}
           />
         </div>
 
@@ -324,62 +379,10 @@ export default function POSScreen({
         <h2 className="border-b border-border/70 px-4 py-4 text-base font-semibold">
           {t("CURRENT_ORDER")}
         </h2>
-        {cartPanel}
+        <CartPanel lines={lines} held={held} products={catalog.products} />
       </aside>
 
-      <div className="border-t border-border/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-2 text-background"
-        >
-          <span className="text-start">
-            <span className="block font-semibold">{t("VIEW_ORDER")}</span>
-            <span className="block text-xs opacity-70">
-              {t("ITEMS_COUNT", { count: itemCount })}
-            </span>
-          </span>
-          <bdi className="font-semibold tabular-nums">
-            {money(orderTotal(lines))}
-          </bdi>
-        </button>
-      </div>
-
-      <PosModal
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        title={t("CURRENT_ORDER")}
-        variant="sheet"
-      >
-        {cartPanel}
-      </PosModal>
-
-      <VariantPicker
-        product={pickerProduct}
-        lines={lines}
-        onClose={() => setPickerProduct(null)}
-        onPick={(product, variant) => {
-          add(product, variant)
-          setPickerProduct(null)
-        }}
-      />
-
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-16 z-[60] flex justify-center px-4 lg:bottom-6 lg:top-auto"
-      >
-        {notice && (
-          <p
-            className={`rounded-full border bg-background px-4 py-2 text-sm ${
-              notice.error
-                ? "border-destructive text-destructive"
-                : "border-border/70"
-            }`}
-          >
-            {notice.text}
-          </p>
-        )}
-      </div>
+      {overlays}
     </div>
   )
 }

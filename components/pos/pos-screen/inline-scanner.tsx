@@ -16,6 +16,8 @@ interface InlineScannerProps {
   active: boolean
   onStop: () => void
   onDetected: (code: string) => void
+  /** Taller preview and bigger buttons for the mobile screen. */
+  large?: boolean
 }
 
 const FORMATS = [
@@ -52,6 +54,7 @@ export function InlineScanner({
   active,
   onStop,
   onDetected,
+  large = false,
 }: InlineScannerProps) {
   const t = usePosTranslations()
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -93,8 +96,7 @@ export function InlineScanner({
       const track = mediaStream?.getVideoTracks()?.[0] ?? null
       trackRef.current = track
       const caps = track?.getCapabilities?.() as
-        | (MediaTrackCapabilities & { torch?: boolean })
-        | undefined
+        (MediaTrackCapabilities & { torch?: boolean }) | undefined
       setTorchSupported(Boolean(caps?.torch))
     }
 
@@ -145,6 +147,8 @@ export function InlineScanner({
 
       try {
         const detector = await createDetector()
+        // After a pause, a code still in view must not be counted again.
+        if (lastScanRef.current) lastScanRef.current.at = Date.now()
         const scan = async () => {
           if (cancelled) return
           if (video.readyState >= 2) {
@@ -193,9 +197,22 @@ export function InlineScanner({
   if (!active) return null
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/70 bg-muted/30">
-      <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-xs">
-        <span className="flex items-center gap-1.5 font-medium text-foreground">
+    <div className="relative overflow-hidden rounded-2xl border border-border/70 bg-muted/30">
+      {/* On mobile the controls sit on the video to leave room for the order. */}
+      <div
+        className={`flex items-center text-xs ${
+          large
+            ? "absolute inset-x-2 top-2 z-10 justify-end"
+            : "justify-between border-b border-border/60 px-3 py-2"
+        }`}
+      >
+        <span
+          className={
+            large
+              ? "sr-only"
+              : "flex items-center gap-1.5 font-medium text-foreground"
+          }
+        >
           <Camera aria-hidden className="size-3.5" />
           {t("CAMERA_SCANNER")}
         </span>
@@ -205,7 +222,9 @@ export function InlineScanner({
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-              className="grid size-8 place-items-center rounded-full border border-border/70 bg-background hover:bg-muted"
+              className={`grid place-items-center rounded-full border border-border/70 bg-background hover:bg-muted ${
+                large ? "size-11" : "size-8"
+              }`}
             >
               {torchOn ? (
                 <FlashlightOff aria-hidden className="size-3.5" />
@@ -217,7 +236,9 @@ export function InlineScanner({
           <button
             type="button"
             onClick={onStop}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background"
+            className={`inline-flex items-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
+              large ? "h-11 px-4 text-sm" : "h-8 px-3 text-xs"
+            }`}
           >
             <Square aria-hidden className="size-3" />
             {t("STOP_CAMERA")}
@@ -225,7 +246,9 @@ export function InlineScanner({
         </div>
       </div>
 
-      <div className="relative h-40 w-full bg-black sm:h-48">
+      <div
+        className={`relative w-full bg-black ${large ? "h-40" : "h-40 sm:h-48"}`}
+      >
         <video
           ref={videoRef}
           className="h-full w-full object-cover"
@@ -234,7 +257,9 @@ export function InlineScanner({
           autoPlay
         />
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-16 w-60 rounded-xl border border-white/85" />
+          <div
+            className={`h-16 w-60 rounded-xl border border-white/85 ${large ? "mt-10" : ""}`}
+          />
         </div>
       </div>
 

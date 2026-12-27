@@ -20,6 +20,8 @@ interface SearchBarProps {
   onToggleScanner: () => void
   onChange: (value: string) => void
   onSubmit: () => void
+  /** Touch-sized variant for the mobile screen. */
+  large?: boolean
 }
 
 export function SearchBar({
@@ -29,6 +31,7 @@ export function SearchBar({
   onToggleScanner,
   onChange,
   onSubmit,
+  large = false,
 }: SearchBarProps) {
   const t = usePosTranslations()
 
@@ -59,7 +62,9 @@ export function SearchBar({
           onKeyDown={(event) => {
             if (event.key === "Escape") onChange("")
           }}
-          className="h-11 rounded-full border-border/70 bg-muted/30 ps-10 pe-10 text-sm shadow-none focus-visible:bg-background"
+          className={`rounded-full border-border/70 bg-muted/30 ps-10 pe-10 shadow-none focus-visible:bg-background ${
+            large ? "h-14 text-base md:text-base" : "h-11 text-sm"
+          }`}
         />
         {value && (
           <button
@@ -81,14 +86,18 @@ export function SearchBar({
         aria-pressed={scannerOpen}
         aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
         onClick={onToggleScanner}
-        className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-xs font-medium transition-colors ${
+        className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-medium transition-colors ${
+          large ? "size-14 bg-foreground text-background" : "h-11 px-4 text-xs"
+        } ${
           scannerOpen
             ? "border-foreground bg-foreground text-background"
-            : "border-border/70 bg-background text-foreground hover:bg-muted/50"
+            : large
+              ? "border-foreground"
+              : "border-border/70 bg-background text-foreground hover:bg-muted/50"
         }`}
       >
-        <Camera aria-hidden className="size-4" />
-        <span className="hidden sm:inline">
+        <Camera aria-hidden className={large ? "size-6" : "size-4"} />
+        <span className={large ? "sr-only" : "hidden sm:inline"}>
           {scannerOpen ? t("STOP_CAMERA") : t("SCAN_CAMERA")}
         </span>
       </button>
