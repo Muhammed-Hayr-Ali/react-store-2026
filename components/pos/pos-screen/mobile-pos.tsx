@@ -350,42 +350,25 @@ export function MobilePos({
                         productTint(line.productId)
                       } ${isLast ? "ring-1 ring-foreground/20" : ""}`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <bdi className="block truncate text-[17px] font-semibold leading-snug">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                          <bdi className="truncate text-[17px] font-semibold leading-snug">
                             {line.product.name}
                           </bdi>
                           {line.variant && (
-                            <bdi className="mt-0.5 inline-block rounded-full bg-background/80 px-2 py-0.5 text-[11px] text-muted-foreground">
+                            <bdi className="shrink-0 rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
                               {variantLabel(line.product, line.variant)}
                             </bdi>
                           )}
                         </div>
                         <MoneyValue
                           formatted={money(lineTotal(line))}
-                          className="shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-foreground/85"
+                          className="shrink-0 text-sm font-semibold tabular-nums text-foreground/85"
                         />
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            aria-label={t("DECREASE")}
-                            disabled={line.quantity <= 1}
-                            onClick={() =>
-                              setQuantity(line, line.quantity - 1)
-                            }
-                            className={STEP}
-                          >
-                            <Minus aria-hidden className="size-4" />
-                          </button>
-                          <span
-                            aria-label={t("QUANTITY")}
-                            className="min-w-7 text-center text-base font-semibold tabular-nums"
-                          >
-                            {line.quantity}
-                          </span>
                           <button
                             type="button"
                             aria-label={t("INCREASE")}
@@ -399,6 +382,23 @@ export function MobilePos({
                             className={STEP}
                           >
                             <Plus aria-hidden className="size-4" />
+                          </button>
+                          <span
+                            aria-label={t("QUANTITY")}
+                            className="min-w-7 text-center text-base font-semibold tabular-nums"
+                          >
+                            {line.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t("DECREASE")}
+                            disabled={line.quantity <= 1}
+                            onClick={() =>
+                              setQuantity(line, line.quantity - 1)
+                            }
+                            className={STEP}
+                          >
+                            <Minus aria-hidden className="size-4" />
                           </button>
                           <span className="ms-1 text-xs tabular-nums text-muted-foreground">
                             × <MoneyValue formatted={money(line.unitPrice)} />
