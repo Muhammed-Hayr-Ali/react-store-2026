@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Camera, Flashlight, FlashlightOff, Search } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { playScanBeep } from "./beep"
-import { useTranslations } from "next-intl"
 
 type CameraErrorKey =
   | "ERRORS.CAMERA_PERMISSION"
@@ -113,7 +113,8 @@ export function InlineScanner({
       const track = mediaStream?.getVideoTracks()?.[0] ?? null
       trackRef.current = track
       const caps = track?.getCapabilities?.() as
-        (MediaTrackCapabilities & { torch?: boolean }) | undefined
+        | (MediaTrackCapabilities & { torch?: boolean })
+        | undefined
       setTorchSupported(Boolean(caps?.torch))
     }
 
@@ -257,19 +258,19 @@ export function InlineScanner({
             type="button"
             onClick={handleStopClick}
             aria-label={t("STOP_CAMERA")}
-            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground font-medium text-background ${
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground font-medium text-background transition-colors hover:bg-foreground/90 ${
               large ? "size-11" : "h-8 px-3 text-xs"
             }`}
           >
             <Search aria-hidden className={large ? "size-4" : "size-3.5"} />
-          </button>{" "}
+          </button>
           {torchSupported && !hasError && (
             <button
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-              className={`grid cursor-pointer place-items-center rounded-full bg-background hover:bg-muted ${
-                large ? "size-11" : "size-8"
+              className={`grid cursor-pointer place-items-center rounded-full bg-foreground text-background transition-colors hover:bg-foreground/90 ${
+                large ? "size-11" : "h-8 px-3 text-xs"
               }`}
             >
               {torchOn ? (
