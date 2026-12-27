@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
 
-import { playScanBeep } from "@/components/pos/pos-screen/beep"
+import { playScanBeep } from "@/components/pos/pos-screen/shared/beep"
 import { useTranslations } from "next-intl"
 
 type CameraErrorKey =
