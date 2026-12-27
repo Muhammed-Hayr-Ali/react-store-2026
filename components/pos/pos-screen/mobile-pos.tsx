@@ -67,10 +67,28 @@ interface MobilePosProps {
 const UNDO_MS = 5000
 
 const STEP =
-  "grid size-9 place-items-center rounded-full border border-border/70 bg-background transition-colors active:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
+  "grid size-9 place-items-center rounded-full border border-border/70 bg-background/90 transition-colors active:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
 
 const CARD_ICON_TOOL =
   "relative grid size-9 shrink-0 place-items-center rounded-full bg-background/15 text-background transition-colors active:bg-background/25 disabled:opacity-30"
+
+const PRODUCT_TINTS = [
+  "bg-sky-500/[0.06] dark:bg-sky-400/[0.08]",
+  "bg-emerald-500/[0.06] dark:bg-emerald-400/[0.08]",
+  "bg-amber-500/[0.07] dark:bg-amber-400/[0.08]",
+  "bg-violet-500/[0.06] dark:bg-violet-400/[0.08]",
+  "bg-rose-500/[0.06] dark:bg-rose-400/[0.08]",
+  "bg-teal-500/[0.06] dark:bg-teal-400/[0.08]",
+] as const
+
+/** Deterministic soft tint per product id so items stay distinct without flicker. */
+function productTint(id: string): string {
+  let hash = 0
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0
+  }
+  return PRODUCT_TINTS[hash % PRODUCT_TINTS.length]
+}
 
 /** Renders a formatted money string while keeping the currency suffix smaller. */
 function MoneyValue({
@@ -329,10 +347,10 @@ export function MobilePos({
                       key={line.key}
                       ref={isLast ? lastLineRef : undefined}
                       className={`scroll-mt-20 space-y-2 rounded-2xl px-3 py-2.5 transition-colors ${
-                        isLast ? "bg-muted/45" : "bg-muted/20"
-                      }`}
+                        productTint(line.productId)
+                      } ${isLast ? "ring-1 ring-foreground/20" : ""}`}
                     >
-                      <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <bdi className="block truncate text-[17px] font-semibold leading-snug">
                             {line.product.name}
@@ -345,7 +363,7 @@ export function MobilePos({
                         </div>
                         <MoneyValue
                           formatted={money(lineTotal(line))}
-                          className="shrink-0 text-sm font-semibold tabular-nums text-foreground/85"
+                          className="shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-foreground/85"
                         />
                       </div>
 
@@ -483,10 +501,7 @@ export function MobilePos({
             <span>
               {t("VIEW_ORDER")} ({count})
             </span>
-            <MoneyValue
-              formatted={money(total)}
-              className="tabular-nums"
-            />
+            <MoneyValue formatted={money(total)} className="tabular-nums" />
           </button>
         </div>
       </PosModal>
