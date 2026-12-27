@@ -73,7 +73,7 @@ export default function POSScreen({
   const [pickerProduct, setPickerProduct] = useState<Product | null>(null)
   const [lastKey, setLastKey] = useState<string | null>(null)
   const isDesktop = useIsDesktop()
-  const [scannerOpen, setScannerOpen] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(true)
   const [notice, setNotice] = useState<Notice | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const noticeTimer = useRef<number | undefined>(undefined)
