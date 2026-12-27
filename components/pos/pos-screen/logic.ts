@@ -96,6 +96,10 @@ const text = (value: unknown): string =>
 
 const optionalText = (value: unknown): string | null => text(value) || null
 
+// Some databases return barcodes as numbers.
+const barcodeText = (value: unknown): string =>
+  typeof value === "number" ? String(value) : text(value)
+
 const amount = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
     ? value
@@ -143,7 +147,7 @@ function toVariant(
           (v): v is string => typeof v === "string" && v.length > 0
         )
       : [],
-    barcode: text(row.barcode),
+    barcode: barcodeText(row.barcode),
     price: ownPrice ?? parent.price,
     compareAtPrice: amount(row.compare_at_price),
     // An inherited price keeps the parent's currency.
@@ -165,7 +169,7 @@ function toProduct(row: Row): Product | null {
   const base: Omit<Product, "variants"> = {
     id,
     name: text(row.name),
-    barcode: text(row.barcode),
+    barcode: barcodeText(row.barcode),
     categoryId: optionalText(row.category_id),
     imageUrl: optionalText(row.default_image_url),
     price,
@@ -184,7 +188,7 @@ function toInactive(row: Row): InactiveProduct {
   return {
     id: text(row.id),
     name: text(row.name),
-    barcode: text(row.barcode),
+    barcode: barcodeText(row.barcode),
     imageUrl: optionalText(row.default_image_url),
   }
 }
@@ -235,18 +239,30 @@ export function matchesProduct(product: Product, query: string): boolean {
   ].some((field) => normalizeText(field).includes(query))
 }
 
+/**
+ * Comparable form of a barcode: no spaces or invisible marks, and a 12-digit
+ * UPC-A equals the same code read as EAN-13 (with a leading zero).
+ */
+export function barcodeKey(value: string): string {
+  const code = normalizeText(value).replace(
+    /[\s\u200b-\u200f\u2066-\u2069]/g,
+    ""
+  )
+  return /^\d{12}$/.test(code) ? `0${code}` : code
+}
+
 export function findByBarcode(
   products: Product[],
-  code: string
+  scanned: string
 ): { product: Product; variant: Variant | null } | null {
+  const code = barcodeKey(scanned)
+  if (!code) return null
   // Variant barcodes are the most specific, so they win.
   for (const product of products) {
-    const variant = product.variants.find(
-      (v) => normalizeText(v.barcode) === code
-    )
+    const variant = product.variants.find((v) => barcodeKey(v.barcode) === code)
     if (variant) return { product, variant }
   }
-  const product = products.find((p) => normalizeText(p.barcode) === code)
+  const product = products.find((p) => barcodeKey(p.barcode) === code)
   return product ? { product, variant: null } : null
 }
 

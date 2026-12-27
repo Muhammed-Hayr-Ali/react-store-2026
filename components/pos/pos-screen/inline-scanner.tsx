@@ -6,22 +6,11 @@ import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
 import { playScanBeep } from "./beep"
 import { usePosTranslations } from "./hooks"
 
-interface BarcodeDetectorResult {
-  rawValue?: string
-}
-
-interface BarcodeDetectorInstance {
-  detect: (source: ImageBitmapSource) => Promise<BarcodeDetectorResult[]>
-}
-
-type BarcodeDetectorConstructor = new (options?: {
-  formats?: string[]
-}) => BarcodeDetectorInstance
-
 type CameraErrorKey =
   | "ERRORS.CAMERA_PERMISSION"
   | "ERRORS.CAMERA_NOT_FOUND"
   | "ERRORS.CAMERA_FAILED"
+  | "ERRORS.SCANNER_FAILED"
 
 interface InlineScannerProps {
   active: boolean
@@ -29,16 +18,35 @@ interface InlineScannerProps {
   onDetected: (code: string) => void
 }
 
-const CHROME_FORMATS = [
+const FORMATS = [
   "ean_13",
   "ean_8",
   "upc_a",
   "upc_e",
   "code_128",
   "code_39",
+  "code_93",
+  "codabar",
   "itf",
   "qr_code",
-]
+] as const
+
+/**
+ * ZXing-C++ (WebAssembly): the same decoder on every browser. The .wasm file is
+ * served from `public/`, so scanning does not depend on an external CDN.
+ */
+async function createDetector() {
+  const { BarcodeDetector, prepareZXingModule } =
+    await import("barcode-detector/ponyfill")
+  await prepareZXingModule({
+    overrides: {
+      locateFile: (path: string, prefix: string) =>
+        path.endsWith(".wasm") ? `/${path}` : prefix + path,
+    },
+    fireImmediately: true,
+  })
+  return new BarcodeDetector({ formats: [...FORMATS] })
+}
 
 export function InlineScanner({
   active,
@@ -63,9 +71,8 @@ export function InlineScanner({
     if (!active) return
 
     let cancelled = false
-    let rafId: number | null = null
+    let timer: number | undefined
     let stream: MediaStream | null = null
-    let stopZxing: (() => void) | null = null
 
     const emit = (raw?: string) => {
       const code = raw?.trim()
@@ -96,74 +103,33 @@ export function InlineScanner({
       setTorchOn(false)
       setTorchSupported(false)
 
-      const NativeDetector = (
-        window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
-      ).BarcodeDetector
+      const video = videoRef.current
+      if (!video) return
 
       try {
-        if (!videoRef.current) return
-
-        if (NativeDetector) {
-          const detector = new NativeDetector({ formats: CHROME_FORMATS })
-          stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-          })
-
-          if (cancelled) {
-            stream.getTracks().forEach((track) => track.stop())
-            return
-          }
-
-          videoRef.current.srcObject = stream
-          await videoRef.current.play()
-          bindTorch(stream)
-
-          const loop = async () => {
-            if (cancelled || !videoRef.current) return
-            if (videoRef.current.readyState >= 2) {
-              try {
-                const codes = await detector.detect(videoRef.current)
-                if (codes[0]?.rawValue) emit(codes[0].rawValue)
-              } catch {
-                // Ignore unreadable frames.
-              }
-            }
-            rafId = requestAnimationFrame(() => void loop())
-          }
-
-          rafId = requestAnimationFrame(() => void loop())
-          return
-        }
-
-        const zxing = await import("@zxing/browser")
-        const reader = new zxing.BrowserMultiFormatReader()
-        const controls = await reader.decodeFromConstraints(
-          {
-            video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
           },
-          videoRef.current,
-          (result) => {
-            if (result) emit(result.getText())
-          }
-        )
+        })
 
-        // The scanner may have been closed while the camera was starting.
         if (cancelled) {
-          controls.stop()
+          stream.getTracks().forEach((track) => track.stop())
           return
         }
 
-        stopZxing = () => controls.stop()
-        bindTorch(videoRef.current.srcObject as MediaStream | null)
+        video.srcObject = stream
+        await video.play()
+        bindTorch(stream)
+        // Keep refocusing where supported; other devices reject or ignore it.
+        void trackRef.current
+          ?.applyConstraints({
+            advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+          })
+          .catch(() => {})
       } catch (err) {
         if (cancelled) return
         const name = err instanceof DOMException ? err.name : ""
@@ -174,6 +140,27 @@ export function InlineScanner({
               ? "ERRORS.CAMERA_NOT_FOUND"
               : "ERRORS.CAMERA_FAILED"
         )
+        return
+      }
+
+      try {
+        const detector = await createDetector()
+        const scan = async () => {
+          if (cancelled) return
+          if (video.readyState >= 2) {
+            try {
+              const [found] = await detector.detect(video)
+              if (found) emit(found.rawValue)
+            } catch {
+              // Ignore unreadable frames.
+            }
+          }
+          if (!cancelled) timer = window.setTimeout(() => void scan(), 100)
+        }
+        void scan()
+      } catch (err) {
+        console.error("Barcode decoder failed to load", err)
+        if (!cancelled) setErrorKey("ERRORS.SCANNER_FAILED")
       }
     }
 
@@ -181,8 +168,7 @@ export function InlineScanner({
 
     return () => {
       cancelled = true
-      if (rafId !== null) cancelAnimationFrame(rafId)
-      stopZxing?.()
+      window.clearTimeout(timer)
       stream?.getTracks().forEach((track) => track.stop())
       trackRef.current?.stop()
       trackRef.current = null

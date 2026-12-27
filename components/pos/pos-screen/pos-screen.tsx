@@ -24,6 +24,7 @@ import {
 } from "./hooks"
 import { InlineScanner } from "./inline-scanner"
 import {
+  barcodeKey,
   buildCatalog,
   findByBarcode,
   lineKey,
@@ -160,7 +161,7 @@ export default function POSScreen({
       return
     }
     const isInactive = catalog.inactive.some(
-      (p) => normalizeText(p.barcode) === needle
+      (p) => barcodeKey(p.barcode) === barcodeKey(needle)
     )
     announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
     searchRef.current?.select()
@@ -178,7 +179,7 @@ export default function POSScreen({
         return
       }
       const isInactive = catalog.inactive.some(
-        (p) => normalizeText(p.barcode) === normalized
+        (p) => barcodeKey(p.barcode) === barcodeKey(normalized)
       )
       setQuery(code)
       announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)

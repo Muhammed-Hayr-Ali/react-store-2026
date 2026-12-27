@@ -3583,7 +3583,7 @@
     "PAGE_NUMBER": "Page {page}"
   },
 
-   "POS": {
+    "POS": {
     "META_TITLE": "Point of Sale",
     "META_DESCRIPTION": "Sell products and manage orders at the counter.",
     "SEARCH_LABEL": "Search products",
@@ -3653,7 +3653,8 @@
       "CATEGORIES": "Categories could not be loaded.",
       "CAMERA_PERMISSION": "Allow camera access in your browser settings.",
       "CAMERA_NOT_FOUND": "No camera was found.",
-      "CAMERA_FAILED": "The camera could not be started."
+      "CAMERA_FAILED": "The camera could not be started.",
+      "SCANNER_FAILED": "The barcode reader could not be loaded."
     }
   }
 }
