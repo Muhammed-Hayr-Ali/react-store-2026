@@ -8,7 +8,7 @@ import type {
   GetCategoriesResult,
 } from "@/lib/actions/pos/types"
 
-import { unlockBeep } from "./beep"
+import { playAddVibrate, playErrorBeep, unlockBeep } from "./beep"
 import {
   CategoryBar,
   ProductCard,
@@ -123,6 +123,7 @@ export default function POSScreen({
         : product.name
 
       if (resolvePrice(variant ?? product).price === null) {
+        playErrorBeep()
         announce(t("PRICE_UNAVAILABLE"), true)
         return
       }
@@ -133,10 +134,12 @@ export default function POSScreen({
         limit
       )
       if (!result.added) {
+        playErrorBeep()
         announce(t("NOTICE.NO_STOCK", { name }), true)
         return
       }
 
+      playAddVibrate()
       setLastKey(lineKey(product.id, variant?.id ?? null))
       announce(t("NOTICE.ADDED", { name }))
     },
@@ -163,6 +166,7 @@ export default function POSScreen({
     const isInactive = catalog.inactive.some(
       (p) => barcodeKey(p.barcode) === barcodeKey(needle)
     )
+    playErrorBeep()
     announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
     searchRef.current?.select()
   }, [add, announce, catalog.inactive, catalog.products, needle, select, t])
@@ -182,6 +186,7 @@ export default function POSScreen({
         (p) => barcodeKey(p.barcode) === barcodeKey(normalized)
       )
       setQuery(code)
+      playErrorBeep()
       announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
     },
     [add, announce, catalog.inactive, catalog.products, select, t]
