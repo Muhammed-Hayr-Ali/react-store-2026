@@ -55,7 +55,7 @@ const GRID =
 export default function POSScreen({
   categoriesResult,
   productsResult,
-}: POSScreenProps) {
+}: POSScreenProps): React.JSX.Element {
   const t = usePosTranslations()
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const variantLabel = useVariantLabel()
@@ -66,7 +66,6 @@ export default function POSScreen({
     [categoriesResult, productsResult]
   )
   const { entries, held } = useCartStore()
-  // Not memoised: prices must follow the exchange rate as soon as it changes.
   const lines = resolveLines(entries, catalog.products, resolvePrice)
 
   const [query, setQuery] = useState("")
@@ -88,7 +87,6 @@ export default function POSScreen({
       const category = catalog.categories.find((c) => c.id === id)
       allowed = new Set(category?.categoryIds ?? [id])
     }
-    // A search looks through the whole catalog, not only the open category.
     return catalog.products.filter((product) =>
       needle
         ? matchesProduct(product, needle)
@@ -119,9 +117,6 @@ export default function POSScreen({
 
   const add = useCallback(
     (product: Product, variant: Variant | null) => {
-      const current =
-        lines.find((l) => l.key === lineKey(product.id, variant?.id ?? null))
-          ?.quantity ?? 0
       const limit = maxQuantity(product, variant)
       const name = variant
         ? `${product.name} (${variantLabel(product, variant)})`
@@ -131,15 +126,21 @@ export default function POSScreen({
         announce(t("PRICE_UNAVAILABLE"), true)
         return
       }
-      if (limit !== null && current >= limit) {
+
+      const result = cartActions.increment(
+        product.id,
+        variant?.id ?? null,
+        limit
+      )
+      if (!result.added) {
         announce(t("NOTICE.NO_STOCK", { name }), true)
         return
       }
-      cartActions.setQuantity(product.id, variant?.id ?? null, current + 1)
+
       setLastKey(lineKey(product.id, variant?.id ?? null))
       announce(t("NOTICE.ADDED", { name }))
     },
-    [announce, lines, resolvePrice, t, variantLabel]
+    [announce, resolvePrice, t, variantLabel]
   )
 
   const select = useCallback(
@@ -150,7 +151,6 @@ export default function POSScreen({
     [add]
   )
 
-  /** Enter / scanner: only an exact barcode adds something. */
   const submitSearch = useCallback(() => {
     if (!needle) return
     const match = findByBarcode(catalog.products, needle)
@@ -187,7 +187,6 @@ export default function POSScreen({
     [add, announce, catalog.inactive, catalog.products, select, t]
   )
 
-  // Send scanner keystrokes to the search box when nothing else is editable.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -218,7 +217,6 @@ export default function POSScreen({
 
   const toggleScanner = () => {
     unlockBeep()
-    // Closing the camera on mobile returns to the order, not an old search.
     if (scannerOpen && !isDesktop) setQuery("")
     setScannerOpen((prev) => !prev)
   }
@@ -320,6 +318,8 @@ export default function POSScreen({
             rootCategories={catalog.rootCategories}
             filter={filter}
             showInactive={catalog.inactive.length > 0}
+            hasSearch={needle.length > 0}
+            onClearAll={() => setQuery("")}
             onChange={changeFilter}
           />
         </div>

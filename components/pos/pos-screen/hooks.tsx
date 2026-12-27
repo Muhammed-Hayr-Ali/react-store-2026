@@ -198,6 +198,31 @@ export const cartActions = {
       return { ...state, entries }
     })
   },
+  increment(
+    productId: string,
+    variantId: string | null,
+    limit: number | null
+  ): { added: boolean; quantity: number } {
+    let added = false
+    let nextQuantity = 0
+    update((state) => {
+      const current =
+        state.entries.find((e) => same(e, productId, variantId))?.quantity ?? 0
+      if (limit !== null && current >= limit) {
+        nextQuantity = current
+        return state
+      }
+      added = true
+      nextQuantity = current + 1
+      const exists = state.entries.some((e) => same(e, productId, variantId))
+      const next = { productId, variantId, quantity: nextQuantity }
+      const entries = exists
+        ? state.entries.map((e) => (same(e, productId, variantId) ? next : e))
+        : [...state.entries, next]
+      return { ...state, entries }
+    })
+    return { added, quantity: nextQuantity }
+  },
   clear() {
     update((state) => ({ ...state, entries: [] }))
   },

@@ -49,7 +49,6 @@ interface MobilePosProps {
   catalog: Catalog
   lines: CartLine[]
   held: HeldOrder[]
-  /** Key of the line that was just added, to highlight it. */
   lastKey: string | null
   query: string
   onQueryChange: (query: string) => void
@@ -60,7 +59,6 @@ interface MobilePosProps {
   onDetected: (code: string) => void
   filter: Filter
   onFilterChange: (filter: Filter) => void
-  /** Products matching the current search or category. */
   visible: Product[]
   quantities: Map<string, number>
   onSelect: (product: Product) => void
@@ -69,10 +67,30 @@ interface MobilePosProps {
 const UNDO_MS = 5000
 
 const STEP =
-  "grid size-14 place-items-center rounded-2xl border-2 border-border active:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
+  "grid size-9 place-items-center rounded-full border border-border/70 bg-background transition-colors active:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
 
-const TOOL =
-  "inline-flex h-11 items-center gap-1.5 rounded-full border border-border/70 px-3 text-sm font-medium active:bg-muted disabled:opacity-30"
+const CARD_ICON_TOOL =
+  "relative grid size-9 shrink-0 place-items-center rounded-full bg-background/15 text-background transition-colors active:bg-background/25 disabled:opacity-30"
+
+/** Renders a formatted money string while keeping the currency suffix smaller. */
+function MoneyValue({
+  formatted,
+  className = "",
+}: {
+  formatted: string
+  className?: string
+}) {
+  const match = formatted.match(/^(.*?)\s*(ل\.س|SYP)$/u)
+  if (!match) return <bdi className={className}>{formatted}</bdi>
+
+  const [, amount, currency] = match
+  return (
+    <bdi className={`inline-flex items-baseline gap-1 ${className}`}>
+      <span>{amount}</span>
+      <span className="text-[0.55em] font-medium opacity-75">{currency}</span>
+    </bdi>
+  )
+}
 
 export function MobilePos({
   catalog,
@@ -109,7 +127,8 @@ export function MobilePos({
   const total = orderTotal(lines)
   const empty = lines.length === 0
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
-  const searching = !scannerOpen && query.trim() !== ""
+  const hasSearch = query.trim() !== ""
+  const searching = !scannerOpen && hasSearch
 
   useEffect(() => {
     lastLineRef.current?.scrollIntoView({ block: "nearest" })
@@ -146,10 +165,10 @@ export function MobilePos({
         ))}
       </div>
     ) : (
-      <p className="py-16 text-center text-lg text-muted-foreground">
+      <p className="py-16 text-center text-base text-muted-foreground">
         {catalog.productsFailed
           ? t("ERRORS.PRODUCTS")
-          : query.trim()
+          : hasSearch
             ? t("EMPTY.SEARCH")
             : t("EMPTY.CATALOG")}
       </p>
@@ -162,11 +181,9 @@ export function MobilePos({
     >
       <h1 className="sr-only">{t("META_TITLE")}</h1>
 
-      {/* The camera takes the place of the search bar. */}
-      <header className="shrink-0 border-b border-border/70 p-3">
+      <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
         {scannerOpen ? (
           <InlineScanner
-            // Paused while the product list covers the screen.
             active={!productsOpen}
             large
             onStop={onToggleScanner}
@@ -187,12 +204,27 @@ export function MobilePos({
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         {catalog.productsFailed && (
-          <p role="alert" className="p-3 text-base text-destructive">
+          <p role="alert" className="p-3 text-sm text-destructive">
             {t("ERRORS.PRODUCTS")}
           </p>
         )}
         {searching ? (
-          <div className="p-3">
+          <div className="space-y-3 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t("EMPTY.SEARCH")}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onQueryChange("")
+                  onFilterChange({ tab: "all" })
+                }}
+                className="h-9 rounded-full border border-border/70 bg-background px-3.5 text-xs font-medium text-foreground active:bg-muted"
+              >
+                {t("ALL_PRODUCTS")}
+              </button>
+            </div>
             {grid((product) => {
               onSelect(product)
               onQueryChange("")
@@ -200,196 +232,222 @@ export function MobilePos({
           </div>
         ) : (
           <>
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border/60 bg-background px-3 py-2">
-              <h2 className="min-w-0 truncate text-base font-semibold">
-                {t("ITEMS_COUNT", { count })}
-              </h2>
-              <div className="flex shrink-0 gap-2">
-                {held.length > 0 && (
+            <div className="sticky top-0 z-10 bg-background/95 px-3 py-2 backdrop-blur-xs">
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-foreground px-3.5 py-2.5 text-background">
+                <div className="flex min-w-0 items-baseline gap-4">
+                  <MoneyValue
+                    formatted={money(total)}
+                    className="min-w-0 truncate text-2xl font-bold leading-none tabular-nums sm:text-3xl"
+                  />
+                  <span
+                    aria-label={t("QUANTITY")}
+                    className="inline-flex shrink-0 items-baseline gap-1.5 text-lg font-semibold leading-none opacity-85 tabular-nums sm:text-xl"
+                  >
+                    <span>{count}</span>
+                    <span className="text-xs font-normal opacity-75">
+                      منتج
+                    </span>
+                  </span>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    aria-label={t("HELD_ORDERS")}
-                    onClick={() => setHeldOpen(true)}
-                    className={TOOL}
+                    disabled={empty || submitting}
+                    aria-label={t("HOLD")}
+                    title={t("HOLD")}
+                    onClick={() => {
+                      setRemoved(null)
+                      cartActions.hold()
+                    }}
+                    className={CARD_ICON_TOOL}
                   >
-                    <Clock aria-hidden className="size-4" />
-                    {held.length}
+                    <Pause aria-hidden className="size-4" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  disabled={empty || submitting}
-                  onClick={() => {
-                    setRemoved(null)
-                    cartActions.hold()
-                  }}
-                  className={TOOL}
-                >
-                  <Pause aria-hidden className="size-4" />
-                  {t("HOLD")}
-                </button>
-                <button
-                  type="button"
-                  disabled={empty || submitting}
-                  onBlur={() => setConfirmClear(false)}
-                  onClick={() => {
-                    if (!confirmClear) return setConfirmClear(true)
-                    setConfirmClear(false)
-                    setRemoved(null)
-                    resetFailed()
-                    cartActions.clear()
-                  }}
-                  className={`${TOOL} ${
-                    confirmClear && !empty
-                      ? "border-destructive text-destructive"
-                      : ""
-                  }`}
-                >
-                  {confirmClear && !empty ? t("CONFIRM_CLEAR") : t("CLEAR")}
-                </button>
+                  <button
+                    type="button"
+                    disabled={empty || submitting}
+                    aria-label={
+                      confirmClear && !empty ? t("CONFIRM_CLEAR") : t("CLEAR")
+                    }
+                    title={
+                      confirmClear && !empty ? t("CONFIRM_CLEAR") : t("CLEAR")
+                    }
+                    onBlur={() => setConfirmClear(false)}
+                    onClick={() => {
+                      if (!confirmClear) return setConfirmClear(true)
+                      setConfirmClear(false)
+                      setRemoved(null)
+                      resetFailed()
+                      cartActions.clear()
+                    }}
+                    className={`${CARD_ICON_TOOL} ${
+                      confirmClear && !empty
+                        ? "bg-destructive text-white active:bg-destructive/90"
+                        : ""
+                    }`}
+                  >
+                    <Trash2 aria-hidden className="size-4" />
+                  </button>
+                  {held.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label={t("HELD_ORDERS")}
+                      title={t("HELD_ORDERS")}
+                      onClick={() => setHeldOpen(true)}
+                      className={CARD_ICON_TOOL}
+                    >
+                      <Clock aria-hidden className="size-4" />
+                      <span className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-background px-1 text-[10px] font-semibold tabular-nums text-foreground">
+                        {held.length}
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
             {empty ? (
               <div className="grid justify-items-center gap-2 px-6 py-16 text-center">
-                <ShoppingBag
-                  aria-hidden
-                  className="size-10 text-muted-foreground"
-                />
-                <p className="text-xl font-semibold">{t("CART_EMPTY")}</p>
-                <p className="text-base text-muted-foreground">
+                <div className="grid size-12 place-items-center rounded-full bg-muted/60">
+                  <ShoppingBag
+                    aria-hidden
+                    className="size-5 text-muted-foreground"
+                  />
+                </div>
+                <p className="text-base font-semibold">{t("CART_EMPTY")}</p>
+                <p className="max-w-xs text-sm text-muted-foreground">
                   {t("CART_EMPTY_HINT")}
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-border/60">
-                {/* Newest first, so the last scan is where the eye is. */}
-                {[...lines].reverse().map((line) => (
-                  <li
-                    key={line.key}
-                    ref={line.key === lastKey ? lastLineRef : undefined}
-                    className={`scroll-mt-16 space-y-2 px-3 py-3 ${
-                      line.key === lastKey ? "bg-muted/60" : ""
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <bdi className="block text-lg font-semibold leading-6">
-                          {line.product.name}
-                        </bdi>
-                        <span className="flex flex-wrap gap-x-2 text-base text-muted-foreground">
-                          {line.variant && (
-                            <>
-                              <bdi>
-                                {variantLabel(line.product, line.variant)}
-                              </bdi>
-                              <span aria-hidden>·</span>
-                            </>
-                          )}
-                          <bdi className="tabular-nums">
-                            {money(line.unitPrice)}
+              <ul className="space-y-1.5 px-3 pb-3 pt-1">
+                {[...lines].reverse().map((line) => {
+                  const isLast = line.key === lastKey
+                  return (
+                    <li
+                      key={line.key}
+                      ref={isLast ? lastLineRef : undefined}
+                      className={`scroll-mt-20 space-y-2 rounded-2xl px-3 py-2.5 transition-colors ${
+                        isLast ? "bg-muted/45" : "bg-muted/20"
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <bdi className="block truncate text-[17px] font-semibold leading-snug">
+                            {line.product.name}
                           </bdi>
-                        </span>
+                          {line.variant && (
+                            <bdi className="mt-0.5 inline-block rounded-full bg-background/80 px-2 py-0.5 text-[11px] text-muted-foreground">
+                              {variantLabel(line.product, line.variant)}
+                            </bdi>
+                          )}
+                        </div>
+                        <MoneyValue
+                          formatted={money(lineTotal(line))}
+                          className="shrink-0 text-sm font-semibold tabular-nums text-foreground/85"
+                        />
                       </div>
-                      <button
-                        type="button"
-                        aria-label={t("REMOVE")}
-                        onClick={() => {
-                          setRemoved(line)
-                          setQuantity(line, 0)
-                        }}
-                        className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground active:bg-muted"
-                      >
-                        <Trash2 aria-hidden className="size-5" />
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={t("DECREASE")}
+                            disabled={line.quantity <= 1}
+                            onClick={() =>
+                              setQuantity(line, line.quantity - 1)
+                            }
+                            className={STEP}
+                          >
+                            <Minus aria-hidden className="size-4" />
+                          </button>
+                          <span
+                            aria-label={t("QUANTITY")}
+                            className="min-w-7 text-center text-base font-semibold tabular-nums"
+                          >
+                            {line.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={t("INCREASE")}
+                            disabled={
+                              line.maxQuantity !== null &&
+                              line.quantity >= line.maxQuantity
+                            }
+                            onClick={() =>
+                              setQuantity(line, line.quantity + 1)
+                            }
+                            className={STEP}
+                          >
+                            <Plus aria-hidden className="size-4" />
+                          </button>
+                          <span className="ms-1 text-xs tabular-nums text-muted-foreground">
+                            × <MoneyValue formatted={money(line.unitPrice)} />
+                          </span>
+                        </div>
                         <button
                           type="button"
-                          aria-label={t("DECREASE")}
-                          // Never removes the line; that is the bin's job.
-                          disabled={line.quantity <= 1}
-                          onClick={() => setQuantity(line, line.quantity - 1)}
-                          className={STEP}
+                          aria-label={t("REMOVE")}
+                          onClick={() => {
+                            setRemoved(line)
+                            setQuantity(line, 0)
+                          }}
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:bg-muted"
                         >
-                          <Minus aria-hidden className="size-6" />
-                        </button>
-                        <span
-                          aria-label={t("QUANTITY")}
-                          className="min-w-12 text-center text-2xl font-bold tabular-nums"
-                        >
-                          {line.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={t("INCREASE")}
-                          disabled={
-                            line.maxQuantity !== null &&
-                            line.quantity >= line.maxQuantity
-                          }
-                          onClick={() => setQuantity(line, line.quantity + 1)}
-                          className={STEP}
-                        >
-                          <Plus aria-hidden className="size-6" />
+                          <Trash2 aria-hidden className="size-4" />
                         </button>
                       </div>
-                      <bdi className="text-2xl font-bold tabular-nums">
-                        {money(lineTotal(line))}
-                      </bdi>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </>
         )}
       </main>
 
-      <footer className="shrink-0 space-y-3 border-t border-border/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="shrink-0 space-y-2.5 bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs">
         {removed && (
           <div
             role="status"
-            className="flex items-center justify-between gap-3 rounded-2xl bg-muted py-1 ps-4 pe-1"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 py-1 ps-3.5 pe-1.5"
           >
-            <span className="min-w-0 truncate text-base">
+            <span className="min-w-0 truncate text-sm">
               {t("REMOVED", { name: removed.product.name })}
             </span>
             <button
               type="button"
               onClick={undo}
-              className="h-11 shrink-0 rounded-xl px-4 text-base font-bold underline"
+              className="h-9 shrink-0 rounded-full bg-background px-3.5 text-xs font-semibold text-foreground active:bg-muted/70"
             >
               {t("UNDO")}
             </button>
           </div>
         )}
         {(failed || total === null) && (
-          <p role="alert" className="text-base text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {total === null ? t("PRICE_UNAVAILABLE") : t("CHECKOUT_FAILED")}
           </p>
         )}
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-lg text-muted-foreground">{t("SUBTOTAL")}</span>
-          <bdi className="text-3xl font-bold tabular-nums">{money(total)}</bdi>
-        </div>
-        <div className="flex gap-3">
+        <div className="flex flex-row-reverse gap-2.5">
           <button
             type="button"
+            aria-label={t("PRODUCTS")}
+            title={t("PRODUCTS")}
             onClick={() => {
               onQueryChange("")
               setProductsOpen(true)
             }}
-            className="inline-flex h-16 shrink-0 items-center gap-2 rounded-2xl border-2 border-foreground px-4 text-lg font-bold active:bg-muted"
+            className="grid size-14 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-foreground transition-colors active:bg-muted"
           >
-            <LayoutGrid aria-hidden className="size-6" />
-            {t("PRODUCTS")}
+            <LayoutGrid aria-hidden className="size-5" />
           </button>
           <button
             type="button"
             disabled={empty || submitting || total === null}
             onClick={checkout}
-            className="h-16 min-w-0 flex-1 rounded-2xl bg-foreground px-3 text-xl font-bold text-background disabled:opacity-40"
+            className="h-14 min-w-0 flex-1 rounded-full bg-foreground px-4 text-base font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-40"
           >
             {submitting ? t("CHECKOUT_PENDING") : t("CHECKOUT")}
           </button>
@@ -402,28 +460,33 @@ export function MobilePos({
         title={t("PRODUCTS")}
         variant="sheet"
       >
-        <div className="shrink-0 border-b border-border/70 p-3">
+        <div className="shrink-0 p-3 pb-2">
           <CategoryBar
             categories={catalog.categories}
             rootCategories={catalog.rootCategories}
             filter={filter}
             showInactive={false}
+            hasSearch={hasSearch}
+            onClearAll={() => onQueryChange("")}
             onChange={onFilterChange}
           />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 pt-1">
           {grid(onSelect)}
         </div>
-        <div className="shrink-0 border-t border-border/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 bg-muted/20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => setProductsOpen(false)}
-            className="flex h-16 w-full items-center justify-between gap-3 rounded-2xl bg-foreground px-4 text-lg font-bold text-background"
+            className="flex h-14 w-full items-center justify-between gap-3 rounded-full bg-foreground px-5 text-base font-semibold text-background"
           >
             <span>
               {t("VIEW_ORDER")} ({count})
             </span>
-            <bdi className="tabular-nums">{money(total)}</bdi>
+            <MoneyValue
+              formatted={money(total)}
+              className="tabular-nums"
+            />
           </button>
         </div>
       </PosModal>
@@ -434,9 +497,12 @@ export function MobilePos({
         title={t("HELD_ORDERS")}
         variant="dialog"
       >
-        <ul className="divide-y divide-border/60 overflow-y-auto">
+        <ul className="space-y-1 overflow-y-auto p-2">
           {held.map((order) => (
-            <li key={order.id} className="flex items-center gap-2 px-2">
+            <li
+              key={order.id}
+              className="flex items-center gap-2 rounded-2xl bg-muted/25 px-2"
+            >
               <button
                 type="button"
                 disabled={submitting}
@@ -445,7 +511,7 @@ export function MobilePos({
                   cartActions.resume(order.id)
                   setHeldOpen(false)
                 }}
-                className="flex min-h-16 flex-1 items-center justify-between gap-3 px-2 text-start text-lg"
+                className="flex min-h-14 flex-1 items-center justify-between gap-3 px-2 text-start text-base"
               >
                 <span>
                   {t("RESUME_ORDER", {
@@ -455,8 +521,8 @@ export function MobilePos({
                     }),
                   })}
                 </span>
-                <bdi className="font-bold tabular-nums">
-                  {money(
+                <MoneyValue
+                  formatted={money(
                     orderTotal(
                       resolveLines(
                         order.entries,
@@ -465,15 +531,16 @@ export function MobilePos({
                       )
                     )
                   )}
-                </bdi>
+                  className="font-bold tabular-nums"
+                />
               </button>
               <button
                 type="button"
                 aria-label={t("DISCARD_HELD")}
                 onClick={() => cartActions.discard(order.id)}
-                className="grid size-12 shrink-0 place-items-center rounded-full active:bg-muted"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground active:bg-muted"
               >
-                <Trash2 aria-hidden className="size-5" />
+                <Trash2 aria-hidden className="size-4" />
               </button>
             </li>
           ))}

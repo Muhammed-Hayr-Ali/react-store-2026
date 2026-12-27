@@ -117,6 +117,8 @@ interface CategoryBarProps {
   rootCategories: Category[]
   filter: Filter
   showInactive: boolean
+  hasSearch?: boolean
+  onClearAll?: () => void
   onChange: (filter: Filter) => void
 }
 
@@ -128,6 +130,8 @@ export function CategoryBar({
   rootCategories,
   filter,
   showInactive,
+  hasSearch = false,
+  onClearAll,
   onChange,
 }: CategoryBarProps) {
   const t = usePosTranslations()
@@ -140,6 +144,11 @@ export function CategoryBar({
   )
   const selectRoot = (id: string) =>
     onChange({ tab: "category", rootId: id, childId: null })
+
+  const selectAll = () => {
+    onClearAll?.()
+    onChange({ tab: "all" })
+  }
 
   return (
     <nav aria-label={t("CATEGORIES")} className="space-y-2">
@@ -170,13 +179,19 @@ export function CategoryBar({
             className="pointer-events-none absolute end-3 top-3.5 size-4 text-muted-foreground"
           />
         </div>
+        {(hasSearch || filter.tab !== "all") && (
+          <button
+            type="button"
+            onClick={selectAll}
+            className="h-11 shrink-0 rounded-full border border-border/70 bg-background px-4 text-xs font-medium text-foreground transition-colors active:bg-muted"
+          >
+            {t("ALL_PRODUCTS")}
+          </button>
+        )}
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] max-lg:hidden">
-        <Pill
-          active={filter.tab === "all"}
-          onClick={() => onChange({ tab: "all" })}
-        >
+        <Pill active={filter.tab === "all" && !hasSearch} onClick={selectAll}>
           {t("ALL_PRODUCTS")}
         </Pill>
         {rootCategories.map((c) => (
@@ -238,7 +253,6 @@ export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
 
   const options = product.variants.length
   const sources = options > 0 ? product.variants : [product]
-  // Compare after conversion: variants may be priced in different currencies.
   const prices = sources.map(resolvePrice)
   const cheapest = prices.reduce((a, b) =>
     (b.price ?? Infinity) < (a.price ?? Infinity) ? b : a
@@ -267,7 +281,6 @@ export function ProductCard({ product, inCart, onSelect }: ProductCardProps) {
       onClick={() => onSelect(product)}
       className="group relative flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card p-2 text-start transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
     >
-      {/* Product photos usually have a white background. */}
       <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-white">
         <ProductImage
           src={product.imageUrl}
