@@ -14,11 +14,11 @@ import {
   Minus,
   Pause,
   Plus,
-  ShoppingBag,
   Trash2,
 } from "lucide-react"
 import { useFormatter, useLocale } from "next-intl"
 
+import { CartIcon } from "@/components/shared/icons"
 import {
   CategoryBar,
   ProductCard,
@@ -220,7 +220,7 @@ export function MobilePos({
         )}
       </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {catalog.productsFailed && (
           <p role="alert" className="p-3 text-sm text-destructive">
             {t("ERRORS.PRODUCTS")}
@@ -326,10 +326,10 @@ export function MobilePos({
             </div>
 
             {empty ? (
-              <div className="grid justify-items-center gap-2 px-6 py-16 text-center">
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
                 <div className="grid size-12 place-items-center rounded-full bg-muted/60">
-                  <ShoppingBag
-                    aria-hidden
+                  <CartIcon
+                    aria-hidden="true"
                     className="size-5 text-muted-foreground"
                   />
                 </div>
