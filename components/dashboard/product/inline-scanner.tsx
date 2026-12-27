@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
 
-import { playScanBeep } from "./beep"
-import { usePosTranslations } from "./hooks"
+import { playScanBeep } from "@/components/pos/pos-screen/beep"
+import { usePosTranslations } from "@/components/pos/pos-screen/hooks"
 
 type CameraErrorKey =
   | "ERRORS.CAMERA_PERMISSION"
