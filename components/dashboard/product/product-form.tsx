@@ -43,6 +43,7 @@ import {
   CornerDownRightIcon,
   ImageOffIcon,
   BarcodeIcon,
+  ScanBarcodeIcon,
   FolderOpenIcon,
   DollarSignIcon,
   BoxesIcon,
@@ -53,6 +54,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Popover,
   PopoverContent,
@@ -166,15 +174,236 @@ interface CategoryTreeRow {
   depth: number
 }
 
+interface DetectedBarcode {
+  rawValue?: string
+}
+
+interface BarcodeDetectorInstance {
+  detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]>
+}
+
+type BarcodeDetectorConstructor = new (options?: {
+  formats?: string[]
+}) => BarcodeDetectorInstance
+
+function BarcodeScannerDialog({
+  open,
+  onOpenChange,
+  onDetected,
+  title,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDetected: (code: string) => void
+  title: string
+}) {
+  const locale = useLocale()
+  const videoRef = React.useRef<HTMLVideoElement | null>(null)
+  const [cameraError, setCameraError] = React.useState<string | null>(null)
+  const [manualCode, setManualCode] = React.useState("")
+  const isAr = locale.startsWith("ar")
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setCameraError(null)
+        setManualCode("")
+      }
+      onOpenChange(nextOpen)
+    },
+    [onOpenChange]
+  )
+
+  React.useEffect(() => {
+    if (!open) return
+
+    let cancelled = false
+    let stream: MediaStream | null = null
+    let rafId: number | null = null
+
+    const stopAll = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId)
+        rafId = null
+      }
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop())
+        stream = null
+      }
+    }
+
+    const startCamera = async () => {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        setCameraError(
+          isAr
+            ? "الكاميرا غير مدعومة في هذا المتصفح. يمكنك إدخال الباركود يدوياً."
+            : "Camera is not supported in this browser. Enter the barcode manually."
+        )
+        return
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        })
+
+        if (cancelled) {
+          stopAll()
+          return
+        }
+
+        const video = videoRef.current
+        if (video) {
+          video.srcObject = stream
+          await video.play()
+        }
+
+        const DetectorCtor = (
+          window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
+        ).BarcodeDetector
+
+        if (!DetectorCtor) {
+          setCameraError(
+            isAr
+              ? "قارئ الباركود التلقائي غير متوفر في هذا المتصفح؛ أدخل الرقم يدوياً."
+              : "Automatic BarcodeDetector is unavailable in this browser; enter manually."
+          )
+          return
+        }
+
+        const detector = new DetectorCtor({
+          formats: [
+            "ean_13",
+            "ean_8",
+            "upc_a",
+            "upc_e",
+            "code_128",
+            "code_39",
+            "codabar",
+            "itf",
+            "qr_code",
+          ],
+        })
+
+        const scanFrame = async () => {
+          if (cancelled) return
+          const el = videoRef.current
+          if (el && el.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+            try {
+              const results = await detector.detect(el)
+              const value = results.find((item) => item.rawValue?.trim())
+                ?.rawValue
+                ?.trim()
+              if (value) {
+                stopAll()
+                onDetected(value)
+                handleOpenChange(false)
+                return
+              }
+            } catch {
+              // Ignore transient frame detection errors.
+            }
+          }
+          rafId = window.requestAnimationFrame(() => {
+            void scanFrame()
+          })
+        }
+
+        rafId = window.requestAnimationFrame(() => {
+          void scanFrame()
+        })
+      } catch {
+        if (!cancelled) {
+          setCameraError(
+            isAr
+              ? "تعذر الوصول إلى الكاميرا. تأكد من منح الإذن أو أدخل الباركود يدوياً."
+              : "Could not access the camera. Check permissions or enter manually."
+          )
+        }
+      }
+    }
+
+    void startCamera()
+
+    return () => {
+      cancelled = true
+      stopAll()
+    }
+  }, [handleOpenChange, isAr, onDetected, open])
+
+  const handleManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = manualCode.trim()
+    if (!trimmed) return
+    onDetected(trimmed)
+    handleOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent dir={isAr ? "rtl" : "ltr"} className="sm:max-w-lg">
+        <DialogHeader className="text-start">
+          <DialogTitle className="flex items-center gap-2 text-sm">
+            <ScanBarcodeIcon className="size-4 text-primary" />
+            <span>{title}</span>
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            {isAr
+              ? "وجّه الكاميرا نحو الباركود ليتم التقاطه تلقائياً."
+              : "Point the camera at the barcode to capture it automatically."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border bg-black">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className="size-full object-cover"
+            />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="h-24 w-4/5 rounded-lg border-2 border-primary/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+            </div>
+          </div>
+
+          {cameraError && (
+            <p role="alert" className="text-xs text-destructive">
+              {cameraError}
+            </p>
+          )}
+
+          <form onSubmit={handleManualSubmit} className="flex gap-2">
+            <Input
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              placeholder="6210000000000"
+              dir="ltr"
+              className="h-9 font-mono text-xs"
+            />
+            <Button type="submit" size="sm" className="h-9 shrink-0 text-xs">
+              {isAr ? "تأكيد" : "Apply"}
+            </Button>
+          </form>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function normalizePricingCurrency(value: unknown): PricingCurrency {
   return value === "USD" ? "USD" : "SYP"
 }
 
-/**
- * يحوّل القيمة المكتوبة من المستخدم إلى القيمة الصحيحة المخزّنة في قاعدة البيانات:
- * - عند `USD`: يسمح بالكسور (مثل `1.5`) ويحوّلها إلى سنتات صحيحة (`150`).
- * - عند `SYP`: يسمح بالأرقام الصحيحة فقط ويقرّبها.
- */
 function parseMoneyInputToStored(
   raw: string,
   currency: PricingCurrency,
@@ -190,11 +419,6 @@ function parseMoneyInputToStored(
   return Math.round(parsed)
 }
 
-/**
- * يحوّل القيمة المخزّنة (bigint) إلى نص مناسب لعرضه في حقل الإدخال:
- * - عند `USD`: `150` -> `"1.5"`.
- * - عند `SYP`: `15000` -> `"15000"`.
- */
 function formatStoredMoneyForInput(
   value: string | number | bigint | null | undefined,
   currency: PricingCurrency
@@ -218,9 +442,6 @@ function getMoneyInputProps(currency: PricingCurrency): {
     : { step: "1", inputMode: "numeric" }
 }
 
-/**
- * يحسب تكلفة القطعة الواحدة بنفس وحدة التخزين (سنت للـ USD، ليرة للـ SYP).
- */
 function computeUnitCostStored(
   packCost: string | number | bigint | null | undefined,
   unitsPerPack: number | string | bigint | null | undefined
@@ -462,13 +683,16 @@ export default function ProductForm({
   const formRef = React.useRef<HTMLFormElement>(null)
   const [hasPendingAssistantDraft, setHasPendingAssistantDraft] =
     React.useState(false)
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = React.useState(false)
 
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
+    | (ProductWithRelations & { pricing_currency?: unknown })
+    | null
+    | undefined
 
   const [categoryOpen, setCategoryOpen] = React.useState(false)
   const [brandOpen, setBrandOpen] = React.useState(false)
@@ -866,7 +1090,6 @@ export default function ProductForm({
     }
   }
 
-  // Variants matching the product's value when editing starts keep following it.
   const packFollowersRef = React.useRef<number[]>([])
 
   const capturePackFollowers = (name: "pack_cost" | "units_per_pack") => {
@@ -1985,7 +2208,6 @@ export default function ProductForm({
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {/* الصف 1: العملة */}
                 <Controller
                   name="pricing_currency"
                   control={control}
@@ -2027,7 +2249,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* الصف 1: السعر */}
                 <Controller
                   name="price"
                   control={control}
@@ -2074,7 +2295,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* الصف 1: السعر قبل الخصم */}
                 <Controller
                   name="compare_at_price"
                   control={control}
@@ -2117,7 +2337,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* الصف 2: تكلفة الطرد */}
                 <Controller
                   name="pack_cost"
                   control={control}
@@ -2163,7 +2382,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* الصف 2: عدد القطع في الطرد */}
                 <Controller
                   name="units_per_pack"
                   control={control}
@@ -2205,7 +2423,6 @@ export default function ProductForm({
                   )}
                 />
 
-                {/* الصف 2: سعر تكلفة القطعة (للقراءة فقط) */}
                 <Field>
                   <FieldLabel htmlFor="product-unit-cost" className="text-xs">
                     {t("UNIT_COST")} ({productPricingCurrency})
@@ -2268,14 +2485,37 @@ export default function ProductForm({
                           <BarcodeIcon className="size-3.5 text-muted-foreground" />
                           <span>{t("BARCODE")}</span>
                         </FieldLabel>
-                        <Input
-                          {...field}
-                          id="product-barcode"
-                          value={field.value ?? ""}
-                          placeholder="6210000000000"
-                          className="font-mono text-xs"
-                          dir="ltr"
-                        />
+                        <div className="relative" dir="ltr">
+                          <Input
+                            {...field}
+                            id="product-barcode"
+                            value={field.value ?? ""}
+                            placeholder="6210000000000"
+                            className="pe-9 font-mono text-xs"
+                            dir="ltr"
+                          />
+                          <div className="pointer-events-none absolute inset-y-0 end-1 flex items-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setBarcodeScannerOpen(true)}
+                              title={
+                                locale.startsWith("ar")
+                                  ? "مسح الباركود بالكاميرا"
+                                  : "Scan barcode"
+                              }
+                              aria-label={
+                                locale.startsWith("ar")
+                                  ? "مسح الباركود بالكاميرا"
+                                  : "Scan barcode"
+                              }
+                              className="pointer-events-auto size-7 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                            >
+                              <ScanBarcodeIcon className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
                         {fieldState.invalid && (
                           <ProductFieldError error={fieldState.error} />
                         )}
@@ -2808,6 +3048,26 @@ export default function ProductForm({
           </div>
         </div>
       </form>
+
+      <BarcodeScannerDialog
+        open={barcodeScannerOpen}
+        onOpenChange={setBarcodeScannerOpen}
+        title={
+          locale.startsWith("ar") ? "مسح باركود المنتج" : "Scan Product Barcode"
+        }
+        onDetected={(code) => {
+          setValue("barcode", code, {
+            shouldValidate: true,
+            shouldDirty: true,
+          })
+          toast.success(
+            locale.startsWith("ar")
+              ? `تم التقاط الباركود: ${code}`
+              : `Barcode scanned: ${code}`
+          )
+        }}
+      />
+
       <AlertDialog
         open={isDiscardDialogOpen}
         onOpenChange={setIsDiscardDialogOpen}
@@ -2865,6 +3125,7 @@ function VariantCard({
   const [failedVariantImageUrl, setFailedVariantImageUrl] = React.useState<
     string | null
   >(null)
+  const [variantScannerOpen, setVariantScannerOpen] = React.useState(false)
 
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
@@ -2909,7 +3170,6 @@ function VariantCard({
   const hasVariantImageError =
     Boolean(previewUrl) && failedVariantImageUrl === previewUrl
 
-  // Attribute keys already used by any variant are offered first.
   const allVariants = useWatch({ control, name: "variants" })
   const usedAttributeKeys = [
     ...new Set(
@@ -3033,13 +3293,36 @@ function VariantCard({
               <FieldLabel className="text-xs">
                 {t("BARCODE")} ({t("OPTIONAL")})
               </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                placeholder="6210000000000"
-                className="h-8 font-mono text-xs"
-                dir="ltr"
-              />
+              <div className="relative" dir="ltr">
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder="6210000000000"
+                  className="h-8 pe-8 font-mono text-xs"
+                  dir="ltr"
+                />
+                <div className="pointer-events-none absolute inset-y-0 end-0.5 flex items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setVariantScannerOpen(true)}
+                    title={
+                      locale.startsWith("ar")
+                        ? "مسح الباركود بالكاميرا"
+                        : "Scan barcode"
+                    }
+                    aria-label={
+                      locale.startsWith("ar")
+                        ? "مسح الباركود بالكاميرا"
+                        : "Scan barcode"
+                    }
+                    className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                  >
+                    <ScanBarcodeIcon className="size-3.5" />
+                  </Button>
+                </div>
+              </div>
               {fieldState.invalid && (
                 <ProductFieldError error={fieldState.error} />
               )}
@@ -3094,8 +3377,28 @@ function VariantCard({
         />
       </div>
 
+      <BarcodeScannerDialog
+        open={variantScannerOpen}
+        onOpenChange={setVariantScannerOpen}
+        title={
+          locale.startsWith("ar")
+            ? `مسح باركود الخيار #${index + 1}`
+            : `Scan Variant #${index + 1} Barcode`
+        }
+        onDetected={(code) => {
+          setValue(`variants.${index}.barcode`, code, {
+            shouldValidate: true,
+            shouldDirty: true,
+          })
+          toast.success(
+            locale.startsWith("ar")
+              ? `تم التقاط الباركود: ${code}`
+              : `Barcode scanned: ${code}`
+          )
+        }}
+      />
+
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* الصف 1: العملة */}
         <Controller
           name={`variants.${index}.pricing_currency`}
           control={control}
@@ -3132,7 +3435,6 @@ function VariantCard({
           )}
         />
 
-        {/* الصف 1: السعر */}
         <Controller
           name={`variants.${index}.price`}
           control={control}
@@ -3171,7 +3473,6 @@ function VariantCard({
           )}
         />
 
-        {/* الصف 1: السعر قبل الخصم */}
         <Controller
           name={`variants.${index}.compare_at_price`}
           control={control}
@@ -3207,7 +3508,6 @@ function VariantCard({
           )}
         />
 
-        {/* الصف 2: تكلفة الطرد */}
         <Controller
           name={`variants.${index}.pack_cost`}
           control={control}
@@ -3243,7 +3543,6 @@ function VariantCard({
           )}
         />
 
-        {/* الصف 2: عدد القطع في الطرد */}
         <Controller
           name={`variants.${index}.units_per_pack`}
           control={control}
@@ -3274,7 +3573,6 @@ function VariantCard({
           )}
         />
 
-        {/* الصف 2: سعر تكلفة القطعة (للقراءة فقط) */}
         <Field>
           <FieldLabel className="text-xs">
             {t("UNIT_COST")} ({variantCurrency})
@@ -3513,7 +3811,6 @@ function VariantAttributesManager({
   const [customKey, setCustomKey] = React.useState("")
   const [attrVal, setAttrVal] = React.useState("")
 
-  // Until the user picks one, preselect a used key this variant still lacks.
   const selectedKeyType =
     chosenKey ??
     suggestedKeys.find((key) => !(key in (attributes ?? {}))) ??
@@ -3550,7 +3847,6 @@ function VariantAttributesManager({
 
     setAttrVal("")
     if (isCustom) setCustomKey("")
-    // Return to the automatic choice (the next used key still missing).
     setSelectedKeyType(isCustom ? "custom" : null)
   }
 

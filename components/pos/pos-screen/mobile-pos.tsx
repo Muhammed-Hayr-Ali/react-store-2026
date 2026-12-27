@@ -346,9 +346,7 @@ export function MobilePos({
                     <li
                       key={line.key}
                       ref={isLast ? lastLineRef : undefined}
-                      className={`scroll-mt-20 space-y-2 rounded-2xl px-3 py-2.5 transition-colors ${
-                        productTint(line.productId)
-                      } ${isLast ? "ring-1 ring-foreground/20" : ""}`}
+                      className={`scroll-mt-20 space-y-2 rounded-2xl px-3 py-2.5 transition-colors ${productTint(line.productId)}`}
                     >
                       <div className="flex items-baseline justify-between gap-3">
                         <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
