@@ -282,19 +282,7 @@ export function QuickAddProductSheet({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
-                <Label htmlFor="qa-units">{t("QUICK_ADD.UNITS_PER_PACK")}</Label>
-                <Input
-                  id="qa-units"
-                  type="number"
-                  min={1}
-                  step="1"
-                  value={unitsPerPack}
-                  onChange={(e) => setUnitsPerPack(e.target.value)}
-                  dir="ltr"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.UNIT_COST")}</Label>
+                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
                 <Input
                   id="qa-pack-cost"
                   type="number"
@@ -302,6 +290,20 @@ export function QuickAddProductSheet({
                   step="1"
                   value={packCost}
                   onChange={(e) => setPackCost(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-units">
+                  {t("QUICK_ADD.UNITS_PER_PACK")}
+                </Label>
+                <Input
+                  id="qa-units"
+                  type="number"
+                  min={1}
+                  step="1"
+                  value={unitsPerPack}
+                  onChange={(e) => setUnitsPerPack(e.target.value)}
                   dir="ltr"
                 />
               </div>

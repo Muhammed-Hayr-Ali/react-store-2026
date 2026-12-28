@@ -3669,8 +3669,7 @@
       "PRICE": "سعر البيع",
       "CURRENCY": "العملة",
       "UNITS_PER_PACK": "عدد الوحدات في الطرد",
-      "UNIT_COST": "تكلفة القطعة",
-
+      "PACK_COST": "تكلفة الطرد",
       "ESTIMATED_UNIT_COST": "تكلفة القطعة التقديرية: {cost} {currency}",
       "CATEGORY": "التصنيف",
       "BRAND": "العلامة التجارية",
