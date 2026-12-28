@@ -114,7 +114,7 @@ export function DesktopPos({ pos }: { pos: PosController }) {
                       className="flex items-center gap-3 p-3"
                     >
                       <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-white">
-                        <ProductImage src={product.imageUrl} sizes="48px" />
+                        <ProductImage src={product.default_image_url} sizes="48px" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <bdi className="block truncate text-sm">

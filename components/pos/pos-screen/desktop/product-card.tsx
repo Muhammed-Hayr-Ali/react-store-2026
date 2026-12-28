@@ -33,7 +33,7 @@ export function DesktopProductCard({
     >
       <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-white">
         <ProductImage
-          src={product.imageUrl}
+          src={product.default_image_url}
           sizes="(min-width: 1280px) 16vw, 25vw"
         />
       </span>
