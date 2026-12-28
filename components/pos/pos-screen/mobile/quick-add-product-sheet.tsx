@@ -7,6 +7,7 @@ import {
   useTransition,
   type FormEvent,
 } from "react"
+import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 
 import {
@@ -30,12 +31,13 @@ import {
 import { createProduct } from "@/lib/actions/products/mutations/create"
 import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
+import type { ProductItem } from "@/lib/actions/pos/types"
 
 interface QuickAddProductSheetProps {
   open: boolean
   barcode: string | null
   onClose: () => void
-  onCreated?: (barcode: string | null) => void
+  onCreated?: (product: ProductItem, barcode: string | null) => void
 }
 
 const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
@@ -62,6 +64,7 @@ export function QuickAddProductSheet({
 }: QuickAddProductSheetProps) {
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
+  const router = useRouter()
   const [pending, startTransition] = useTransition()
 
   const hasBarcode = barcode !== null && barcode.trim() !== ""
@@ -79,6 +82,13 @@ export function QuickAddProductSheet({
   const effectiveKeyboardInset = open ? keyboardInset : 0
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
+  const parsedPackCost = Number.parseFloat(packCost)
+  const estimatedUnitCost =
+    packCost.trim() !== "" &&
+    Number.isFinite(parsedPackCost) &&
+    parsedPackCost >= 0
+      ? Math.round(parsedPackCost / parsedUnits)
+      : null
 
   useEffect(() => {
     if (!open) return
@@ -130,7 +140,7 @@ export function QuickAddProductSheet({
         slug: toSlug(trimmedName, barcode),
         category_id: null,
         brand_id: null,
-        default_image_url: "/products/placeholder-product.png",
+        default_image_url: "/images/placeholder-product.png",
         barcode: hasBarcode ? barcode.trim() : null,
         sku: generatedSku,
         pricing_currency: currency,
@@ -159,7 +169,8 @@ export function QuickAddProductSheet({
       setPrice("")
       setUnitsPerPack("1")
       setPackCost("")
-      onCreated?.(barcode)
+      onCreated?.(result.product, barcode)
+      router.refresh()
       onClose()
     })
   }
@@ -271,23 +282,7 @@ export function QuickAddProductSheet({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
-                <Label htmlFor="qa-pack-cost">
-                  {t("QUICK_ADD.UNIT_COST")} ({currency})
-                </Label>
-                <Input
-                  id="qa-pack-cost"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={packCost}
-                  onChange={(e) => setPackCost(e.target.value)}
-                  dir="ltr"
-                />
-              </div>{" "}
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-units">
-                  {t("QUICK_ADD.UNITS_PER_PACK")} ({currency})
-                </Label>
+                <Label htmlFor="qa-units">{t("QUICK_ADD.UNITS_PER_PACK")}</Label>
                 <Input
                   id="qa-units"
                   type="number"
@@ -298,7 +293,28 @@ export function QuickAddProductSheet({
                   dir="ltr"
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
+                <Input
+                  id="qa-pack-cost"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={packCost}
+                  onChange={(e) => setPackCost(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
             </div>
+
+            {estimatedUnitCost !== null && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
+                  cost: estimatedUnitCost,
+                  currency,
+                })}
+              </p>
+            )}
 
             <div className="flex gap-2 pt-2">
               <Button

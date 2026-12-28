@@ -44,10 +44,31 @@ export function usePosController({
   const variantLabel = useVariantLabel()
   const resolvePrice = usePricing()
 
-  const catalog = useMemo(
-    () => buildCatalog(categoriesResult, productsResult),
-    [categoriesResult, productsResult]
-  )
+  const [productOverrides, setProductOverrides] = useState<Product[]>([])
+
+  const catalog = useMemo(() => {
+    const base = buildCatalog(categoriesResult, productsResult)
+    if (productOverrides.length === 0) return base
+
+    const byId = new Map(base.products.map((p) => [p.id, p]))
+    const merged: Product[] = []
+
+    for (const item of productOverrides) {
+      if (!byId.has(item.id)) {
+        merged.push(item)
+        byId.set(item.id, item)
+      }
+    }
+    for (const item of base.products) {
+      merged.push(item)
+    }
+
+    const overrideIds = new Set(productOverrides.map((p) => p.id))
+    const inactive = base.inactive.filter((p) => !overrideIds.has(p.id))
+
+    return { ...base, products: merged, inactive }
+  }, [categoriesResult, productsResult, productOverrides])
+
   const { entries, held } = useCartStore()
   const lines = resolveLines(entries, catalog.products, resolvePrice)
 
@@ -95,6 +116,13 @@ export function usePosController({
     window.clearTimeout(noticeTimer.current)
     setNotice({ text, error })
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2500)
+  }
+
+  const prependProduct = (product: Product) => {
+    setProductOverrides((prev) => [
+      product,
+      ...prev.filter((p) => p.id !== product.id),
+    ])
   }
 
   const add = (product: Product, variant: Variant | null) => {
@@ -232,6 +260,7 @@ export function usePosController({
     inactive,
     quantities,
     select,
+    prependProduct,
     pickerProduct,
     closePicker,
     pickVariant,

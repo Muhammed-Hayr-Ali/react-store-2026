@@ -12,13 +12,14 @@ import { createServerClient } from "@/lib/database/supabase/server"
 import { createProductSchema, type CreateProductFormInput } from "../schemas"
 import { getProductActionError, type ProductActionError } from "../errors"
 import type { PricingCurrency } from "../types"
+import type { ProductItem } from "@/lib/actions/pos/types"
 
 import { CACHE_TAG } from "@/lib/config/app_config"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 
 export type CreateProductResult =
-  | { success: true }
+  | { success: true; product: ProductItem }
   | { success: false; error: ProductActionError }
 
 function normalizeSku(sku: string | null | undefined): string | null {
@@ -114,11 +115,15 @@ export async function createProduct(
       }
     }
 
+    const resolvedCurrency = normalizePricingCurrency(
+      productData.pricing_currency
+    )
+
     const { data: newProduct, error: productInsertError } = await supabase
       .from("products")
       .insert({
         ...productData,
-        pricing_currency: normalizePricingCurrency(productData.pricing_currency),
+        pricing_currency: resolvedCurrency,
         sku: normalizeSku(productData.sku),
         barcode: productData.barcode?.trim() || null,
         compare_at_price: productData.compare_at_price ?? null,
@@ -190,7 +195,25 @@ export async function createProduct(
     revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
     revalidatePath("/", "layout")
 
-    return { success: true }
+    const createdProduct: ProductItem = {
+      id: newProduct.id,
+      name: newProduct.name,
+      barcode: newProduct.barcode,
+      category_id: newProduct.category_id ?? "",
+      default_image_url: newProduct.default_image_url ?? "",
+      price: Number(newProduct.price) || 0,
+      compare_at_price:
+        newProduct.compare_at_price === null
+          ? null
+          : Number(newProduct.compare_at_price),
+      stock_quantity: Number(newProduct.stock_quantity) || 0,
+      track_inventory: Boolean(newProduct.track_inventory),
+      low_stock_threshold: Number(newProduct.low_stock_threshold) || 0,
+      pricing_currency: resolvedCurrency,
+      product_variants: [],
+    }
+
+    return { success: true, product: createdProduct }
   } catch (error) {
     console.error("[createProduct] Unexpected error:", error)
     return {

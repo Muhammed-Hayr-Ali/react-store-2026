@@ -95,6 +95,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
     visible,
     quantities,
     select,
+    prependProduct,
     pickerProduct,
     closePicker,
     pickVariant,
@@ -695,7 +696,10 @@ export function MobilePos({ pos }: { pos: PosController }) {
         open={quickAddState.open}
         barcode={quickAddState.barcode}
         onClose={() => setQuickAddState({ open: false, barcode: null })}
-        onCreated={() => showLocalNotice(t("QUICK_ADD.CREATED"), false)}
+        onCreated={(createdProduct) => {
+          prependProduct(createdProduct)
+          showLocalNotice(t("QUICK_ADD.CREATED"), false)
+        }}
       />
 
       <MobileVariantPicker

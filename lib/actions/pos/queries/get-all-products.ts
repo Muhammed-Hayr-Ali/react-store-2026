@@ -40,30 +40,19 @@ const readPosProducts = unstable_cache(
 
     if (error) throw error
 
-    const items: ProductItem[] = []
+    const inactiveSellableItems: ProductItem[] = []
+    const activeSellableItems: ProductItem[] = []
     const inactiveItems: SmallProductItem[] = []
 
     for (const row of data ?? []) {
       const currency =
         (row.pricing_currency as PricingCurrency | undefined) ?? "SYP"
 
-      if (!row.is_active) {
-        inactiveItems.push({
-          id: row.id,
-          name: row.name,
-          barcode: row.barcode,
-          default_image_url: row.default_image_url,
-          price: row.price,
-          pricing_currency: currency,
-        })
-        continue
-      }
-
       const variants = Array.isArray(row.product_variants)
         ? (row.product_variants as unknown as ProductVariant[])
         : []
 
-      items.push({
+      const sellableItem: ProductItem = {
         id: row.id,
         name: row.name,
         barcode: row.barcode,
@@ -76,8 +65,25 @@ const readPosProducts = unstable_cache(
         low_stock_threshold: row.low_stock_threshold,
         pricing_currency: currency,
         product_variants: variants,
-      })
+      }
+
+      if (!row.is_active) {
+        inactiveItems.push({
+          id: row.id,
+          name: row.name,
+          barcode: row.barcode,
+          default_image_url: row.default_image_url,
+          price: row.price,
+          pricing_currency: currency,
+        })
+        inactiveSellableItems.push(sellableItem)
+        continue
+      }
+
+      activeSellableItems.push(sellableItem)
     }
+
+    const items = [...inactiveSellableItems, ...activeSellableItems]
 
     return { items, inactiveItems }
   },
