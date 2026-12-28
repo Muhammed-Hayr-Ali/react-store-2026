@@ -7,7 +7,6 @@ import {
   useTransition,
   type FormEvent,
 } from "react"
-import { Check, ChevronDown } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import {
@@ -21,10 +20,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { createProduct } from "@/lib/actions/products/mutations/create"
 import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
-import { cn } from "@/lib/utils"
 
 interface QuickAddProductSheetProps {
   open: boolean
@@ -37,77 +42,6 @@ const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
   { value: "SYP", label: "SYP" },
   { value: "USD", label: "USD" },
 ]
-
-function CurrencyPicker({
-  id,
-  dir,
-  value,
-  onChange,
-}: {
-  id: string
-  dir: "rtl" | "ltr"
-  value: PricingCurrency
-  onChange: (currency: PricingCurrency) => void
-}) {
-  const [expanded, setExpanded] = useState(false)
-
-  return (
-    <div className="space-y-1.5">
-      <Button
-        id={id}
-        type="button"
-        variant="outline"
-        role="combobox"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-        className="h-11 w-full justify-between rounded-xl px-3 font-normal"
-      >
-        <span>{value}</span>
-        <ChevronDown
-          className={cn(
-            "ms-2 size-4 shrink-0 opacity-60 transition-transform",
-            expanded && "rotate-180"
-          )}
-        />
-      </Button>
-
-      {expanded && (
-        <div
-          dir={dir}
-          className="space-y-0.5 rounded-xl border bg-background p-1.5 shadow-xs"
-        >
-          {CURRENCY_OPTIONS.map((option) => {
-            const isSelected = option.value === value
-            return (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value)
-                  setExpanded(false)
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors",
-                  isSelected
-                    ? "bg-accent font-medium text-accent-foreground"
-                    : "hover:bg-muted/60"
-                )}
-              >
-                <span>{option.label}</span>
-                <Check
-                  className={cn(
-                    "size-4 shrink-0",
-                    isSelected ? "opacity-100" : "opacity-0"
-                  )}
-                />
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function toSlug(name: string, barcode: string | null): string {
   const base = name
@@ -145,13 +79,7 @@ export function QuickAddProductSheet({
   const effectiveKeyboardInset = open ? keyboardInset : 0
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
-  const parsedPackCost = Number.parseFloat(packCost)
-  const estimatedUnitCost =
-    packCost.trim() !== "" &&
-    Number.isFinite(parsedPackCost) &&
-    parsedPackCost >= 0
-      ? Math.round(parsedPackCost / parsedUnits)
-      : null
+
 
   useEffect(() => {
     if (!open) return
@@ -203,7 +131,7 @@ export function QuickAddProductSheet({
         slug: toSlug(trimmedName, barcode),
         category_id: null,
         brand_id: null,
-        default_image_url: "/images/placeholder-product.png",
+        default_image_url: "/products/placeholder-product.png",
         barcode: hasBarcode ? barcode.trim() : null,
         sku: generatedSku,
         pricing_currency: currency,
@@ -261,7 +189,7 @@ export function QuickAddProductSheet({
         }}
         className="z-70 max-h-[85dvh] transition-[bottom] duration-150"
       >
-        <BottomSheetHeader className="pt-0">
+        <BottomSheetHeader className="pt-0 pb-4.5">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
         <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -319,12 +247,26 @@ export function QuickAddProductSheet({
               </div>
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-                <CurrencyPicker
-                  id="qa-currency"
-                  dir={dir}
+                <Select
                   value={currency}
-                  onChange={setCurrency}
-                />
+                  onValueChange={(value) =>
+                    setCurrency(value === "USD" ? "USD" : "SYP")
+                  }
+                >
+                  <SelectTrigger
+                    id="qa-currency"
+                    className="h-11 w-full rounded-xl px-3 font-normal"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent dir={dir} className="z-80">
+                    {CURRENCY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -355,14 +297,6 @@ export function QuickAddProductSheet({
               </div>
             </div>
 
-            {estimatedUnitCost !== null && (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
-                  cost: estimatedUnitCost,
-                  currency,
-                })}
-              </p>
-            )}
 
             <div className="flex gap-2 pt-2">
               <Button

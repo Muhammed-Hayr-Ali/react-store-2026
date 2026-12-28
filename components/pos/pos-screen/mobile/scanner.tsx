@@ -25,9 +25,9 @@ interface SearchDot {
   bornAt: number
 }
 
-const DOT_COUNT = 8
-const MIN_SEPARATION_PCT = 18
-const SPAWN_INTERVAL_MS = 950
+const DOT_COUNT = 16
+const MIN_SEPARATION_PCT = 16
+const SPAWN_INTERVAL_MS = 1000
 
 function pickNonOverlappingSpot(existing: SearchDot[]): {
   top: number
