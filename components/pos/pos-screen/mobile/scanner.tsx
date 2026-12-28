@@ -36,8 +36,8 @@ interface SearchDot {
 }
 
 // [1]
-const DOT_COUNT = 48
-const MIN_SEPARATION_PCT = 13
+const DOT_COUNT = 150
+const MIN_SEPARATION_PCT = 20
 const SPAWN_INTERVAL_MS = 850
 
 // [2]
@@ -68,7 +68,7 @@ function createDot(id: number, existing: SearchDot[]): SearchDot {
   const { top, left } = pickNonOverlappingSpot(existing)
   const sizeRoll = Math.random()
   const sizePx =
-    sizeRoll < 0.35
+    sizeRoll < 0.20
       ? Number((1.8 + Math.random() * 0.9).toFixed(1))
       : sizeRoll < 0.68
         ? Number((2.8 + Math.random() * 1.1).toFixed(1))
