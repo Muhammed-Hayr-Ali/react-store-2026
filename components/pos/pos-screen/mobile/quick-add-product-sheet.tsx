@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { Check, ChevronDown, Search, X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import {
@@ -13,24 +13,16 @@ import {
 } from "@/components/shared/bottom-sheet"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select"
 import { getBrands } from "@/lib/actions/brands/queries/get-brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import { createProduct } from "@/lib/actions/products/mutations/create"
+import type { PricingCurrency } from "@/lib/actions/products/types"
 import { cn } from "@/lib/utils"
 import type { Category } from "../shared/logic"
 
@@ -42,7 +34,7 @@ interface PickerOption {
   keywords: string
 }
 
-interface SearchablePickerProps {
+interface InlineSearchablePickerProps {
   id: string
   dir: "rtl" | "ltr"
   value: string
@@ -54,7 +46,7 @@ interface SearchablePickerProps {
   onChange: (id: string) => void
 }
 
-function SearchablePicker({
+function InlineSearchablePicker({
   id,
   dir,
   value,
@@ -64,61 +56,111 @@ function SearchablePicker({
   disabled,
   options,
   onChange,
-}: SearchablePickerProps) {
-  const [open, setOpen] = useState(false)
+}: InlineSearchablePickerProps) {
+  const [expanded, setExpanded] = useState(false)
+  const [search, setSearch] = useState("")
+
   const selected = options.find((o) => o.id === value)
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return options
+    return options.filter((o) =>
+      `${o.label} ${o.keywords}`.toLowerCase().includes(q)
+    )
+  }, [options, search])
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className="h-11 w-full justify-between rounded-xl px-3 text-start font-normal"
-        >
-          <span className="truncate">
-            {selected ? selected.label : placeholder}
-          </span>
-          <ChevronsUpDown className="ms-2 size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        dir={dir}
-        align="start"
-        className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0"
+    <div className="space-y-1.5">
+      <Button
+        id={id}
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={expanded}
+        disabled={disabled}
+        onClick={() => setExpanded((prev) => !prev)}
+        className="h-11 w-full justify-between rounded-xl px-3 text-start font-normal"
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList className="max-h-56">
-            <CommandEmpty>{emptyText}</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
-                  key={option.id}
-                  value={`${option.label} ${option.keywords}`}
-                  onSelect={() => {
-                    onChange(option.id)
-                    setOpen(false)
-                  }}
-                >
-                  <Check
+        <span className="truncate">
+          {selected ? selected.label : placeholder}
+        </span>
+        <ChevronDown
+          className={cn(
+            "ms-2 size-4 shrink-0 opacity-60 transition-transform",
+            expanded && "rotate-180"
+          )}
+        />
+      </Button>
+
+      {expanded && (
+        <div
+          dir={dir}
+          className="rounded-xl border bg-background p-2 shadow-xs"
+        >
+          <div className="relative mb-2">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute inset-s-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="h-9 pe-8 ps-8 text-sm"
+              autoFocus
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear"
+                onClick={() => setSearch("")}
+                className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-40 overflow-y-auto overscroll-contain space-y-0.5">
+            {filtered.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                {emptyText}
+              </p>
+            ) : (
+              filtered.map((option) => {
+                const isSelected = option.id === value
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(option.id)
+                      setSearch("")
+                      setExpanded(false)
+                    }}
                     className={cn(
-                      "me-2 size-4",
-                      value === option.id ? "opacity-100" : "opacity-0"
+                      "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-start text-sm transition-colors",
+                      isSelected
+                        ? "bg-accent font-medium text-accent-foreground"
+                        : "hover:bg-muted/60"
                     )}
-                  />
-                  <span className="truncate">{option.label}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+                  >
+                    <span className="truncate">{option.label}</span>
+                    <Check
+                      className={cn(
+                        "ms-2 size-4 shrink-0",
+                        isSelected ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -162,6 +204,9 @@ export function QuickAddProductSheet({
   const [categoryId, setCategoryId] = useState(() => categories[0]?.id ?? "")
   const [brandId, setBrandId] = useState(() => brands?.[0]?.id ?? "")
   const [price, setPrice] = useState("")
+  const [currency, setCurrency] = useState<PricingCurrency>("SYP")
+  const [unitsPerPack, setUnitsPerPack] = useState("1")
+  const [packCost, setPackCost] = useState("")
   const [error, setError] = useState<string | null>(null)
 
   const brandOptions = useMemo(
@@ -191,6 +236,13 @@ export function QuickAddProductSheet({
 
   const effectiveCategoryId = categoryId || categoryPickerOptions[0]?.id || ""
   const effectiveBrandId = brandId || brandPickerOptions[0]?.id || ""
+
+  const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
+  const parsedPackCost = Number.parseFloat(packCost)
+  const estimatedUnitCost =
+    packCost.trim() !== "" && Number.isFinite(parsedPackCost) && parsedPackCost >= 0
+      ? Math.round(parsedPackCost / parsedUnits)
+      : null
 
   useEffect(() => {
     if (!open || hasExternalBrands || fetchedBrands.length > 0) return
@@ -244,14 +296,14 @@ export function QuickAddProductSheet({
         slug: toSlug(trimmedName, barcode),
         category_id: effectiveCategoryId,
         brand_id: effectiveBrandId,
-        default_image_url: "/images/placeholder-product.svg",
+        default_image_url: "/images/placeholder-product.png",
         barcode: barcode.trim() || null,
         sku: null,
-        pricing_currency: "SYP",
+        pricing_currency: currency,
         price: price.trim() || "0",
         compare_at_price: null,
-        pack_cost: null,
-        units_per_pack: 1,
+        pack_cost: packCost.trim() === "" ? null : packCost.trim(),
+        units_per_pack: parsedUnits,
         stock_quantity: "0",
         low_stock_threshold: "0",
         track_inventory: false,
@@ -271,6 +323,8 @@ export function QuickAddProductSheet({
 
       setName("")
       setPrice("")
+      setUnitsPerPack("1")
+      setPackCost("")
       onCreated?.(barcode)
       onClose()
     })
@@ -283,11 +337,15 @@ export function QuickAddProductSheet({
         if (!next && !pending) onClose()
       }}
     >
-      <BottomSheetContent dir={dir} aria-describedby={undefined}>
+      <BottomSheetContent
+        dir={dir}
+        aria-describedby={undefined}
+        className="max-h-[85dvh]"
+      >
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
-        <BottomSheetBody className="overflow-y-auto px-4 pb-6 pt-0">
+        <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-0">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {error && (
               <Alert variant="destructive">
@@ -310,23 +368,74 @@ export function QuickAddProductSheet({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")} (SYP)</Label>
-              <Input
-                id="qa-price"
-                type="number"
-                min={0}
-                step="1"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                required
-                dir="ltr"
-              />
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2 space-y-1.5">
+                <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
+                <Input
+                  id="qa-price"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  required
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
+                <NativeSelect
+                  id="qa-currency"
+                  value={currency}
+                  onChange={(e) =>
+                    setCurrency(e.target.value === "USD" ? "USD" : "SYP")
+                  }
+                >
+                  <NativeSelectOption value="SYP">SYP</NativeSelectOption>
+                  <NativeSelectOption value="USD">USD</NativeSelectOption>
+                </NativeSelect>
+              </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-units">{t("QUICK_ADD.UNITS_PER_PACK")}</Label>
+                <Input
+                  id="qa-units"
+                  type="number"
+                  min={1}
+                  step="1"
+                  value={unitsPerPack}
+                  onChange={(e) => setUnitsPerPack(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
+                <Input
+                  id="qa-pack-cost"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={packCost}
+                  onChange={(e) => setPackCost(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
+            </div>
+
+            {estimatedUnitCost !== null && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
+                  cost: estimatedUnitCost,
+                  currency,
+                })}
+              </p>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="qa-category">{t("QUICK_ADD.CATEGORY")}</Label>
-              <SearchablePicker
+              <InlineSearchablePicker
                 id="qa-category"
                 dir={dir}
                 value={effectiveCategoryId}
@@ -341,7 +450,7 @@ export function QuickAddProductSheet({
 
             <div className="space-y-1.5">
               <Label htmlFor="qa-brand">{t("QUICK_ADD.BRAND")}</Label>
-              <SearchablePicker
+              <InlineSearchablePicker
                 id="qa-brand"
                 dir={dir}
                 value={effectiveBrandId}
