@@ -81,7 +81,7 @@ export function QuickAddProductSheet({
 
   const effectiveKeyboardInset = open ? keyboardInset : 0
 
-  const parsedUnits = Number.parseInt(unitsPerPack)
+  const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
   const estimatedUnitCost =
     packCost.trim() !== "" &&
