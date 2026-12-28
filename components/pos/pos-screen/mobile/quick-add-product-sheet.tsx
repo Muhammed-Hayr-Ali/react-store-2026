@@ -294,7 +294,7 @@ export function QuickAddProductSheet({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
+                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.UNIT_COST")}</Label>
                 <Input
                   id="qa-pack-cost"
                   type="number"
