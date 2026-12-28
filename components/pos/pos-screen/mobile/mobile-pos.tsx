@@ -14,7 +14,6 @@ import {
 import { useLocale, useTranslations } from "next-intl"
 
 import { CartIcon } from "@/components/shared/icons"
-
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -28,7 +27,11 @@ import {
 } from "@/components/ui/empty"
 import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
+  barcodeKey,
+  findByBarcode,
+  isLowStockLine,
   lineTotal,
+  normalizeText,
   orderTotal,
   type CartLine,
   type Product,
@@ -41,6 +44,7 @@ import { MobileModal } from "./modal"
 import { MoneyValue } from "./money-value"
 import { MobileNotice } from "./notice"
 import { MobileProductCard } from "./product-card"
+import { QuickAddProductSheet } from "./quick-add-product-sheet"
 import { MobileScanner } from "./scanner"
 import { MobileSearchBar } from "./search-bar"
 import { MobileVariantPicker } from "./variant-picker"
@@ -103,13 +107,33 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const [heldOpen, setHeldOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [removed, setRemoved] = useState<CartLine | null>(null)
+  const [addScanMode, setAddScanMode] = useState(false)
+  const [quickAddBarcode, setQuickAddBarcode] = useState<string | null>(null)
+  const [localNotice, setLocalNotice] = useState<{
+    text: string
+    error: boolean
+  } | null>(null)
   const lastLineRef = useRef<HTMLLIElement>(null)
+  const localNoticeTimer = useRef<number | undefined>(undefined)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
   const hasSearch = query.trim() !== ""
   const searching = !scannerOpen && hasSearch
+
+  const showLocalNotice = (text: string, error = false) => {
+    window.clearTimeout(localNoticeTimer.current)
+    setLocalNotice({ text, error })
+    localNoticeTimer.current = window.setTimeout(
+      () => setLocalNotice(null),
+      2500
+    )
+  }
+
+  useEffect(() => {
+    return () => window.clearTimeout(localNoticeTimer.current)
+  }, [])
 
   useEffect(() => {
     lastLineRef.current?.scrollIntoView({ block: "nearest" })
@@ -133,10 +157,44 @@ export function MobilePos({ pos }: { pos: PosController }) {
     setRemoved(null)
   }
 
-  // Leaving the camera on mobile starts from an empty search.
   const onToggleScanner = () => {
-    if (scannerOpen) setQuery("")
+    if (scannerOpen) {
+      setQuery("")
+      setAddScanMode(false)
+    }
     toggleScanner()
+  }
+
+  const onToggleAddScanMode = () => {
+    const next = !addScanMode
+    setAddScanMode(next)
+    if (next && !scannerOpen) {
+      toggleScanner()
+    }
+  }
+
+  const onScanDetected = (code: string) => {
+    if (!addScanMode) {
+      handleScannedCode(code)
+      return
+    }
+
+    const normalized = normalizeText(code)
+    const key = barcodeKey(normalized)
+    if (!key) return
+
+    const existsActive = Boolean(findByBarcode(catalog.products, normalized))
+    const existsInactive = catalog.inactive.some(
+      (p) => barcodeKey(p.barcode) === key
+    )
+
+    setAddScanMode(false)
+    if (existsActive || existsInactive) {
+      showLocalNotice(t("NOTICE.ALREADY_EXISTS"), true)
+      return
+    }
+
+    setQuickAddBarcode(code.trim())
   }
 
   const grid = (onPick: (product: Product) => void): ReactNode =>
@@ -176,9 +234,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
           {scannerOpen ? (
             <MobileScanner
-              active={!productsOpen}
+              active={!productsOpen && quickAddBarcode === null}
               onStop={onToggleScanner}
-              onDetected={handleScannedCode}
+              onDetected={onScanDetected}
             />
           ) : (
             <MobileSearchBar
@@ -288,13 +346,15 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-pressed={scannerOpen}
-                      aria-label={
-                        scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")
+                      aria-pressed={addScanMode}
+                      aria-label={t("ADD_PRODUCT_SCAN")}
+                      title={t("ADD_PRODUCT_SCAN")}
+                      onClick={onToggleAddScanMode}
+                      className={
+                        addScanMode
+                          ? "relative size-8 rounded-full bg-emerald-600 text-white hover:bg-emerald-500 hover:text-white min-[360px]:size-9"
+                          : CARD_ICON_TOOL
                       }
-                      title={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
-                      onClick={onToggleScanner}
-                      className={CARD_ICON_TOOL}
                     >
                       <Plus aria-hidden className="size-4" />
                     </Button>
@@ -323,16 +383,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
                 <ul className="space-y-1.5 px-3 pt-1 pb-3">
                   {[...lines].reverse().map((line) => {
                     const isLast = line.key === lastKey
-                    const threshold =
-                      (line as CartLine & { lowStockThreshold?: number | null })
-                        .lowStockThreshold ??
-                      line.variant?.low_stock_threshold ??
-                      line.product.low_stock_threshold ??
-                      null
-                    const isLowStock =
-                      line.maxQuantity !== null &&
-                      threshold !== null &&
-                      line.maxQuantity <= threshold
+                    const lowStock = isLowStockLine(line)
 
                     return (
                       <li
@@ -362,7 +413,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
                                           count: line.maxQuantity,
                                         })}
                                       </span>
-                                      {isLowStock && (
+                                      {lowStock && (
                                         <Badge
                                           variant="destructive"
                                           className="h-4 gap-0.5 px-1.5 text-[10px] font-medium"
@@ -556,14 +607,22 @@ export function MobilePos({ pos }: { pos: PosController }) {
         />
       </div>
 
+      <QuickAddProductSheet
+        key={quickAddBarcode ?? ""}
+        open={quickAddBarcode !== null}
+        barcode={quickAddBarcode ?? ""}
+        categories={catalog.categories}
+        onClose={() => setQuickAddBarcode(null)}
+        onCreated={() => showLocalNotice(t("QUICK_ADD.CREATED"), false)}
+      />
+
       <MobileVariantPicker
         product={pickerProduct}
         lines={lines}
         onClose={closePicker}
         onPick={pickVariant}
       />
-      <MobileNotice notice={notice} />
+      <MobileNotice notice={localNotice ?? notice} />
     </>
   )
 }
-

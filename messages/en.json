@@ -3658,6 +3658,32 @@
     },
     "PRODUCTS": "Products",
     "REMOVED": "Removed {name}",
-    "UNDO": "Undo"
+    "UNDO": "Undo",
+    "ADD_PRODUCT_SCAN": "Add product by scan",
+    "NOTICE": {
+      "ALREADY_EXISTS": "This product already exists"
+    },
+    "QUICK_ADD": {
+      "TITLE": "Add new product",
+      "BARCODE": "Barcode",
+      "NAME": "Product name",
+      "PRICE": "Price",
+      "CURRENCY": "Currency",
+      "CATEGORY": "Category",
+      "BRAND": "Brand",
+      "STOCK": "Stock quantity",
+      "LOW_STOCK_THRESHOLD": "Low stock threshold",
+      "IMAGE_URL": "Image URL (optional)",
+      "TRACK_INVENTORY": "Track inventory",
+      "SAVE": "Save product",
+      "SAVING": "Saving...",
+      "CREATED": "Product added successfully",
+      "ERRORS": {
+        "NAME_REQUIRED": "Please enter a product name",
+        "CATEGORY_REQUIRED": "Please select a category",
+        "BRAND_REQUIRED": "Please provide a brand",
+        "SUBMIT_FAILED": "Could not save product, check your inputs"
+      }
+    }
   }
 }

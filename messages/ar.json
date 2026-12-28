@@ -3584,8 +3584,7 @@
     "PAGE_NUMBER": "صفحة {page}"
   },
 
-  
-    "POS": {
+  "POS": {
     "META_TITLE": "نقطة البيع",
     "META_DESCRIPTION": "بيع المنتجات وإدارة الطلبات عند نقطة البيع.",
     "SEARCH_LABEL": "البحث عن منتج",
@@ -3660,6 +3659,32 @@
     },
     "PRODUCTS": "المنتجات",
     "REMOVED": "حُذف {name}",
-    "UNDO": "تراجع"
+    "UNDO": "تراجع",
+    "ADD_PRODUCT_SCAN": "إضافة منتج بالمسح",
+    "NOTICE": {
+      "ALREADY_EXISTS": "هذا المنتج موجود بالفعل"
+    },
+    "QUICK_ADD": {
+      "TITLE": "إضافة منتج جديد",
+      "BARCODE": "الباركود",
+      "NAME": "اسم المنتج",
+      "PRICE": "السعر",
+      "CURRENCY": "العملة",
+      "CATEGORY": "التصنيف",
+      "BRAND": "العلامة التجارية",
+      "STOCK": "الكمية المتوفرة",
+      "LOW_STOCK_THRESHOLD": "حد التنبيه للمخزون",
+      "IMAGE_URL": "رابط الصورة (اختياري)",
+      "TRACK_INVENTORY": "تفعيل تتبع المخزون",
+      "SAVE": "حفظ المنتج",
+      "SAVING": "جارٍ الحفظ...",
+      "CREATED": "تمت إضافة المنتج بنجاح",
+      "ERRORS": {
+        "NAME_REQUIRED": "يرجى إدخال اسم المنتج",
+        "CATEGORY_REQUIRED": "يرجى اختيار التصنيف",
+        "BRAND_REQUIRED": "يرجى تحديد العلامة التجارية",
+        "SUBMIT_FAILED": "تعذر حفظ المنتج، تحقق من البيانات"
+      }
+    }
   }
 }

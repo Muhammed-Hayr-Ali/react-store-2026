@@ -141,7 +141,7 @@ export async function createProduct(
     }
 
     if (variants.length > 0) {
-      const variantsToInsert = variants.map(({ id: _id, ...variant }) => ({
+      const variantsToInsert = variants.map(({ ...variant }) => ({
         ...variant,
         pricing_currency: normalizePricingCurrency(variant.pricing_currency),
         sku: normalizeSku(variant.sku),
