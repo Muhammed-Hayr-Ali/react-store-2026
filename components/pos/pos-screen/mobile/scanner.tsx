@@ -9,6 +9,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { useBarcodeCamera } from "../shared/use-barcode-camera"
 
+/**
+ * المراجع المعمارية للملف:
+ * [1] إعدادات الكثافة والتباعد والوتيرة (DOT_COUNT, MIN_SEPARATION_PCT, SPAWN_INTERVAL_MS)
+ * [2] خوارزمية التوزيع المتباعد وإنشاء النقاط المتفاوتة الحجم (pickNonOverlappingSpot, createDot)
+ * [3] دورة حياة التوليد والانتهاء التلقائي للنقاط (useEffect الخاص بـ active و hasError)
+ * [4] تعريف حركة النبض/التلاشي في CSS (@keyframes scannerDotSearch)
+ * [5] شريط التحكم العلوي (Home، إيقاف الكاميرا، الفلاش)
+ * [6] طبقة العرض: معاينة الفيديو، حالة الخطأ، وإطار المسح المزوّد بالنقاط
+ */
+
 interface MobileScannerProps {
   active: boolean
   onStop: () => void
@@ -25,10 +35,12 @@ interface SearchDot {
   bornAt: number
 }
 
-const DOT_COUNT = 16
-const MIN_SEPARATION_PCT = 16
-const SPAWN_INTERVAL_MS = 1000
+// [1]
+const DOT_COUNT = 22
+const MIN_SEPARATION_PCT = 13
+const SPAWN_INTERVAL_MS = 850
 
+// [2]
 function pickNonOverlappingSpot(existing: SearchDot[]): {
   top: number
   left: number
@@ -51,12 +63,20 @@ function pickNonOverlappingSpot(existing: SearchDot[]): {
   return best
 }
 
+// [2]
 function createDot(id: number, existing: SearchDot[]): SearchDot {
   const { top, left } = pickNonOverlappingSpot(existing)
   const sizeRoll = Math.random()
-  const sizePx = sizeRoll < 0.45 ? 2 : sizeRoll < 0.85 ? 3 : 4.5
-  const peakOpacity = Number((0.28 + Math.random() * 0.42).toFixed(2))
-  const durationMs = Math.round(1300 + Math.random() * 1100)
+  const sizePx =
+    sizeRoll < 0.35
+      ? Number((1.8 + Math.random() * 0.9).toFixed(1))
+      : sizeRoll < 0.68
+        ? Number((2.8 + Math.random() * 1.1).toFixed(1))
+        : sizeRoll < 0.88
+          ? Number((4.0 + Math.random() * 1.2).toFixed(1))
+          : Number((5.3 + Math.random() * 1.2).toFixed(1))
+  const peakOpacity = Number((0.26 + Math.random() * 0.44).toFixed(2))
+  const durationMs = Math.round(1300 + Math.random() * 1150)
 
   return {
     id,
@@ -99,6 +119,7 @@ export function MobileScanner({
 
   const hasError = errorKey !== null
 
+  // [3]
   useEffect(() => {
     if (!active || hasError) return
 
@@ -120,13 +141,13 @@ export function MobileScanner({
           timers.add(expireTimer)
           return [...alive, dot]
         })
-        scheduleSpawn(SPAWN_INTERVAL_MS + Math.round(Math.random() * 900))
+        scheduleSpawn(SPAWN_INTERVAL_MS + Math.round(Math.random() * 800))
       }, delayMs)
       timers.add(spawnTimer)
     }
 
     scheduleSpawn(120)
-    scheduleSpawn(780)
+    scheduleSpawn(620)
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
@@ -138,6 +159,7 @@ export function MobileScanner({
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-muted/30">
+      {/* [4] */}
       <style>{`
         @keyframes scannerDotSearch {
           0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
@@ -147,6 +169,7 @@ export function MobileScanner({
         }
       `}</style>
 
+      {/* [5] */}
       <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between text-xs">
         <span className="sr-only">
           <Camera aria-hidden className="size-3.5" />
@@ -188,6 +211,7 @@ export function MobileScanner({
         </div>
       </div>
 
+      {/* [6] */}
       <div
         className={`relative h-40 w-full overflow-hidden ${
           hasError
