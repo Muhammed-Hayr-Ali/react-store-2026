@@ -3668,8 +3668,9 @@
       "NAME": "اسم المنتج",
       "PRICE": "سعر البيع",
       "CURRENCY": "العملة",
-      "UNITS_PER_PACK": "عدد القطع في العبوة",
-      "PACK_COST": "سعر التكلفة (العبوة)",
+      "UNITS_PER_PACK": "عدد الوحدات في الطرد",
+      "UNIT_COST": "تكلفة القطعة",
+
       "ESTIMATED_UNIT_COST": "تكلفة القطعة التقديرية: {cost} {currency}",
       "CATEGORY": "التصنيف",
       "BRAND": "العلامة التجارية",

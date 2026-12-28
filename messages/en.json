@@ -3668,7 +3668,7 @@
       "PRICE": "Sale price",
       "CURRENCY": "Currency",
       "UNITS_PER_PACK": "Units per pack",
-      "PACK_COST": "Pack cost",
+      "UNIT_COST": "Unit cost",
       "ESTIMATED_UNIT_COST": "Estimated unit cost: {cost} {currency}",
       "CATEGORY": "Category",
       "BRAND": "Brand",

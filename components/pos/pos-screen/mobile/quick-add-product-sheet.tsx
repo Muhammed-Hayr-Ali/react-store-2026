@@ -80,7 +80,6 @@ export function QuickAddProductSheet({
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
 
-
   useEffect(() => {
     if (!open) return
 
@@ -272,7 +271,23 @@ export function QuickAddProductSheet({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
-                <Label htmlFor="qa-units">{t("QUICK_ADD.UNITS_PER_PACK")}</Label>
+                <Label htmlFor="qa-pack-cost">
+                  {t("QUICK_ADD.UNIT_COST")} ({currency})
+                </Label>
+                <Input
+                  id="qa-pack-cost"
+                  type="number"
+                  min={0}
+                  step="1"
+                  value={packCost}
+                  onChange={(e) => setPackCost(e.target.value)}
+                  dir="ltr"
+                />
+              </div>{" "}
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-units">
+                  {t("QUICK_ADD.UNITS_PER_PACK")} ({currency})
+                </Label>
                 <Input
                   id="qa-units"
                   type="number"
@@ -283,20 +298,7 @@ export function QuickAddProductSheet({
                   dir="ltr"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
-                <Input
-                  id="qa-pack-cost"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={packCost}
-                  onChange={(e) => setPackCost(e.target.value)}
-                  dir="ltr"
-                />
-              </div>
             </div>
-
 
             <div className="flex gap-2 pt-2">
               <Button
