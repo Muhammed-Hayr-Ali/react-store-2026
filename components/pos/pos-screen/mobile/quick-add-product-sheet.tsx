@@ -72,7 +72,7 @@ export function QuickAddProductSheet({
   const [name, setName] = useState("")
   const [price, setPrice] = useState("")
   const [currency, setCurrency] = useState<PricingCurrency>("SYP")
-  const [unitsPerPack, setUnitsPerPack] = useState("1")
+  const [unitsPerPack, setUnitsPerPack] = useState("")
   const [packCost, setPackCost] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [keyboardInset, setKeyboardInset] = useState(0)
@@ -167,7 +167,7 @@ export function QuickAddProductSheet({
 
       setName("")
       setPrice("")
-      setUnitsPerPack("1")
+      setUnitsPerPack("")
       setPackCost("")
       onCreated?.(result.product, barcode)
       router.refresh()
