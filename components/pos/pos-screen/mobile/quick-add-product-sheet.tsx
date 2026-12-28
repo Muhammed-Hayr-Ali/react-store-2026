@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  useEffect,
-  useMemo,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react"
+import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react"
 import { Check, ChevronsUpDown } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -293,7 +287,7 @@ export function QuickAddProductSheet({
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
-        <BottomSheetBody className="overflow-y-auto px-4 pt-0 pb-6">
+        <BottomSheetBody className="overflow-y-auto px-4 pb-6 pt-0">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {error && (
               <Alert variant="destructive">
