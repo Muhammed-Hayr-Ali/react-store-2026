@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl"
 
+import { Button } from "@/components/ui/button"
 import { useMoney } from "../shared/hooks"
 import type { CartLine, Product, Variant } from "../shared/logic"
 import { useVariantOptions } from "../shared/use-variant-options"
@@ -34,11 +35,12 @@ export function DesktopVariantPicker({
         {options.map(({ variant, label, quantity, full, price }) => {
           return (
             <li key={variant.id}>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 disabled={full || price === null}
                 onClick={() => product && onPick(product, variant)}
-                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-start hover:bg-muted/50 focus-visible:bg-muted disabled:opacity-40"
+                className="h-auto min-h-14 w-full justify-between gap-3 rounded-none px-4 text-start font-normal whitespace-normal"
               >
                 <span className="min-w-0">
                   <bdi className="block truncate">{label}</bdi>
@@ -51,7 +53,7 @@ export function DesktopVariantPicker({
                 <bdi className="shrink-0 font-semibold tabular-nums">
                   {money(price)}
                 </bdi>
-              </button>
+              </Button>
             </li>
           )
         })}

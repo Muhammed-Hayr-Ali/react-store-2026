@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl"
 
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import type { Product } from "../shared/logic"
 import { useProductSummary } from "../shared/use-product-summary"
 import { ProductImage } from "./product-image"
@@ -22,11 +24,12 @@ export function DesktopProductCard({
     useProductSummary(product)
 
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
       disabled={disabled}
       onClick={() => onSelect(product)}
-      className="group relative flex min-w-0 flex-col rounded-2xl border border-border/70 bg-card p-2 text-start transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring active:bg-muted/50 disabled:pointer-events-none disabled:opacity-40"
+      className="group relative h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0 rounded-2xl bg-card p-2 text-start font-normal whitespace-normal hover:border-foreground/30 disabled:opacity-40"
     >
       <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-white">
         <ProductImage
@@ -35,14 +38,14 @@ export function DesktopProductCard({
         />
       </span>
       {cheapest.discount !== null && (
-        <span className="absolute inset-s-3 top-3 rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">
+        <Badge className="absolute inset-s-3 top-3 bg-destructive font-semibold text-white">
           {t("DISCOUNT", { value: cheapest.discount })}
-        </span>
+        </Badge>
       )}
       {inCart > 0 && (
-        <span className="absolute inset-e-3 top-3 grid h-6 min-w-6 place-items-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background tabular-nums">
+        <Badge className="absolute inset-e-3 top-3 h-6 min-w-6 tabular-nums">
           {inCart}
-        </span>
+        </Badge>
       )}
       <span className="mt-2 line-clamp-2 min-h-10 px-1 text-sm leading-5">
         <bdi>{product.name}</bdi>
@@ -61,11 +64,11 @@ export function DesktopProductCard({
           {stockLabel}
         </span>
         {options > 0 && (
-          <span className="rounded-full border border-border/70 px-2">
+          <Badge variant="outline" className="font-normal">
             {t("OPTIONS_COUNT", { count: options })}
-          </span>
+          </Badge>
         )}
       </span>
-    </button>
+    </Button>
   )
 }

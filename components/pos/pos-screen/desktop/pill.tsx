@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react"
 
+import { Button } from "@/components/ui/button"
+
 interface PillProps {
   active: boolean
   onClick: () => void
@@ -10,17 +12,16 @@ interface PillProps {
 
 export function Pill({ active, onClick, children }: PillProps) {
   return (
-    <button
+    <Button
       type="button"
+      variant={active ? "default" : "outline"}
       aria-pressed={active}
       onClick={onClick}
-      className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-4 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
-        active
-          ? "border-foreground bg-foreground text-background"
-          : "border-border/70 bg-background text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+      className={`h-9 shrink-0 rounded-full px-4 text-xs ${
+        active ? "" : "text-muted-foreground"
       }`}
     >
       {children}
-    </button>
+    </Button>
   )
 }

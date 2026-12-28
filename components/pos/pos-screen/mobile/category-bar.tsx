@@ -1,8 +1,9 @@
 "use client"
 
-import { ChevronDown } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { Button } from "@/components/ui/button"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { Category } from "../shared/logic"
 import {
   useCategoryNav,
@@ -32,38 +33,35 @@ export function MobileCategoryBar({
     <nav aria-label={t("CATEGORIES")} className="space-y-2">
       {/* One native picker, reachable with a thumb. */}
       <div className="flex gap-2 last:mb-2">
-        <div className="relative min-w-0 flex-1">
-          <select
-            aria-label={t("CATEGORIES")}
-            value={rootId ?? "all"}
-            onChange={(event) => {
-              const value = event.target.value
-              if (value === "all") {
-                onChange({ tab: value })
-              } else selectRoot(value)
-            }}
-            className="h-11 w-full appearance-none rounded-xl border border-border/70 bg-background ps-3 pe-9 text-sm"
-          >
-            <option value="all">{t("ALL_PRODUCTS")}</option>
-            {rootCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {label(c)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden
-            className="pointer-events-none absolute inset-e-3 top-3.5 size-4 text-muted-foreground"
-          />
-        </div>
+        <NativeSelect
+          aria-label={t("CATEGORIES")}
+          value={rootId ?? "all"}
+          onChange={(event) => {
+            const value = event.target.value
+            if (value === "all") {
+              onChange({ tab: value })
+            } else selectRoot(value)
+          }}
+          className="min-w-0 flex-1 [&>select]:h-11"
+        >
+          <NativeSelectOption value="all">
+            {t("ALL_PRODUCTS")}
+          </NativeSelectOption>
+          {rootCategories.map((c) => (
+            <NativeSelectOption key={c.id} value={c.id}>
+              {label(c)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
         {(hasSearch || filter.tab !== "all") && (
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={selectAll}
-            className="h-11 shrink-0 rounded-full border border-border/70 bg-background px-4 text-xs font-medium text-foreground transition-colors active:bg-muted"
+            className="h-11 shrink-0 rounded-full px-4 text-xs"
           >
             {t("ALL_PRODUCTS")}
-          </button>
+          </Button>
         )}
       </div>
 

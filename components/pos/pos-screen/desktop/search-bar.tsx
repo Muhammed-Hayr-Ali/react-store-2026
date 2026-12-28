@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl"
 
 import { Input } from "@/components/ui/input"
 
+import { Button } from "@/components/ui/button"
+
 interface DesktopSearchBarProps {
   inputRef: RefObject<HTMLInputElement | null>
   value: string
@@ -35,19 +37,18 @@ export function DesktopSearchBar({
       }}
     >
       <div className="relative min-w-0 flex-1">
-        <button
-          type="button"
-          aria-pressed={scannerOpen}
-          aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
-          onClick={onToggleScanner}
-          className={`absolute inset-s-1.5 top-1/2 z-10 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full transition-colors size-8 ${
-            scannerOpen
-              ? "bg-foreground text-background"
-              : "bg-foreground/90 text-background hover:bg-foreground"
-          }`}
-        >
-          <ScanBarcodeIcon aria-hidden className="size-4" />
-        </button>
+        <div className="absolute inset-y-0 inset-s-1.5 z-10 flex items-center">
+          <Button
+            type="button"
+            size="icon"
+            aria-pressed={scannerOpen}
+            aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+            onClick={onToggleScanner}
+            className="size-8 rounded-full"
+          >
+            <ScanBarcodeIcon aria-hidden />
+          </Button>
+        </div>
 
         <Input
           ref={inputRef}
@@ -62,36 +63,38 @@ export function DesktopSearchBar({
           onKeyDown={(event) => {
             if (event.key === "Escape") onChange("")
           }}
-          className={`rounded-3xl text-center border-transparent bg-input/50 shadow-none transition-[color,box-shadow,background-color] focus-visible:border-ring focus-visible:bg-background focus-visible:ring-3 focus-visible:ring-ring/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 h-11 ps-11 pe-10 text-sm`}
+          className="h-11 ps-11 pe-20 text-center"
         />
 
         {value && (
-          <button
-            type="button"
-            aria-label={t("CLEAR_SEARCH")}
-            onClick={() => {
-              onChange("")
-              inputRef.current?.focus()
-            }}
-            className="absolute inset-e-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
+          <div className="absolute inset-y-0 inset-e-11 z-10 flex items-center">
+            <Button
+              type="button"
+              size="icon"
+              aria-label={t("CLEAR_SEARCH")}
+              onClick={() => {
+                onChange("")
+                inputRef.current?.focus()
+              }}
+              className="size-8 rounded-full"
+            >
+              <X aria-hidden />
+            </Button>
+          </div>
         )}
 
-        <button
-          type="button"
-          aria-pressed={scannerOpen}
-          aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
-          onClick={onToggleScanner}
-          className={`absolute inset-e-1.5 top-1/2 z-10 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full transition-colors size-8 ${
-            scannerOpen
-              ? "bg-foreground text-background"
-              : "bg-foreground/90 text-background hover:bg-foreground"
-          }`}
-        >
-          <PlusIcon aria-hidden className="size-4" />
-        </button>
+        <div className="absolute inset-y-0 inset-e-1.5 z-10 flex items-center">
+          <Button
+            type="button"
+            size="icon"
+            aria-pressed={scannerOpen}
+            aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+            onClick={onToggleScanner}
+            className="size-8 rounded-full"
+          >
+            <PlusIcon aria-hidden />
+          </Button>
+        </div>
       </div>
     </form>
   )

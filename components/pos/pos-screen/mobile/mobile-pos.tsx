@@ -1,29 +1,44 @@
 "use client"
 
 /** Phone and tablet layout: scan or search on top, the order below it. */
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react"
-import { Clock, LayoutGrid, Minus, Pause, Plus, Trash2 } from "lucide-react"
-import { useFormatter, useLocale, useTranslations } from "next-intl"
+  AlertTriangle,
+  Clock,
+  LayoutGrid,
+  Minus,
+  Pause,
+  Plus,
+  Trash2,
+} from "lucide-react"
+import { useLocale, useTranslations } from "next-intl"
 
 import { CartIcon } from "@/components/shared/icons"
 
-import { cartActions, useCheckout, useMoney, usePricing } from "../shared/hooks"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
   lineTotal,
   orderTotal,
-  resolveLines,
   type CartLine,
   type Product,
 } from "../shared/logic"
 import type { PosController } from "../shared/use-pos-controller"
 import { useVariantLabel } from "../shared/use-variant-label"
 import { MobileCategoryBar } from "./category-bar"
+import { MobileHeldOrders } from "./held-orders"
 import { MobileModal } from "./modal"
+import { MoneyValue } from "./money-value"
 import { MobileNotice } from "./notice"
 import { MobileProductCard } from "./product-card"
 import { MobileScanner } from "./scanner"
@@ -32,11 +47,10 @@ import { MobileVariantPicker } from "./variant-picker"
 
 const UNDO_MS = 5000
 
-const STEP =
-  "grid size-9 place-items-center rounded-full border border-border/70 bg-background/90 transition-colors active:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-25"
+const STEP = "size-9 rounded-full bg-background/90"
 
 const CARD_ICON_TOOL =
-  "relative grid size-9 shrink-0 place-items-center rounded-full bg-background/15 text-background transition-colors active:bg-background/25 disabled:opacity-30"
+  "relative size-8 min-[360px]:size-9 rounded-full bg-background/15 text-background hover:bg-background/25 hover:text-background"
 
 const PRODUCT_TINTS = [
   "bg-sky-500/[0.06] dark:bg-sky-400/[0.08]",
@@ -54,26 +68,6 @@ function productTint(id: string): string {
     hash = (hash * 31 + id.charCodeAt(i)) >>> 0
   }
   return PRODUCT_TINTS[hash % PRODUCT_TINTS.length]
-}
-
-/** Renders a formatted money string while keeping the currency suffix smaller. */
-function MoneyValue({
-  formatted,
-  className = "",
-}: {
-  formatted: string
-  className?: string
-}) {
-  const match = formatted.match(/^(.*?)\s*(ل\.س|SYP)$/u)
-  if (!match) return <bdi className={className}>{formatted}</bdi>
-
-  const [, amount, currency] = match
-  return (
-    <bdi className={`inline-flex items-baseline gap-1 ${className}`}>
-      <span>{amount}</span>
-      <span className="text-[0.55em] font-medium opacity-75">{currency}</span>
-    </bdi>
-  )
 }
 
 export function MobilePos({ pos }: { pos: PosController }) {
@@ -101,9 +95,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   } = pos
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
-  const format = useFormatter()
   const money = useMoney()
-  const resolvePrice = usePricing()
   const variantLabel = useVariantLabel()
   const { submitting, failed, checkout, resetFailed } = useCheckout(lines)
 
@@ -160,13 +152,17 @@ export function MobilePos({ pos }: { pos: PosController }) {
         ))}
       </div>
     ) : (
-      <p className="py-16 text-center text-base text-muted-foreground">
-        {catalog.productsFailed
-          ? t("ERRORS.PRODUCTS")
-          : hasSearch
-            ? t("EMPTY.SEARCH")
-            : t("EMPTY.CATALOG")}
-      </p>
+      <Empty className="py-16">
+        <EmptyHeader>
+          <EmptyDescription>
+            {catalog.productsFailed
+              ? t("ERRORS.PRODUCTS")
+              : hasSearch
+                ? t("EMPTY.SEARCH")
+                : t("EMPTY.CATALOG")}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
 
   return (
@@ -198,9 +194,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
 
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {catalog.productsFailed && (
-            <p role="alert" className="p-3 text-sm text-destructive">
-              {t("ERRORS.PRODUCTS")}
-            </p>
+            <Alert variant="destructive" className="m-3 w-auto">
+              <AlertDescription>{t("ERRORS.PRODUCTS")}</AlertDescription>
+            </Alert>
           )}
           {searching ? (
             <div className="space-y-3 p-3">
@@ -208,16 +204,17 @@ export function MobilePos({ pos }: { pos: PosController }) {
                 <span className="text-xs text-muted-foreground">
                   {t("EMPTY.SEARCH")}
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => {
                     setQuery("")
                     changeFilter({ tab: "all" })
                   }}
-                  className="h-9 rounded-full border border-border/70 bg-background px-3.5 text-xs font-medium text-foreground active:bg-muted"
+                  className="h-9 rounded-full px-3.5 text-xs"
                 >
                   {t("ALL_PRODUCTS")}
-                </button>
+                </Button>
               </div>
               {grid((product) => {
                 select(product)
@@ -227,26 +224,12 @@ export function MobilePos({ pos }: { pos: PosController }) {
           ) : (
             <>
               <div className="sticky top-0 z-10 bg-background/95 px-3 py-2 backdrop-blur-xs">
-                <div className="flex items-center justify-between gap-2 rounded-2xl bg-foreground px-3.5 py-2.5 text-background">
-                  <div className="flex min-w-0 items-baseline gap-4">
-                    <MoneyValue
-                      formatted={money(total)}
-                      className="min-w-0 truncate text-2xl font-bold leading-none tabular-nums sm:text-3xl"
-                    />
-                    <span
-                      aria-label={t("QUANTITY")}
-                      className="inline-flex shrink-0 items-baseline gap-1.5 text-lg font-semibold leading-none opacity-85 tabular-nums sm:text-xl"
-                    >
-                      <span>{count}</span>
-                      <span className="text-xs font-normal opacity-75">
-                        منتج
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
+                <Card className="h-14 w-full flex-row items-center justify-between gap-2 rounded-full bg-foreground py-0 ps-2 pe-3 text-background shadow-none ring-0 min-[360px]:ps-2.5 min-[360px]:pe-4">
+                  <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1">
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       disabled={empty || submitting}
                       aria-label={t("HOLD")}
                       title={t("HOLD")}
@@ -257,9 +240,11 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       className={CARD_ICON_TOOL}
                     >
                       <Pause aria-hidden className="size-4" />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       disabled={empty || submitting}
                       aria-label={
                         confirmClear && !empty ? t("CONFIRM_CLEAR") : t("CLEAR")
@@ -282,114 +267,187 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       }`}
                     >
                       <Trash2 aria-hidden className="size-4" />
-                    </button>
+                    </Button>
                     {held.length > 0 && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         aria-label={t("HELD_ORDERS")}
                         title={t("HELD_ORDERS")}
                         onClick={() => setHeldOpen(true)}
                         className={CARD_ICON_TOOL}
                       >
                         <Clock aria-hidden className="size-4" />
-                        <span className="absolute -inset-e-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-background px-1 text-[10px] font-semibold tabular-nums text-foreground">
+                        <Badge className="absolute -inset-e-1 -top-1 h-4 min-w-4 bg-background px-1 text-[10px] font-semibold text-foreground tabular-nums">
                           {held.length}
-                        </span>
-                      </button>
+                        </Badge>
+                      </Button>
                     )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-pressed={scannerOpen}
+                      aria-label={
+                        scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")
+                      }
+                      title={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+                      onClick={onToggleScanner}
+                      className={CARD_ICON_TOOL}
+                    >
+                      <Plus aria-hidden className="size-4" />
+                    </Button>
                   </div>
-                </div>
+                  <div
+                    dir="ltr"
+                    aria-label={`${money(total)} / ${count}`}
+                    className="inline-flex min-w-0 items-baseline gap-0.5 truncate text-sm leading-none font-bold tabular-nums min-[360px]:text-base min-[390px]:text-3xl sm:text-3xl"
+                  >
+                    <MoneyValue formatted={money(total)} count={count} />
+                  </div>
+                </Card>
               </div>
 
               {empty ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                  <div className="grid size-12 place-items-center rounded-full bg-muted/60">
-                    <CartIcon
-                      aria-hidden="true"
-                      className="size-5 text-muted-foreground"
-                    />
-                  </div>
-                  <p className="text-base font-semibold">{t("CART_EMPTY")}</p>
-                  <p className="max-w-xs text-sm text-muted-foreground">
-                    {t("CART_EMPTY_HINT")}
-                  </p>
-                </div>
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <CartIcon aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>{t("CART_EMPTY")}</EmptyTitle>
+                    <EmptyDescription>{t("CART_EMPTY_HINT")}</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
               ) : (
-                <ul className="space-y-1.5 px-3 pb-3 pt-1">
+                <ul className="space-y-1.5 px-3 pt-1 pb-3">
                   {[...lines].reverse().map((line) => {
                     const isLast = line.key === lastKey
+                    const threshold =
+                      (line as CartLine & { lowStockThreshold?: number | null })
+                        .lowStockThreshold ??
+                      line.variant?.low_stock_threshold ??
+                      line.product.low_stock_threshold ??
+                      null
+                    const isLowStock =
+                      line.maxQuantity !== null &&
+                      threshold !== null &&
+                      line.maxQuantity <= threshold
+
                     return (
                       <li
                         key={line.key}
                         ref={isLast ? lastLineRef : undefined}
-                        className={`scroll-mt-20 space-y-2 rounded-2xl px-3 py-2.5 transition-colors ${productTint(line.productId)}`}
+                        className="scroll-mt-20"
                       >
-                        <div className="flex items-baseline justify-between gap-3">
-                          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                            <bdi className="truncate text-[17px] font-semibold leading-snug">
-                              {line.product.name}
-                            </bdi>
-                            {line.variant && (
-                              <bdi className="shrink-0 rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
-                                {variantLabel(line.product, line.variant)}
+                        <Card
+                          className={`gap-2 rounded-2xl px-3 py-2.5 shadow-none ring-0 ${productTint(line.productId)}`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <bdi className="truncate text-[17px] leading-snug font-semibold">
+                                {line.product.name}
                               </bdi>
-                            )}
-                          </div>
-                          <MoneyValue
-                            formatted={money(lineTotal(line))}
-                            className="shrink-0 text-sm font-semibold tabular-nums text-foreground/85"
-                          />
-                        </div>
+                              {(line.variant || line.maxQuantity !== null) && (
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  {line.variant && (
+                                    <bdi>
+                                      {variantLabel(line.product, line.variant)}
+                                    </bdi>
+                                  )}
+                                  {line.maxQuantity !== null && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] tabular-nums">
+                                      <span className="text-muted-foreground">
+                                        {t("STOCK.IN", {
+                                          count: line.maxQuantity,
+                                        })}
+                                      </span>
+                                      {isLowStock && (
+                                        <Badge
+                                          variant="destructive"
+                                          className="h-4 gap-0.5 px-1.5 text-[10px] font-medium"
+                                        >
+                                          <AlertTriangle
+                                            aria-hidden
+                                            className="size-2.5"
+                                          />
+                                          <span>{t("STOCK.LOW_BADGE")}</span>
+                                        </Badge>
+                                      )}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
 
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              aria-label={t("INCREASE")}
-                              disabled={
-                                line.maxQuantity !== null &&
-                                line.quantity >= line.maxQuantity
-                              }
-                              onClick={() =>
-                                setQuantity(line, line.quantity + 1)
-                              }
-                              className={STEP}
-                            >
-                              <Plus aria-hidden className="size-4" />
-                            </button>
-                            <span
-                              aria-label={t("QUANTITY")}
-                              className="min-w-7 text-center text-base font-semibold tabular-nums"
-                            >
-                              {line.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={t("DECREASE")}
-                              disabled={line.quantity <= 1}
-                              onClick={() =>
-                                setQuantity(line, line.quantity - 1)
-                              }
-                              className={STEP}
-                            >
-                              <Minus aria-hidden className="size-4" />
-                            </button>
-                            <span className="ms-1 text-xs tabular-nums text-muted-foreground">
-                              × <MoneyValue formatted={money(line.unitPrice)} />
-                            </span>
+                            <div className="flex shrink-0 flex-col items-end leading-tight">
+                              <MoneyValue
+                                formatted={money(lineTotal(line))}
+                                className="text-xl font-bold text-foreground tabular-nums"
+                              />
+                              <span
+                                dir="ltr"
+                                className="mt-0.5 inline-flex items-baseline gap-1 text-xs text-muted-foreground tabular-nums"
+                              >
+                                <MoneyValue formatted={money(line.unitPrice)} />
+                                <span>× {line.quantity}</span>
+                              </span>
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            aria-label={t("REMOVE")}
-                            onClick={() => {
-                              setRemoved(line)
-                              setQuantity(line, 0)
-                            }}
-                            className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:bg-muted"
-                          >
-                            <Trash2 aria-hidden className="size-4" />
-                          </button>
-                        </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                aria-label={t("INCREASE")}
+                                disabled={
+                                  line.maxQuantity !== null &&
+                                  line.quantity >= line.maxQuantity
+                                }
+                                onClick={() =>
+                                  setQuantity(line, line.quantity + 1)
+                                }
+                                className={STEP}
+                              >
+                                <Plus aria-hidden className="size-4" />
+                              </Button>
+                              <span
+                                aria-label={t("QUANTITY")}
+                                className="min-w-7 text-center text-base font-semibold tabular-nums"
+                              >
+                                {line.quantity}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                aria-label={t("DECREASE")}
+                                disabled={line.quantity <= 1}
+                                onClick={() =>
+                                  setQuantity(line, line.quantity - 1)
+                                }
+                                className={STEP}
+                              >
+                                <Minus aria-hidden className="size-4" />
+                              </Button>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t("REMOVE")}
+                              onClick={() => {
+                                setRemoved(line)
+                                setQuantity(line, 0)
+                              }}
+                              className="size-9 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 aria-hidden className="size-4" />
+                            </Button>
+                          </div>
+                        </Card>
                       </li>
                     )
                   })}
@@ -408,41 +466,47 @@ export function MobilePos({ pos }: { pos: PosController }) {
               <span className="min-w-0 truncate text-sm">
                 {t("REMOVED", { name: removed.product.name })}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={undo}
-                className="h-9 shrink-0 rounded-full bg-background px-3.5 text-xs font-semibold text-foreground active:bg-muted/70"
+                className="h-9 shrink-0 rounded-full px-3.5 text-xs font-semibold text-foreground"
               >
                 {t("UNDO")}
-              </button>
+              </Button>
             </div>
           )}
           {(failed || total === null) && (
-            <p role="alert" className="text-sm text-destructive">
-              {total === null ? t("PRICE_UNAVAILABLE") : t("CHECKOUT_FAILED")}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>
+                {total === null ? t("PRICE_UNAVAILABLE") : t("CHECKOUT_FAILED")}
+              </AlertDescription>
+            </Alert>
           )}
-          <div className="flex h-14 w-full items-center gap-1.5 rounded-full bg-foreground p-1 text-background">
-            <button
+          <div className="flex h-14 w-full items-center gap-1.5 rounded-full bg-foreground py-1 ps-1 pe-2.5 text-background">
+            <Button
               type="button"
+              variant="ghost"
               disabled={empty || submitting || total === null}
               onClick={checkout}
-              className="flex h-full min-w-0 flex-1 items-center justify-start rounded-full bg-transparent px-4 text-base font-semibold text-background transition-colors hover:bg-background/10 active:bg-background/15 disabled:opacity-40"
+              className="h-full min-w-0 flex-1 justify-start rounded-full px-4 text-base font-semibold text-background hover:bg-background/10 hover:text-background"
             >
               {submitting ? t("CHECKOUT_PENDING") : t("CHECKOUT")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               aria-label={t("PRODUCTS")}
               title={t("PRODUCTS")}
               onClick={() => {
                 setQuery("")
                 setProductsOpen(true)
               }}
-              className="grid aspect-square h-full shrink-0 place-items-center rounded-full bg-background/10 text-background/80 transition-colors hover:bg-background/15 active:bg-background/20"
+              className={CARD_ICON_TOOL}
             >
-              <LayoutGrid aria-hidden className="size-5" />
-            </button>
+              <LayoutGrid aria-hidden className="size-4" />
+            </Button>
           </div>
         </footer>
 
@@ -450,7 +514,6 @@ export function MobilePos({ pos }: { pos: PosController }) {
           open={productsOpen}
           onClose={() => setProductsOpen(false)}
           title={t("PRODUCTS")}
-          variant="sheet"
         >
           <div className="shrink-0 p-3 pb-2">
             <MobileCategoryBar
@@ -466,74 +529,31 @@ export function MobilePos({ pos }: { pos: PosController }) {
             {grid(select)}
           </div>
           <div className="shrink-0 bg-muted/20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button
+            <Button
               type="button"
               onClick={() => setProductsOpen(false)}
-              className="flex h-14 w-full items-center justify-between gap-3 rounded-full bg-foreground px-5 text-base font-semibold text-background"
+              className="h-14 w-full justify-between gap-3 rounded-full px-5 text-base font-semibold"
             >
               <span>
                 {t("VIEW_ORDER")} ({count})
               </span>
               <MoneyValue formatted={money(total)} className="tabular-nums" />
-            </button>
+            </Button>
           </div>
         </MobileModal>
 
-        <MobileModal
-          open={heldOpen && held.length > 0}
+        <MobileHeldOrders
+          open={heldOpen}
           onClose={() => setHeldOpen(false)}
-          title={t("HELD_ORDERS")}
-          variant="dialog"
-        >
-          <ul className="space-y-1 overflow-y-auto p-2">
-            {held.map((order) => (
-              <li
-                key={order.id}
-                className="flex items-center gap-2 rounded-2xl bg-muted/25 px-2"
-              >
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => {
-                    setRemoved(null)
-                    cartActions.resume(order.id)
-                    setHeldOpen(false)
-                  }}
-                  className="flex min-h-14 flex-1 items-center justify-between gap-3 px-2 text-start text-base"
-                >
-                  <span>
-                    {t("RESUME_ORDER", {
-                      time: format.dateTime(new Date(order.createdAt), {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }),
-                    })}
-                  </span>
-                  <MoneyValue
-                    formatted={money(
-                      orderTotal(
-                        resolveLines(
-                          order.entries,
-                          catalog.products,
-                          resolvePrice
-                        )
-                      )
-                    )}
-                    className="font-bold tabular-nums"
-                  />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("DISCARD_HELD")}
-                  onClick={() => cartActions.discard(order.id)}
-                  className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground active:bg-muted"
-                >
-                  <Trash2 aria-hidden className="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </MobileModal>
+          held={held}
+          products={catalog.products}
+          disabled={submitting}
+          onResume={(id) => {
+            setRemoved(null)
+            cartActions.resume(id)
+            setHeldOpen(false)
+          }}
+        />
       </div>
 
       <MobileVariantPicker
@@ -546,3 +566,4 @@ export function MobilePos({ pos }: { pos: PosController }) {
     </>
   )
 }
+

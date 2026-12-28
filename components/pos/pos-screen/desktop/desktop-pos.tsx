@@ -3,6 +3,15 @@
 /** Desktop layout: catalog on one side, the order panel on the other. */
 import { useLocale, useTranslations } from "next-intl"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/card"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import type { PosController } from "../shared/use-pos-controller"
 import { CartPanel } from "./cart-panel"
 import { DesktopCategoryBar } from "./category-bar"
@@ -45,10 +54,12 @@ export function DesktopPos({ pos }: { pos: PosController }) {
 
   const showingInactive = filter.tab === "inactive" && !needle
   const emptyState = (title: string, hint: string) => (
-    <div className="grid place-items-center gap-1 px-6 py-20 text-center">
-      <p className="font-medium">{title}</p>
-      <p className="text-sm text-muted-foreground">{hint}</p>
-    </div>
+    <Empty className="py-20">
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{hint}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 
   return (
@@ -74,9 +85,9 @@ export function DesktopPos({ pos }: { pos: PosController }) {
               onDetected={handleScannedCode}
             />
             {catalog.categoriesFailed && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("ERRORS.CATEGORIES")}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{t("ERRORS.CATEGORIES")}</AlertDescription>
+              </Alert>
             )}
             <DesktopCategoryBar
               categories={catalog.categories}
@@ -95,29 +106,32 @@ export function DesktopPos({ pos }: { pos: PosController }) {
                 {emptyState(t("ERRORS.PRODUCTS"), t("ERRORS.PRODUCTS_HINT"))}
               </div>
             ) : showingInactive ? (
-              <ul className="divide-y divide-border/60 rounded-2xl border border-border/70">
-                {inactive.map((product) => (
-                  <li key={product.id} className="flex items-center gap-3 p-3">
-                    <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-white">
-                      <ProductImage src={product.imageUrl} sizes="48px" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <bdi className="block truncate text-sm">
-                        {product.name}
-                      </bdi>
-                      <span
-                        dir="ltr"
-                        className="block text-xs tabular-nums text-muted-foreground"
-                      >
-                        {product.barcode}
+              <Card className="gap-0 py-0">
+                <ul className="divide-y">
+                  {inactive.map((product) => (
+                    <li
+                      key={product.id}
+                      className="flex items-center gap-3 p-3"
+                    >
+                      <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-white">
+                        <ProductImage src={product.imageUrl} sizes="48px" />
                       </span>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {t("INACTIVE")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                      <span className="min-w-0 flex-1">
+                        <bdi className="block truncate text-sm">
+                          {product.name}
+                        </bdi>
+                        <span
+                          dir="ltr"
+                          className="block text-xs tabular-nums text-muted-foreground"
+                        >
+                          {product.barcode}
+                        </span>
+                      </span>
+                      <Badge variant="secondary">{t("INACTIVE")}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
             ) : visible.length > 0 ? (
               <div className={GRID}>
                 {visible.map((product) => (

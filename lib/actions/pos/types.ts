@@ -24,6 +24,7 @@ export type ProductVariant = Omit<
     | "compare_at_price"
     | "stock_quantity"
     | "track_inventory"
+    | "low_stock_threshold"
     | "image_url"
     | "pricing_currency"
   >,
@@ -43,6 +44,7 @@ export interface ProductItem extends Pick<
   | "compare_at_price"
   | "stock_quantity"
   | "track_inventory"
+  | "low_stock_threshold"
 > {
   pricing_currency?: PricingCurrency
   product_variants: ProductVariant[]
@@ -73,9 +75,6 @@ export type GetAllProductsFailure = Extract<
 >
 
 export type GetAllProductsResult = GetAllProductsSuccess | GetAllProductsFailure
-
-
-
 
 // category
 export type CategoryNode = Pick<

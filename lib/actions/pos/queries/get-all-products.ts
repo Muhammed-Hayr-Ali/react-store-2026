@@ -33,7 +33,7 @@ const readPosProducts = unstable_cache(
     const { data, error } = await supabase
       .from("products")
       .select(
-        "id, name, barcode, category_id, default_image_url, price, compare_at_price, stock_quantity, track_inventory, pricing_currency, is_active, product_variants(id, name, barcode, attributes, price, compare_at_price, stock_quantity, track_inventory, image_url, pricing_currency)"
+        "id, name, barcode, category_id, default_image_url, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, pricing_currency, is_active, product_variants(id, name, barcode, attributes, price, compare_at_price, stock_quantity, track_inventory, low_stock_threshold, image_url, pricing_currency)"
       )
       .order("is_active", { ascending: true })
       .order("created_at", { ascending: false })
@@ -73,6 +73,7 @@ const readPosProducts = unstable_cache(
         compare_at_price: row.compare_at_price,
         stock_quantity: row.stock_quantity,
         track_inventory: row.track_inventory,
+        low_stock_threshold: row.low_stock_threshold,
         pricing_currency: currency,
         product_variants: variants,
       })

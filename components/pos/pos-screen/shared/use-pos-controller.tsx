@@ -1,7 +1,7 @@
 "use client"
 
 /** All POS state and behaviour, with no markup. Both layouts receive its result. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 
 import type {
@@ -72,15 +72,15 @@ export function usePosController({
     return catalog.products.filter((product) =>
       needle
         ? matchesProduct(product, needle)
-        : allowed === null || allowed.has(product.categoryId ?? "")
+        : allowed === null || allowed.has(product.category_id ?? "")
     )
   }, [catalog, filter, needle])
 
   const inactive = catalog.inactive.filter(
     (p) =>
       !needle ||
-      normalizeText(p.name).includes(needle) ||
-      normalizeText(p.barcode).includes(needle)
+      normalizeText(p.name ?? "").includes(needle) ||
+      normalizeText(p.barcode ?? "").includes(needle)
   )
 
   const quantities = new Map<string, number>()
@@ -91,52 +91,53 @@ export function usePosController({
     )
   }
 
-  const announce = useCallback((text: string, error = false) => {
+  const announce = (text: string, error = false) => {
     window.clearTimeout(noticeTimer.current)
     setNotice({ text, error })
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2500)
-  }, [])
+  }
 
-  const add = useCallback(
-    (product: Product, variant: Variant | null) => {
-      const limit = maxQuantity(product, variant)
-      const name = variant
-        ? `${product.name} (${variantLabel(product, variant)})`
-        : product.name
+  const add = (product: Product, variant: Variant | null) => {
+    const limit = maxQuantity(product, variant)
+    const name = variant
+      ? `${product.name} (${variantLabel(product, variant)})`
+      : product.name
+    const source = variant ?? product
 
-      if (resolvePrice(variant ?? product).price === null) {
-        playErrorBeep()
-        announce(t("PRICE_UNAVAILABLE"), true)
-        return
-      }
+    if (
+      resolvePrice({
+        price: source.price,
+        compareAtPrice: source.compare_at_price,
+        currency: source.pricing_currency ?? "SYP",
+      }).price === null
+    ) {
+      playErrorBeep()
+      announce(t("PRICE_UNAVAILABLE"), true)
+      return
+    }
 
-      const result = cartActions.increment(
-        product.id,
-        variant?.id ?? null,
-        limit
-      )
-      if (!result.added) {
-        playErrorBeep()
-        announce(t("NOTICE.NO_STOCK", { name }), true)
-        return
-      }
+    const result = cartActions.increment(
+      product.id,
+      variant?.id ?? null,
+      limit
+    )
+    if (!result.added) {
+      playErrorBeep()
+      announce(t("NOTICE.NO_STOCK", { name }), true)
+      return
+    }
 
-      playAddVibrate()
-      setLastKey(lineKey(product.id, variant?.id ?? null))
-      announce(t("NOTICE.ADDED", { name }))
-    },
-    [announce, resolvePrice, t, variantLabel]
-  )
+    playAddVibrate()
+    setLastKey(lineKey(product.id, variant?.id ?? null))
+    announce(t("NOTICE.ADDED", { name }))
+  }
 
-  const select = useCallback(
-    (product: Product) => {
-      if (product.variants.length > 0) setPickerProduct(product)
-      else add(product, null)
-    },
-    [add]
-  )
+  const select = (product: Product) => {
+    if (product.product_variants.length > 0) setPickerProduct(product)
+    else add(product, null)
+  }
 
-  const submitSearch = useCallback(() => {
+  const submitSearch = () => {
     if (!needle) return
     const match = findByBarcode(catalog.products, needle)
     if (match) {
@@ -146,33 +147,30 @@ export function usePosController({
       return
     }
     const isInactive = catalog.inactive.some(
-      (p) => barcodeKey(p.barcode) === barcodeKey(needle)
+      (p) => barcodeKey(p.barcode ?? "") === barcodeKey(needle)
     )
     playErrorBeep()
     announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
     searchRef.current?.select()
-  }, [add, announce, catalog.inactive, catalog.products, needle, select, t])
+  }
 
-  const handleScannedCode = useCallback(
-    (code: string) => {
-      const normalized = normalizeText(code)
-      if (!normalized) return
-      const match = findByBarcode(catalog.products, normalized)
-      if (match) {
-        if (match.variant) add(match.product, match.variant)
-        else select(match.product)
-        setQuery("")
-        return
-      }
-      const isInactive = catalog.inactive.some(
-        (p) => barcodeKey(p.barcode) === barcodeKey(normalized)
-      )
-      setQuery(code)
-      playErrorBeep()
-      announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
-    },
-    [add, announce, catalog.inactive, catalog.products, select, t]
-  )
+  const handleScannedCode = (code: string) => {
+    const normalized = normalizeText(code)
+    if (!normalized) return
+    const match = findByBarcode(catalog.products, normalized)
+    if (match) {
+      if (match.variant) add(match.product, match.variant)
+      else select(match.product)
+      setQuery("")
+      return
+    }
+    const isInactive = catalog.inactive.some(
+      (p) => barcodeKey(p.barcode ?? "") === barcodeKey(normalized)
+    )
+    setQuery(code)
+    playErrorBeep()
+    announce(t(isInactive ? "NOTICE.INACTIVE" : "NOTICE.NOT_FOUND"), true)
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

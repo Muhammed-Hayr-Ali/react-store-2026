@@ -1,4 +1,15 @@
 /** Types and pure POS logic: catalog, cart and the checkout integration point. */
+import type {
+  CategoriesPayload,
+  CategoryWithDescendants,
+  GetAllProductsResult,
+  GetCategoriesResult,
+  PosProductsPayload,
+  PricingCurrency,
+  ProductItem,
+  ProductVariant,
+  SmallProductItem,
+} from "@/lib/actions/pos/types"
 import type { ResolvePrice } from "./hooks"
 
 /** The one translation namespace of the POS. Server-safe: no "use client" here. */
@@ -6,48 +17,22 @@ export const I18N_NAMESPACE = "POS"
 
 /* ───── Types ───── */
 
-export type Currency = "SYP" | "USD"
+export type Currency = PricingCurrency
+export type Variant = ProductVariant
+export type Product = ProductItem
+export type InactiveProduct = SmallProductItem
+export type Category = CategoryWithDescendants
 
-export interface Variant {
-  id: string
-  name: string | null
-  attributes: string[]
-  barcode: string
-  price: number
-  compareAtPrice: number | null
-  currency: Currency
-  imageUrl: string | null
-  stock: number
-  tracked: boolean
-}
-
-export interface Product {
-  id: string
-  name: string
-  barcode: string
-  categoryId: string | null
-  imageUrl: string | null
-  price: number
-  compareAtPrice: number | null
-  currency: Currency
-  stock: number
-  tracked: boolean
-  variants: Variant[]
-}
-
-export interface InactiveProduct {
-  id: string
-  name: string
-  barcode: string
-  imageUrl: string | null
-}
-
-export interface Category {
-  id: string
-  nameEn: string
-  nameAr: string
-  parentId: string | null
-  categoryIds: string[]
+export type {
+  CategoriesPayload,
+  CategoryWithDescendants,
+  GetAllProductsResult,
+  GetCategoriesResult,
+  PosProductsPayload,
+  PricingCurrency,
+  ProductItem,
+  ProductVariant,
+  SmallProductItem,
 }
 
 export interface Catalog {
@@ -73,6 +58,8 @@ export interface CartLine extends CartEntry {
   unitPrice: number | null
   /** `null` when inventory is not tracked (no upper limit). */
   maxQuantity: number | null
+  /** Effective low-stock threshold for the line's product or variant. */
+  lowStockThreshold: number | null
 }
 
 /* ───── Catalog, search and barcode ───── */
@@ -105,17 +92,15 @@ const amount = (value: unknown): number | null =>
     ? value
     : null
 
-const currency = (value: unknown, fallback: Currency): Currency =>
+const currency = (value: unknown, fallback: PricingCurrency): PricingCurrency =>
   value === "USD" || value === "SYP" ? value : fallback
 
 /** Returns the `data` object, or `null` when the request failed. */
 function payload(result: unknown): Row | null {
-  if (!isRow(result) || result.success === false || result.ok === false) {
-    return null
-  }
-  return isRow(result.data) && Array.isArray(result.data.items)
-    ? result.data
-    : null
+  if (!isRow(result)) return null
+  if (result.success === false || result.ok === false) return null
+  if (!isRow(result.data) || !Array.isArray(result.data.items)) return null
+  return result.data
 }
 
 function toCategory(row: Row): Category {
@@ -123,41 +108,60 @@ function toCategory(row: Row): Category {
   const ids = Array.isArray(row.categoryIds)
     ? row.categoryIds.filter((v): v is string => typeof v === "string")
     : []
+  const descendantIds = Array.isArray(row.descendantIds)
+    ? row.descendantIds.filter((v): v is string => typeof v === "string")
+    : []
+  const name = text(row.name)
   return {
     id,
-    nameEn: text(row.name),
-    nameAr: text(row.name_ar) || text(row.name),
-    parentId: optionalText(row.parent_id),
+    name,
+    name_ar: text(row.name_ar) || name,
+    slug: text(row.slug),
+    parent_id: optionalText(row.parent_id),
     categoryIds: ids.length > 0 ? ids : [id],
+    descendantIds,
   }
+}
+
+function toAttributes(value: unknown): ProductVariant["attributes"] {
+  if (isRow(value)) {
+    const clean: Record<string, string> = {}
+    for (const [k, v] of Object.entries(value)) {
+      if (typeof v === "string" && v.length > 0) clean[k] = v
+    }
+    return clean as ProductVariant["attributes"]
+  }
+  return {} as ProductVariant["attributes"]
 }
 
 function toVariant(
   row: Row,
-  parent: Omit<Product, "variants">
+  parent: Omit<Product, "product_variants">
 ): Variant | null {
-  const ownPrice = amount(row.price)
   const id = text(row.id)
   if (!id) return null
+
+  const ownPrice = amount(row.price)
+  const parentCurrency = parent.pricing_currency ?? "SYP"
+  const resolvedCurrency =
+    ownPrice === null
+      ? parentCurrency
+      : currency(row.pricing_currency, parentCurrency)
+
+  const ownThreshold = amount(row.low_stock_threshold)
+
   return {
     id,
     name: optionalText(row.name),
-    attributes: isRow(row.attributes)
-      ? Object.values(row.attributes).filter(
-          (v): v is string => typeof v === "string" && v.length > 0
-        )
-      : [],
+    attributes: toAttributes(row.attributes),
     barcode: barcodeText(row.barcode),
     price: ownPrice ?? parent.price,
-    compareAtPrice: amount(row.compare_at_price),
-    // An inherited price keeps the parent's currency.
-    currency:
-      ownPrice === null
-        ? parent.currency
-        : currency(row.pricing_currency, parent.currency),
-    imageUrl: optionalText(row.image_url),
-    stock: amount(row.stock_quantity) ?? 0,
-    tracked: row.track_inventory === true,
+    compare_at_price: amount(row.compare_at_price),
+    pricing_currency: resolvedCurrency,
+    image_url: optionalText(row.image_url),
+    stock_quantity: amount(row.stock_quantity) ?? 0,
+    track_inventory: row.track_inventory === true,
+    low_stock_threshold: ownThreshold ?? parent.low_stock_threshold,
   }
 }
 
@@ -166,22 +170,26 @@ function toProduct(row: Row): Product | null {
   const price = amount(row.price)
   // A product without an id or a valid price must never be sellable.
   if (!id || price === null) return null
-  const base: Omit<Product, "variants"> = {
+
+  const base: Omit<Product, "product_variants"> = {
     id,
     name: text(row.name),
     barcode: barcodeText(row.barcode),
-    categoryId: optionalText(row.category_id),
-    imageUrl: optionalText(row.default_image_url),
+    category_id: text(row.category_id),
+    default_image_url: text(row.default_image_url),
     price,
-    compareAtPrice: amount(row.compare_at_price),
-    currency: currency(row.pricing_currency, "SYP"),
-    stock: amount(row.stock_quantity) ?? 0,
-    tracked: row.track_inventory === true,
+    compare_at_price: amount(row.compare_at_price),
+    pricing_currency: currency(row.pricing_currency, "SYP"),
+    stock_quantity: amount(row.stock_quantity) ?? 0,
+    track_inventory: row.track_inventory === true,
+    low_stock_threshold: amount(row.low_stock_threshold) ?? 0,
   }
-  const variants = rows(row.product_variants)
+
+  const product_variants = rows(row.product_variants)
     .map((v) => toVariant(v, base))
     .filter((v): v is Variant => v !== null)
-  return { ...base, variants }
+
+  return { ...base, product_variants }
 }
 
 function toInactive(row: Row): InactiveProduct {
@@ -189,21 +197,27 @@ function toInactive(row: Row): InactiveProduct {
     id: text(row.id),
     name: text(row.name),
     barcode: barcodeText(row.barcode),
-    imageUrl: optionalText(row.default_image_url),
+    default_image_url: text(row.default_image_url),
+    price: amount(row.price) ?? 0,
+    pricing_currency: currency(row.pricing_currency, "SYP"),
   }
 }
 
 export function buildCatalog(
-  categoriesResult: unknown,
-  productsResult: unknown
+  categoriesResult: GetCategoriesResult | unknown,
+  productsResult: GetAllProductsResult | unknown
 ): Catalog {
   const categoryData = payload(categoriesResult)
   const productData = payload(productsResult)
   const categories = rows(categoryData?.items).map(toCategory)
 
+  const rootCategories = Array.isArray(categoryData?.rootItems)
+    ? rows(categoryData.rootItems).map(toCategory)
+    : categories.filter((c) => c.parent_id === null)
+
   return {
     categories,
-    rootCategories: categories.filter((c) => c.parentId === null),
+    rootCategories,
     products: rows(productData?.items)
       .map(toProduct)
       .filter((p): p is Product => p !== null),
@@ -213,9 +227,20 @@ export function buildCatalog(
   }
 }
 
+function variantValues(variant: Variant): string[] {
+  const attrs: unknown = variant.attributes
+  if (Array.isArray(attrs)) {
+    return attrs.filter((v): v is string => typeof v === "string")
+  }
+  if (isRow(attrs)) {
+    return Object.values(attrs).filter((v): v is string => typeof v === "string")
+  }
+  return []
+}
+
 /** Lower-cases, unifies Arabic letter forms and converts Arabic digits. */
-export function normalizeText(value: string): string {
-  return value
+export function normalizeText(value: string | null | undefined): string {
+  return (value ?? "")
     .toLowerCase()
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .replace(/[أإآ]/g, "ا")
@@ -231,10 +256,10 @@ export function matchesProduct(product: Product, query: string): boolean {
   return [
     product.name,
     product.barcode,
-    ...product.variants.flatMap((v) => [
+    ...product.product_variants.flatMap((v) => [
       v.barcode,
       v.name ?? "",
-      ...v.attributes,
+      ...variantValues(v),
     ]),
   ].some((field) => normalizeText(field).includes(query))
 }
@@ -243,7 +268,7 @@ export function matchesProduct(product: Product, query: string): boolean {
  * Comparable form of a barcode: no spaces or invisible marks, and a 12-digit
  * UPC-A equals the same code read as EAN-13 (with a leading zero).
  */
-export function barcodeKey(value: string): string {
+export function barcodeKey(value: string | null | undefined): string {
   const code = normalizeText(value).replace(
     /[\s\u200b-\u200f\u2066-\u2069]/g,
     ""
@@ -259,7 +284,9 @@ export function findByBarcode(
   if (!code) return null
   // Variant barcodes are the most specific, so they win.
   for (const product of products) {
-    const variant = product.variants.find((v) => barcodeKey(v.barcode) === code)
+    const variant = product.product_variants.find(
+      (v) => barcodeKey(v.barcode) === code
+    )
     if (variant) return { product, variant }
   }
   const product = products.find((p) => barcodeKey(p.barcode) === code)
@@ -278,7 +305,25 @@ export function maxQuantity(
   variant: Variant | null
 ): number | null {
   const source = variant ?? product
-  return source.tracked ? source.stock : null
+  if (!source.track_inventory) return null
+  return Math.max(0, source.stock_quantity)
+}
+
+export function effectiveLowStockThreshold(
+  product: Product,
+  variant: Variant | null
+): number | null {
+  return variant?.low_stock_threshold ?? product.low_stock_threshold ?? null
+}
+
+export function isLowStockLine(
+  line: Pick<CartLine, "maxQuantity" | "lowStockThreshold">
+): boolean {
+  return (
+    line.maxQuantity !== null &&
+    line.lowStockThreshold !== null &&
+    line.maxQuantity <= line.lowStockThreshold
+  )
 }
 
 export function resolveLines(
@@ -291,15 +336,20 @@ export function resolveLines(
     const product = byId.get(entry.productId)
     if (!product) return []
     const variant =
-      product.variants.find((v) => v.id === entry.variantId) ?? null
+      product.product_variants.find((v) => v.id === entry.variantId) ?? null
     // Drop lines whose variant disappeared, or that now require a variant.
     if (entry.variantId !== null && !variant) return []
-    if (entry.variantId === null && product.variants.length > 0) return []
+    if (entry.variantId === null && product.product_variants.length > 0) return []
     const source = variant ?? product
     const limit = maxQuantity(product, variant)
     const quantity =
       limit === null ? entry.quantity : Math.min(entry.quantity, limit)
     if (quantity <= 0) return []
+    const resolved = resolvePrice({
+      price: source.price,
+      compareAtPrice: source.compare_at_price,
+      currency: source.pricing_currency ?? "SYP",
+    })
     return [
       {
         ...entry,
@@ -307,8 +357,9 @@ export function resolveLines(
         key: lineKey(entry.productId, entry.variantId),
         product,
         variant,
-        unitPrice: resolvePrice(source).price,
+        unitPrice: resolved.price,
         maxQuantity: limit,
+        lowStockThreshold: effectiveLowStockThreshold(product, variant),
       },
     ]
   })

@@ -18,11 +18,11 @@ export function useCategoryNav({
   onChange,
 }: CategoryNavOptions) {
   const arabic = useLocale().startsWith("ar")
-  const label = (c: Category) => (arabic ? c.nameAr : c.nameEn)
+  const label = (c: Category) => (arabic ? c.name_ar || c.name : c.name)
 
   const rootId = filter.tab === "category" ? filter.rootId : null
   const children = categories.filter(
-    (c) => rootId !== null && c.parentId === rootId
+    (c) => rootId !== null && c.parent_id === rootId
   )
   const selectRoot = (id: string) =>
     onChange({ tab: "category", rootId: id, childId: null })

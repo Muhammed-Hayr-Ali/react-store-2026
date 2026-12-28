@@ -10,17 +10,22 @@ export function useVariantOptions(product: Product | null, lines: CartLine[]) {
   const variantLabel = useVariantLabel()
   if (!product) return []
 
-  return product.variants.map((variant) => {
+  return product.product_variants.map((variant) => {
     const quantity =
       lines.find((l) => l.key === lineKey(product.id, variant.id))?.quantity ??
       0
     const limit = maxQuantity(product, variant)
+    const price = resolvePrice({
+      price: variant.price,
+      compareAtPrice: variant.compare_at_price,
+      currency: variant.pricing_currency ?? "SYP",
+    }).price
     return {
       variant,
       label: variantLabel(product, variant),
       quantity,
       full: limit !== null && quantity >= limit,
-      price: resolvePrice(variant).price,
+      price,
     }
   })
 }

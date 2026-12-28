@@ -6,6 +6,14 @@ import { useFormatter, useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import {
   cartActions,
   useCheckout,
@@ -28,8 +36,7 @@ interface CartPanelProps {
   products: Product[]
 }
 
-const STEP =
-  "grid size-10 place-items-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30"
+const STEP = "size-10 rounded-full"
 
 export function CartPanel({ lines, held, products }: CartPanelProps) {
   const t = useTranslations("POS")
@@ -62,11 +69,12 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
               )
               return (
                 <li key={order.id} className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     disabled={submitting}
                     onClick={() => cartActions.resume(order.id)}
-                    className="flex min-h-10 flex-1 items-center justify-between gap-2 text-start text-sm hover:underline"
+                    className="min-h-10 flex-1 justify-between px-2 text-start font-normal"
                   >
                     <span>
                       {t("RESUME_ORDER", {
@@ -79,15 +87,17 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
                     <bdi className="font-semibold tabular-nums">
                       {money(orderTotal(orderLines))}
                     </bdi>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label={t("DISCARD_HELD")}
                     onClick={() => cartActions.discard(order.id)}
                     className={STEP}
                   >
                     <Trash2 aria-hidden className="size-4" />
-                  </button>
+                  </Button>
                 </li>
               )
             })}
@@ -96,13 +106,15 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
       )}
 
       {empty ? (
-        <div className="grid flex-1 place-content-center justify-items-center gap-2 p-8 text-center">
-          <ShoppingBag aria-hidden className="size-7 text-muted-foreground" />
-          <p className="font-medium">{t("CART_EMPTY")}</p>
-          <p className="text-sm text-muted-foreground">
-            {t("CART_EMPTY_HINT")}
-          </p>
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ShoppingBag aria-hidden />
+            </EmptyMedia>
+            <EmptyTitle>{t("CART_EMPTY")}</EmptyTitle>
+            <EmptyDescription>{t("CART_EMPTY_HINT")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <ul className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto px-4">
           {lines.map((line) => (
@@ -125,22 +137,26 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
               </div>
               <div className="mt-1 flex items-center justify-between">
                 <div className="flex items-center rounded-full border border-border/70">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label={t("DECREASE")}
                     onClick={() => change(line, line.quantity - 1)}
                     className={STEP}
                   >
                     <Minus aria-hidden className="size-4" />
-                  </button>
+                  </Button>
                   <span
                     aria-label={t("QUANTITY")}
                     className="min-w-8 text-center text-sm tabular-nums"
                   >
                     {line.quantity}
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     aria-label={t("INCREASE")}
                     disabled={
                       line.maxQuantity !== null &&
@@ -150,16 +166,18 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
                     className={STEP}
                   >
                     <Plus aria-hidden className="size-4" />
-                  </button>
+                  </Button>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label={t("REMOVE")}
                   onClick={() => change(line, 0)}
                   className={`${STEP} text-muted-foreground`}
                 >
                   <Trash2 aria-hidden className="size-4" />
-                </button>
+                </Button>
               </div>
             </li>
           ))}
@@ -172,14 +190,14 @@ export function CartPanel({ lines, held, products }: CartPanelProps) {
           <bdi className="font-semibold tabular-nums">{money(total)}</bdi>
         </div>
         {total === null && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("PRICE_UNAVAILABLE")}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{t("PRICE_UNAVAILABLE")}</AlertDescription>
+          </Alert>
         )}
         {failed && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("CHECKOUT_FAILED")}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{t("CHECKOUT_FAILED")}</AlertDescription>
+          </Alert>
         )}
         <div className="grid grid-cols-2 gap-2">
           <Button

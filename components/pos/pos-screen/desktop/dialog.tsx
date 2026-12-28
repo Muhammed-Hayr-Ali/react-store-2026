@@ -1,11 +1,16 @@
 "use client"
 
 import type { ReactNode } from "react"
-import * as Dialog from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
-/** Centered dialog on the Radix primitive used by shadcn/ui. */
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 interface DesktopDialogProps {
   open: boolean
@@ -22,30 +27,36 @@ export function DesktopDialog({
 }: DesktopDialogProps) {
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
+  const onOpenChange = (next: boolean) => {
+    if (!next) onClose()
+  }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content
-          dir={dir}
-          aria-describedby={undefined}
-          className="fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-[80dvh] max-w-md -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border/70 bg-background text-foreground shadow-none outline-none"
-        >
-          <header className="flex items-center justify-between gap-3 border-b border-border/70 py-2 ps-4 pe-2">
-            <Dialog.Title className="truncate text-base font-semibold">
-              {title}
-            </Dialog.Title>
-            <Dialog.Close
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        dir={dir}
+        aria-describedby={undefined}
+        showCloseButton={false}
+        className="flex max-h-[80dvh] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
+      >
+        <div className="flex items-center justify-between gap-3 border-b py-2 ps-4 pe-2">
+          <DialogTitle className="truncate text-base font-semibold">
+            {title}
+          </DialogTitle>
+          <DialogClose asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
               aria-label={t("CLOSE")}
-              className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              className="size-11 rounded-full"
             >
-              <X aria-hidden className="size-5" />
-            </Dialog.Close>
-          </header>
-          {children}
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+              <X aria-hidden />
+            </Button>
+          </DialogClose>
+        </div>
+        {children}
+      </DialogContent>
+    </Dialog>
   )
 }
