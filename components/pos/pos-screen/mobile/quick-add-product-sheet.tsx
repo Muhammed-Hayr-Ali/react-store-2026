@@ -487,5 +487,3 @@ export function QuickAddProductSheet({
     </BottomSheet>
   )
 }
-
-// رسسبير

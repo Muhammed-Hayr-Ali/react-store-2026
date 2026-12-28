@@ -1,6 +1,7 @@
 "use client"
 
-import { Camera, Flashlight, FlashlightOff, Search } from "lucide-react"
+import { Camera, Flashlight, FlashlightOff, Home, Search } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -19,6 +20,7 @@ export function MobileScanner({
   onDetected,
 }: MobileScannerProps) {
   const t = useTranslations("POS")
+  const router = useRouter()
   const {
     videoRef,
     torchOn,
@@ -31,6 +33,11 @@ export function MobileScanner({
   const handleStopClick = () => {
     stopCameraTracks()
     onStop()
+  }
+
+  const handleHomeClick = () => {
+    stopCameraTracks()
+    router.push("/")
   }
 
   if (!active) return null
@@ -48,9 +55,18 @@ export function MobileScanner({
           <Button
             type="button"
             size="icon"
+            onClick={handleHomeClick}
+            aria-label={t("HOME")}
+            className="size-11 rounded-full"
+          >
+            <Home aria-hidden className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
             onClick={handleStopClick}
             aria-label={t("STOP_CAMERA")}
-            className="rounded-full size-11"
+            className="size-11 rounded-full"
           >
             <Search aria-hidden className="size-4" />
           </Button>
@@ -59,7 +75,7 @@ export function MobileScanner({
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-              className="rounded-full size-11"
+              className="size-11 rounded-full"
             >
               {torchOn ? (
                 <FlashlightOff aria-hidden className="size-3.5" />
@@ -72,7 +88,7 @@ export function MobileScanner({
       </div>
 
       <div
-        className={`relative w-full overflow-hidden h-40 ${
+        className={`relative h-40 w-full overflow-hidden ${
           hasError
             ? "bg-linear-to-br from-rose-500/15 via-amber-500/10 to-sky-500/15"
             : "bg-black"
@@ -111,7 +127,7 @@ export function MobileScanner({
           </>
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-16 w-60 rounded-xl border border-white/85 mt-10" />
+            <div className="mt-10 h-16 w-60 rounded-xl border border-white/85" />
           </div>
         )}
       </div>
