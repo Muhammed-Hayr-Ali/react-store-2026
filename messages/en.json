@@ -3582,7 +3582,6 @@
     "NEXT": "Next",
     "PAGE_NUMBER": "Page {page}"
   },
-
   "POS": {
     "META_TITLE": "Point of Sale",
     "META_DESCRIPTION": "Sell products and manage orders at the point of sale.",
@@ -3689,6 +3688,7 @@
         "BRAND_REQUIRED": "Please provide a brand",
         "SUBMIT_FAILED": "Could not save product, check your inputs"
       }
-    }
+    },
+    "HOME": "Home"
   }
 }

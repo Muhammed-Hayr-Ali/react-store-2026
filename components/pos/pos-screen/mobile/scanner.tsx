@@ -57,7 +57,7 @@ export function MobileScanner({
             size="icon"
             onClick={handleHomeClick}
             aria-label={t("HOME")}
-            className="size-11 rounded-full"
+            className="size-10 rounded-full bg-foreground/65"
           >
             <Home aria-hidden className="size-4" />
           </Button>
@@ -66,7 +66,7 @@ export function MobileScanner({
             size="icon"
             onClick={handleStopClick}
             aria-label={t("STOP_CAMERA")}
-            className="size-11 rounded-full"
+            className="size-10 rounded-full bg-foreground/65"
           >
             <Search aria-hidden className="size-4" />
           </Button>
@@ -75,7 +75,7 @@ export function MobileScanner({
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-              className="size-11 rounded-full"
+            className="size-10 rounded-full bg-foreground/65"
             >
               {torchOn ? (
                 <FlashlightOff aria-hidden className="size-3.5" />
@@ -119,7 +119,7 @@ export function MobileScanner({
             <div className="relative z-10 flex h-full w-full items-center justify-center px-6 text-center">
               <Alert
                 variant="destructive"
-                className="w-auto max-w-sm bg-background/85 backdrop-blur-xs"
+                className="w-auto max-w-sm bg-background/65"
               >
                 <AlertDescription>{t(errorKey)}</AlertDescription>
               </Alert>
@@ -127,7 +127,7 @@ export function MobileScanner({
           </>
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="mt-10 h-16 w-60 rounded-xl border border-white/85" />
+            <div className="mt-10 h-16 w-60 rounded-md border border-white/85" />
           </div>
         )}
       </div>
