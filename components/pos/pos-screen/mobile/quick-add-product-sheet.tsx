@@ -140,7 +140,7 @@ export function QuickAddProductSheet({
         slug: toSlug(trimmedName, barcode),
         category_id: null,
         brand_id: null,
-        default_image_url: "/images/placeholder-product.png",
+        default_image_url: "/products/placeholder-product.png",
         barcode: hasBarcode ? barcode.trim() : null,
         sku: generatedSku,
         pricing_currency: currency,
