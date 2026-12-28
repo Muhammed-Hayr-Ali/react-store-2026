@@ -122,7 +122,7 @@ function InlineSearchablePicker({
             )}
           </div>
 
-          <div className="max-h-40 overflow-y-auto overscroll-contain space-y-0.5">
+          <div className="max-h-40 space-y-0.5 overflow-y-auto overscroll-contain">
             {filtered.length === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
                 {emptyText}
@@ -240,7 +240,9 @@ export function QuickAddProductSheet({
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
   const estimatedUnitCost =
-    packCost.trim() !== "" && Number.isFinite(parsedPackCost) && parsedPackCost >= 0
+    packCost.trim() !== "" &&
+    Number.isFinite(parsedPackCost) &&
+    parsedPackCost >= 0
       ? Math.round(parsedPackCost / parsedUnits)
       : null
 
@@ -345,7 +347,7 @@ export function QuickAddProductSheet({
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
-        <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-0">
+        <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {error && (
               <Alert variant="destructive">
@@ -368,8 +370,8 @@ export function QuickAddProductSheet({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="col-span-2 space-y-1.5">
+            <div className="grid grid-cols-[1.35fr_1fr] gap-2.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
                 <Input
                   id="qa-price"
@@ -382,7 +384,7 @@ export function QuickAddProductSheet({
                   dir="ltr"
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
                 <NativeSelect
                   id="qa-currency"
@@ -390,6 +392,7 @@ export function QuickAddProductSheet({
                   onChange={(e) =>
                     setCurrency(e.target.value === "USD" ? "USD" : "SYP")
                   }
+                  className="w-full [&>select]:w-full"
                 >
                   <NativeSelectOption value="SYP">SYP</NativeSelectOption>
                   <NativeSelectOption value="USD">USD</NativeSelectOption>

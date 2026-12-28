@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Camera, Flashlight, FlashlightOff, Home, Search } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
@@ -14,14 +15,43 @@ interface MobileScannerProps {
   onDetected: (code: string) => void
 }
 
-const SEARCH_DOTS = [
-  { top: "24%", left: "16%", size: "size-1.5", delay: "0s", duration: "2.2s" },
-  { top: "68%", left: "28%", size: "size-2", delay: "0.7s", duration: "2.6s" },
-  { top: "34%", left: "49%", size: "size-1.5", delay: "1.3s", duration: "2.1s" },
-  { top: "74%", left: "63%", size: "size-1.5", delay: "0.3s", duration: "2.8s" },
-  { top: "28%", left: "82%", size: "size-2", delay: "1.7s", duration: "2.4s" },
-  { top: "62%", left: "88%", size: "size-1", delay: "1.0s", duration: "2.0s" },
-] as const
+interface SearchDot {
+  id: number
+  top: number
+  left: number
+  sizePx: number
+  durationMs: number
+  delayMs: number
+}
+
+const DOT_COUNT = 8
+const MIN_SEPARATION_PCT = 14
+
+function generateNonOverlappingDots(count: number): SearchDot[] {
+  const placed: SearchDot[] = []
+  let attempts = 0
+
+  while (placed.length < count && attempts < 200) {
+    attempts += 1
+    const top = 12 + Math.random() * 76
+    const left = 6 + Math.random() * 88
+    const tooClose = placed.some(
+      (dot) => Math.hypot(dot.top - top, dot.left - left) < MIN_SEPARATION_PCT
+    )
+    if (tooClose) continue
+
+    placed.push({
+      id: attempts,
+      top,
+      left,
+      sizePx: Math.random() < 0.65 ? 3 : 4,
+      durationMs: Math.round(950 + Math.random() * 650),
+      delayMs: Math.round(Math.random() * 350),
+    })
+  }
+
+  return placed
+}
 
 export function MobileScanner({
   active,
@@ -39,6 +69,8 @@ export function MobileScanner({
     stopCameraTracks,
   } = useBarcodeCamera(active, onDetected)
 
+  const [dots, setDots] = useState<SearchDot[]>([])
+
   const handleStopClick = () => {
     stopCameraTracks()
     onStop()
@@ -49,17 +81,30 @@ export function MobileScanner({
     router.push("/")
   }
 
-  if (!active) return null
-
   const hasError = errorKey !== null
+
+  useEffect(() => {
+    if (!active || hasError) return
+
+    const refresh = () => setDots(generateNonOverlappingDots(DOT_COUNT))
+    const initialTimer = window.setTimeout(refresh, 0)
+    const interval = window.setInterval(refresh, 1350)
+
+    return () => {
+      window.clearTimeout(initialTimer)
+      window.clearInterval(interval)
+    }
+  }, [active, hasError])
+
+  if (!active) return null
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-muted/30">
       <style>{`
         @keyframes scannerDotSearch {
-          0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-          25% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.15); }
-          60% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.85); }
+          0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+          30% { opacity: 0.55; transform: translate(-50%, -50%) scale(1.05); }
+          70% { opacity: 0.12; transform: translate(-50%, -50%) scale(0.7); }
         }
       `}</style>
 
@@ -145,16 +190,18 @@ export function MobileScanner({
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="relative mt-10 h-16 w-60 overflow-hidden rounded-md border border-white/85">
-              {SEARCH_DOTS.map((dot, idx) => (
+              {dots.map((dot) => (
                 <span
-                  key={idx}
+                  key={`${dot.id}-${dot.top.toFixed(1)}-${dot.left.toFixed(1)}`}
                   aria-hidden
                   style={{
-                    top: dot.top,
-                    left: dot.left,
-                    animation: `scannerDotSearch ${dot.duration} ease-in-out ${dot.delay} infinite`,
+                    top: `${dot.top}%`,
+                    left: `${dot.left}%`,
+                    width: `${dot.sizePx}px`,
+                    height: `${dot.sizePx}px`,
+                    animation: `scannerDotSearch ${dot.durationMs}ms ease-out ${dot.delayMs}ms 1 both`,
                   }}
-                  className={`absolute rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.95)] ${dot.size}`}
+                  className="absolute rounded-full bg-white/80 shadow-[0_0_5px_rgba(255,255,255,0.45)]"
                 />
               ))}
             </div>
