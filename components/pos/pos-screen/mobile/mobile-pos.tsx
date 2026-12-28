@@ -2,6 +2,7 @@
 
 /** Phone and tablet layout: scan or search on top, the order below it. */
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   Clock,
@@ -13,6 +14,13 @@ import {
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
+import {
+  BottomSheet,
+  BottomSheetBody,
+  BottomSheetContent,
+  BottomSheetHeader,
+  BottomSheetTitle,
+} from "@/components/shared/bottom-sheet"
 import { CartIcon } from "@/components/shared/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +33,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import type { CheckoutPaymentState } from "@/lib/actions/pos/queries/pos-checkout-state"
 import { playErrorBeep } from "../shared/beep"
 import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
@@ -44,6 +53,7 @@ import { MobileHeldOrders } from "./held-orders"
 import { MobileModal } from "./modal"
 import { MoneyValue } from "./money-value"
 import { MobileNotice } from "./notice"
+import { PosCheckoutPanel } from "./pos-checkout-panel"
 import { MobileProductCard } from "./product-card"
 import { QuickAddProductSheet } from "./quick-add-product-sheet"
 import { MobileScanner } from "./scanner"
@@ -101,13 +111,16 @@ export function MobilePos({ pos }: { pos: PosController }) {
     closePicker,
     pickVariant,
   } = pos
+  const router = useRouter()
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const money = useMoney()
   const variantLabel = useVariantLabel()
-  const { submitting, failed, checkout, resetFailed } = useCheckout(lines)
+  const { submitting, failed, lastError, checkout, resetFailed } =
+    useCheckout(lines)
 
   const [productsOpen, setProductsOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [heldOpen, setHeldOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [removed, setRemoved] = useState<CartLine | null>(null)
@@ -168,7 +181,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
     }
 
     const handlePopState = () => {
-      if (quickAddState.open) {
+      if (checkoutOpen) {
+        setCheckoutOpen(false)
+      } else if (quickAddState.open) {
         setQuickAddState({ open: false, barcode: null })
       } else if (productsOpen) {
         setProductsOpen(false)
@@ -185,7 +200,14 @@ export function MobilePos({ pos }: { pos: PosController }) {
     return () => {
       window.removeEventListener("popstate", handlePopState)
     }
-  }, [closePicker, heldOpen, pickerProduct, productsOpen, quickAddState.open])
+  }, [
+    checkoutOpen,
+    closePicker,
+    heldOpen,
+    pickerProduct,
+    productsOpen,
+    quickAddState.open,
+  ])
 
   useEffect(() => {
     lastLineRef.current?.scrollIntoView({ block: "nearest" })
@@ -274,6 +296,27 @@ export function MobilePos({ pos }: { pos: PosController }) {
     setQuickAddState({ open: true, barcode: code.trim() })
   }
 
+  const handleConfirmCheckout = async (state: CheckoutPaymentState) => {
+    const result = await checkout({
+      paymentMethod: state.paymentMethod,
+      customerProfileId: state.customer?.profileId ?? null,
+      paidAmount: state.paidAmount,
+      discountAmount: state.discountAmount,
+      notes: state.notes.trim() || null,
+    })
+
+    if (!result?.success) return
+
+    cartActions.clear()
+    setRemoved(null)
+    setCheckoutOpen(false)
+    showLocalNotice(
+      t("SALE_COMPLETED", { saleNumber: result.data.saleNumber }),
+      false
+    )
+    router.refresh()
+  }
+
   const grid = (onPick: (product: Product) => void): ReactNode =>
     visible.length > 0 ? (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -311,7 +354,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
           {scannerOpen ? (
             <MobileScanner
-              active={!productsOpen && !quickAddState.open}
+              active={!productsOpen && !quickAddState.open && !checkoutOpen}
               beepOnDetect={!addScanMode}
               onStop={onToggleScanner}
               onDetected={onScanDetected}
@@ -622,7 +665,10 @@ export function MobilePos({ pos }: { pos: PosController }) {
               type="button"
               variant="ghost"
               disabled={empty || submitting || total === null}
-              onClick={checkout}
+              onClick={() => {
+                resetFailed()
+                setCheckoutOpen(true)
+              }}
               className="h-full min-w-0 flex-1 justify-start rounded-full px-4 text-base font-semibold text-background hover:bg-background/10 hover:text-background"
             >
               {submitting ? t("CHECKOUT_PENDING") : t("CHECKOUT")}
@@ -643,6 +689,27 @@ export function MobilePos({ pos }: { pos: PosController }) {
             </Button>
           </div>
         </footer>
+
+        <BottomSheet
+          open={checkoutOpen && total !== null}
+          onOpenChange={(next) => {
+            if (!next && !submitting) setCheckoutOpen(false)
+          }}
+        >
+          <BottomSheetContent dir={dir} aria-describedby={undefined}>
+            <BottomSheetHeader className="pt-0">
+              <BottomSheetTitle>{t("CHECKOUT")}</BottomSheetTitle>
+            </BottomSheetHeader>
+            <BottomSheetBody className="overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0">
+              <PosCheckoutPanel
+                subtotalAmount={total ?? 0}
+                isSubmitting={submitting}
+                serverErrorKey={lastError}
+                onConfirm={handleConfirmCheckout}
+              />
+            </BottomSheetBody>
+          </BottomSheetContent>
+        </BottomSheet>
 
         <MobileModal
           open={productsOpen}

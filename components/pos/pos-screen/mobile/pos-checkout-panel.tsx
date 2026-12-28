@@ -6,11 +6,11 @@ import { useTranslations } from "next-intl"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import type { PosCustomerCreditSummary } from "@/lib/actions/pos/credit-types"
 import { getPosCustomersForCredit } from "@/lib/actions/pos/queries/customers"
-import type { PosPaymentMethod } from "@/lib/actions/pos/sales-types"
 import {
-  CheckoutPaymentState,
   validateCheckoutPayment,
+  type CheckoutPaymentState,
 } from "@/lib/actions/pos/queries/pos-checkout-state"
+import type { PosPaymentMethod } from "@/lib/actions/pos/sales-types"
 
 interface PosCheckoutPanelProps {
   subtotalAmount: number
@@ -63,23 +63,33 @@ export function PosCheckoutPanel({
     paymentMethod !== "cash" && customerState.query !== search
   const customers = customerState.items
 
+  const safeSubtotal = Math.max(0, Math.round(subtotalAmount))
+  const safeDiscount = Math.max(0, Math.min(safeSubtotal, Math.round(discountAmount)))
+  const netTotal = Math.max(0, safeSubtotal - safeDiscount)
+
+  const effectivePaidAmount =
+    paymentMethod === "cash"
+      ? netTotal
+      : paymentMethod === "credit"
+        ? 0
+        : Math.max(0, Math.min(netTotal, Math.round(paidAmount)))
+
   const paymentState: CheckoutPaymentState = useMemo(
     () => ({
       paymentMethod,
       customer: selectedCustomer,
-      paidAmount,
-      discountAmount,
+      paidAmount: effectivePaidAmount,
+      discountAmount: safeDiscount,
       notes,
     }),
-    [paymentMethod, selectedCustomer, paidAmount, discountAmount, notes]
+    [paymentMethod, selectedCustomer, effectivePaidAmount, safeDiscount, notes]
   )
 
   const validation = useMemo(
-    () => validateCheckoutPayment(subtotalAmount, paymentState),
-    [subtotalAmount, paymentState]
+    () => validateCheckoutPayment(safeSubtotal, paymentState),
+    [safeSubtotal, paymentState]
   )
 
-  const netTotal = Math.max(0, subtotalAmount - discountAmount)
   const activeErrorKey = validation.blockingReason ?? serverErrorKey ?? null
 
   return (
@@ -204,7 +214,7 @@ export function PosCheckoutPanel({
           <input
             type="number"
             min={0}
-            max={subtotalAmount}
+            max={safeSubtotal}
             value={discountAmount}
             onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
             className="w-full rounded-lg border px-2.5 py-1 text-sm"

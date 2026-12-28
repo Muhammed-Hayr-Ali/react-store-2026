@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 
+import type { SubmitPosOrderInput } from "@/lib/actions/pos/sales-types"
 import { useCurrency } from "@/lib/context/currency-context"
 
 import {
@@ -10,8 +11,8 @@ import {
   type CartEntry,
   type CartLine,
   type Currency,
+  type SubmitPosOrderResult,
 } from "./logic"
-
 
 /* ───── Pricing ───── */
 
@@ -270,33 +271,57 @@ export function useCartStore(): CartState {
 
 /* ───── Checkout ───── */
 
+export type CheckoutOptions = Omit<SubmitPosOrderInput, "items">
+
 /** Shared by both layouts. */
 export function useCheckout(lines: CartLine[]) {
   const [submitting, setSubmitting] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [lastError, setLastError] = useState<string | null>(null)
 
-  const checkout = async () => {
+  const resetFailed = () => {
+    setFailed(false)
+    setLastError(null)
+  }
+
+  const checkout = async (
+    options?: CheckoutOptions
+  ): Promise<SubmitPosOrderResult | null> => {
+    if (lines.length === 0 || submitting) return null
+
     setSubmitting(true)
     setFailed(false)
+    setLastError(null)
     const sold = cartActions.snapshot()
+
     try {
-      const result = await submitOrder(
-        lines.map(({ productId, variantId, quantity }) => ({
+      const entries: CartEntry[] = lines.map(
+        ({ productId, variantId, quantity }) => ({
           productId,
           variantId,
           quantity,
-        }))
+        })
       )
-      if (result.success) cartActions.completeOrder(sold)
-      else setFailed(true)
+
+      const result = await submitOrder(entries, options)
+      if (result.success) {
+        cartActions.completeOrder(sold)
+        return result
+      }
+
+      setFailed(true)
+      setLastError(result.error)
+      return result
     } catch {
       setFailed(true)
+      setLastError("UNEXPECTED_ERROR")
+      return null
     } finally {
       setSubmitting(false)
     }
   }
 
-  return { submitting, failed, checkout, resetFailed: () => setFailed(false) }
+  return { submitting, failed, lastError, checkout, resetFailed }
 }
 
 /* ───── Layout ───── */

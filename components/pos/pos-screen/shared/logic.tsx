@@ -38,6 +38,8 @@ export type {
   ProductItem,
   ProductVariant,
   SmallProductItem,
+  SubmitPosOrderInput,
+  SubmitPosOrderResult,
 }
 
 export interface Catalog {
