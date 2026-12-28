@@ -14,6 +14,15 @@ interface MobileScannerProps {
   onDetected: (code: string) => void
 }
 
+const SEARCH_DOTS = [
+  { top: "24%", left: "16%", size: "size-1.5", delay: "0s", duration: "2.2s" },
+  { top: "68%", left: "28%", size: "size-2", delay: "0.7s", duration: "2.6s" },
+  { top: "34%", left: "49%", size: "size-1.5", delay: "1.3s", duration: "2.1s" },
+  { top: "74%", left: "63%", size: "size-1.5", delay: "0.3s", duration: "2.8s" },
+  { top: "28%", left: "82%", size: "size-2", delay: "1.7s", duration: "2.4s" },
+  { top: "62%", left: "88%", size: "size-1", delay: "1.0s", duration: "2.0s" },
+] as const
+
 export function MobileScanner({
   active,
   onStop,
@@ -46,6 +55,14 @@ export function MobileScanner({
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-muted/30">
+      <style>{`
+        @keyframes scannerDotSearch {
+          0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+          25% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.15); }
+          60% { opacity: 0.25; transform: translate(-50%, -50%) scale(0.85); }
+        }
+      `}</style>
+
       <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between text-xs">
         <span className="sr-only">
           <Camera aria-hidden className="size-3.5" />
@@ -75,7 +92,7 @@ export function MobileScanner({
               type="button"
               onClick={toggleTorch}
               aria-label={t("TORCH")}
-            className="size-10 rounded-full bg-foreground/65"
+              className="size-10 rounded-full bg-foreground/65"
             >
               {torchOn ? (
                 <FlashlightOff aria-hidden className="size-3.5" />
@@ -127,7 +144,20 @@ export function MobileScanner({
           </>
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="mt-10 h-16 w-60 rounded-md border border-white/85" />
+            <div className="relative mt-10 h-16 w-60 overflow-hidden rounded-md border border-white/85">
+              {SEARCH_DOTS.map((dot, idx) => (
+                <span
+                  key={idx}
+                  aria-hidden
+                  style={{
+                    top: dot.top,
+                    left: dot.left,
+                    animation: `scannerDotSearch ${dot.duration} ease-in-out ${dot.delay} infinite`,
+                  }}
+                  className={`absolute rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.95)] ${dot.size}`}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>
