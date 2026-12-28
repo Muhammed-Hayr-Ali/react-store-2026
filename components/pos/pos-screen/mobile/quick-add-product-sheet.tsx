@@ -22,10 +22,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
 import { getBrands } from "@/lib/actions/brands/queries/get-brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import { createProduct } from "@/lib/actions/products/mutations/create"
@@ -92,7 +88,7 @@ function InlineSearchablePicker({
         onClick={() => setExpanded((prev) => !prev)}
         className="h-11 w-full justify-between rounded-xl px-3 text-start font-normal"
       >
-        <span className="truncate">
+        <span className={cn("truncate", !selected && "text-muted-foreground")}>
           {selected
             ? selected.parentLabel
               ? `${selected.parentLabel} / ${selected.label}`
@@ -191,6 +187,82 @@ function InlineSearchablePicker({
   )
 }
 
+const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
+  { value: "SYP", label: "SYP" },
+  { value: "USD", label: "USD" },
+]
+
+function CurrencyPicker({
+  id,
+  dir,
+  value,
+  onChange,
+}: {
+  id: string
+  dir: "rtl" | "ltr"
+  value: PricingCurrency
+  onChange: (currency: PricingCurrency) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <div className="space-y-1.5">
+      <Button
+        id={id}
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((prev) => !prev)}
+        className="h-11 w-full justify-between rounded-xl px-3 font-normal"
+      >
+        <span>{value}</span>
+        <ChevronDown
+          className={cn(
+            "ms-2 size-4 shrink-0 opacity-60 transition-transform",
+            expanded && "rotate-180"
+          )}
+        />
+      </Button>
+
+      {expanded && (
+        <div
+          dir={dir}
+          className="space-y-0.5 rounded-xl border bg-background p-1.5 shadow-xs"
+        >
+          {CURRENCY_OPTIONS.map((option) => {
+            const isSelected = option.value === value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value)
+                  setExpanded(false)
+                }}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors",
+                  isSelected
+                    ? "bg-accent font-medium text-accent-foreground"
+                    : "hover:bg-muted/60"
+                )}
+              >
+                <span>{option.label}</span>
+                <Check
+                  className={cn(
+                    "size-4 shrink-0",
+                    isSelected ? "opacity-100" : "opacity-0"
+                  )}
+                />
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function buildCategoryTreeOptions(
   categories: Category[],
   isRtl: boolean
@@ -280,8 +352,8 @@ export function QuickAddProductSheet({
   const [loadingBrands, setLoadingBrands] = useState(false)
 
   const [name, setName] = useState("")
-  const [categoryId, setCategoryId] = useState(() => categories[0]?.id ?? "")
-  const [brandId, setBrandId] = useState(() => brands?.[0]?.id ?? "")
+  const [categoryId, setCategoryId] = useState("")
+  const [brandId, setBrandId] = useState("")
   const [price, setPrice] = useState("")
   const [currency, setCurrency] = useState<PricingCurrency>("SYP")
   const [unitsPerPack, setUnitsPerPack] = useState("1")
@@ -308,9 +380,6 @@ export function QuickAddProductSheet({
     [brandOptions, dir]
   )
 
-  const effectiveCategoryId = categoryId || categoryPickerOptions[0]?.id || ""
-  const effectiveBrandId = brandId || brandPickerOptions[0]?.id || ""
-
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
   const estimatedUnitCost =
@@ -332,9 +401,6 @@ export function QuickAddProductSheet({
           if (cancelled) return
           if (res.success) {
             setFetchedBrands(res.data)
-            if (res.data[0]?.id) {
-              setBrandId((prev) => prev || res.data[0].id)
-            }
           }
         })
         .finally(() => {
@@ -357,11 +423,11 @@ export function QuickAddProductSheet({
       setError(t("QUICK_ADD.ERRORS.NAME_REQUIRED"))
       return
     }
-    if (!effectiveCategoryId) {
+    if (!categoryId) {
       setError(t("QUICK_ADD.ERRORS.CATEGORY_REQUIRED"))
       return
     }
-    if (!effectiveBrandId) {
+    if (!brandId) {
       setError(t("QUICK_ADD.ERRORS.BRAND_REQUIRED"))
       return
     }
@@ -370,8 +436,8 @@ export function QuickAddProductSheet({
       const result = await createProduct({
         name: trimmedName,
         slug: toSlug(trimmedName, barcode),
-        category_id: effectiveCategoryId,
-        brand_id: effectiveBrandId,
+        category_id: categoryId,
+        brand_id: brandId,
         default_image_url: "/images/placeholder-product.png",
         barcode: barcode.trim() || null,
         sku: null,
@@ -398,6 +464,8 @@ export function QuickAddProductSheet({
       }
 
       setName("")
+      setCategoryId("")
+      setBrandId("")
       setPrice("")
       setUnitsPerPack("1")
       setPackCost("")
@@ -460,17 +528,12 @@ export function QuickAddProductSheet({
               </div>
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-                <NativeSelect
+                <CurrencyPicker
                   id="qa-currency"
+                  dir={dir}
                   value={currency}
-                  onChange={(e) =>
-                    setCurrency(e.target.value === "USD" ? "USD" : "SYP")
-                  }
-                  className="w-full [&>select]:w-full"
-                >
-                  <NativeSelectOption value="SYP">SYP</NativeSelectOption>
-                  <NativeSelectOption value="USD">USD</NativeSelectOption>
-                </NativeSelect>
+                  onChange={setCurrency}
+                />
               </div>
             </div>
 
@@ -515,7 +578,7 @@ export function QuickAddProductSheet({
               <InlineSearchablePicker
                 id="qa-category"
                 dir={dir}
-                value={effectiveCategoryId}
+                value={categoryId}
                 placeholder={t("QUICK_ADD.CATEGORY")}
                 searchPlaceholder={t("QUICK_ADD.SEARCH_CATEGORY")}
                 emptyText={t("QUICK_ADD.NO_RESULTS")}
@@ -530,7 +593,7 @@ export function QuickAddProductSheet({
               <InlineSearchablePicker
                 id="qa-brand"
                 dir={dir}
-                value={effectiveBrandId}
+                value={brandId}
                 placeholder={t("QUICK_ADD.BRAND")}
                 searchPlaceholder={t("QUICK_ADD.SEARCH_BRAND")}
                 emptyText={t("QUICK_ADD.NO_RESULTS")}

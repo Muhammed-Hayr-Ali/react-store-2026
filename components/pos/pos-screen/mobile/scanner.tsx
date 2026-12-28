@@ -25,7 +25,7 @@ interface SearchDot {
   bornAt: number
 }
 
-const DOT_COUNT = 5
+const DOT_COUNT = 8
 const MIN_SEPARATION_PCT = 18
 const SPAWN_INTERVAL_MS = 950
 
