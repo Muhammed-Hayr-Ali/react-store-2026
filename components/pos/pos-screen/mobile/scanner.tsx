@@ -36,9 +36,9 @@ interface SearchDot {
 }
 
 // [1]
-const DOT_COUNT = 150
-const MIN_SEPARATION_PCT = 20
-const SPAWN_INTERVAL_MS = 850
+const DOT_COUNT = 36
+const MIN_SEPARATION_PCT = 9
+const SPAWN_INTERVAL_MS = 450
 
 // [2]
 function pickNonOverlappingSpot(existing: SearchDot[]): {
@@ -46,13 +46,13 @@ function pickNonOverlappingSpot(existing: SearchDot[]): {
   left: number
 } {
   let best = {
-    top: 14 + Math.random() * 72,
-    left: 8 + Math.random() * 84,
+    top: 12 + Math.random() * 76,
+    left: 6 + Math.random() * 88,
   }
 
   for (let i = 0; i < 40; i += 1) {
-    const top = 14 + Math.random() * 72
-    const left = 8 + Math.random() * 84
+    const top = 12 + Math.random() * 76
+    const left = 6 + Math.random() * 88
     const tooClose = existing.some(
       (dot) => Math.hypot(dot.top - top, dot.left - left) < MIN_SEPARATION_PCT
     )
@@ -63,12 +63,11 @@ function pickNonOverlappingSpot(existing: SearchDot[]): {
   return best
 }
 
-// [2]
 function createDot(id: number, existing: SearchDot[]): SearchDot {
   const { top, left } = pickNonOverlappingSpot(existing)
   const sizeRoll = Math.random()
   const sizePx =
-    sizeRoll < 0.20
+    sizeRoll < 0.35
       ? Number((1.8 + Math.random() * 0.9).toFixed(1))
       : sizeRoll < 0.68
         ? Number((2.8 + Math.random() * 1.1).toFixed(1))
@@ -141,13 +140,14 @@ export function MobileScanner({
           timers.add(expireTimer)
           return [...alive, dot]
         })
-        scheduleSpawn(SPAWN_INTERVAL_MS + Math.round(Math.random() * 800))
+        scheduleSpawn(SPAWN_INTERVAL_MS + Math.round(Math.random() * 450))
       }, delayMs)
       timers.add(spawnTimer)
     }
 
-    scheduleSpawn(120)
-    scheduleSpawn(620)
+    scheduleSpawn(90)
+    scheduleSpawn(320)
+    scheduleSpawn(560)
 
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
