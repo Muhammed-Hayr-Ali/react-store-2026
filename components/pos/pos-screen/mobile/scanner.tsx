@@ -20,37 +20,53 @@ interface SearchDot {
   top: number
   left: number
   sizePx: number
+  peakOpacity: number
   durationMs: number
-  delayMs: number
+  bornAt: number
 }
 
-const DOT_COUNT = 8
-const MIN_SEPARATION_PCT = 14
+const DOT_COUNT = 5
+const MIN_SEPARATION_PCT = 18
+const SPAWN_INTERVAL_MS = 950
 
-function generateNonOverlappingDots(count: number): SearchDot[] {
-  const placed: SearchDot[] = []
-  let attempts = 0
-
-  while (placed.length < count && attempts < 200) {
-    attempts += 1
-    const top = 12 + Math.random() * 76
-    const left = 6 + Math.random() * 88
-    const tooClose = placed.some(
-      (dot) => Math.hypot(dot.top - top, dot.left - left) < MIN_SEPARATION_PCT
-    )
-    if (tooClose) continue
-
-    placed.push({
-      id: attempts,
-      top,
-      left,
-      sizePx: Math.random() < 0.65 ? 3 : 4,
-      durationMs: Math.round(950 + Math.random() * 650),
-      delayMs: Math.round(Math.random() * 350),
-    })
+function pickNonOverlappingSpot(existing: SearchDot[]): {
+  top: number
+  left: number
+} {
+  let best = {
+    top: 14 + Math.random() * 72,
+    left: 8 + Math.random() * 84,
   }
 
-  return placed
+  for (let i = 0; i < 40; i += 1) {
+    const top = 14 + Math.random() * 72
+    const left = 8 + Math.random() * 84
+    const tooClose = existing.some(
+      (dot) => Math.hypot(dot.top - top, dot.left - left) < MIN_SEPARATION_PCT
+    )
+    if (!tooClose) return { top, left }
+    best = { top, left }
+  }
+
+  return best
+}
+
+function createDot(id: number, existing: SearchDot[]): SearchDot {
+  const { top, left } = pickNonOverlappingSpot(existing)
+  const sizeRoll = Math.random()
+  const sizePx = sizeRoll < 0.45 ? 2 : sizeRoll < 0.85 ? 3 : 4.5
+  const peakOpacity = Number((0.28 + Math.random() * 0.42).toFixed(2))
+  const durationMs = Math.round(1300 + Math.random() * 1100)
+
+  return {
+    id,
+    top,
+    left,
+    sizePx,
+    peakOpacity,
+    durationMs,
+    bornAt: Date.now(),
+  }
 }
 
 export function MobileScanner({
@@ -86,13 +102,35 @@ export function MobileScanner({
   useEffect(() => {
     if (!active || hasError) return
 
-    const refresh = () => setDots(generateNonOverlappingDots(DOT_COUNT))
-    const initialTimer = window.setTimeout(refresh, 0)
-    const interval = window.setInterval(refresh, 1350)
+    let nextId = 1
+    const timers = new Set<number>()
+
+    const scheduleSpawn = (delayMs: number) => {
+      const spawnTimer = window.setTimeout(() => {
+        timers.delete(spawnTimer)
+        setDots((prev) => {
+          const now = Date.now()
+          const alive = prev.filter((d) => now - d.bornAt < d.durationMs + 150)
+          if (alive.length >= DOT_COUNT) return alive
+          const dot = createDot(nextId++, alive)
+          const expireTimer = window.setTimeout(() => {
+            timers.delete(expireTimer)
+            setDots((curr) => curr.filter((item) => item.id !== dot.id))
+          }, dot.durationMs + 120)
+          timers.add(expireTimer)
+          return [...alive, dot]
+        })
+        scheduleSpawn(SPAWN_INTERVAL_MS + Math.round(Math.random() * 900))
+      }, delayMs)
+      timers.add(spawnTimer)
+    }
+
+    scheduleSpawn(120)
+    scheduleSpawn(780)
 
     return () => {
-      window.clearTimeout(initialTimer)
-      window.clearInterval(interval)
+      timers.forEach((id) => window.clearTimeout(id))
+      timers.clear()
     }
   }, [active, hasError])
 
@@ -102,9 +140,10 @@ export function MobileScanner({
     <div className="relative overflow-hidden rounded-2xl bg-muted/30">
       <style>{`
         @keyframes scannerDotSearch {
-          0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
-          30% { opacity: 0.55; transform: translate(-50%, -50%) scale(1.05); }
-          70% { opacity: 0.12; transform: translate(-50%, -50%) scale(0.7); }
+          0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+          35% { opacity: var(--dot-peak, 0.5); transform: translate(-50%, -50%) scale(1.1); }
+          75% { opacity: calc(var(--dot-peak, 0.5) * 0.35); transform: translate(-50%, -50%) scale(0.75); }
+          100% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
         }
       `}</style>
 
@@ -192,16 +231,17 @@ export function MobileScanner({
             <div className="relative mt-10 h-16 w-60 overflow-hidden rounded-md border border-white/85">
               {dots.map((dot) => (
                 <span
-                  key={`${dot.id}-${dot.top.toFixed(1)}-${dot.left.toFixed(1)}`}
+                  key={dot.id}
                   aria-hidden
                   style={{
                     top: `${dot.top}%`,
                     left: `${dot.left}%`,
                     width: `${dot.sizePx}px`,
                     height: `${dot.sizePx}px`,
-                    animation: `scannerDotSearch ${dot.durationMs}ms ease-out ${dot.delayMs}ms 1 both`,
+                    ["--dot-peak" as string]: dot.peakOpacity,
+                    animation: `scannerDotSearch ${dot.durationMs}ms ease-out 1 both`,
                   }}
-                  className="absolute rounded-full bg-white/80 shadow-[0_0_5px_rgba(255,255,255,0.45)]"
+                  className="absolute rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.35)]"
                 />
               ))}
             </div>

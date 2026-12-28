@@ -1,7 +1,14 @@
 "use client"
 
 import { useEffect, useMemo, useState, useTransition, type FormEvent } from "react"
-import { Check, ChevronDown, Search, X } from "lucide-react"
+import {
+  Check,
+  ChevronDown,
+  CornerDownLeft,
+  CornerDownRight,
+  Search,
+  X,
+} from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import {
@@ -32,6 +39,8 @@ interface PickerOption {
   id: string
   label: string
   keywords: string
+  depth?: number
+  parentLabel?: string
 }
 
 interface InlineSearchablePickerProps {
@@ -61,12 +70,13 @@ function InlineSearchablePicker({
   const [search, setSearch] = useState("")
 
   const selected = options.find((o) => o.id === value)
+  const BranchIcon = dir === "rtl" ? CornerDownLeft : CornerDownRight
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return options
     return options.filter((o) =>
-      `${o.label} ${o.keywords}`.toLowerCase().includes(q)
+      `${o.label} ${o.parentLabel ?? ""} ${o.keywords}`.toLowerCase().includes(q)
     )
   }, [options, search])
 
@@ -83,7 +93,11 @@ function InlineSearchablePicker({
         className="h-11 w-full justify-between rounded-xl px-3 text-start font-normal"
       >
         <span className="truncate">
-          {selected ? selected.label : placeholder}
+          {selected
+            ? selected.parentLabel
+              ? `${selected.parentLabel} / ${selected.label}`
+              : selected.label
+            : placeholder}
         </span>
         <ChevronDown
           className={cn(
@@ -122,7 +136,7 @@ function InlineSearchablePicker({
             )}
           </div>
 
-          <div className="max-h-40 space-y-0.5 overflow-y-auto overscroll-contain">
+          <div className="max-h-48 space-y-0.5 overflow-y-auto overscroll-contain">
             {filtered.length === 0 ? (
               <p className="py-4 text-center text-xs text-muted-foreground">
                 {emptyText}
@@ -130,6 +144,7 @@ function InlineSearchablePicker({
             ) : (
               filtered.map((option) => {
                 const isSelected = option.id === value
+                const depth = Math.max(0, option.depth ?? 0)
                 return (
                   <button
                     key={option.id}
@@ -139,14 +154,26 @@ function InlineSearchablePicker({
                       setSearch("")
                       setExpanded(false)
                     }}
+                    style={{
+                      paddingInlineStart: `${depth * 18 + 10}px`,
+                    }}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-start text-sm transition-colors",
+                      "flex w-full items-center justify-between rounded-lg py-2 pe-2.5 text-start text-sm transition-colors",
+                      depth === 0 ? "font-medium" : "text-muted-foreground",
                       isSelected
                         ? "bg-accent font-medium text-accent-foreground"
                         : "hover:bg-muted/60"
                     )}
                   >
-                    <span className="truncate">{option.label}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {depth > 0 && (
+                        <BranchIcon
+                          aria-hidden
+                          className="size-3.5 shrink-0 opacity-70"
+                        />
+                      )}
+                      <span className="truncate">{option.label}</span>
+                    </span>
                     <Check
                       className={cn(
                         "ms-2 size-4 shrink-0",
@@ -162,6 +189,58 @@ function InlineSearchablePicker({
       )}
     </div>
   )
+}
+
+function buildCategoryTreeOptions(
+  categories: Category[],
+  isRtl: boolean
+): PickerOption[] {
+  const byId = new Map(categories.map((c) => [c.id, c]))
+  const childrenByParent = new Map<string | null, Category[]>()
+
+  for (const category of categories) {
+    const parentKey =
+      category.parent_id && byId.has(category.parent_id)
+        ? category.parent_id
+        : null
+    const list = childrenByParent.get(parentKey) ?? []
+    list.push(category)
+    childrenByParent.set(parentKey, list)
+  }
+
+  const ordered: PickerOption[] = []
+  const visited = new Set<string>()
+
+  const visit = (category: Category, depth: number, parentLabel?: string) => {
+    if (visited.has(category.id)) return
+    visited.add(category.id)
+
+    const label = isRtl ? category.name_ar || category.name : category.name
+    ordered.push({
+      id: category.id,
+      label,
+      keywords: `${category.name} ${category.name_ar ?? ""}`,
+      depth,
+      parentLabel,
+    })
+
+    const children = childrenByParent.get(category.id) ?? []
+    for (const child of children) {
+      visit(child, depth + 1, label)
+    }
+  }
+
+  for (const root of childrenByParent.get(null) ?? []) {
+    visit(root, 0)
+  }
+
+  for (const category of categories) {
+    if (!visited.has(category.id)) {
+      visit(category, 0)
+    }
+  }
+
+  return ordered
 }
 
 interface QuickAddProductSheetProps {
@@ -215,12 +294,7 @@ export function QuickAddProductSheet({
   )
 
   const categoryPickerOptions = useMemo<PickerOption[]>(
-    () =>
-      categories.map((c) => ({
-        id: c.id,
-        label: dir === "rtl" ? c.name_ar || c.name : c.name,
-        keywords: `${c.name} ${c.name_ar ?? ""}`,
-      })),
+    () => buildCategoryTreeOptions(categories, dir === "rtl"),
     [categories, dir]
   )
 
