@@ -11,6 +11,10 @@ type CameraErrorKey =
   | "ERRORS.CAMERA_FAILED"
   | "ERRORS.SCANNER_FAILED"
 
+interface UseBarcodeCameraOptions {
+  beepOnDetect?: boolean
+}
+
 const FORMATS = [
   "ean_13",
   "ean_8",
@@ -43,12 +47,19 @@ async function createDetector() {
 
 export function useBarcodeCamera(
   active: boolean,
-  onDetected: (code: string) => void
+  onDetected: (code: string) => void,
+  options?: UseBarcodeCameraOptions
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastScanRef = useRef<{ code: string; at: number } | null>(null)
   const trackRef = useRef<MediaStreamTrack | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+
+  const beepOnDetect = options?.beepOnDetect ?? true
+  const beepOnDetectRef = useRef(beepOnDetect)
+  useEffect(() => {
+    beepOnDetectRef.current = beepOnDetect
+  }, [beepOnDetect])
 
   const onDetectedRef = useRef(onDetected)
   useEffect(() => {
@@ -91,7 +102,9 @@ export function useBarcodeCamera(
       lastScanRef.current = { code, at: now }
       if (last && last.code === code && now - last.at < 1200) return
 
-      playScanBeep()
+      if (beepOnDetectRef.current) {
+        playScanBeep()
+      }
       onDetectedRef.current(code)
     }
 

@@ -21,6 +21,7 @@ import { useBarcodeCamera } from "../shared/use-barcode-camera"
 
 interface MobileScannerProps {
   active: boolean
+  beepOnDetect?: boolean
   onStop: () => void
   onDetected: (code: string) => void
 }
@@ -90,6 +91,7 @@ function createDot(id: number, existing: SearchDot[]): SearchDot {
 
 export function MobileScanner({
   active,
+  beepOnDetect = true,
   onStop,
   onDetected,
 }: MobileScannerProps) {
@@ -102,7 +104,7 @@ export function MobileScanner({
     errorKey,
     toggleTorch,
     stopCameraTracks,
-  } = useBarcodeCamera(active, onDetected)
+  } = useBarcodeCamera(active, onDetected, { beepOnDetect })
 
   const [dots, setDots] = useState<SearchDot[]>([])
 
