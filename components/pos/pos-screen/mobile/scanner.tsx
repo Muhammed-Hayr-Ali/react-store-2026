@@ -68,12 +68,12 @@ function createDot(id: number, existing: SearchDot[]): SearchDot {
   const sizeRoll = Math.random()
   const sizePx =
     sizeRoll < 0.35
-      ? Number((1.8 + Math.random() * 0.9).toFixed(1))
+      ? Number((1.8 + Math.random() * 1.1).toFixed(1))
       : sizeRoll < 0.68
-        ? Number((2.8 + Math.random() * 1.1).toFixed(1))
+        ? Number((3.1 + Math.random() * 1.4).toFixed(1))
         : sizeRoll < 0.88
-          ? Number((4.0 + Math.random() * 1.2).toFixed(1))
-          : Number((5.3 + Math.random() * 1.2).toFixed(1))
+          ? Number((4.7 + Math.random() * 1.5).toFixed(1))
+          : Number((6.4 + Math.random() * 2.1).toFixed(1))
   const peakOpacity = Number((0.26 + Math.random() * 0.44).toFixed(2))
   const durationMs = Math.round(1300 + Math.random() * 1150)
 
