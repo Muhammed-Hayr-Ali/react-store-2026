@@ -320,6 +320,13 @@ export function QuickAddProductSheet({
 
             <div className="flex gap-2 pt-2">
               <Button
+                type="submit"
+                disabled={pending}
+                className="h-12 flex-[1.6] rounded-full font-semibold"
+              >
+                {pending ? t("QUICK_ADD.SAVING") : t("QUICK_ADD.SAVE")}
+              </Button>
+              <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
@@ -327,13 +334,6 @@ export function QuickAddProductSheet({
                 className="h-12 flex-1 rounded-full"
               >
                 {t("CLOSE")}
-              </Button>
-              <Button
-                type="submit"
-                disabled={pending}
-                className="h-12 flex-1 rounded-full font-semibold"
-              >
-                {pending ? t("QUICK_ADD.SAVING") : t("QUICK_ADD.SAVE")}
               </Button>
             </div>
           </form>
