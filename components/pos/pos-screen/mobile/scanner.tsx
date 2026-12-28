@@ -36,7 +36,7 @@ interface SearchDot {
 }
 
 // [1]
-const DOT_COUNT = 22
+const DOT_COUNT = 48
 const MIN_SEPARATION_PCT = 13
 const SPAWN_INTERVAL_MS = 850
 
