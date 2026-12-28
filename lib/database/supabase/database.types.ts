@@ -753,8 +753,8 @@ export type Database = {
       products: {
         Row: {
           barcode: string | null
-          brand_id: string
-          category_id: string
+          brand_id: string | null
+          category_id: string | null
           compare_at_price: number | null
           created_at: string
           default_image_url: string
@@ -781,8 +781,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           barcode?: string | null
-          brand_id: string
-          category_id: string
+          brand_id?: string | null
+          category_id?: string | null
           compare_at_price?: number | null
           created_at?: string
           default_image_url: string
@@ -808,8 +808,8 @@ export type Database = {
         }
         Update: {
           barcode?: string | null
-          brand_id?: string
-          category_id?: string
+          brand_id?: string | null
+          category_id?: string | null
           compare_at_price?: number | null
           created_at?: string
           default_image_url?: string
