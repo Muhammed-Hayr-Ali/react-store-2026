@@ -50,6 +50,7 @@ import { MobileSearchBar } from "./search-bar"
 import { MobileVariantPicker } from "./variant-picker"
 
 const UNDO_MS = 5000
+const LONG_PRESS_MS = 500
 
 const STEP = "size-9 rounded-full bg-background/90"
 
@@ -108,13 +109,19 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [removed, setRemoved] = useState<CartLine | null>(null)
   const [addScanMode, setAddScanMode] = useState(false)
-  const [quickAddBarcode, setQuickAddBarcode] = useState<string | null>(null)
+  const [quickAddState, setQuickAddState] = useState<{
+    open: boolean
+    barcode: string | null
+  }>({ open: false, barcode: null })
   const [localNotice, setLocalNotice] = useState<{
     text: string
     error: boolean
   } | null>(null)
+
   const lastLineRef = useRef<HTMLLIElement>(null)
   const localNoticeTimer = useRef<number | undefined>(undefined)
+  const longPressTimer = useRef<number | undefined>(undefined)
+  const longPressTriggered = useRef(false)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
@@ -132,7 +139,10 @@ export function MobilePos({ pos }: { pos: PosController }) {
   }
 
   useEffect(() => {
-    return () => window.clearTimeout(localNoticeTimer.current)
+    return () => {
+      window.clearTimeout(localNoticeTimer.current)
+      window.clearTimeout(longPressTimer.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -165,7 +175,26 @@ export function MobilePos({ pos }: { pos: PosController }) {
     toggleScanner()
   }
 
-  const onToggleAddScanMode = () => {
+  const clearLongPressTimer = () => {
+    window.clearTimeout(longPressTimer.current)
+    longPressTimer.current = undefined
+  }
+
+  const handlePlusPointerDown = () => {
+    longPressTriggered.current = false
+    clearLongPressTimer()
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTriggered.current = true
+      setAddScanMode(false)
+      setQuickAddState({ open: true, barcode: null })
+    }, LONG_PRESS_MS)
+  }
+
+  const handlePlusClick = () => {
+    if (longPressTriggered.current) {
+      longPressTriggered.current = false
+      return
+    }
     const next = !addScanMode
     setAddScanMode(next)
     if (next && !scannerOpen) {
@@ -194,7 +223,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
       return
     }
 
-    setQuickAddBarcode(code.trim())
+    setQuickAddState({ open: true, barcode: code.trim() })
   }
 
   const grid = (onPick: (product: Product) => void): ReactNode =>
@@ -234,7 +263,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
           {scannerOpen ? (
             <MobileScanner
-              active={!productsOpen && quickAddBarcode === null}
+              active={!productsOpen && !quickAddState.open}
               onStop={onToggleScanner}
               onDetected={onScanDetected}
             />
@@ -349,7 +378,12 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       aria-pressed={addScanMode}
                       aria-label={t("ADD_PRODUCT_SCAN")}
                       title={t("ADD_PRODUCT_SCAN")}
-                      onClick={onToggleAddScanMode}
+                      onPointerDown={handlePlusPointerDown}
+                      onPointerUp={clearLongPressTimer}
+                      onPointerLeave={clearLongPressTimer}
+                      onPointerCancel={clearLongPressTimer}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={handlePlusClick}
                       className={
                         addScanMode
                           ? "relative size-8 rounded-full bg-emerald-600 text-white hover:bg-emerald-500 hover:text-white min-[360px]:size-9"
@@ -608,11 +642,10 @@ export function MobilePos({ pos }: { pos: PosController }) {
       </div>
 
       <QuickAddProductSheet
-        key={quickAddBarcode ?? ""}
-        open={quickAddBarcode !== null}
-        barcode={quickAddBarcode ?? ""}
-        categories={catalog.categories}
-        onClose={() => setQuickAddBarcode(null)}
+        key={quickAddState.open ? (quickAddState.barcode ?? "__no_barcode__") : "closed"}
+        open={quickAddState.open}
+        barcode={quickAddState.barcode}
+        onClose={() => setQuickAddState({ open: false, barcode: null })}
         onCreated={() => showLocalNotice(t("QUICK_ADD.CREATED"), false)}
       />
 
