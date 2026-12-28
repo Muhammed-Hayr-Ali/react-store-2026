@@ -1,6 +1,12 @@
 "use client"
 
-import { useState, useTransition, type FormEvent } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react"
 import { Check, ChevronDown } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -132,6 +138,11 @@ export function QuickAddProductSheet({
   const [unitsPerPack, setUnitsPerPack] = useState("1")
   const [packCost, setPackCost] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [keyboardInset, setKeyboardInset] = useState(0)
+
+  const nameInputRef = useRef<HTMLInputElement>(null)
+
+  const effectiveKeyboardInset = open ? keyboardInset : 0
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
@@ -141,6 +152,38 @@ export function QuickAddProductSheet({
     parsedPackCost >= 0
       ? Math.round(parsedPackCost / parsedUnits)
       : null
+
+  useEffect(() => {
+    if (!open) return
+
+    const focusTimer = window.setTimeout(() => {
+      nameInputRef.current?.focus({ preventScroll: true })
+    }, 120)
+
+    const viewport = window.visualViewport
+    const updateKeyboardInset = () => {
+      if (!viewport) {
+        setKeyboardInset(0)
+        return
+      }
+      const overlap = Math.max(
+        0,
+        Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
+      )
+      setKeyboardInset(overlap)
+    }
+
+    const initialTimer = window.setTimeout(updateKeyboardInset, 0)
+    viewport?.addEventListener("resize", updateKeyboardInset)
+    viewport?.addEventListener("scroll", updateKeyboardInset)
+
+    return () => {
+      window.clearTimeout(focusTimer)
+      window.clearTimeout(initialTimer)
+      viewport?.removeEventListener("resize", updateKeyboardInset)
+      viewport?.removeEventListener("scroll", updateKeyboardInset)
+    }
+  }, [open])
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -204,7 +247,19 @@ export function QuickAddProductSheet({
       <BottomSheetContent
         dir={dir}
         aria-describedby={undefined}
-        className="max-h-[85dvh]"
+        onOpenAutoFocus={(event: Event) => {
+          event.preventDefault()
+          window.requestAnimationFrame(() => {
+            nameInputRef.current?.focus({ preventScroll: true })
+          })
+        }}
+        style={{
+          bottom:
+            effectiveKeyboardInset > 0
+              ? `${effectiveKeyboardInset + 12}px`
+              : undefined,
+        }}
+        className="z-70 max-h-[85dvh] transition-[bottom] duration-150"
       >
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
@@ -220,14 +275,28 @@ export function QuickAddProductSheet({
             {hasBarcode && (
               <div className="space-y-1.5">
                 <Label htmlFor="qa-barcode">{t("QUICK_ADD.BARCODE")}</Label>
-                <Input id="qa-barcode" value={barcode} readOnly dir="ltr" />
+                <Input
+                  id="qa-barcode"
+                  value={barcode}
+                  readOnly
+                  tabIndex={-1}
+                  dir="ltr"
+                />
               </div>
             )}
 
             <div className="space-y-1.5">
               <Label htmlFor="qa-name">{t("QUICK_ADD.NAME")}</Label>
               <Input
+                ref={nameInputRef}
                 id="qa-name"
+                type="text"
+                autoComplete="off"
+                autoCorrect="on"
+                spellCheck={true}
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-form-type="other"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required

@@ -51,6 +51,7 @@ import { MobileVariantPicker } from "./variant-picker"
 
 const UNDO_MS = 5000
 const LONG_PRESS_MS = 500
+const POS_BACK_GUARD_KEY = "__pos_back_guard__"
 
 const STEP = "size-9 rounded-full bg-background/90"
 
@@ -122,6 +123,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const localNoticeTimer = useRef<number | undefined>(undefined)
   const longPressTimer = useRef<number | undefined>(undefined)
   const longPressTriggered = useRef(false)
+  const guardActiveRef = useRef(false)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
@@ -144,6 +146,44 @@ export function MobilePos({ pos }: { pos: PosController }) {
       window.clearTimeout(longPressTimer.current)
     }
   }, [])
+
+  useEffect(() => {
+    const pushGuard = () => {
+      const currentState =
+        window.history.state && typeof window.history.state === "object"
+          ? (window.history.state as Record<string, unknown>)
+          : {}
+      window.history.pushState(
+        { ...currentState, [POS_BACK_GUARD_KEY]: true },
+        "",
+        window.location.href
+      )
+    }
+
+    if (!guardActiveRef.current) {
+      pushGuard()
+      guardActiveRef.current = true
+    }
+
+    const handlePopState = () => {
+      if (quickAddState.open) {
+        setQuickAddState({ open: false, barcode: null })
+      } else if (productsOpen) {
+        setProductsOpen(false)
+      } else if (heldOpen) {
+        setHeldOpen(false)
+      } else if (pickerProduct) {
+        closePicker()
+      }
+
+      pushGuard()
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => {
+      window.removeEventListener("popstate", handlePopState)
+    }
+  }, [closePicker, heldOpen, pickerProduct, productsOpen, quickAddState.open])
 
   useEffect(() => {
     lastLineRef.current?.scrollIntoView({ block: "nearest" })
@@ -188,6 +228,11 @@ export function MobilePos({ pos }: { pos: PosController }) {
       setAddScanMode(false)
       setQuickAddState({ open: true, barcode: null })
     }, LONG_PRESS_MS)
+  }
+
+  const handlePlusPointerCancel = () => {
+    clearLongPressTimer()
+    longPressTriggered.current = false
   }
 
   const handlePlusClick = () => {
@@ -380,15 +425,15 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       title={t("ADD_PRODUCT_SCAN")}
                       onPointerDown={handlePlusPointerDown}
                       onPointerUp={clearLongPressTimer}
-                      onPointerLeave={clearLongPressTimer}
-                      onPointerCancel={clearLongPressTimer}
+                      onPointerLeave={handlePlusPointerCancel}
+                      onPointerCancel={handlePlusPointerCancel}
                       onContextMenu={(e) => e.preventDefault()}
                       onClick={handlePlusClick}
-                      className={
+                      className={`touch-none select-none ${
                         addScanMode
                           ? "relative size-8 rounded-full bg-emerald-600 text-white hover:bg-emerald-500 hover:text-white min-[360px]:size-9"
                           : CARD_ICON_TOOL
-                      }
+                      }`}
                     >
                       <Plus aria-hidden className="size-4" />
                     </Button>
@@ -642,7 +687,11 @@ export function MobilePos({ pos }: { pos: PosController }) {
       </div>
 
       <QuickAddProductSheet
-        key={quickAddState.open ? (quickAddState.barcode ?? "__no_barcode__") : "closed"}
+        key={
+          quickAddState.open
+            ? (quickAddState.barcode ?? "__no_barcode__")
+            : "closed"
+        }
         open={quickAddState.open}
         barcode={quickAddState.barcode}
         onClose={() => setQuickAddState({ open: false, barcode: null })}
