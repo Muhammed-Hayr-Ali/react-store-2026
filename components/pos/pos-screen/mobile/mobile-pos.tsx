@@ -25,6 +25,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { playErrorBeep } from "../shared/beep"
 import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
   barcodeKey,
@@ -265,6 +266,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
 
     setAddScanMode(false)
     if (existsActive || existsInactive) {
+      playErrorBeep()
       showLocalNotice(t("NOTICE.ALREADY_EXISTS"), true)
       return
     }
@@ -310,6 +312,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
           {scannerOpen ? (
             <MobileScanner
               active={!productsOpen && !quickAddState.open}
+              beepOnDetect={!addScanMode}
               onStop={onToggleScanner}
               onDetected={onScanDetected}
             />
