@@ -1,6 +1,13 @@
 "use client"
 
-import { useEffect, useState, useTransition, type FormEvent } from "react"
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react"
+import { Check, ChevronsUpDown } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
 import {
@@ -12,19 +19,114 @@ import {
 } from "@/components/shared/bottom-sheet"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { getBrands } from "@/lib/actions/brands/queries/get-brands"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import { createProduct } from "@/lib/actions/products/mutations/create"
-import type { PricingCurrency } from "@/lib/actions/products/types"
+import { cn } from "@/lib/utils"
 import type { Category } from "../shared/logic"
 
 type BrandOption = Pick<BrandRecord, "id" | "name" | "name_ar">
+
+interface PickerOption {
+  id: string
+  label: string
+  keywords: string
+}
+
+interface SearchablePickerProps {
+  id: string
+  dir: "rtl" | "ltr"
+  value: string
+  placeholder: string
+  searchPlaceholder: string
+  emptyText: string
+  disabled?: boolean
+  options: PickerOption[]
+  onChange: (id: string) => void
+}
+
+function SearchablePicker({
+  id,
+  dir,
+  value,
+  placeholder,
+  searchPlaceholder,
+  emptyText,
+  disabled,
+  options,
+  onChange,
+}: SearchablePickerProps) {
+  const [open, setOpen] = useState(false)
+  const selected = options.find((o) => o.id === value)
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          id={id}
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          disabled={disabled}
+          className="h-11 w-full justify-between rounded-xl px-3 text-start font-normal"
+        >
+          <span className="truncate">
+            {selected ? selected.label : placeholder}
+          </span>
+          <ChevronsUpDown className="ms-2 size-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        dir={dir}
+        align="start"
+        className="w-[var(--radix-popover-trigger-width)] rounded-xl p-0"
+      >
+        <Command>
+          <CommandInput placeholder={searchPlaceholder} />
+          <CommandList className="max-h-56">
+            <CommandEmpty>{emptyText}</CommandEmpty>
+            <CommandGroup>
+              {options.map((option) => (
+                <CommandItem
+                  key={option.id}
+                  value={`${option.label} ${option.keywords}`}
+                  onSelect={() => {
+                    onChange(option.id)
+                    setOpen(false)
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "me-2 size-4",
+                      value === option.id ? "opacity-100" : "opacity-0"
+                    )}
+                  />
+                  <span className="truncate">{option.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 interface QuickAddProductSheetProps {
   open: boolean
@@ -66,16 +168,35 @@ export function QuickAddProductSheet({
   const [categoryId, setCategoryId] = useState(() => categories[0]?.id ?? "")
   const [brandId, setBrandId] = useState(() => brands?.[0]?.id ?? "")
   const [price, setPrice] = useState("")
-  const [currency, setCurrency] = useState<PricingCurrency>("SYP")
-  const [stockQuantity, setStockQuantity] = useState("1")
-  const [lowStockThreshold, setLowStockThreshold] = useState("5")
-  const [trackInventory, setTrackInventory] = useState(true)
-  const [imageUrl, setImageUrl] = useState("")
   const [error, setError] = useState<string | null>(null)
 
-  const brandOptions = hasExternalBrands ? (brands ?? []) : fetchedBrands
-  const effectiveCategoryId = categoryId || categories[0]?.id || ""
-  const effectiveBrandId = brandId || brandOptions[0]?.id || ""
+  const brandOptions = useMemo(
+    () => (hasExternalBrands ? (brands ?? []) : fetchedBrands),
+    [hasExternalBrands, brands, fetchedBrands]
+  )
+
+  const categoryPickerOptions = useMemo<PickerOption[]>(
+    () =>
+      categories.map((c) => ({
+        id: c.id,
+        label: dir === "rtl" ? c.name_ar || c.name : c.name,
+        keywords: `${c.name} ${c.name_ar ?? ""}`,
+      })),
+    [categories, dir]
+  )
+
+  const brandPickerOptions = useMemo<PickerOption[]>(
+    () =>
+      brandOptions.map((b) => ({
+        id: b.id,
+        label: dir === "rtl" ? b.name_ar || b.name : b.name,
+        keywords: `${b.name} ${b.name_ar ?? ""}`,
+      })),
+    [brandOptions, dir]
+  )
+
+  const effectiveCategoryId = categoryId || categoryPickerOptions[0]?.id || ""
+  const effectiveBrandId = brandId || brandPickerOptions[0]?.id || ""
 
   useEffect(() => {
     if (!open || hasExternalBrands || fetchedBrands.length > 0) return
@@ -129,17 +250,17 @@ export function QuickAddProductSheet({
         slug: toSlug(trimmedName, barcode),
         category_id: effectiveCategoryId,
         brand_id: effectiveBrandId,
-        default_image_url: imageUrl.trim() || "/images/placeholder-product.png",
+        default_image_url: "/images/placeholder-product.svg",
         barcode: barcode.trim() || null,
         sku: null,
-        pricing_currency: currency,
+        pricing_currency: "SYP",
         price: price.trim() || "0",
         compare_at_price: null,
         pack_cost: null,
         units_per_pack: 1,
-        stock_quantity: trackInventory ? stockQuantity.trim() || "0" : "0",
-        low_stock_threshold: lowStockThreshold.trim() || "0",
-        track_inventory: trackInventory,
+        stock_quantity: "0",
+        low_stock_threshold: "0",
+        track_inventory: false,
         expiration_date: null,
         description: null,
         meta_title: null,
@@ -156,7 +277,6 @@ export function QuickAddProductSheet({
 
       setName("")
       setPrice("")
-      setImageUrl("")
       onCreated?.(barcode)
       onClose()
     })
@@ -173,7 +293,7 @@ export function QuickAddProductSheet({
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
-        <BottomSheetBody className="overflow-y-auto px-4 pb-6 pt-0">
+        <BottomSheetBody className="overflow-y-auto px-4 pt-0 pb-6">
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {error && (
               <Alert variant="destructive">
@@ -196,118 +316,49 @@ export function QuickAddProductSheet({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
-                <Input
-                  id="qa-price"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                  dir="ltr"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-                <NativeSelect
-                  id="qa-currency"
-                  value={currency}
-                  onChange={(e) =>
-                    setCurrency(e.target.value === "USD" ? "USD" : "SYP")
-                  }
-                >
-                  <NativeSelectOption value="SYP">SYP</NativeSelectOption>
-                  <NativeSelectOption value="USD">USD</NativeSelectOption>
-                </NativeSelect>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-category">{t("QUICK_ADD.CATEGORY")}</Label>
-                <NativeSelect
-                  id="qa-category"
-                  value={effectiveCategoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  required
-                >
-                  {categories.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {dir === "rtl" ? c.name_ar || c.name : c.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-brand">{t("QUICK_ADD.BRAND")}</Label>
-                <NativeSelect
-                  id="qa-brand"
-                  value={effectiveBrandId}
-                  onChange={(e) => setBrandId(e.target.value)}
-                  disabled={loadingBrands || brandOptions.length === 0}
-                  required
-                >
-                  {brandOptions.map((b) => (
-                    <NativeSelectOption key={b.id} value={b.id}>
-                      {dir === "rtl" ? b.name_ar || b.name : b.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-stock">{t("QUICK_ADD.STOCK")}</Label>
-                <Input
-                  id="qa-stock"
-                  type="number"
-                  min={0}
-                  value={stockQuantity}
-                  onChange={(e) => setStockQuantity(e.target.value)}
-                  disabled={!trackInventory}
-                  dir="ltr"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-threshold">
-                  {t("QUICK_ADD.LOW_STOCK_THRESHOLD")}
-                </Label>
-                <Input
-                  id="qa-threshold"
-                  type="number"
-                  min={0}
-                  value={lowStockThreshold}
-                  onChange={(e) => setLowStockThreshold(e.target.value)}
-                  dir="ltr"
-                />
-              </div>
-            </div>
-
             <div className="space-y-1.5">
-              <Label htmlFor="qa-image">{t("QUICK_ADD.IMAGE_URL")}</Label>
+              <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")} (SYP)</Label>
               <Input
-                id="qa-image"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://..."
+                id="qa-price"
+                type="number"
+                min={0}
+                step="1"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                required
                 dir="ltr"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={trackInventory}
-                onChange={(e) => setTrackInventory(e.target.checked)}
-                className="size-4 rounded"
+            <div className="space-y-1.5">
+              <Label htmlFor="qa-category">{t("QUICK_ADD.CATEGORY")}</Label>
+              <SearchablePicker
+                id="qa-category"
+                dir={dir}
+                value={effectiveCategoryId}
+                placeholder={t("QUICK_ADD.CATEGORY")}
+                searchPlaceholder={t("QUICK_ADD.SEARCH_CATEGORY")}
+                emptyText={t("QUICK_ADD.NO_RESULTS")}
+                disabled={categoryPickerOptions.length === 0}
+                options={categoryPickerOptions}
+                onChange={setCategoryId}
               />
-              <span>{t("QUICK_ADD.TRACK_INVENTORY")}</span>
-            </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="qa-brand">{t("QUICK_ADD.BRAND")}</Label>
+              <SearchablePicker
+                id="qa-brand"
+                dir={dir}
+                value={effectiveBrandId}
+                placeholder={t("QUICK_ADD.BRAND")}
+                searchPlaceholder={t("QUICK_ADD.SEARCH_BRAND")}
+                emptyText={t("QUICK_ADD.NO_RESULTS")}
+                disabled={loadingBrands || brandPickerOptions.length === 0}
+                options={brandPickerOptions}
+                onChange={setBrandId}
+              />
+            </div>
 
             <div className="flex gap-2 pt-2">
               <Button
