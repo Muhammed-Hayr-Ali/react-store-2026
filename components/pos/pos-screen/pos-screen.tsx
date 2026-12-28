@@ -4,7 +4,6 @@
  * Entry point. Owns the POS state and hands it to the layout that matches the
  * screen width. State stays here, so it survives switching between layouts.
  */
-import { DesktopPos } from "./desktop/desktop-pos"
 import { MobilePos } from "./mobile/mobile-pos"
 import { useIsDesktop } from "./shared/hooks"
 import {
@@ -20,5 +19,5 @@ export default function POSScreen(props: POSScreenProps): React.JSX.Element {
     return <div aria-busy="true" className="h-dvh bg-background" />
   }
 
-  return isDesktop ? <DesktopPos pos={pos} /> : <MobilePos pos={pos} />
+  return isDesktop ? <div>POS</div> : <MobilePos pos={pos} />
 }
