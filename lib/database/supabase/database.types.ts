@@ -612,6 +612,394 @@ export type Database = {
         }
         Relationships: []
       }
+      pos_credit_ledger: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          direction: string
+          entry_type: string
+          id: string
+          payment_method: string | null
+          profile_id: string
+          reference_note: string | null
+          return_id: string | null
+          sale_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          direction: string
+          entry_type: string
+          id?: string
+          payment_method?: string | null
+          profile_id: string
+          reference_note?: string | null
+          return_id?: string | null
+          sale_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          direction?: string
+          entry_type?: string
+          id?: string
+          payment_method?: string | null
+          profile_id?: string
+          reference_note?: string | null
+          return_id?: string | null
+          sale_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_credit_ledger_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_credit_ledger_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_credit_ledger_return_id_fkey"
+            columns: ["return_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sale_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_credit_ledger_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_customer_credit_profiles: {
+        Row: {
+          created_at: string
+          credit_limit: number
+          is_credit_blocked: boolean
+          notes: string | null
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          credit_limit?: number
+          is_credit_blocked?: boolean
+          notes?: string | null
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          credit_limit?: number
+          is_credit_blocked?: boolean
+          notes?: string | null
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_customer_credit_profiles_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_sale_items: {
+        Row: {
+          barcode: string | null
+          created_at: string
+          exchange_rate_used: number | null
+          id: string
+          line_profit: number | null
+          line_total: number
+          product_id: string | null
+          product_name: string
+          quantity: number
+          returned_quantity: number
+          sale_id: string
+          sku: string | null
+          source_currency: string
+          source_unit_price: number | null
+          unit_cost: number
+          unit_price: number
+          variant_id: string | null
+          variant_name: string | null
+          was_inactive_at_sale: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          created_at?: string
+          exchange_rate_used?: number | null
+          id?: string
+          line_profit?: never
+          line_total: number
+          product_id?: string | null
+          product_name: string
+          quantity: number
+          returned_quantity?: number
+          sale_id: string
+          sku?: string | null
+          source_currency?: string
+          source_unit_price?: number | null
+          unit_cost?: number
+          unit_price: number
+          variant_id?: string | null
+          variant_name?: string | null
+          was_inactive_at_sale?: boolean
+        }
+        Update: {
+          barcode?: string | null
+          created_at?: string
+          exchange_rate_used?: number | null
+          id?: string
+          line_profit?: never
+          line_total?: number
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          returned_quantity?: number
+          sale_id?: string
+          sku?: string | null
+          source_currency?: string
+          source_unit_price?: number | null
+          unit_cost?: number
+          unit_price?: number
+          variant_id?: string | null
+          variant_name?: string | null
+          was_inactive_at_sale?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_effective_pricing"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_sale_return_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_refund: number
+          quantity: number
+          return_id: string
+          sale_item_id: string
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          line_refund: number
+          quantity: number
+          return_id: string
+          sale_item_id: string
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_refund?: number
+          quantity?: number
+          return_id?: string
+          sale_item_id?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_sale_return_items_return_id_fkey"
+            columns: ["return_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sale_returns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_return_items_sale_item_id_fkey"
+            columns: ["sale_item_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sale_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_sale_returns: {
+        Row: {
+          cash_refund_amount: number
+          created_at: string
+          credit_reduction_amount: number
+          customer_profile_id: string | null
+          id: string
+          processed_by: string
+          reason: string | null
+          refund_amount: number
+          return_number: string
+          sale_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cash_refund_amount?: number
+          created_at?: string
+          credit_reduction_amount?: number
+          customer_profile_id?: string | null
+          id?: string
+          processed_by: string
+          reason?: string | null
+          refund_amount?: number
+          return_number: string
+          sale_id: string
+        }
+        Update: {
+          cash_refund_amount?: number
+          created_at?: string
+          credit_reduction_amount?: number
+          customer_profile_id?: string | null
+          id?: string
+          processed_by?: string
+          reason?: string | null
+          refund_amount?: number
+          return_number?: string
+          sale_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_sale_returns_customer_profile_id_fkey"
+            columns: ["customer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_returns_processed_by_fkey"
+            columns: ["processed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sale_returns_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_sales: {
+        Row: {
+          cashier_user_id: string
+          created_at: string
+          credit_amount: number
+          customer_profile_id: string | null
+          discount_amount: number
+          exchange_rate_used: number | null
+          has_draft_items: boolean
+          id: string
+          notes: string | null
+          paid_amount: number
+          payment_method: string
+          refunded_amount: number
+          sale_number: string
+          status: string
+          subtotal_amount: number
+          total_amount: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cashier_user_id: string
+          created_at?: string
+          credit_amount?: number
+          customer_profile_id?: string | null
+          discount_amount?: number
+          exchange_rate_used?: number | null
+          has_draft_items?: boolean
+          id?: string
+          notes?: string | null
+          paid_amount?: number
+          payment_method: string
+          refunded_amount?: number
+          sale_number: string
+          status?: string
+          subtotal_amount?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          cashier_user_id?: string
+          created_at?: string
+          credit_amount?: number
+          customer_profile_id?: string | null
+          discount_amount?: number
+          exchange_rate_used?: number | null
+          has_draft_items?: boolean
+          id?: string
+          notes?: string | null
+          paid_amount?: number
+          payment_method?: string
+          refunded_amount?: number
+          sale_number?: string
+          status?: string
+          subtotal_amount?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_sales_cashier_user_id_fkey"
+            columns: ["cashier_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_sales_customer_profile_id_fkey"
+            columns: ["customer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_reviews: {
         Row: {
           content: string
@@ -1292,6 +1680,58 @@ export type Database = {
       }
       inspect_brands_json: { Args: Record<PropertyKey, never>; Returns: Json }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      pos_create_partial_return: {
+        Args: {
+          p_items: Json
+          p_processed_by: string
+          p_reason: string
+          p_return_number: string
+          p_sale_id: string
+        }
+        Returns: {
+          cash_refund_amount: number
+          credit_reduction_amount: number
+          refund_amount: number
+          return_id: string
+        }[]
+      }
+      pos_create_sale: {
+        Args: {
+          p_cashier_user_id: string
+          p_customer_profile_id: string
+          p_discount_amount: number
+          p_exchange_rate_used: number
+          p_items: Json
+          p_notes: string
+          p_paid_amount: number
+          p_payment_method: string
+          p_sale_number: string
+        }
+        Returns: {
+          credit_amount: number
+          sale_id: string
+          sale_number: string
+          status: string
+          total_amount: number
+        }[]
+      }
+      pos_get_customer_balance: {
+        Args: { p_profile_id: string }
+        Returns: number
+      }
+      pos_record_credit_payment: {
+        Args: {
+          p_amount: number
+          p_created_by: string
+          p_payment_method: string
+          p_profile_id: string
+          p_reference_note: string
+        }
+        Returns: {
+          ledger_id: string
+          remaining_balance: number
+        }[]
+      }
       read_roles_and_permissions: {
         Args: Record<PropertyKey, never>
         Returns: Json

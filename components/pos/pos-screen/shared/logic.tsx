@@ -1,4 +1,9 @@
 /** Types and pure POS logic: catalog, cart and the checkout integration point. */
+import { submitPosOrder } from "@/lib/actions/pos/mutations/sales"
+import type {
+  SubmitPosOrderInput,
+  SubmitPosOrderResult,
+} from "@/lib/actions/pos/sales-types"
 import type {
   CategoriesPayload,
   CategoryWithDescendants,
@@ -384,17 +389,18 @@ export function orderTotal(lines: CartLine[]): number | null {
 
 /* ───── Checkout ───── */
 
-/**
- * Checkout integration point. No order action exists yet, so this reports
- * failure and the cart is kept. Replace the body with your server action; it
- * must re-read prices and stock on the server and never trust client totals.
- */
-
 export async function submitOrder(
-  entries: CartEntry[]
-): Promise<{ success: boolean }> {
-  void entries
-  return { success: false }
+  entries: CartEntry[],
+  options?: Omit<SubmitPosOrderInput, "items">
+): Promise<SubmitPosOrderResult> {
+  return submitPosOrder({
+    items: entries.map((e) => ({
+      productId: e.productId,
+      variantId: e.variantId,
+      quantity: e.quantity,
+    })),
+    ...options,
+  })
 }
 
 /* ───── Filter ───── */
