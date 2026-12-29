@@ -271,7 +271,7 @@ export function PosInvoicesTable({
   )
 
   const getInvoiceHref = React.useCallback(
-    (id: string) => `/${locale}/dashboard/invoices/pos/${id}`,
+    (id: string) => `/${locale}/dashboard/invoices/${id}`,
     [locale]
   )
 
