@@ -93,4 +93,4 @@ export function validateCheckoutPayment(
   }
 
   return { valid: true, creditAmount, overpaymentAmount }
-}ح
+}

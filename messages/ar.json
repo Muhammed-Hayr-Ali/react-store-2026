@@ -3812,6 +3812,6 @@
     "ENTRY_PAYMENT_CREDIT": "دفعة / تسديد",
     "ENTRY_RETURN_CREDIT": "مرتجع",
     "ENTRY_ADJUSTMENT": "تسوية / فائض",
-    "FILTER_CREDIT": "رصيد دائن"
+    "FILTER_CREDIT": "رصيد دائن","CREDIT_BALANCE": "رصيد دائن"
   }
 }
