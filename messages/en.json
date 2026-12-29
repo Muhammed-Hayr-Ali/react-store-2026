@@ -3931,7 +3931,6 @@
     "BLOCK_CREDIT_ACTION": "Block credit",
     "UNBLOCK_CREDIT_ACTION": "Unblock credit"
   },
-
   "InvoiceDetails": {
     "META_TITLE": "Invoice Details",
     "META_TITLE_WITH_NUMBER": "Invoice #{number}",
@@ -3976,7 +3975,6 @@
     "TOTAL_LABEL": "Total",
     "PROFIT_TOTAL_LABEL": "Estimated profit"
   },
-
   "PosInvoicesManagement": {
     "META_TITLE": "POS Invoices",
     "META_DESCRIPTION": "Browse and manage point-of-sale invoices and settlement statuses.",
@@ -4051,6 +4049,7 @@
     "COLUMN_QTY": "Qty",
     "COLUMN_UNIT_PRICE": "Unit price",
     "COLUMN_PROFIT": "Profit",
-    "COLUMN_LINE_TOTAL": "Total"
+    "COLUMN_LINE_TOTAL": "Total",
+    "POS_CREDITS": "POS Credits"
   }
 }

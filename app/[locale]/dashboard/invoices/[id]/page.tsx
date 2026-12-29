@@ -13,6 +13,7 @@ import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { PrintPosInvoiceButton } from "@/components/dashboard/invoices/print-pos-invoice-button"
 import { PosInvoiceDetailsView } from "@/components/dashboard/invoices/pos-invoice-details-view"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>
@@ -46,8 +47,8 @@ export default async function DashboardPosInvoiceDetailsPage({
   }
 
   const { locale, id } = await params
-  const t = await getTranslations({ locale, namespace: "PosInvoiceDetails" })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
+  const t = await getTranslations({ locale, namespace: "PosInvoiceDetails" })
 
   const result = await getPosInvoiceById(id)
 
@@ -124,7 +125,18 @@ export default async function DashboardPosInvoiceDetailsPage({
             asChild
             className="h-8 gap-1.5 text-xs"
           >
-            <Link href={`/${locale}/dashboard/invoices/pos`}>
+            <Link href={`/${locale}/${APP_ROUTES.DASHBOARD.POS_CREDITS}`}>
+              <ArrowLeftIcon className="size-3.5 rtl:rotate-180" />
+              {t("POS_CREDITS")}
+            </Link>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Link href={`/${locale}/${APP_ROUTES.DASHBOARD.INVOICES}`}>
               <ArrowLeftIcon className="size-3.5 rtl:rotate-180" />
               {t("BACK_TO_POS_INVOICES")}
             </Link>

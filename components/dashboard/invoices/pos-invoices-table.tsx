@@ -41,7 +41,6 @@ import {
 } from "lucide-react"
 
 import type { PosInvoiceListItem } from "@/lib/actions/invoices/types"
-import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { StorageImage } from "@/components/shared/storage-image"
@@ -285,7 +284,7 @@ export function PosInvoicesTable({
         cell: ({ row }) => {
           const inv = row.original
           return (
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center justify-start gap-2.5 text-start">
               <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
                 {inv.customerAvatar ? (
                   <StorageImage
@@ -300,18 +299,10 @@ export function PosInvoicesTable({
                   <UserIcon className="size-3.5 text-primary" />
                 )}
               </div>
-              <div className="flex max-w-44 min-w-0 flex-col">
-                <span className="truncate text-xs font-medium text-foreground">
-                  {inv.customerName}
+              <div className="flex max-w-44 min-w-0 flex-1 flex-col text-start">
+                <span className="truncate text-start text-xs font-medium text-foreground">
+                  <bdi>{inv.customerName}</bdi>
                 </span>
-                {inv.customerPhone && (
-                  <bdi
-                    dir="ltr"
-                    className="truncate text-start text-[11px] text-muted-foreground"
-                  >
-                    {formatPhoneDisplay(inv.customerPhone)}
-                  </bdi>
-                )}
               </div>
             </div>
           )
@@ -327,18 +318,14 @@ export function PosInvoicesTable({
         cell: ({ row }) => {
           const inv = row.original
           return (
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 items-center justify-start text-start">
               <Link
                 href={getInvoiceHref(inv.id)}
                 onClick={(e) => e.stopPropagation()}
-                dir="ltr"
-                className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
+                className="truncate text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
               >
-                #{inv.saleNumber}
+                <bdi dir="ltr">#{inv.saleNumber}</bdi>
               </Link>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {t("ITEMS_COUNT", { count: inv.itemsQuantity })}
-              </span>
             </div>
           )
         },

@@ -362,7 +362,6 @@
     "INVALID_CREDIT_AMOUNT": "قيمة الائتمان المطلوبة غير صالحة.",
     "UPDATE_CREDIT_PROFILE_ERROR": "تعذر تحديث ملف الائتمان.",
     "RECORD_ADJUSTMENT_ERROR": "تعذر تسجيل قيد التسوية.",
-
     "INVALID_POS_SALE_ID": "معرّف فاتورة الكاشير غير صالح.",
     "FETCH_POS_INVOICE_FAILED": "تعذّر جلب تفاصيل فاتورة الكاشير.",
     "INVALID_POS_INVOICES_FILTER": "معايير تصفية فواتير الكاشير غير صالحة.",
@@ -3938,7 +3937,6 @@
     "BLOCK_CREDIT_ACTION": "حظر الذمة",
     "UNBLOCK_CREDIT_ACTION": "إلغاء حظر الذمة"
   },
-
   "InvoiceDetails": {
     "META_TITLE": "تفاصيل الفاتورة",
     "META_TITLE_WITH_NUMBER": "فاتورة #{number}",
@@ -3983,7 +3981,6 @@
     "TOTAL_LABEL": "الإجمالي النهائي",
     "PROFIT_TOTAL_LABEL": "إجمالي الربح التقديري"
   },
-
   "PosInvoicesManagement": {
     "META_TITLE": "فواتير الكاشير",
     "META_DESCRIPTION": "استعراض وإدارة فواتير مبيعات نقطة البيع وحالات التسوية.",
@@ -4058,6 +4055,7 @@
     "COLUMN_QTY": "الكمية",
     "COLUMN_UNIT_PRICE": "سعر الوحدة",
     "COLUMN_PROFIT": "الربح",
-    "COLUMN_LINE_TOTAL": "الإجمالي"
+    "COLUMN_LINE_TOTAL": "الإجمالي",
+    "POS_CREDITS": "ذمم نقاط البيع"
   }
 }
