@@ -4,6 +4,7 @@ import {
   Body,
   Container,
   Font,
+  Head,
   Heading,
   Hr,
   Html,
@@ -33,7 +34,7 @@ export default function EmailLayout({
 
   return (
     <Html lang={locale} dir={isArabic ? "rtl" : "ltr"}>
-      <head>
+      <Head>
         <Font
           fontFamily="IBM Plex Sans Arabic"
           fallbackFontFamily={["Arial", "sans-serif"]}
@@ -44,10 +45,10 @@ export default function EmailLayout({
           fontWeight={400}
           fontStyle="normal"
         />
-      </head>
+      </Head>
       <Tailwind>
         <Body className="m-0 bg-[#f4f4f5] px-4 py-10 font-sans text-[#171717] antialiased">
-          <Container className="mx-auto max-w-[560px] overflow-hidden rounded-3xl border border-[#e5e5e5] bg-white">
+          <Container className="mx-auto max-w-140 overflow-hidden rounded-3xl border border-[#e5e5e5] bg-white">
             {/* شريط هوية علوي هادئ متناغم مع primary */}
             <Section className="h-1 bg-[#171717]" />
 

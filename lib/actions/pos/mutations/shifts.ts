@@ -86,8 +86,7 @@ export async function closePosShift(
     }
 
     const summary = summaryRes.data
-    const expectedCashAmount =
-      openingCashAmount + summary.netCashDrawerMovement
+    const expectedCashAmount = openingCashAmount + summary.netCashDrawerMovement
     const cashDifference = countedCashAmount - expectedCashAmount
 
     const payload: ShiftCloseInsert = {

@@ -44,8 +44,12 @@ async function fetchAllRows(
 
 export async function buildBackupBundle(
   admin: SupabaseClient<Database>,
-  _exportedByUserId: string
+  exportedByUserId: string
 ): Promise<BackupBundle> {
+  if (!exportedByUserId.trim()) {
+    throw new Error("BACKUP_EXPORT_INVALID_USER")
+  }
+
   const entries = await Promise.all(
     BACKUP_TABLES.map(async (table) => {
       const rows = await fetchAllRows(admin, table)
@@ -55,7 +59,7 @@ export async function buildBackupBundle(
 
   const data = Object.fromEntries(entries) as unknown as BackupData
   const counts = Object.fromEntries(
-    BACKUP_TABLES.map((table) => [table, data[table]?.length ?? 0])
+    entries.map(([table, rows]) => [table, rows.length])
   ) as Record<BackupTableName, number>
 
   const checksum_sha256 = await computeBackupChecksum(data)

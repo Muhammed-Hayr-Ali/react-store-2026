@@ -1,8 +1,8 @@
 /**
- * @file lib/actions/store/category-catalog/get-category-catalog.ts
- * @role تجلب بيانات التصنيف المفعّل ومنتجاته (مع شجرة التصنيفات الفرعية) حسب slug مع ترقيم وكاش.
- * @inputs slug: string, page?: number
- * @outputs Promise<ApiResult<CategoryCatalogPage>>
+- @file lib/actions/store/category-catalog/get-category-catalog.ts
+- @role تجلب بيانات التصنيف المفعّل ومنتجاته (مع شجرة التصنيفات الفرعية) حسب slug مع ترقيم وكاش.
+- @inputs slug: string, page?: number
+- @outputs Promise<ApiResult<CategoryCatalogPage>>
  */
 "use server"
 
@@ -176,7 +176,14 @@ const fetchCategoryCatalogCached = unstable_cache(
       .map(mapToCategoryProduct)
       .filter((item): item is CategoryProduct => item !== null)
 
-    const { parent_id: _parentId, ...categoryDetails } = rootCategory
+    const categoryDetails = {
+      id: rootCategory.id,
+      slug: rootCategory.slug,
+      name: rootCategory.name,
+      name_ar: rootCategory.name_ar,
+      description: rootCategory.description,
+      description_ar: rootCategory.description_ar,
+    }
 
     return categoryCatalogPageSchema.parse({
       category: categoryDetails,

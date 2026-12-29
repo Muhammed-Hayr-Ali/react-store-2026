@@ -1,7 +1,14 @@
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import type { ApiResult } from "@/lib/actions/types/utils"
-import { PosDailySummaryPayload } from "./ledger-types"
- 
+import type { PosDailySummaryPayload } from "./ledger-types"
+
+export interface ClosePosShiftInput {
+  shiftDate?: string
+  openingCashAmount: number
+  countedCashAmount: number
+  notes?: string | null
+}
+
 export interface PosShiftCloseRecord {
   id: string
   shiftDate: string
@@ -13,13 +20,6 @@ export interface PosShiftCloseRecord {
   cashDifference: number
   notes: string | null
   summary: PosDailySummaryPayload
-}
-
-export interface ClosePosShiftInput {
-  shiftDate?: string
-  openingCashAmount: number
-  countedCashAmount: number
-  notes?: string | null
 }
 
 export type ClosePosShiftResult =
