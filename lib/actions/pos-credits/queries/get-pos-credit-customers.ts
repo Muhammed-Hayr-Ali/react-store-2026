@@ -1,3 +1,6 @@
+// المسار: lib/actions/pos/pos-credits/queries/get-pos-credit-customers.ts
+// الوظيفة: جلب قائمة الزبائن ذوي الذمم أو السجل الائتماني مع السقف والرصيد المتاح وحالة التجاوز.
+
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -16,9 +19,7 @@ export async function getPosCreditCustomers(): Promise<
     const supabase = await createClient()
 
     const [profilesRes, creditProfilesRes, ledgerRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, first_name, last_name, phone, email"),
+      supabase.from("profiles").select("id, first_name, last_name, phone, email"),
       supabase
         .from("pos_customer_credit_profiles")
         .select("profile_id, credit_limit, is_credit_blocked, notes"),
@@ -27,14 +28,8 @@ export async function getPosCreditCustomers(): Promise<
         .select("profile_id, direction, amount, created_at"),
     ])
 
-    if (profilesRes.error) {
-      return { success: false, error: profilesRes.error.message }
-    }
-    if (creditProfilesRes.error) {
-      return { success: false, error: creditProfilesRes.error.message }
-    }
-    if (ledgerRes.error) {
-      return { success: false, error: ledgerRes.error.message }
+    if (profilesRes.error || creditProfilesRes.error || ledgerRes.error) {
+      return { success: false, error: "GET_CREDIT_CUSTOMERS_ERROR" }
     }
 
     const creditProfileMap = new Map(
@@ -53,7 +48,6 @@ export async function getPosCreditCustomers(): Promise<
         count: 0,
       }
       const amt = Number(row.amount ?? 0)
-      // موجب = ذمة مستحقة على الزبون، سالب = رصيد دائن لصالح الزبون
       current.balance += row.direction === "debit" ? amt : -amt
       current.count += 1
 
@@ -76,14 +70,22 @@ export async function getPosCreditCustomers(): Promise<
           profile.email ||
           profile.id
 
+        const balanceDue = stats?.balance ?? 0
+        const creditLimit = Number(cp?.credit_limit ?? 0)
+        const isCreditBlocked = Boolean(cp?.is_credit_blocked ?? false)
+        const availableCredit = Math.max(0, creditLimit - Math.max(0, balanceDue))
+        const isOverLimit = creditLimit > 0 && balanceDue > creditLimit
+
         return {
           profile_id: profile.id,
           full_name: fullName,
           phone: profile.phone,
           email: profile.email,
-          balance_due: stats?.balance ?? 0,
-          credit_limit: Number(cp?.credit_limit ?? 0),
-          is_credit_blocked: Boolean(cp?.is_credit_blocked ?? false),
+          balance_due: balanceDue,
+          credit_limit: creditLimit,
+          available_credit: availableCredit,
+          is_over_limit: isOverLimit,
+          is_credit_blocked: isCreditBlocked,
           notes: cp?.notes ?? null,
           last_activity_at: stats?.lastActivityAt ?? null,
         }
@@ -93,6 +95,7 @@ export async function getPosCreditCustomers(): Promise<
         return (
           row.balance_due !== 0 ||
           row.credit_limit > 0 ||
+          row.is_credit_blocked ||
           (stats?.count ?? 0) > 0
         )
       })

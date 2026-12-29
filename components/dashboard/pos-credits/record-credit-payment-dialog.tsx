@@ -1,8 +1,13 @@
 "use client"
 
+/**
+ * @file components/dashboard/pos-credits/record-credit-payment-dialog.tsx
+ * @description Records a cash payment against a customer's credit balance.
+ */
+
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
@@ -19,19 +24,11 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
   recordCreditPaymentSchema,
   recordPosCreditPayment,
   type PosCreditCustomerRow,
-  type PosCreditPaymentMethod,
   type RecordCreditPaymentPayload,
 } from "@/lib/actions/pos-credits"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
@@ -42,14 +39,6 @@ interface RecordCreditPaymentDialogProps {
   onOpenChange: (open: boolean) => void
   onRecorded: (payload: RecordCreditPaymentPayload) => void
 }
-
-const PAYMENT_METHODS: PosCreditPaymentMethod[] = [
-  "cash",
-  "sham_cash",
-  "card",
-  "transfer",
-  "other",
-]
 
 export function RecordCreditPaymentDialog({
   open,
@@ -91,21 +80,42 @@ export function RecordCreditPaymentDialog({
     mode: "onChange",
     defaultValues: {
       profileId: customer?.profile_id ?? "",
-      amount: "",
-      paymentMethod: "cash",
+      amount: 0,
       referenceNote: "",
     },
   })
+
+  const watchedAmount = Number(
+    useWatch({ control: form.control, name: "amount" }) || 0
+  )
+  const remaining = Math.max(0, maxAmount - watchedAmount)
+
+  const quickAmounts = [
+    { label: "25%", value: Math.round(maxAmount * 0.25) },
+    { label: "50%", value: Math.round(maxAmount * 0.5) },
+    { label: t("PAY_FULL_BALANCE"), value: maxAmount },
+  ]
 
   React.useEffect(() => {
     if (!open || !customer) return
     form.reset({
       profileId: customer.profile_id,
-      amount: "",
-      paymentMethod: "cash",
+      amount: 0,
       referenceNote: "",
     })
   }, [open, customer, form])
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (isPending) return
+    onOpenChange(nextOpen)
+    if (!nextOpen) {
+      form.reset({
+        profileId: customer?.profile_id ?? "",
+        amount: 0,
+        referenceNote: "",
+      })
+    }
+  }
 
   const handleSubmit = (values: z.output<typeof formSchema>) => {
     if (!customer) return
@@ -115,11 +125,11 @@ export function RecordCreditPaymentDialog({
         const result = await recordPosCreditPayment({
           profileId: customer.profile_id,
           amount: Math.round(values.amount),
-          paymentMethod: values.paymentMethod,
+          paymentMethod: "cash",
           referenceNote: values.referenceNote?.trim() || null,
         })
 
-        if (!result.success || !result.data) {
+        if (!result.success) {
           toast.error(
             result.error
               ? translateActionError(result.error)
@@ -128,7 +138,17 @@ export function RecordCreditPaymentDialog({
           return
         }
 
+        if (!result.data) {
+          toast.error(t("PAYMENT_ERROR"))
+          return
+        }
+
         onRecorded(result.data)
+        form.reset({
+          profileId: customer.profile_id,
+          amount: 0,
+          referenceNote: "",
+        })
         onOpenChange(false)
         toast.success(t("PAYMENT_SUCCESS"))
       } catch {
@@ -138,21 +158,25 @@ export function RecordCreditPaymentDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!isPending) onOpenChange(next)
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader className="text-start">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => {
+          if (isPending) event.preventDefault()
+        }}
+        onEscapeKeyDown={(event) => {
+          if (isPending) event.preventDefault()
+        }}
+        className="flex h-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[88dvh] sm:w-full sm:max-w-md"
+      >
+        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
           <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
               <WalletIcon className="size-4 text-primary" />
             </span>
             {t("RECORD_PAYMENT_TITLE")}
           </DialogTitle>
-          <DialogDescription className="text-xs">
+          <DialogDescription className="text-xs text-muted-foreground">
             {customer?.full_name ?? customer?.profile_id} ·{" "}
             {rawBalance < 0 ? (
               <>
@@ -172,99 +196,111 @@ export function RecordCreditPaymentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-          <FieldGroup className="space-y-3.5">
-            <Controller
-              name="amount"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="pos-credit-amount" className="text-xs">
-                    {t("PAYMENT_AMOUNT_LABEL")} (SYP)
-                  </FieldLabel>
-                  <Input
-                    id="pos-credit-amount"
-                    type="number"
-                    step="1"
-                    min="1"
-                    max={maxAmount}
-                    value={String(field.value ?? "")}
-                    onChange={field.onChange}
-                    disabled={isPending || maxAmount <= 0}
-                    className="h-9 text-xs tabular-nums"
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid && (
-                    <FieldError errors={[fieldState.error]} />
-                  )}
-                </Field>
-              )}
-            />
-
-            <Controller
-              name="paymentMethod"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="pos-credit-method" className="text-xs">
-                    {t("PAYMENT_METHOD_LABEL")}
-                  </FieldLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={(value) =>
-                      field.onChange(value as PosCreditPaymentMethod)
-                    }
-                    disabled={isPending}
-                  >
-                    <SelectTrigger id="pos-credit-method" className="h-9 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PAYMENT_METHODS.map((method) => (
-                        <SelectItem key={method} value={method}>
-                          {t(`METHOD_${method.toUpperCase()}`)}
-                        </SelectItem>
+        <form
+          onSubmit={(event) => {
+            event.stopPropagation()
+            void form.handleSubmit(handleSubmit)(event)
+          }}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <FieldGroup className="space-y-3.5">
+              <Controller
+                name="amount"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel
+                      htmlFor="pos-credit-amount"
+                      className="text-xs"
+                    >
+                      {t("PAYMENT_AMOUNT_LABEL")} (SYP)
+                    </FieldLabel>
+                    <Input
+                      id="pos-credit-amount"
+                      type="number"
+                      step="1"
+                      min="1"
+                      max={maxAmount}
+                      value={field.value ? String(field.value) : ""}
+                      onChange={field.onChange}
+                      disabled={isPending || maxAmount <= 0}
+                      className="h-9 text-xs tabular-nums"
+                      aria-invalid={fieldState.invalid}
+                    />
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                      {quickAmounts.map((quick) => (
+                        <Button
+                          key={quick.label}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            form.setValue("amount", quick.value, {
+                              shouldValidate: true,
+                              shouldDirty: true,
+                            })
+                          }
+                          disabled={isPending || quick.value <= 0}
+                          aria-pressed={watchedAmount === quick.value}
+                          className="h-8 rounded-full text-xs aria-pressed:bg-muted aria-pressed:font-semibold"
+                        >
+                          {quick.label}
+                        </Button>
                       ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            />
+                    </div>
+                  </Field>
+                )}
+              />
 
-            <Controller
-              name="referenceNote"
-              control={form.control}
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor="pos-credit-note" className="text-xs">
-                    {t("REFERENCE_NOTE_LABEL")}
-                  </FieldLabel>
-                  <Textarea
-                    id="pos-credit-note"
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    disabled={isPending}
-                    className="min-h-16 text-xs"
-                  />
-                </Field>
-              )}
-            />
-          </FieldGroup>
+              <Controller
+                name="referenceNote"
+                control={form.control}
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel htmlFor="pos-credit-note" className="text-xs">
+                      {t("REFERENCE_NOTE_LABEL")}
+                    </FieldLabel>
+                    <Textarea
+                      id="pos-credit-note"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      disabled={isPending}
+                      className="min-h-18 resize-y text-xs"
+                    />
+                  </Field>
+                )}
+              />
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 text-xs">
+                <span className="text-muted-foreground">
+                  {t("REMAINING_BALANCE")}
+                </span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {formatSyp(remaining)}
+                </span>
+              </div>
+            </FieldGroup>
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               disabled={isPending}
-              className="h-9 text-xs"
+              className="h-9 w-full text-xs sm:w-auto"
             >
               {t("CANCEL_BUTTON")}
             </Button>
             <Button
               type="submit"
-              disabled={isPending || maxAmount <= 0 || !form.formState.isValid}
-              className="h-9 gap-1.5 text-xs"
+              disabled={
+                isPending || maxAmount <= 0 || !form.formState.isValid
+              }
+              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
             >
               {isPending && (
                 <LoaderCircleIcon className="size-3.5 animate-spin" />

@@ -1,20 +1,23 @@
+// المسار: lib/actions/pos/pos-credits/mutations/update-credit-profile.ts
+// الوظيفة: إنشاء أو تحديث سقف الائتمان وحالة الحظر وملاحظات الزبون في ملف الائتمان.
+
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { createClient } from "@/lib/database/supabase/server"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import {
   updateCreditProfileSchema,
   type UpdateCreditProfileInput,
 } from "../schemas"
 import type { ActionResult } from "../types"
-import { createClient } from "@/lib/database/supabase/server"
 
 export async function updatePosCreditProfile(
   rawInput: UpdateCreditProfileInput
 ): Promise<ActionResult<{ profileId: string }>> {
   try {
-    const allowed = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
-    if (!allowed) {
+    const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+    if (!canView) {
       return { success: false, error: "FORBIDDEN" }
     }
 
@@ -43,7 +46,7 @@ export async function updatePosCreditProfile(
       )
 
     if (error) {
-      return { success: false, error: error.message }
+      return { success: false, error: "UPDATE_CREDIT_PROFILE_ERROR" }
     }
 
     revalidatePath("/dashboard")

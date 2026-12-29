@@ -1,0 +1,60 @@
+// المسار: lib/actions/pos/pos-credits/mutations/set-credit-limit.ts
+// الوظيفة: تحديد أو تعديل السقف الائتماني للزبون مع الحفاظ على حالة الحظر الحالية.
+
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { createClient } from "@/lib/database/supabase/server"
+import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { setCreditLimitSchema, type SetCreditLimitInput } from "../schemas"
+import type { ActionResult } from "../types"
+
+export async function setPosCreditLimit(
+  rawInput: SetCreditLimitInput
+): Promise<ActionResult<{ profileId: string; creditLimit: number }>> {
+  try {
+    const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+    if (!canView) {
+      return { success: false, error: "FORBIDDEN" }
+    }
+
+    const parsed = setCreditLimitSchema.safeParse(rawInput)
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message ?? "INVALID_INPUT",
+      }
+    }
+
+    const supabase = await createClient()
+    const { profileId, creditLimit, notes } = parsed.data
+
+    const { data: existing } = await supabase
+      .from("pos_customer_credit_profiles")
+      .select("is_credit_blocked, notes")
+      .eq("profile_id", profileId)
+      .maybeSingle()
+
+    const { error } = await supabase
+      .from("pos_customer_credit_profiles")
+      .upsert(
+        {
+          profile_id: profileId,
+          credit_limit: creditLimit,
+          is_credit_blocked: existing?.is_credit_blocked ?? false,
+          notes: notes !== undefined ? notes || null : (existing?.notes ?? null),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "profile_id" }
+      )
+
+    if (error) {
+      return { success: false, error: "UPDATE_CREDIT_PROFILE_ERROR" }
+    }
+
+    revalidatePath("/dashboard")
+    return { success: true, data: { profileId, creditLimit } }
+  } catch {
+    return { success: false, error: "UPDATE_CREDIT_PROFILE_ERROR" }
+  }
+}

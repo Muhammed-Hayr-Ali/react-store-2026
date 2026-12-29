@@ -1,5 +1,16 @@
 "use client"
 
+/**
+ * @file components/dashboard/pos-credits/pos-credits-table.tsx
+ * @role Client data table for managing customer credit balances in the admin dashboard.
+ *
+ * Overview & Responsibilities:
+ * - Summarizes outstanding debt and customer credit, and shows credit limit usage.
+ * - Searches, filters ("all", "debtors", "credit", "blocked"), sorts and paginates customers.
+ * - Opens the ledger on row click, and records payments or sets credit limits from row actions.
+ * - Updates local state after each action, then refreshes server data.
+ */
+
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -8,18 +19,30 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Column,
   type ColumnDef,
   type SortingState,
+  type VisibilityState,
 } from "@tanstack/react-table"
 import { useLocale, useTranslations } from "next-intl"
 import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  Columns3Icon,
+  FilterIcon,
   HistoryIcon,
   MoreHorizontalIcon,
+  RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  UserIcon,
   WalletIcon,
   XIcon,
 } from "lucide-react"
@@ -28,11 +51,21 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -41,23 +74,65 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useIsMobile } from "@/hooks/use-mobile"
 import type {
   PosCreditCustomerRow,
   RecordCreditPaymentPayload,
 } from "@/lib/actions/pos-credits"
-import { CustomerLedgerSheet } from "./customer-ledger-sheet"
+ import { CustomerLedgerDialog } from "./customer-ledger-dialog"
 import { RecordCreditPaymentDialog } from "./record-credit-payment-dialog"
+import { SetCreditLimitDialog } from "./set-credit-limit-dialog"
+import { CreditUsageBar } from "./credit-usage-bar"
 
 type CreditFilter = "all" | "debtors" | "credit" | "blocked"
+const HIDEABLE_COLUMNS = ["credit_limit", "status"]
+
+interface SavedScrollPosition {
+  windowY: number
+  containerLeft: number
+  containerTop: number
+}
+
+function SortableHeader({
+  column,
+  label,
+}: {
+  column: Column<PosCreditCustomerRow, unknown>
+  label: string
+}) {
+  const sorted = column.getIsSorted()
+
+  return (
+    <button
+      type="button"
+      onClick={() => column.toggleSorting(sorted === "asc")}
+      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <span>{label}</span>
+      {sorted === "asc" ? (
+        <ArrowUpIcon className="size-3 text-foreground" />
+      ) : sorted === "desc" ? (
+        <ArrowDownIcon className="size-3 text-foreground" />
+      ) : (
+        <ArrowUpDownIcon className="size-3 opacity-60" />
+      )}
+    </button>
+  )
+}
 
 interface PosCreditsTableProps {
   initialCustomers: PosCreditCustomerRow[]
+  initialIsMobile?: boolean
 }
 
-export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
+export function PosCreditsTable({
+  initialCustomers,
+  initialIsMobile = false,
+}: PosCreditsTableProps) {
   const router = useRouter()
   const locale = useLocale()
   const t = useTranslations("PosCreditsManagement")
+  const isMobile = useIsMobile()
 
   const [customers, setCustomers] =
     React.useState<PosCreditCustomerRow[]>(initialCustomers)
@@ -66,18 +141,89 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "balance_due", desc: true },
   ])
+  const [columnVisibility, setColumnVisibility] =
+    React.useState<VisibilityState>(() => {
+      const initial: VisibilityState = {}
+      HIDEABLE_COLUMNS.forEach((column) => {
+        initial[column] = !initialIsMobile
+      })
+      return initial
+    })
   const [pagination, setPagination] = React.useState({
     pageIndex: 0,
-    pageSize: 10,
+    pageSize: initialIsMobile ? 20 : 10,
   })
   const [payingCustomer, setPayingCustomer] =
     React.useState<PosCreditCustomerRow | null>(null)
   const [ledgerCustomer, setLedgerCustomer] =
     React.useState<PosCreditCustomerRow | null>(null)
+  const [limitCustomer, setLimitCustomer] =
+    React.useState<PosCreditCustomerRow | null>(null)
+
+  const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+
+  const captureScrollPosition = React.useCallback(() => {
+    const container = tableScrollRef.current
+    pendingScrollRef.current = {
+      windowY: window.scrollY,
+      containerLeft: container?.scrollLeft ?? 0,
+      containerTop: container?.scrollTop ?? 0,
+    }
+  }, [])
+
+  React.useLayoutEffect(() => {
+    const saved = pendingScrollRef.current
+    if (!saved) return
+    pendingScrollRef.current = null
+
+    const restore = () => {
+      const container = tableScrollRef.current
+      if (container) {
+        container.scrollLeft = saved.containerLeft
+        container.scrollTop = saved.containerTop
+      }
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
+    }
+
+    restore()
+    const rafId = window.requestAnimationFrame(restore)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [customers])
 
   React.useEffect(() => {
     setCustomers(initialCustomers)
   }, [initialCustomers])
+
+  React.useEffect(() => {
+    setColumnVisibility((current) => {
+      const next: VisibilityState = { ...current }
+      HIDEABLE_COLUMNS.forEach((column) => {
+        next[column] = !isMobile
+      })
+      return next
+    })
+    setPagination((current) => ({
+      ...current,
+      pageSize: isMobile ? 20 : 10,
+      pageIndex: 0,
+    }))
+  }, [isMobile])
+
+  const counts = React.useMemo(() => {
+    let debtors = 0
+    let credit = 0
+    let blocked = 0
+    for (const row of customers) {
+      if (row.balance_due > 0) debtors += 1
+      if (row.balance_due < 0) credit += 1
+      if (row.is_credit_blocked) blocked += 1
+    }
+    return { all: customers.length, debtors, credit, blocked }
+  }, [customers])
 
   const filteredData = React.useMemo(() => {
     const q = search.trim().toLocaleLowerCase()
@@ -92,8 +238,45 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
     })
   }, [customers, filter, search])
 
+  const totals = React.useMemo(() => {
+    let outstanding = 0
+    let credit = 0
+    for (const row of customers) {
+      if (row.balance_due > 0) outstanding += row.balance_due
+      else credit += Math.abs(row.balance_due)
+    }
+    return { outstanding, credit }
+  }, [customers])
+
+  const summaryItems = [
+    {
+      label: t("TOTAL_OUTSTANDING"),
+      value: `${totals.outstanding.toLocaleString(locale)} SYP`,
+      className: "text-amber-600 dark:text-amber-400",
+    },
+    {
+      label: t("TOTAL_CUSTOMER_CREDIT"),
+      value: `${totals.credit.toLocaleString(locale)} SYP`,
+      className: "text-emerald-600 dark:text-emerald-400",
+    },
+    {
+      label: t("FILTER_DEBTORS"),
+      value: counts.debtors.toLocaleString(locale),
+      className: "text-foreground",
+    },
+  ]
+
+  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+
+  const resetFilters = React.useCallback(() => {
+    setFilter("all")
+    setSearch("")
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [])
+
   const handlePaymentRecorded = React.useCallback(
     (payload: RecordCreditPaymentPayload) => {
+      captureScrollPosition()
       setCustomers((current) =>
         current.map((row) =>
           row.profile_id === payload.profileId
@@ -107,7 +290,22 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
       )
       router.refresh()
     },
-    [router]
+    [captureScrollPosition, router]
+  )
+
+  const handleLimitSaved = React.useCallback(
+    (profileId: string, creditLimit: number) => {
+      captureScrollPosition()
+      setCustomers((current) =>
+        current.map((row) =>
+          row.profile_id === profileId
+            ? { ...row, credit_limit: creditLimit }
+            : row
+        )
+      )
+      router.refresh()
+    },
+    [captureScrollPosition, router]
   )
 
   const columns = React.useMemo<ColumnDef<PosCreditCustomerRow>[]>(
@@ -115,27 +313,52 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
       {
         id: "customer",
         accessorFn: (row) => row.full_name,
-        header: () => <span>{t("COLUMN_CUSTOMER")}</span>,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_CUSTOMER")} />
+        ),
+        enableHiding: false,
         cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-medium text-foreground">
-              {row.original.full_name}
-            </span>
-            {row.original.phone && (
-              <span
-                dir="ltr"
-                className="truncate font-mono text-[11px] text-muted-foreground"
-              >
-                {row.original.phone}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-secondary corner-squircle">
+              <UserIcon className="size-3.5 text-primary" />
+            </div>
+            <div className="flex min-w-0 flex-col items-start">
+              <span className="flex max-w-full items-center gap-1">
+                <span
+                  dir={locale === "ar" ? "rtl" : "ltr"}
+                  className="truncate text-sm font-normal text-foreground"
+                >
+                  {row.original.full_name}
+                </span>
+                {row.original.is_credit_blocked && (
+                  <ShieldAlertIcon
+                    aria-label={t("BLOCKED")}
+                    className="size-3 shrink-0 text-destructive sm:hidden"
+                  />
+                )}
               </span>
-            )}
+              {row.original.phone && (
+                <span
+                  dir="ltr"
+                  className="truncate font-mono text-[11px] text-muted-foreground"
+                >
+                  {row.original.phone}
+                </span>
+              )}
+            </div>
           </div>
         ),
       },
       {
         id: "balance_due",
         accessorFn: (row) => row.balance_due,
-        header: () => <span>{t("COLUMN_BALANCE_DUE")}</span>,
+        header: ({ column }) => (
+          <SortableHeader
+            column={column}
+            label={`${t("COLUMN_BALANCE_DUE")} (SYP)`}
+          />
+        ),
+        enableHiding: false,
         cell: ({ row }) => {
           const balance = row.original.balance_due
           if (balance < 0) {
@@ -170,34 +393,44 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
       {
         id: "credit_limit",
         accessorFn: (row) => row.credit_limit,
-        header: () => <span>{t("COLUMN_CREDIT_LIMIT")}</span>,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_CREDIT_LIMIT")} />
+        ),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {row.original.credit_limit > 0
-              ? row.original.credit_limit.toLocaleString(locale)
-              : t("UNLIMITED")}
-          </span>
+          <div className="flex w-32 flex-col gap-1">
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {row.original.credit_limit > 0
+                ? row.original.credit_limit.toLocaleString(locale)
+                : t("UNLIMITED")}
+            </span>
+            <CreditUsageBar
+              balance={row.original.balance_due}
+              limit={row.original.credit_limit}
+            />
+          </div>
         ),
       },
       {
         id: "status",
         accessorFn: (row) => (row.is_credit_blocked ? 1 : 0),
-        header: () => <span>{t("COLUMN_STATUS")}</span>,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_STATUS")} />
+        ),
         cell: ({ row }) =>
           row.original.is_credit_blocked ? (
             <Badge
               variant="outline"
-              className="gap-1 rounded-full border-destructive/30 text-xs text-destructive"
+              className="gap-1 truncate rounded-full border-destructive/30 px-2 py-0.5 text-xs leading-tight font-normal text-destructive"
             >
-              <ShieldAlertIcon className="size-3" />
+              <ShieldAlertIcon className="size-3 fill-destructive text-background" />
               {t("BLOCKED")}
             </Badge>
           ) : (
             <Badge
               variant="outline"
-              className="gap-1 rounded-full border-emerald-500/30 text-xs text-emerald-600 dark:text-emerald-400"
+              className="gap-1 truncate rounded-full border-emerald-500/30 px-2 py-0.5 text-xs leading-tight font-normal text-emerald-600 dark:text-emerald-400"
             >
-              <ShieldCheckIcon className="size-3" />
+              <ShieldCheckIcon className="size-3 fill-emerald-500 text-background" />
               {t("ACTIVE")}
             </Badge>
           ),
@@ -205,6 +438,8 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
       {
         id: "actions",
         header: () => null,
+        enableSorting: false,
+        enableHiding: false,
         cell: ({ row }) => (
           <div
             className="flex justify-end"
@@ -212,7 +447,12 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-7">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                  aria-label={t("ACTIONS_LABEL")}
+                >
                   <MoreHorizontalIcon className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -232,6 +472,13 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
                   <WalletIcon className="me-2 size-3.5" />
                   {t("RECORD_PAYMENT_ACTION")}
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setLimitCustomer(row.original)}
+                  className="cursor-pointer"
+                >
+                  <SlidersHorizontalIcon className="me-2 size-3.5" />
+                  {t("SET_CREDIT_LIMIT_ACTION")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -242,10 +489,12 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
   )
 
   const table = useReactTable({
+    autoResetPageIndex: false,
     data: filteredData,
     columns,
-    state: { sorting, pagination },
+    state: { sorting, columnVisibility, pagination },
     onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
     getRowId: (row) => row.profile_id,
     getCoreRowModel: getCoreRowModel(),
@@ -253,9 +502,44 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
     getPaginationRowModel: getPaginationRowModel(),
   })
 
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
+
+  const columnLabels: Record<string, string> = {
+    credit_limit: t("COLUMN_CREDIT_LIMIT"),
+    status: t("COLUMN_STATUS"),
+  }
+
+  const filterTabs: { key: CreditFilter; label: string; count: number }[] = [
+    { key: "all", label: t("FILTER_ALL"), count: counts.all },
+    { key: "debtors", label: t("FILTER_DEBTORS"), count: counts.debtors },
+    { key: "credit", label: t("FILTER_CREDIT"), count: counts.credit },
+    { key: "blocked", label: t("FILTER_BLOCKED"), count: counts.blocked },
+  ]
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {summaryItems.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs last:col-span-2 sm:last:col-span-1"
+          >
+            <p className="text-[11px] text-muted-foreground">{item.label}</p>
+            <p
+              className={`text-sm font-semibold tabular-nums sm:text-base ${item.className}`}
+            >
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-nowrap items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -265,7 +549,8 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
               setPagination((p) => ({ ...p, pageIndex: 0 }))
             }}
             placeholder={t("SEARCH_PLACEHOLDER")}
-            className="h-8 ps-8 pe-8 text-xs"
+            aria-label={t("SEARCH_PLACEHOLDER")}
+            className="h-8 w-full ps-8 pe-8 text-xs"
           />
           {search && (
             <button
@@ -274,107 +559,289 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
                 setSearch("")
                 setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+              aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
             </button>
           )}
         </div>
 
-        <div className="inline-flex h-8 rounded-full border border-input bg-background p-0.5">
-          {(["all", "debtors", "credit", "blocked"] as const).map((value) => (
-            <button
-              key={value}
+        <div className="flex shrink-0 items-center gap-2">
+          {hasActiveFilters && (
+            <Button
               type="button"
-              onClick={() => {
-                setFilter(value)
-                setPagination((p) => ({ ...p, pageIndex: 0 }))
-              }}
-              className={`rounded-full px-2.5 text-xs font-medium transition-colors ${
-                filter === value
-                  ? "bg-muted font-semibold text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              {t(`FILTER_${value.toUpperCase()}`)}
-            </button>
-          ))}
+              <RotateCcwIcon className="size-3" />
+              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+            </Button>
+          )}
+
+          <div className="shrink-0 lg:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-8"
+                  aria-label={t("FILTER_BUTTON")}
+                >
+                  <FilterIcon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40 text-xs">
+                {filterTabs.map((tab) => (
+                  <DropdownMenuItem
+                    key={tab.key}
+                    onClick={() => {
+                      setFilter(tab.key)
+                      setPagination((p) => ({ ...p, pageIndex: 0 }))
+                    }}
+                    className={`flex cursor-pointer items-center justify-between ${
+                      filter === tab.key ? "bg-muted font-semibold" : ""
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                      {tab.count}
+                    </Badge>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 lg:inline-flex">
+            {filterTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setFilter(tab.key)
+                  setPagination((p) => ({ ...p, pageIndex: 0 }))
+                }}
+                aria-pressed={filter === tab.key}
+                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
+                  filter === tab.key
+                    ? "bg-muted font-semibold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+                <Badge
+                  variant="secondary"
+                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+                >
+                  {tab.count}
+                </Badge>
+              </button>
+            ))}
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-8 shrink-0"
+                title={t("TOGGLE_COLUMNS")}
+              >
+                <Columns3Icon className="size-3.5" />
+                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40 text-xs">
+              {table
+                .getAllColumns()
+                .filter((column) => column.getCanHide())
+                .map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(visible) =>
+                      column.toggleVisibility(Boolean(visible))
+                    }
+                  >
+                    {columnLabels[column.id] ?? column.id}
+                  </DropdownMenuCheckboxItem>
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <Table className="w-full">
-          <TableHeader className="bg-muted/40">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="text-xs">
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  onClick={() => setLedgerCustomer(row.original)}
-                  className="cursor-pointer hover:bg-muted/20"
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-2.5">
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </TableCell>
+        <div
+          ref={tableScrollRef}
+          className="overflow-x-auto [overflow-anchor:none]"
+        >
+          <Table className="w-full">
+            <TableHeader className="bg-muted/40">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <TableHead
+                      key={header.id}
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
                   ))}
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center text-xs text-muted-foreground"
-                >
-                  {t("NO_DEBTORS_FOUND")}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.length ? (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    onClick={() => setLedgerCustomer(row.original)}
+                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="py-2.5">
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length}
+                    className="h-28 text-center text-xs text-muted-foreground"
+                  >
+                    <div className="flex flex-col items-center gap-2">
+                      <UserIcon className="size-5 opacity-60" />
+                      <p>
+                        {customers.length === 0
+                          ? t("NO_DEBTORS_FOUND")
+                          : t("NO_CUSTOMERS_MATCH")}
+                      </p>
+                      {hasActiveFilters && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={resetFilters}
+                          className="h-8 gap-1 text-xs"
+                        >
+                          <RotateCcwIcon className="size-3" />
+                          {t("FILTER_ALL")}
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
-      <div className="flex items-center justify-end gap-1.5">
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-8"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-        >
-          <ChevronLeftIcon className="size-4 rtl:rotate-180" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-8"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-        >
-          <ChevronRightIcon className="size-4 rtl:rotate-180" />
-        </Button>
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+        <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
+          <Label
+            htmlFor="pos-credits-rows-per-page"
+            className="text-xs font-medium whitespace-nowrap max-sm:sr-only"
+          >
+            {t("ROWS_PER_PAGE")}
+          </Label>
+          <Select
+            value={`${table.getState().pagination.pageSize}`}
+            onValueChange={(value) => table.setPageSize(Number(value))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-8 w-18 shrink-0 text-xs"
+              id="pos-credits-rows-per-page"
+            >
+              <SelectValue placeholder={table.getState().pagination.pageSize} />
+            </SelectTrigger>
+            <SelectContent side="top" className="text-xs">
+              <SelectGroup>
+                {[10, 20, 30, 40, 50].map((pageSize) => (
+                  <SelectItem
+                    key={pageSize}
+                    value={`${pageSize}`}
+                    className="text-xs"
+                  >
+                    {pageSize}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+            {t("PAGE_COUNTER", {
+              page: table.getState().pagination.pageIndex + 1,
+              total: table.getPageCount() || 1,
+            })}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <Button
+            variant="outline"
+            size="icon"
+            className="hidden size-8 sm:flex"
+            onClick={() => table.setPageIndex(0)}
+            disabled={!table.getCanPreviousPage()}
+            title={t("FIRST_PAGE")}
+          >
+            <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("FIRST_PAGE")}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+            title={t("PREVIOUS_PAGE")}
+          >
+            <ChevronLeftIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+            title={t("NEXT_PAGE")}
+          >
+            <ChevronRightIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("NEXT_PAGE")}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="hidden size-8 sm:flex"
+            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+            disabled={!table.getCanNextPage()}
+            title={t("LAST_PAGE")}
+          >
+            <ChevronsRightIcon className="size-4 rtl:rotate-180" />
+            <span className="sr-only">{t("LAST_PAGE")}</span>
+          </Button>
+        </div>
       </div>
 
-      <CustomerLedgerSheet
-        key={ledgerCustomer?.profile_id ?? "ledger-sheet"}
+      <CustomerLedgerDialog
+        key={ledgerCustomer?.profile_id ?? "ledger-dialog"}
         customer={ledgerCustomer}
         open={Boolean(ledgerCustomer)}
         onOpenChange={(open) => {
@@ -389,6 +856,15 @@ export function PosCreditsTable({ initialCustomers }: PosCreditsTableProps) {
           if (!open) setPayingCustomer(null)
         }}
         onRecorded={handlePaymentRecorded}
+      />
+
+      <SetCreditLimitDialog
+        open={Boolean(limitCustomer)}
+        customer={limitCustomer}
+        onOpenChange={(open) => {
+          if (!open) setLimitCustomer(null)
+        }}
+        onSaved={handleLimitSaved}
       />
     </div>
   )

@@ -1,15 +1,12 @@
-import { Database, Tables } from "@/lib/database/supabase/database.types"
+// المسار: lib/actions/pos/pos-credits/types.ts
+// الوظيفة: تعريف أنواع شاشة الذمم، السقف الائتماني، الرصيد المتاح، ونتائج العمليات المسندة إلى error-keys.
+
+import type { Tables } from "@/lib/database/supabase/database.types"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
 
 export type PosCreditLedgerRow = Tables<"pos_credit_ledger">
 export type PosCustomerCreditProfileRow = Tables<"pos_customer_credit_profiles">
 export type ProfileRow = Tables<"profiles">
-
-// استخراج القيم المسموحة من الـ RPC / القيود بدل كتابتها يدوياً
-export type PosRecordCreditPaymentArgs =
-  Database["public"]["Functions"]["pos_record_credit_payment"]["Args"]
-
-export type PosRecordCreditPaymentRpcRow =
-  Database["public"]["Functions"]["pos_record_credit_payment"]["Returns"][number]
 
 export type PosCreditPaymentMethod = NonNullable<
   PosCreditLedgerRow["payment_method"]
@@ -24,6 +21,8 @@ export interface PosCreditCustomerRow {
   email: ProfileRow["email"]
   balance_due: number
   credit_limit: PosCustomerCreditProfileRow["credit_limit"]
+  available_credit: number
+  is_over_limit: boolean
   is_credit_blocked: PosCustomerCreditProfileRow["is_credit_blocked"]
   notes: PosCustomerCreditProfileRow["notes"]
   last_activity_at: PosCreditLedgerRow["created_at"] | null
@@ -32,20 +31,32 @@ export interface PosCreditCustomerRow {
 export interface PosCreditSummary {
   totalDebtors: number
   totalBalanceDue: number
+  totalCreditLimit: number
+  totalAvailableCredit: number
   blockedCount: number
+  overLimitCount: number
 }
 
 export type PosCreditLedgerEntry = PosCreditLedgerRow
 
 export interface RecordCreditPaymentPayload {
-  ledgerId: PosRecordCreditPaymentRpcRow["ledger_id"]
+  ledgerId: PosCreditLedgerRow["id"]
   profileId: ProfileRow["id"]
   amountPaid: number
-  remainingBalance: PosRecordCreditPaymentRpcRow["remaining_balance"]
+  remainingBalance: number
 }
 
-export interface ActionResult<T> {
-  success: boolean
-  data?: T
-  error?: string
+export interface CreditEligibilityResult {
+  allowed: boolean
+  reason?:
+    | "CREDIT_BLOCKED"
+    | "CREDIT_LIMIT_EXCEEDED"
+    | "NO_CREDIT_LIMIT"
+  currentBalance: number
+  creditLimit: number
+  availableCredit: number
 }
+
+export type ActionResult<T> =
+  | { success: true; data: T }
+  | { success: false; error: ActionErrorKey }

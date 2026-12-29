@@ -1,8 +1,10 @@
+// المسار: app/[locale]/dashboard/pos-credits/page.tsx
+// الوظيفة: صفحة إدارة ذمم نقطة البيع مع فحص الصلاحيات وجلب الملخص والزبائن.
+
 import { getTranslations } from "next-intl/server"
 import { notFound } from "next/navigation"
 import { WalletCardsIcon } from "lucide-react"
 
-import { PosCreditsTable } from "@/components/dashboard/pos-credits/pos-credits-table"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import {
   getPosCreditCustomers,
@@ -11,6 +13,7 @@ import {
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
+import { PosCreditsTable } from "@/components/dashboard/pos-credits/pos-credits-table"
 
 interface PageProps {
   params: Promise<{ locale: string }>
@@ -41,19 +44,21 @@ export default async function Page({ params }: PageProps) {
     getPosCreditSummary(),
   ])
 
-  if (!customersRes.success || !customersRes.data) {
-    throw new Error(
-      errorT(getActionErrorKey(customersRes.error ?? "UNEXPECTED_ERROR"))
-    )
+  const failedError = !customersRes.success
+    ? customersRes.error
+    : !summaryRes.success
+      ? summaryRes.error
+      : null
+
+  if (failedError) {
+    throw new Error(errorT(getActionErrorKey(failedError)))
   }
 
-  if (!summaryRes.success || !summaryRes.data) {
-    throw new Error(
-      errorT(getActionErrorKey(summaryRes.error ?? "UNEXPECTED_ERROR"))
-    )
-  }
+  const customers = customersRes.success ? customersRes.data : []
+  const summary = summaryRes.success
+    ? summaryRes.data
+    : { totalDebtors: 0, totalBalanceDue: 0, blockedCount: 0 }
 
-  const summary = summaryRes.data
   const hasSummary =
     summary.totalDebtors > 0 ||
     summary.totalBalanceDue > 0 ||
@@ -103,7 +108,7 @@ export default async function Page({ params }: PageProps) {
         </div>
       </div>
 
-      <PosCreditsTable initialCustomers={customersRes.data} />
+      <PosCreditsTable initialCustomers={customers} />
     </div>
   )
 }

@@ -1,3 +1,6 @@
+// المسار: lib/actions/pos/pos-credits/queries/get-customer-credit-ledger.ts
+// الوظيفة: جلب سجل قيود دفتر الذمم الخاص بزبون محدد مرتباً من الأحدث للأقدم.
+
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -21,7 +24,7 @@ export async function getCustomerCreditLedger(
       .order("created_at", { ascending: false })
 
     if (error) {
-      return { success: false, error: error.message }
+      return { success: false, error: "GET_CREDIT_LEDGER_ERROR" }
     }
 
     return { success: true, data: data ?? [] }
