@@ -3603,7 +3603,7 @@
     "PAGE_NUMBER": "صفحة {page}"
   },
   "POS": {
-    "META_TITLE": "نقطة البيع",
+"META_TITLE": "نقطة البيع",
     "META_DESCRIPTION": "بيع المنتجات وإدارة الطلبات عند نقطة البيع.",
     "SEARCH_LABEL": "البحث عن منتج",
     "SEARCH_PLACEHOLDER": "ابحث بالاسم أو امسح الباركود",
@@ -3633,6 +3633,7 @@
     "discountLabel": "خصم",
     "notesLabel": "ملاحظة",
     "notesPlaceholder": "اختياري",
+    "shiftNotesPlaceholder": "ملاحظات الإغلاق (اختياري)",
     "submittingSale": "جاري الإتمام...",
     "completeSaleWithTotal": "إتمام الفاتورة ({total})",
     "shiftCloseTitle": "إغلاق الصندوق اليومي",
@@ -3649,6 +3650,10 @@
     "closingShift": "جاري الإغلاق...",
     "closeShiftButton": "اعتماد إغلاق الصندوق",
     "shiftClosedFeedback": "تم إغلاق صندوق {date} (الفرق: {diff})",
+    "shiftHistoryTitle": "سجل إغلاقات الصندوق",
+    "refreshShiftHistory": "تحديث",
+    "loadingShiftHistory": "جاري التحميل...",
+    "noShiftClosesYet": "لا توجد إغلاقات مسجلة بعد", 
     "STOCK": {
       "OUT": "نفدت الكمية",
       "AVAILABLE": "متوفر",
