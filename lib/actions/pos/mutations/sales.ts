@@ -2,7 +2,10 @@
 
 import { revalidatePath, revalidateTag } from "next/cache"
 
-import { getActionErrorKey, type ActionErrorKey } from "@/lib/actions/error-keys"
+import {
+  getActionErrorKey,
+  type ActionErrorKey,
+} from "@/lib/actions/error-keys"
 import { requirePermission } from "@/lib/actions/role/guards"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { CACHE_TAG } from "@/lib/config/app_config"
@@ -51,11 +54,38 @@ function extractPgError(err: unknown): { code: string; text: string } {
   return { code, text: `${code} ${message} ${details}`.toUpperCase() }
 }
 
+function logPosError(
+  context: string,
+  err: unknown,
+  meta?: Record<string, unknown>
+): void {
+  const e =
+    err && typeof err === "object"
+      ? (err as {
+          code?: unknown
+          message?: unknown
+          details?: unknown
+          hint?: unknown
+          stack?: unknown
+        })
+      : undefined
+
+  console.error(`[POS][${context}]`, {
+    code: e?.code ?? null,
+    message: e?.message ?? (err instanceof Error ? err.message : String(err)),
+    details: e?.details ?? null,
+    hint: e?.hint ?? null,
+    stack: e?.stack ?? null,
+    ...(meta ? { meta } : {}),
+  })
+}
+
 function mapSaleError(err: unknown): ActionErrorKey {
   const { code, text } = extractPgError(err)
 
   if (text.includes("SALE_EMPTY_ITEMS")) return "POS_SALE_EMPTY_ITEMS"
-  if (text.includes("INVALID_PAYMENT_METHOD")) return "POS_INVALID_PAYMENT_METHOD"
+  if (text.includes("INVALID_PAYMENT_METHOD"))
+    return "POS_INVALID_PAYMENT_METHOD"
   if (text.includes("INVALID_ITEM_QUANTITY")) return "POS_INVALID_ITEM_QUANTITY"
   if (text.includes("PRODUCT_NOT_FOUND")) return "PRODUCT_NOT_FOUND"
   if (text.includes("VARIANT_NOT_FOUND")) return "POS_VARIANT_NOT_FOUND"
@@ -109,7 +139,11 @@ async function getLatestUsdRate(
     .limit(1)
     .maybeSingle()
 
-  if (error || !data) return null
+  if (error) {
+    logPosError("getLatestUsdRate", error)
+    return null
+  }
+  if (!data) return null
   const rate = data.store_rate ?? data.raw_sell
   return typeof rate === "number" && Number.isFinite(rate) && rate > 0
     ? rate
@@ -148,6 +182,7 @@ export async function submitPosOrder(
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
+      if (authError) logPosError("submitPosOrder:auth", authError)
       return { success: false, error: "UNAUTHORIZED" }
     }
 
@@ -181,6 +216,10 @@ export async function submitPosOrder(
     ])
 
     if (prodError || varError) {
+      logPosError("submitPosOrder:catalogQuery", prodError ?? varError, {
+        productIds,
+        variantIds,
+      })
       return { success: false, error: mapSaleError(prodError ?? varError) }
     }
 
@@ -233,7 +272,7 @@ export async function submitPosOrder(
     const { data, error } = await supabase.rpc("pos_create_sale", {
       p_sale_number: saleNumber,
       p_cashier_user_id: user.id,
-      p_customer_profile_id: customerProfileId ?? "",
+      p_customer_profile_id: customerProfileId ?? undefined,
       p_payment_method: paymentMethod,
       p_paid_amount: paidAmount,
       p_discount_amount: discountAmount,
@@ -241,13 +280,24 @@ export async function submitPosOrder(
       p_notes: toRpcOptionalText(input.notes),
       p_items: rpcItems,
     })
-
     if (error) {
+      logPosError("submitPosOrder:rpc", error, {
+        saleNumber,
+        cashierUserId: user.id,
+        customerProfileId,
+        paymentMethod,
+        paidAmount,
+        discountAmount,
+        itemsCount: rpcItems.length,
+      })
       return { success: false, error: mapSaleError(error) }
     }
 
     const row = Array.isArray(data) ? data[0] : data
     if (!row) {
+      logPosError("submitPosOrder:emptyRpcRow", new Error("Empty RPC result"), {
+        saleNumber,
+      })
       return { success: false, error: "POS_RPC_FAILED" }
     }
 
@@ -266,6 +316,10 @@ export async function submitPosOrder(
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : ""
+    logPosError("submitPosOrder:catch", err, {
+      paymentMethod: input.paymentMethod,
+      customerProfileId: input.customerProfileId ?? null,
+    })
     if (
       message === "POS_INVALID_ITEM_QUANTITY" ||
       message === "PRODUCT_NOT_FOUND" ||
@@ -303,6 +357,7 @@ export async function recordPosCreditPayment(
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
+      if (authError) logPosError("recordPosCreditPayment:auth", authError)
       return { success: false, error: "UNAUTHORIZED" }
     }
 
@@ -315,6 +370,12 @@ export async function recordPosCreditPayment(
     })
 
     if (error) {
+      logPosError("recordPosCreditPayment:rpc", error, {
+        profileId: input.profileId.trim(),
+        amount,
+        paymentMethod: input.paymentMethod,
+        createdBy: user.id,
+      })
       return { success: false, error: mapPaymentError(error) }
     }
 
@@ -329,6 +390,10 @@ export async function recordPosCreditPayment(
       },
     }
   } catch (err) {
+    logPosError("recordPosCreditPayment:catch", err, {
+      profileId: input.profileId,
+      amount: input.amount,
+    })
     return { success: false, error: mapPaymentError(err) }
   }
 }
@@ -367,6 +432,7 @@ export async function createPosPartialReturn(
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
+      if (authError) logPosError("createPosPartialReturn:auth", authError)
       return { success: false, error: "UNAUTHORIZED" }
     }
 
@@ -385,6 +451,12 @@ export async function createPosPartialReturn(
     })
 
     if (error) {
+      logPosError("createPosPartialReturn:rpc", error, {
+        returnNumber,
+        saleId: input.saleId.trim(),
+        processedBy: user.id,
+        itemsCount: rpcItems.length,
+      })
       return { success: false, error: mapReturnError(error) }
     }
 
@@ -402,6 +474,9 @@ export async function createPosPartialReturn(
       },
     }
   } catch (err) {
+    logPosError("createPosPartialReturn:catch", err, {
+      saleId: input.saleId,
+    })
     return { success: false, error: mapReturnError(err) }
   }
 }

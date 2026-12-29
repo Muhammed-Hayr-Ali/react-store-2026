@@ -6,8 +6,7 @@
  */
 
 import * as React from "react"
-import Image from "next/image"
-import { useRouter } from "next/navigation"
+ import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"

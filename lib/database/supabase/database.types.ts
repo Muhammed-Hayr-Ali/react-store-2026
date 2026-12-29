@@ -1738,13 +1738,13 @@ export type Database = {
       pos_create_sale: {
         Args: {
           p_cashier_user_id: string
-          p_customer_profile_id: string
-          p_discount_amount: number
-          p_exchange_rate_used: number
-          p_items: Json
-          p_notes: string
-          p_paid_amount: number
-          p_payment_method: string
+          p_customer_profile_id?: string
+          p_discount_amount?: number
+          p_exchange_rate_used?: number
+          p_items?: Json
+          p_notes?: string
+          p_paid_amount?: number
+          p_payment_method?: string
           p_sale_number: string
         }
         Returns: {

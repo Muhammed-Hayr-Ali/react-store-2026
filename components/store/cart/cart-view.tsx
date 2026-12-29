@@ -18,8 +18,7 @@ import { useCurrency } from "@/lib/context/currency-context"
 import { useDebouncedCartQuantity } from "@/hooks/use-debounced-cart-quantity"
 import type { CartDisplayItem } from "@/lib/actions/cart/types"
 import { Button } from "@/components/ui/button"
-import { FALLBACK_IMAGE_SRC } from "@/lib/config/app_config"
-import { StorageImage } from "@/components/shared/storage-image"
+ import { StorageImage } from "@/components/shared/storage-image"
 
 const INPUT_DEBOUNCE_MS = 1000
 

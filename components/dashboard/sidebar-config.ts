@@ -17,6 +17,7 @@ import {
   PackageCheckIcon,
   DatabaseBackup,
   Headset,
+  WalletCardsIcon,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -136,6 +137,14 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       url: APP_ROUTES.DASHBOARD.USERS,
       icon: Users,
       requiredPermission: PERMISSIONS.VIEW_USERS_DASHBOARD,
+    },
+    {
+      key: "pos-credits-management",
+      section: "SALES",
+      label: "POS_CREDITS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.POS_CREDITS,
+      icon: WalletCardsIcon,
+      requiredPermission: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
     },
     {
       key: "support-tickets",

@@ -120,12 +120,7 @@ export function WishlistProductCard({
     })
   }
 
-  const handleClick = async () => {
-    const result = await toggleWishlist(item.product_id)
-    if (!result.success) {
-      toast.error(tActErr(result.error ?? "UNEXPECTED_ERROR"))
-    }
-  }
+ 
 
   return (
     <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card transition-shadow hover:shadow-sm">
