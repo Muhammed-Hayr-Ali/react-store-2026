@@ -325,7 +325,6 @@
     "INVALID_NOTIFICATION_LINK": "Invalid notification link.",
     "ORDER_CANCEL_FORBIDDEN": "You do not have permission to cancel this order.",
     "DELETE_READ_NOTIFICATIONS_ERROR": "Couldn't delete notifications. Please try again.",
-
     "POS_EXCHANGE_RATE_UNAVAILABLE": "USD exchange rate is unavailable to complete USD-priced items.",
     "POS_SALE_EMPTY_ITEMS": "Cannot submit an empty POS sale.",
     "POS_INVALID_PAYMENT_METHOD": "The selected payment method is not supported.",
@@ -344,7 +343,6 @@
     "POS_RETURN_EXCEEDS_SOLD_QUANTITY": "Return quantity exceeds the remaining sold quantity.",
     "POS_RPC_FAILED": "The database rejected the operation due to a constraint.",
     "POS_VALIDATION_ERROR": "Payment or discount details are invalid.",
-
     "INVALID_PROFILE_ID": "Invalid customer profile ID.",
     "INVALID_PAYMENT_AMOUNT": "Invalid payment amount.",
     "PAYMENT_AMOUNT_TOO_LARGE": "Payment amount is too large.",
@@ -3763,7 +3761,6 @@
     },
     "HOME": "Home"
   },
-
   "PosCreditsManagement": {
     "META_TITLE": "POS Credits",
     "META_DESCRIPTION": "Manage customer credit balances, credit limits, and POS debt payments.",
@@ -3801,6 +3798,20 @@
     "PAYMENT_SUCCESS": "Payment recorded and balance updated.",
     "PAYMENT_ERROR": "Failed to record payment.",
     "AMOUNT_POSITIVE_ERROR": "Amount must be greater than zero.",
-    "AMOUNT_EXCEEDS_BALANCE_ERROR": "Amount exceeds the customer's balance due."
+    "AMOUNT_EXCEEDS_BALANCE_ERROR": "Amount exceeds the customer's balance due.",
+    "CREDIT_BALANCE": "Credit Balance",
+    "FILTER_CREDIT": "Credit",
+    "VIEW_LEDGER_ACTION": "View Ledger",
+    "LEDGER_SHEET_TITLE": "Credit Ledger",
+    "GET_LEDGER_ERROR": "Failed to load ledger entries.",
+    "NO_LEDGER_ENTRIES": "No ledger entries found for this customer.",
+    "LEDGER_TYPE": "Type",
+    "LEDGER_AMOUNT": "Amount",
+    "LEDGER_NOTE": "Note / Method",
+    "LEDGER_DATE": "Date",
+    "ENTRY_SALE_DEBIT": "Sale Debit",
+    "ENTRY_PAYMENT_CREDIT": "Payment",
+    "ENTRY_RETURN_CREDIT": "Return",
+    "ENTRY_ADJUSTMENT": "Adjustment"
   }
 }

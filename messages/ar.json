@@ -325,7 +325,6 @@
     "INVALID_NOTIFICATION_LINK": "رابط الإشعار غير صالح.",
     "ORDER_CANCEL_FORBIDDEN": "ليس لديك صلاحية لإلغاء هذا الطلب.",
     "DELETE_READ_NOTIFICATIONS_ERROR": "تعذّر حذف الإشعارات، يرجى المحاولة مرة أخرى.",
-
     "POS_EXCHANGE_RATE_UNAVAILABLE": "سعر صرف الدولار غير متوفر حالياً لإتمام بيع أصناف مسعّرة بالدولار.",
     "POS_SALE_EMPTY_ITEMS": "لا يمكن إتمام فاتورة فارغة بدون أصناف.",
     "POS_INVALID_PAYMENT_METHOD": "طريقة الدفع المحددة غير مدعومة.",
@@ -344,7 +343,6 @@
     "POS_RETURN_EXCEEDS_SOLD_QUANTITY": "كمية المرتجع تتجاوز الكمية المتبقية من الفاتورة.",
     "POS_RPC_FAILED": "رفضت قاعدة البيانات تنفيذ العملية بسبب قيد أو شرط.",
     "POS_VALIDATION_ERROR": "بيانات الدفع أو الخصم غير صالحة.",
-
     "INVALID_PROFILE_ID": "معرّف الزبون غير صالح.",
     "INVALID_PAYMENT_AMOUNT": "مبلغ الدفعة غير صالح.",
     "PAYMENT_AMOUNT_TOO_LARGE": "مبلغ الدفعة كبير جداً.",
@@ -3801,6 +3799,19 @@
     "PAYMENT_SUCCESS": "تم تسجيل الدفعة وتحديث الرصيد بنجاح.",
     "PAYMENT_ERROR": "تعذر تسجيل الدفعة.",
     "AMOUNT_POSITIVE_ERROR": "يجب أن يكون المبلغ أكبر من صفر.",
-    "AMOUNT_EXCEEDS_BALANCE_ERROR": "المبلغ يتجاوز الرصيد المستحق للزبون."
+    "AMOUNT_EXCEEDS_BALANCE_ERROR": "المبلغ يتجاوز الرصيد المستحق للزبون.",
+    "VIEW_LEDGER_ACTION": "عرض سجل القيود",
+    "LEDGER_SHEET_TITLE": "سجل قيود الذمم",
+    "GET_LEDGER_ERROR": "تعذر تحميل سجل القيود.",
+    "NO_LEDGER_ENTRIES": "لا توجد قيود مسجلة لهذا الزبون.",
+    "LEDGER_TYPE": "النوع",
+    "LEDGER_AMOUNT": "المبلغ",
+    "LEDGER_NOTE": "البيان / الطريقة",
+    "LEDGER_DATE": "التاريخ",
+    "ENTRY_SALE_DEBIT": "فاتورة آجلة",
+    "ENTRY_PAYMENT_CREDIT": "دفعة / تسديد",
+    "ENTRY_RETURN_CREDIT": "مرتجع",
+    "ENTRY_ADJUSTMENT": "تسوية / فائض",
+    "FILTER_CREDIT": "رصيد دائن"
   }
 }

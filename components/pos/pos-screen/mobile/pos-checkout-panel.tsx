@@ -64,7 +64,10 @@ export function PosCheckoutPanel({
   const customers = customerState.items
 
   const safeSubtotal = Math.max(0, Math.round(subtotalAmount))
-  const safeDiscount = Math.max(0, Math.min(safeSubtotal, Math.round(discountAmount)))
+  const safeDiscount = Math.max(
+    0,
+    Math.min(safeSubtotal, Math.round(discountAmount))
+  )
   const netTotal = Math.max(0, safeSubtotal - safeDiscount)
 
   const effectivePaidAmount =
@@ -72,7 +75,12 @@ export function PosCheckoutPanel({
       ? netTotal
       : paymentMethod === "credit"
         ? 0
-        : Math.max(0, Math.min(netTotal, Math.round(paidAmount)))
+        : Math.max(0, Math.round(paidAmount))
+
+  const overpaymentAmount =
+    paymentMethod === "mixed"
+      ? Math.max(0, effectivePaidAmount - netTotal)
+      : 0
 
   const paymentState: CheckoutPaymentState = useMemo(
     () => ({
@@ -189,6 +197,11 @@ export function PosCheckoutPanel({
                   amount: validation.creditAmount.toLocaleString(),
                 })}
               </div>
+              {overpaymentAmount > 0 && (
+                <div className="font-medium text-emerald-600 dark:text-emerald-400">
+                  {overpaymentAmount.toLocaleString()} SYP
+                </div>
+              )}
             </div>
           )}
 
@@ -198,7 +211,6 @@ export function PosCheckoutPanel({
               <input
                 type="number"
                 min={0}
-                max={netTotal}
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
                 className="w-full rounded-lg border px-3 py-1.5 text-sm"

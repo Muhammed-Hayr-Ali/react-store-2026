@@ -12,6 +12,7 @@ export interface CheckoutPaymentState {
 export interface CheckoutValidationResult {
   valid: boolean
   creditAmount: number
+  overpaymentAmount: number
   blockingReason?:
     | "POS_CUSTOMER_REQUIRED_FOR_CREDIT"
     | "POS_CUSTOMER_CREDIT_BLOCKED"
@@ -32,6 +33,17 @@ export function computeCreditAmount(
   return Math.max(0, safeTotal - safePaid)
 }
 
+export function computeOverpaymentAmount(
+  totalAmount: number,
+  paymentMethod: PosPaymentMethod,
+  paidAmount: number
+): number {
+  if (paymentMethod !== "mixed") return 0
+  const safeTotal = Math.max(0, Math.round(totalAmount))
+  const safePaid = Math.max(0, Math.round(paidAmount))
+  return Math.max(0, safePaid - safeTotal)
+}
+
 export function validateCheckoutPayment(
   totalAmount: number,
   state: CheckoutPaymentState
@@ -41,20 +53,18 @@ export function validateCheckoutPayment(
   const netTotal = Math.max(0, safeTotal - discount)
   const paid = Math.max(0, Math.round(state.paidAmount))
   const creditAmount = computeCreditAmount(netTotal, state.paymentMethod, paid)
-
-  if (state.paymentMethod === "mixed" && paid > netTotal) {
-    return {
-      valid: false,
-      creditAmount: 0,
-      blockingReason: "POS_VALIDATION_ERROR",
-    }
-  }
+  const overpaymentAmount = computeOverpaymentAmount(
+    netTotal,
+    state.paymentMethod,
+    paid
+  )
 
   if (creditAmount > 0) {
     if (!state.customer) {
       return {
         valid: false,
         creditAmount,
+        overpaymentAmount,
         blockingReason: "POS_CUSTOMER_REQUIRED_FOR_CREDIT",
       }
     }
@@ -63,21 +73,24 @@ export function validateCheckoutPayment(
       return {
         valid: false,
         creditAmount,
+        overpaymentAmount,
         blockingReason: "POS_CUSTOMER_CREDIT_BLOCKED",
       }
     }
 
+    const effectiveBalance = Math.max(0, state.customer.currentBalance)
     if (
       state.customer.creditLimit > 0 &&
-      state.customer.currentBalance + creditAmount > state.customer.creditLimit
+      effectiveBalance + creditAmount > state.customer.creditLimit
     ) {
       return {
         valid: false,
         creditAmount,
+        overpaymentAmount,
         blockingReason: "POS_CREDIT_LIMIT_EXCEEDED",
       }
     }
   }
 
-  return { valid: true, creditAmount }
-}
+  return { valid: true, creditAmount, overpaymentAmount }
+}ح

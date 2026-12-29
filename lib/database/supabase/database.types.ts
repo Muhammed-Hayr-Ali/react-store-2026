@@ -1762,10 +1762,24 @@ export type Database = {
       pos_record_credit_payment: {
         Args: {
           p_amount: number
-          p_created_by: string
+          p_created_by?: string
           p_payment_method: string
           p_profile_id: string
-          p_reference_note: string
+          p_reference_note?: string
+        }
+        Returns: {
+          ledger_id: string
+          remaining_balance: number
+        }[]
+      }
+      pos_record_sale_overpayment_credit: {
+        Args: {
+          p_created_by?: string
+          p_overpayment_amount: number
+          p_payment_method?: string
+          p_profile_id: string
+          p_reference_note?: string
+          p_sale_id: string
         }
         Returns: {
           ledger_id: string

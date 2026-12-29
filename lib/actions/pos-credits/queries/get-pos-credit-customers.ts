@@ -1,12 +1,18 @@
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
+import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
 import type { ActionResult, PosCreditCustomerRow } from "../types"
 
 export async function getPosCreditCustomers(): Promise<
   ActionResult<PosCreditCustomerRow[]>
 > {
   try {
+    const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+    if (!canView) {
+      return { success: false, error: "FORBIDDEN" }
+    }
+
     const supabase = await createClient()
 
     const [profilesRes, creditProfilesRes, ledgerRes] = await Promise.all([
@@ -21,10 +27,12 @@ export async function getPosCreditCustomers(): Promise<
         .select("profile_id, direction, amount, created_at"),
     ])
 
-    if (profilesRes.error) return { success: false, error: profilesRes.error.message }
+    if (profilesRes.error)
+      return { success: false, error: profilesRes.error.message }
     if (creditProfilesRes.error)
       return { success: false, error: creditProfilesRes.error.message }
-    if (ledgerRes.error) return { success: false, error: ledgerRes.error.message }
+    if (ledgerRes.error)
+      return { success: false, error: ledgerRes.error.message }
 
     const creditProfileMap = new Map(
       (creditProfilesRes.data ?? []).map((cp) => [cp.profile_id, cp])
@@ -41,11 +49,9 @@ export async function getPosCreditCustomers(): Promise<
         lastActivityAt: null,
       }
       const amt = Number(row.amount ?? 0)
+      // موجب = ذمة مستحقة على الزبون، سالب = رصيد دائن لصالح الزبون
       current.balance += row.direction === "debit" ? amt : -amt
-      if (
-        !current.lastActivityAt ||
-        row.created_at > current.lastActivityAt
-      ) {
+      if (!current.lastActivityAt || row.created_at > current.lastActivityAt) {
         current.lastActivityAt = row.created_at
       }
       ledgerStats.set(row.profile_id, current)

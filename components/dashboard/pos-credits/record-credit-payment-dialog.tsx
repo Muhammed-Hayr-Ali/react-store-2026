@@ -4,7 +4,7 @@ import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { LoaderCircleIcon, WalletIcon } from "lucide-react"
 
@@ -43,12 +43,6 @@ interface RecordCreditPaymentDialogProps {
   onRecorded: (payload: RecordCreditPaymentPayload) => void
 }
 
-interface PaymentFormState {
-  amount: string
-  paymentMethod: PosCreditPaymentMethod
-  referenceNote: string
-}
-
 const PAYMENT_METHODS: PosCreditPaymentMethod[] = [
   "cash",
   "sham_cash",
@@ -63,11 +57,18 @@ export function RecordCreditPaymentDialog({
   onOpenChange,
   onRecorded,
 }: RecordCreditPaymentDialogProps) {
+  const locale = useLocale()
   const t = useTranslations("PosCreditsManagement")
   const translateActionError = useActionErrorTranslator()
   const [isPending, startTransition] = React.useTransition()
 
-  const maxAmount = Math.max(0, Number(customer?.balance_due ?? 0))
+  const rawBalance = Number(customer?.balance_due ?? 0)
+  const maxAmount = Math.max(0, rawBalance)
+
+  const formatSyp = React.useCallback(
+    (value: number) => `${Math.abs(value).toLocaleString(locale)} SYP`,
+    [locale]
+  )
 
   const formSchema = React.useMemo(
     () =>
@@ -153,17 +154,25 @@ export function RecordCreditPaymentDialog({
           </DialogTitle>
           <DialogDescription className="text-xs">
             {customer?.full_name ?? customer?.profile_id} ·{" "}
-            {t("CURRENT_BALANCE")}:{" "}
-            <span className="font-semibold text-foreground tabular-nums">
-              {maxAmount}
-            </span>
+            {rawBalance < 0 ? (
+              <>
+                {t("CREDIT_BALANCE")}:{" "}
+                <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                  {formatSyp(rawBalance)}
+                </span>
+              </>
+            ) : (
+              <>
+                {t("CURRENT_BALANCE")}:{" "}
+                <span className="font-semibold text-foreground tabular-nums">
+                  {formatSyp(rawBalance)}
+                </span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
-        <form
-          onSubmit={form.handleSubmit(handleSubmit)}
-          className="space-y-4"
-        >
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <FieldGroup className="space-y-3.5">
             <Controller
               name="amount"
@@ -171,7 +180,7 @@ export function RecordCreditPaymentDialog({
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="pos-credit-amount" className="text-xs">
-                    {t("PAYMENT_AMOUNT_LABEL")}
+                    {t("PAYMENT_AMOUNT_LABEL")} (SYP)
                   </FieldLabel>
                   <Input
                     id="pos-credit-amount"
@@ -203,14 +212,11 @@ export function RecordCreditPaymentDialog({
                   <Select
                     value={field.value}
                     onValueChange={(value) =>
-                      field.onChange(value as PaymentFormState["paymentMethod"])
+                      field.onChange(value as PosCreditPaymentMethod)
                     }
                     disabled={isPending}
                   >
-                    <SelectTrigger
-                      id="pos-credit-method"
-                      className="h-9 text-xs"
-                    >
+                    <SelectTrigger id="pos-credit-method" className="h-9 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
