@@ -15,25 +15,43 @@ export async function setPosCreditLimit(
   try {
     const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
     if (!canView) {
+      console.error("[setPosCreditLimit] Forbidden access attempt")
       return { success: false, error: "FORBIDDEN" }
     }
 
     const parsed = setCreditLimitSchema.safeParse(rawInput)
     if (!parsed.success) {
+      const issues = parsed.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        code: issue.code,
+        message: issue.message,
+      }))
+      console.error("[setPosCreditLimit] Validation failed:", issues)
+      console.error(parsed.error)
+
       return {
         success: false,
-        error:  "INVALID_INPUT",
+        error: "INVALID_INPUT",
       }
     }
 
     const supabase = await createClient()
     const { profileId, creditLimit, notes } = parsed.data
 
-    const { data: existing } = await supabase
+    const { data: existing, error: selectError } = await supabase
       .from("pos_customer_credit_profiles")
       .select("is_credit_blocked, notes")
       .eq("profile_id", profileId)
       .maybeSingle()
+
+    if (selectError) {
+      console.error("[setPosCreditLimit] Failed to load existing profile:", {
+        profileId,
+        message: selectError.message,
+        code: selectError.code,
+      })
+      console.error(selectError)
+    }
 
     const { error } = await supabase
       .from("pos_customer_credit_profiles")
@@ -42,19 +60,29 @@ export async function setPosCreditLimit(
           profile_id: profileId,
           credit_limit: creditLimit,
           is_credit_blocked: existing?.is_credit_blocked ?? false,
-          notes: notes !== undefined ? notes || null : (existing?.notes ?? null),
+          notes:
+            notes !== undefined ? notes || null : (existing?.notes ?? null),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "profile_id" }
       )
 
     if (error) {
+      console.error("[setPosCreditLimit] Upsert error:", {
+        profileId,
+        creditLimit,
+        message: error.message,
+        code: error.code,
+      })
+      console.error(error)
       return { success: false, error: "UPDATE_CREDIT_PROFILE_ERROR" }
     }
 
     revalidatePath("/dashboard")
     return { success: true, data: { profileId, creditLimit } }
-  } catch {
+  } catch (err) {
+    console.error("[setPosCreditLimit] Unexpected error:", err)
+    console.error(err)
     return { success: false, error: "UPDATE_CREDIT_PROFILE_ERROR" }
   }
 }

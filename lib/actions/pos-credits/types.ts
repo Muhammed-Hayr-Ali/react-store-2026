@@ -14,7 +14,13 @@ export type PosCreditPaymentMethod = NonNullable<
 export type PosCreditDirection = PosCreditLedgerRow["direction"]
 export type PosCreditEntryType = PosCreditLedgerRow["entry_type"]
 
+
+
+
+
+
 export interface PosCreditCustomerRow {
+  avatar: ProfileRow["avatar"]
   profile_id: ProfileRow["id"]
   full_name: string
   phone: ProfileRow["phone"]

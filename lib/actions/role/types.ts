@@ -125,6 +125,24 @@ export const PERMISSIONS = {
   REFUND_POS_SALE: "refund_pos_sale",
   MANAGE_POS: "manage_pos",
   
+
+  // --- 15. POS Credits Management ---
+  VIEW_POS_CREDITS_DASHBOARD: "view_pos_credits_dashboard",
+  READ_POS_CREDITS: "read_pos_credits",
+  RECORD_POS_CREDIT_PAYMENT: "record_pos_credit_payment",
+  UPDATE_POS_CREDIT_LIMIT: "update_pos_credit_limit",
+  TOGGLE_POS_CREDIT_BLOCK: "toggle_pos_credit_block",
+  RECORD_POS_CREDIT_ADJUSTMENT: "record_pos_credit_adjustment",
+  MANAGE_POS_CREDITS: "manage_pos_credits",
+
+
+  // --- 16. Invoices Management ---
+  VIEW_INVOICES_DASHBOARD: "view_invoices_dashboard",
+  READ_INVOICES: "read_invoices",
+  EXPORT_INVOICES: "export_invoices",
+  PRINT_INVOICES: "print_invoices",
+  MANAGE_INVOICES: "manage_invoices",
+  
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

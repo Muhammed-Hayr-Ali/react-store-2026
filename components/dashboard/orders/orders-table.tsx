@@ -32,7 +32,9 @@ import {
   Columns3Icon,
   EyeIcon,
   FilterIcon,
+  MoreHorizontalIcon,
   PackageIcon,
+  PrinterIcon,
   ReceiptIcon,
   RotateCcwIcon,
   SearchIcon,
@@ -78,6 +80,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { OrderReviewDialog } from "./order-review-dialog"
+import Link from "next/link"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 const HIDEABLE_COLUMNS = [
   "customer_name",
@@ -462,30 +466,77 @@ export function OrdersTable({
           </span>
         ),
       },
+      // {
+      //   id: "actions",
+      //   header: () => null,
+      //   enableHiding: false,
+      //   cell: ({ row }) => (
+      //     <div className="flex items-center justify-end">
+      //       <Button
+      //         type="button"
+      //         variant="outline"
+      //         size="sm"
+      //         onClick={(e) => {
+      //           e.stopPropagation()
+      //           handleOpenOrderReview(row.original.id)
+      //         }}
+      //         aria-label={t("REVIEW_ORDER_ACTION")}
+      //         className="h-7 gap-1.5 px-2.5 text-xs font-medium"
+      //       >
+      //         <EyeIcon className="size-3.5 text-primary" />
+      //         <span className="hidden sm:inline">
+      //           {t("REVIEW_ORDER_ACTION")}
+      //         </span>
+      //       </Button>
+      //     </div>
+      //   ),
+      // },
+
       {
         id: "actions",
         header: () => null,
+        enableSorting: false,
         enableHiding: false,
-        cell: ({ row }) => (
-          <div className="flex items-center justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleOpenOrderReview(row.original.id)
-              }}
-              aria-label={t("REVIEW_ORDER_ACTION")}
-              className="h-7 gap-1.5 px-2.5 text-xs font-medium"
+        cell: ({ row }) => {
+          const orderId = row.original.id
+          return (
+            <div
+              className="flex justify-end"
+              onClick={(event) => event.stopPropagation()}
             >
-              <EyeIcon className="size-3.5 text-primary" />
-              <span className="hidden sm:inline">
-                {t("REVIEW_ORDER_ACTION")}
-              </span>
-            </Button>
-          </div>
-        ),
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                    aria-label={t("ACTIONS_LABEL")}
+                  >
+                    <MoreHorizontalIcon className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40 text-xs">
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleOpenOrderReview(orderId)
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <EyeIcon className="me-2 size-3.5" />
+                    {t("REVIEW_ORDER_ACTION")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="cursor-pointer">
+                    <Link href={`${APP_ROUTES.DASHBOARD.ORDERS}/${orderId}`}>
+                      <PrinterIcon className="me-2 size-3.5" />
+                      {t("VIEW_INVOICE")}
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )
+        },
       },
     ],
     [t, locale, format, handleOpenOrderReview]

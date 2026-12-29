@@ -7,7 +7,7 @@
  * Overview & Responsibilities:
  * - Summarizes outstanding debt and customer credit, and shows credit limit usage.
  * - Searches, filters ("all", "debtors", "credit", "blocked"), sorts and paginates customers.
- * - Opens the ledger on row click, and records payments or sets credit limits from row actions.
+ * - Opens the ledger on row click, and records payments, sets credit limits, or toggles credit block from row actions.
  * - Updates local state after each action, then refreshes server data.
  */
 
@@ -46,6 +46,7 @@ import {
   WalletIcon,
   XIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -75,14 +76,16 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
-import type {
-  PosCreditCustomerRow,
-  RecordCreditPaymentPayload,
+import {
+  togglePosCreditBlock,
+  type PosCreditCustomerRow,
+  type RecordCreditPaymentPayload,
 } from "@/lib/actions/pos-credits"
- import { CustomerLedgerDialog } from "./customer-ledger-dialog"
+import { CustomerLedgerDialog } from "./customer-ledger-dialog"
 import { RecordCreditPaymentDialog } from "./record-credit-payment-dialog"
 import { SetCreditLimitDialog } from "./set-credit-limit-dialog"
 import { CreditUsageBar } from "./credit-usage-bar"
+import { StorageImage } from "@/components/shared/storage-image"
 
 type CreditFilter = "all" | "debtors" | "credit" | "blocked"
 const HIDEABLE_COLUMNS = ["credit_limit", "status"]
@@ -131,7 +134,9 @@ export function PosCreditsTable({
 }: PosCreditsTableProps) {
   const router = useRouter()
   const locale = useLocale()
+  const tError = useTranslations("ActionErrors")
   const t = useTranslations("PosCreditsManagement")
+
   const isMobile = useIsMobile()
 
   const [customers, setCustomers] =
@@ -159,6 +164,9 @@ export function PosCreditsTable({
     React.useState<PosCreditCustomerRow | null>(null)
   const [limitCustomer, setLimitCustomer] =
     React.useState<PosCreditCustomerRow | null>(null)
+  const [togglingProfileId, setTogglingProfileId] = React.useState<
+    string | null
+  >(null)
 
   const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
   const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
@@ -308,6 +316,43 @@ export function PosCreditsTable({
     [captureScrollPosition, router]
   )
 
+  const handleToggleBlock = React.useCallback(
+    async (customer: PosCreditCustomerRow) => {
+      const nextBlocked = !customer.is_credit_blocked
+      setTogglingProfileId(customer.profile_id)
+      captureScrollPosition()
+
+      try {
+        const result = await togglePosCreditBlock({
+          profileId: customer.profile_id,
+          isCreditBlocked: nextBlocked,
+        })
+
+        if (!result.success) {
+          toast.error(tError(result.error))
+          return
+        }
+
+        setCustomers((current) =>
+          current.map((row) =>
+            row.profile_id === customer.profile_id
+              ? { ...row, is_credit_blocked: result.data.isCreditBlocked }
+              : row
+          )
+        )
+        toast.success(
+          result.data.isCreditBlocked
+            ? t("CREDIT_BLOCKED_SUCCESS")
+            : t("CREDIT_UNBLOCKED_SUCCESS")
+        )
+        router.refresh()
+      } finally {
+        setTogglingProfileId(null)
+      }
+    },
+    [captureScrollPosition, router, t, tError]
+  )
+
   const columns = React.useMemo<ColumnDef<PosCreditCustomerRow>[]>(
     () => [
       {
@@ -317,37 +362,42 @@ export function PosCreditsTable({
           <SortableHeader column={column} label={t("COLUMN_CUSTOMER")} />
         ),
         enableHiding: false,
-        cell: ({ row }) => (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-secondary corner-squircle">
-              <UserIcon className="size-3.5 text-primary" />
-            </div>
-            <div className="flex min-w-0 flex-col items-start">
-              <span className="flex max-w-full items-center gap-1">
-                <span
-                  dir={locale === "ar" ? "rtl" : "ltr"}
-                  className="truncate text-sm font-normal text-foreground"
-                >
-                  {row.original.full_name}
-                </span>
-                {row.original.is_credit_blocked && (
-                  <ShieldAlertIcon
-                    aria-label={t("BLOCKED")}
-                    className="size-3 shrink-0 text-destructive sm:hidden"
+        cell: ({ row }) => {
+          const data = row.original
+          const imageUrl = data.avatar
+          const fullName = data.full_name
+          const phone = data.phone ?? ""
+
+          return (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+                {imageUrl ? (
+                  <StorageImage
+                    src={imageUrl}
+                    bucket="avatars"
+                    alt={fullName}
+                    fill
+                    sizes="28px"
+                    className="size-full object-cover"
                   />
+                ) : (
+                  <UserIcon className="size-3.5 text-primary" />
                 )}
-              </span>
-              {row.original.phone && (
+              </div>
+              <div className="flex min-w-0 flex-col items-start">
+                <span className="truncate text-sm font-normal text-foreground">
+                  {fullName}
+                </span>
                 <span
                   dir="ltr"
-                  className="truncate font-mono text-[11px] text-muted-foreground"
+                  className="truncate text-xs font-normal text-foreground/60"
                 >
-                  {row.original.phone}
+                  {phone}
                 </span>
-              )}
+              </div>
             </div>
-          </div>
-        ),
+          )
+        },
       },
       {
         id: "balance_due",
@@ -479,13 +529,30 @@ export function PosCreditsTable({
                   <SlidersHorizontalIcon className="me-2 size-3.5" />
                   {t("SET_CREDIT_LIMIT_ACTION")}
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={togglingProfileId === row.original.profile_id}
+                  onClick={() => void handleToggleBlock(row.original)}
+                  className="cursor-pointer"
+                >
+                  {row.original.is_credit_blocked ? (
+                    <>
+                      <ShieldCheckIcon className="me-2 size-3.5 text-emerald-600 dark:text-emerald-400" />
+                      {t("UNBLOCK_CREDIT_ACTION")}
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlertIcon className="me-2 size-3.5 text-destructive" />
+                      {t("BLOCK_CREDIT_ACTION")}
+                    </>
+                  )}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         ),
       },
     ],
-    [locale, t]
+    [handleToggleBlock, locale, t, togglingProfileId]
   )
 
   const table = useReactTable({
@@ -606,7 +673,10 @@ export function PosCreditsTable({
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="px-1 py-0 text-[10px]"
+                    >
                       {tab.count}
                     </Badge>
                   </DropdownMenuItem>

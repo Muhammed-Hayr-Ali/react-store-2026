@@ -11,15 +11,17 @@ export async function getPosCreditCustomers(): Promise<
   ActionResult<PosCreditCustomerRow[]>
 > {
   try {
-    const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+    const canView = await hasPermission(PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD)
     if (!canView) {
-      return { success: false, error: "FORBIDDEN" }
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const supabase = await createClient()
 
     const [profilesRes, creditProfilesRes, ledgerRes] = await Promise.all([
-      supabase.from("profiles").select("id, first_name, last_name, phone, email"),
+      supabase
+        .from("profiles")
+        .select("id, first_name, last_name, phone, email, avatar"),
       supabase
         .from("pos_customer_credit_profiles")
         .select("profile_id, credit_limit, is_credit_blocked, notes"),
@@ -73,10 +75,14 @@ export async function getPosCreditCustomers(): Promise<
         const balanceDue = stats?.balance ?? 0
         const creditLimit = Number(cp?.credit_limit ?? 0)
         const isCreditBlocked = Boolean(cp?.is_credit_blocked ?? false)
-        const availableCredit = Math.max(0, creditLimit - Math.max(0, balanceDue))
+        const availableCredit = Math.max(
+          0,
+          creditLimit - Math.max(0, balanceDue)
+        )
         const isOverLimit = creditLimit > 0 && balanceDue > creditLimit
 
         return {
+          avatar: profile.avatar,
           profile_id: profile.id,
           full_name: fullName,
           phone: profile.phone,

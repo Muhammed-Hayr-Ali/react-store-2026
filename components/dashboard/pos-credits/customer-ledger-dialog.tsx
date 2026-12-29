@@ -40,6 +40,7 @@ import {
   type PosCreditLedgerEntry,
 } from "@/lib/actions/pos-credits"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 interface CustomerLedgerDialogProps {
   customer: PosCreditCustomerRow | null
@@ -187,9 +188,9 @@ export function CustomerLedgerDialog({
       ),
       saleLink: saleId ? (
         <Link
-          href={`/${locale}/dashboard/pos/sales/${saleId}`}
+          href={`/${locale}${APP_ROUTES.DASHBOARD.INVOICES}/${saleId}`}
           onClick={() => onOpenChange(false)}
-          className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-[11px] whitespace-nowrap text-primary hover:underline"
         >
           <span>{t("VIEW_SALE_ACTION")}</span>
           <ExternalLinkIcon className="size-3" />
@@ -296,52 +297,53 @@ export function CustomerLedgerDialog({
               </ul>
 
               <div className="hidden overflow-hidden rounded-xl border border-border bg-card shadow-xs sm:block">
-              <Table>
-                <TableHeader className="bg-muted/40">
-                  <TableRow>
-                    <TableHead className="text-xs font-medium text-muted-foreground">
-                      {t("LEDGER_TYPE")}
-                    </TableHead>
-                    <TableHead className="text-xs font-medium text-muted-foreground">
-                      {t("LEDGER_AMOUNT")} (SYP)
-                    </TableHead>
-                    <TableHead className="text-xs font-medium text-muted-foreground">
-                      {t("LEDGER_NOTE")}
-                    </TableHead>
-                    <TableHead className="text-xs font-medium text-muted-foreground">
-                      {t("LEDGER_DATE")}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="py-2.5 text-xs">
-                        <div className="flex flex-col items-start gap-1">
-                          {row.badge}
-                          {row.saleLink}
-                        </div>
-                      </TableCell>
-                      <TableCell
-                        className={`py-2.5 text-xs font-semibold whitespace-nowrap tabular-nums ${row.tone}`}
-                      >
-                        {row.amount} SYP
-                      </TableCell>
-                      <TableCell className="max-w-52 py-2.5 text-xs wrap-break-word whitespace-normal text-muted-foreground">
-                        <p>{row.note}</p>
-                        {row.method && (
-                          <span className="text-[10px] text-muted-foreground/80">
-                            {row.method}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-2.5 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
-                        {row.date}
-                      </TableCell>
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="text-xs font-medium text-muted-foreground">
+                        {t("LEDGER_TYPE")}
+                      </TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">
+                        {t("LEDGER_AMOUNT")} (SYP)
+                      </TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">
+                        {t("LEDGER_NOTE")}
+                      </TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">
+                        {t("LEDGER_DATE")}
+                      </TableHead>
+                      <TableHead className="w-px text-end text-xs font-medium text-muted-foreground" />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="py-2.5 text-xs">
+                          {row.badge}
+                        </TableCell>
+                        <TableCell
+                          className={`py-2.5 text-xs font-semibold whitespace-nowrap tabular-nums ${row.tone}`}
+                        >
+                          {row.amount} SYP
+                        </TableCell>
+                        <TableCell className="max-w-52 py-2.5 text-xs wrap-break-word whitespace-normal text-muted-foreground">
+                          <p>{row.note}</p>
+                          {row.method && (
+                            <span className="text-[10px] text-muted-foreground/80">
+                              {row.method}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
+                          {row.date}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-end">
+                          {row.saleLink}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             </>
           )}

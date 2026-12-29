@@ -53,6 +53,7 @@ export const APP_ROUTES = {
     REVIEWS: "/dashboard/reviews",
     USERS: "/dashboard/users",
     POS_CREDITS: "/dashboard/pos-credits",
+    INVOICES: "/dashboard/invoices",
     SUPPORT: "/dashboard/support",
     NEWSLETTER_SUBSCRIBERS: "/dashboard/newsletter",
     TEAM: {

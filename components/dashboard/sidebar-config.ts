@@ -18,6 +18,7 @@ import {
   DatabaseBackup,
   Headset,
   WalletCardsIcon,
+  ReceiptText,
 } from "lucide-react"
 import { PERMISSIONS, AppPermission } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
@@ -81,6 +82,15 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       requiredPermission: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
     },
     {
+      key: "invoices-management",
+      shortLabel: "SHORT_INVOICES",
+      section: "SALES",
+      label: "INVOICES_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.INVOICES,
+      icon: ReceiptText,
+      requiredPermission: PERMISSIONS.VIEW_INVOICES_DASHBOARD,
+    },
+    {
       key: "categories-management",
       section: "CATALOG",
       label: "CATEGORIES_MANAGEMENT",
@@ -121,14 +131,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: FolderKanban,
       requiredPermission: PERMISSIONS.VIEW_MEDIA_DASHBOARD,
     },
-    {
-      key: "reviews-management",
-      section: "SALES",
-      label: "REVIEWS_MANAGEMENT",
-      url: APP_ROUTES.DASHBOARD.REVIEWS,
-      icon: MessageSquareIcon,
-      requiredPermission: PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
-    },
+
     {
       key: "users-management",
       shortLabel: "SHORT_USERS",
@@ -144,7 +147,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       label: "POS_CREDITS_MANAGEMENT",
       url: APP_ROUTES.DASHBOARD.POS_CREDITS,
       icon: WalletCardsIcon,
-      requiredPermission: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
+      requiredPermission: PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD,
     },
     {
       key: "support-tickets",
@@ -156,6 +159,14 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       requiredPermission: PERMISSIONS.VIEW_SUPPORT_DASHBOARD,
     },
     {
+      key: "reviews-management",
+      section: "CUSTOMERS",
+      label: "REVIEWS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.REVIEWS,
+      icon: MessageSquareIcon,
+      requiredPermission: PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
+    },
+    {
       key: "newsletter-subscribers",
       section: "CUSTOMERS",
       label: "NEWSLETTER_SUBSCRIBERS",
@@ -163,6 +174,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: Mail,
       requiredPermission: PERMISSIONS.MANAGE_NEWSLETTER,
     },
+
     {
       key: "roles-and-permissions",
       section: "ADMIN",
@@ -179,7 +191,6 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: KeyRound,
       requiredPermission: PERMISSIONS.VIEW_ROLES_DASHBOARD,
     },
-
     {
       key: "backups-management",
       section: "ADMIN",

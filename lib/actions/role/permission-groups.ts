@@ -607,4 +607,86 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
+
+
+  // ==========================================
+  // 15. POS Credits Management
+  // ==========================================
+  {
+    id: "pos_credits_group",
+    label: "pos_credits_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD,
+        label: "view_pos_credits_dashboard",
+        description: "view_pos_credits_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_POS_CREDITS,
+        label: "read_pos_credits",
+        description: "read_pos_credits_desc",
+      },
+      {
+        key: PERMISSIONS.RECORD_POS_CREDIT_PAYMENT,
+        label: "record_pos_credit_payment",
+        description: "record_pos_credit_payment_desc",
+      },
+      {
+        key: PERMISSIONS.UPDATE_POS_CREDIT_LIMIT,
+        label: "update_pos_credit_limit",
+        description: "update_pos_credit_limit_desc",
+      },
+      {
+        key: PERMISSIONS.TOGGLE_POS_CREDIT_BLOCK,
+        label: "toggle_pos_credit_block",
+        description: "toggle_pos_credit_block_desc",
+      },
+      {
+        key: PERMISSIONS.RECORD_POS_CREDIT_ADJUSTMENT,
+        label: "record_pos_credit_adjustment",
+        description: "record_pos_credit_adjustment_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_POS_CREDITS,
+        label: "manage_pos_credits",
+        description: "manage_pos_credits_desc",
+      },
+    ],
+  },
+
+// ==========================================
+  // 16. Invoices Management
+  // ==========================================
+  {
+    id: "invoices_group",
+    label: "invoices_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_INVOICES_DASHBOARD,
+        label: "view_invoices_dashboard",
+        description: "view_invoices_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_INVOICES,
+        label: "read_invoices",
+        description: "read_invoices_desc",
+      },
+      {
+        key: PERMISSIONS.EXPORT_INVOICES,
+        label: "export_invoices",
+        description: "export_invoices_desc",
+      },
+      {
+        key: PERMISSIONS.PRINT_INVOICES,
+        label: "print_invoices",
+        description: "print_invoices_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_INVOICES,
+        label: "manage_invoices",
+        description: "manage_invoices_desc",
+      },
+    ],
+  },
+  
 ] as const satisfies PermissionGroup[]

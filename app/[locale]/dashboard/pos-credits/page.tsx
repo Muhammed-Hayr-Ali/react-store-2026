@@ -5,7 +5,6 @@ import { getTranslations } from "next-intl/server"
 import { notFound } from "next/navigation"
 import { WalletCardsIcon } from "lucide-react"
 
-import { getActionErrorKey } from "@/lib/actions/error-keys"
 import {
   getPosCreditCustomers,
   getPosCreditSummary,
@@ -30,13 +29,12 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 export default async function Page({ params }: PageProps) {
-  const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+  const canView = await hasPermission(PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD)
   if (!canView) {
     notFound()
   }
 
   const { locale } = await params
-  const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
   const t = await getTranslations({ locale, namespace: "PosCreditsManagement" })
 
   const [customersRes, summaryRes] = await Promise.all([
@@ -44,17 +42,9 @@ export default async function Page({ params }: PageProps) {
     getPosCreditSummary(),
   ])
 
-  const failedError = !customersRes.success
-    ? customersRes.error
-    : !summaryRes.success
-      ? summaryRes.error
-      : null
-
-  if (failedError) {
-    throw new Error(errorT(getActionErrorKey(failedError)))
-  }
-
   const customers = customersRes.success ? customersRes.data : []
+
+  
   const summary = summaryRes.success
     ? summaryRes.data
     : { totalDebtors: 0, totalBalanceDue: 0, blockedCount: 0 }

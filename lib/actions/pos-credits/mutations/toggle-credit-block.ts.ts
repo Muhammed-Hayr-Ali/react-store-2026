@@ -16,9 +16,9 @@ export async function togglePosCreditBlock(
   rawInput: ToggleCreditBlockInput
 ): Promise<ActionResult<{ profileId: string; isCreditBlocked: boolean }>> {
   try {
-    const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
+    const canView = await hasPermission(PERMISSIONS.TOGGLE_POS_CREDIT_BLOCK)
     if (!canView) {
-      return { success: false, error: "FORBIDDEN" }
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const parsed = toggleCreditBlockSchema.safeParse(rawInput)
@@ -45,7 +45,8 @@ export async function togglePosCreditBlock(
           profile_id: profileId,
           credit_limit: Number(existing?.credit_limit ?? 0),
           is_credit_blocked: isCreditBlocked,
-          notes: notes !== undefined ? notes || null : (existing?.notes ?? null),
+          notes:
+            notes !== undefined ? notes || null : (existing?.notes ?? null),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "profile_id" }
