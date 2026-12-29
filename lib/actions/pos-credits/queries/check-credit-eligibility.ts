@@ -52,7 +52,9 @@ export async function checkPosCreditEligibility(
     const currentBalance = (ledgerRes.data ?? []).reduce(
       (sum, row) =>
         sum +
-        (row.direction === "debit" ? Number(row.amount) : -Number(row.amount)),
+        (row.direction === "debit"
+          ? Number(row.amount)
+          : -Number(row.amount)),
       0
     )
     const availableCredit = Math.max(

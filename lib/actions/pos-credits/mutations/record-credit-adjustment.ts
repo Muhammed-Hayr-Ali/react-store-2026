@@ -25,7 +25,7 @@ export async function recordPosCreditAdjustment(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? "INVALID_INPUT",
+        error:  "INVALID_INPUT",
       }
     }
 
@@ -54,9 +54,7 @@ export async function recordPosCreditAdjustment(
     const currentBalance = (ledgerRows ?? []).reduce(
       (sum, row) =>
         sum +
-        (row.direction === "debit"
-          ? Number(row.amount)
-          : -Number(row.amount)),
+        (row.direction === "debit" ? Number(row.amount) : -Number(row.amount)),
       0
     )
 

@@ -22,7 +22,7 @@ export async function setPosCreditLimit(
     if (!parsed.success) {
       return {
         success: false,
-        error: parsed.error.issues[0]?.message ?? "INVALID_INPUT",
+        error:  "INVALID_INPUT",
       }
     }
 
