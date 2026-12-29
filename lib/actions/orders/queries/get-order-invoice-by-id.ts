@@ -14,7 +14,7 @@ import type {
 } from "../order-invoices-types"
 import { OrderActionResult } from "../types"
 
-export async function getInvoiceById(
+export async function getOrderInvoiceById(
   orderId: string
 ): Promise<OrderActionResult<InvoiceDetails>> {
   try {

@@ -1,6 +1,6 @@
-// المسار: components/dashboard/invoices/invoice-details-view.tsx
 "use client"
 
+import * as React from "react"
 import { useLocale, useTranslations } from "next-intl"
 import {
   CreditCardIcon,
@@ -10,6 +10,7 @@ import {
   UserIcon,
 } from "lucide-react"
 
+import { getOrderReceiptSignedUrl } from "@/lib/actions/orders"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
@@ -27,14 +28,49 @@ interface OrderInvoiceDetailsViewProps {
   invoice: InvoiceDetails
 }
 
-export function OrderInvoiceDetailsView({ invoice }: OrderInvoiceDetailsViewProps) {
+function useReceiptHref(receiptPath: string | null) {
+  const isDirectUrl = Boolean(receiptPath && /^https?:\/\//i.test(receiptPath))
+  const storagePath = receiptPath && !isDirectUrl ? receiptPath : null
+
+  const [signedState, setSignedState] = React.useState<{
+    path: string
+    url: string | null
+  } | null>(null)
+
+  React.useEffect(() => {
+    if (!storagePath) return
+
+    let active = true
+    void getOrderReceiptSignedUrl(storagePath).then((res) => {
+      if (active) {
+        setSignedState({
+          path: storagePath,
+          url: res.success ? res.data : null,
+        })
+      }
+    })
+
+    return () => {
+      active = false
+    }
+  }, [storagePath])
+
+  if (!receiptPath) return { loading: false, href: null }
+  if (isDirectUrl) return { loading: false, href: receiptPath }
+
+  const ready = signedState?.path === storagePath
+  return {
+    loading: !ready,
+    href: ready ? signedState.url : null,
+  }
+}
+
+export function OrderInvoiceDetailsView({
+  invoice,
+}: OrderInvoiceDetailsViewProps) {
   const locale = useLocale()
   const t = useTranslations("OrderInvoiceDetails")
-
-  const totalProfit = invoice.items.reduce(
-    (sum, item) => sum + Number(item.lineProfit ?? 0),
-    0
-  )
+  const receipt = useReceiptHref(invoice.paymentReceiptUrl)
 
   const addressParts = [
     invoice.city,
@@ -149,9 +185,9 @@ export function OrderInvoiceDetailsView({ invoice }: OrderInvoiceDetailsViewProp
                 </span>
               </div>
             )}
-            {invoice.paymentReceiptUrl && (
+            {invoice.paymentReceiptUrl && receipt.href && (
               <a
-                href={invoice.paymentReceiptUrl}
+                href={receipt.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 pt-1 text-primary hover:underline print:hidden"
@@ -179,13 +215,10 @@ export function OrderInvoiceDetailsView({ invoice }: OrderInvoiceDetailsViewProp
                   {t("COLUMN_ITEM")}
                 </TableHead>
                 <TableHead className="text-xs font-medium text-muted-foreground">
-                  {t("COLUMN_QTY")}
-                </TableHead>
-                <TableHead className="text-xs font-medium text-muted-foreground">
                   {t("COLUMN_UNIT_PRICE")} (SYP)
                 </TableHead>
-                <TableHead className="text-xs font-medium text-muted-foreground print:hidden">
-                  {t("COLUMN_PROFIT")} (SYP)
+                <TableHead className="text-xs font-medium text-muted-foreground">
+                  {t("COLUMN_QTY")}
                 </TableHead>
                 <TableHead className="text-end text-xs font-medium text-muted-foreground">
                   {t("COLUMN_LINE_TOTAL")} (SYP)
@@ -207,25 +240,13 @@ export function OrderInvoiceDetailsView({ invoice }: OrderInvoiceDetailsViewProp
                             .join(" · ")}
                         </span>
                       )}
-                      {item.sourceCurrency === "USD" &&
-                        item.sourceUnitPrice !== null && (
-                          <span
-                            dir="ltr"
-                            className="text-[10px] text-muted-foreground tabular-nums"
-                          >
-                            ${item.sourceUnitPrice}
-                          </span>
-                        )}
                     </div>
-                  </TableCell>
-                  <TableCell className="py-2.5 text-xs tabular-nums">
-                    {item.quantity.toLocaleString(locale)}
                   </TableCell>
                   <TableCell className="py-2.5 text-xs text-muted-foreground tabular-nums">
                     {item.unitPrice.toLocaleString(locale)}
                   </TableCell>
-                  <TableCell className="py-2.5 text-xs text-emerald-600 tabular-nums dark:text-emerald-400 print:hidden">
-                    {item.lineProfit.toLocaleString(locale)}
+                  <TableCell className="py-2.5 text-xs tabular-nums">
+                    {item.quantity.toLocaleString(locale)}
                   </TableCell>
                   <TableCell className="py-2.5 text-end text-sm font-semibold text-foreground tabular-nums">
                     {item.lineTotal.toLocaleString(locale)}
@@ -262,12 +283,6 @@ export function OrderInvoiceDetailsView({ invoice }: OrderInvoiceDetailsViewProp
               <span>{t("TOTAL_LABEL")}</span>
               <span className="tabular-nums">
                 {invoice.totalAmount.toLocaleString(locale)} SYP
-              </span>
-            </div>
-            <div className="flex items-center justify-between pt-1 text-[11px] text-emerald-600 dark:text-emerald-400 print:hidden">
-              <span>{t("PROFIT_TOTAL_LABEL")}</span>
-              <span className="font-semibold tabular-nums">
-                {totalProfit.toLocaleString(locale)} SYP
               </span>
             </div>
           </div>

@@ -82,6 +82,14 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       requiredPermission: PERMISSIONS.VIEW_ORDERS_DASHBOARD,
     },
     {
+      key: "pos-credits-management",
+      section: "SALES",
+      label: "POS_CREDITS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.POS_CREDITS,
+      icon: WalletCardsIcon,
+      requiredPermission: PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD,
+    },
+    {
       key: "invoices-management",
       shortLabel: "SHORT_INVOICES",
       section: "SALES",
@@ -141,14 +149,7 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       icon: Users,
       requiredPermission: PERMISSIONS.VIEW_USERS_DASHBOARD,
     },
-    {
-      key: "pos-credits-management",
-      section: "SALES",
-      label: "POS_CREDITS_MANAGEMENT",
-      url: APP_ROUTES.DASHBOARD.POS_CREDITS,
-      icon: WalletCardsIcon,
-      requiredPermission: PERMISSIONS.VIEW_POS_CREDITS_DASHBOARD,
-    },
+
     {
       key: "support-tickets",
       shortLabel: "SHORT_SUPPORT",

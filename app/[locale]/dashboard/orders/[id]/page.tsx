@@ -6,15 +6,15 @@ import { getTranslations } from "next-intl/server"
 import { ArrowLeftIcon, ReceiptTextIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { getInvoiceById } from "@/lib/actions/invoices"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
-import { InvoiceDetailsView } from "@/components/dashboard/invoices/invoice-details-view"
-import { PrintInvoiceButton } from "@/components/dashboard/invoices/print-invoice-button"
+
 import { OrderInvoiceDetailsView } from "@/components/dashboard/orders/order-invoice-details-view"
+import { getOrderInvoiceById } from "@/lib/actions/orders/queries/get-order-invoice-by-id"
+import { PrintInvoiceButton } from "@/components/dashboard/orders/print-invoice-button"
 
 interface PageProps {
   params: Promise<{
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: PageProps) {
     locale,
     namespace: "OrderInvoiceDetails",
   })
-  const result = await getInvoiceById(id)
+  const result = await getOrderInvoiceById(id)
   const number = result.success ? result.data.orderNumber : ""
 
   return createMetadata({
@@ -58,7 +58,7 @@ export default async function DashboardInvoiceDetailsPage({
     namespace: "OrderInvoiceDetails",
   })
 
-  const invoiceResult = await getInvoiceById(id)
+  const invoiceResult = await getOrderInvoiceById(id)
 
   if (!invoiceResult.success) {
     if (
@@ -132,12 +132,14 @@ export default async function DashboardInvoiceDetailsPage({
             asChild
             className="h-8 gap-1.5 text-xs"
           >
-            <Link href={`/${locale}${APP_ROUTES.DASHBOARD.INVOICES}`}>
+            <Link href={`/${locale}${APP_ROUTES.DASHBOARD.ORDERS}`}>
               <ArrowLeftIcon className="size-3.5 rtl:rotate-180" />
               {t("BACK_TO_INVOICES")}
             </Link>
           </Button>
-          {canPrint && <PrintInvoiceButton label={t("PRINT_ACTION")} />}
+          {canPrint && (
+            <PrintInvoiceButton label={t("PRINT_ACTION")} invoice={invoice} />
+          )}
         </div>
       </div>
 

@@ -35,7 +35,6 @@ import {
   MoreHorizontalIcon,
   PackageIcon,
   PrinterIcon,
-  ReceiptIcon,
   RotateCcwIcon,
   SearchIcon,
   XIcon,
@@ -319,10 +318,10 @@ export function OrdersTable({
   const columns = React.useMemo<ColumnDef<OrderWithItems>[]>(
     () => [
       {
-        id: "order_number",
-        accessorKey: "order_number",
+        id: "customer_name",
+        accessorKey: "customer_name",
         enableHiding: false,
-        header: t("COLUMN_ORDER"),
+        header: t("COLUMN_CUSTOMER"),
         cell: ({ row }) => {
           const order = row.original
           return (
@@ -341,44 +340,46 @@ export function OrdersTable({
                   <PackageIcon className="size-3.5 text-primary" />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleOpenOrderReview(order.id)
-                  }}
-                  dir="ltr"
-                  className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
-                >
-                  #{order.order_number}
-                </button>
-                <span className="text-[11px] text-muted-foreground">
-                  {t("ITEMS_COUNT", { count: order.items.length })}
+              <div className="flex max-w-45 min-w-0 flex-col">
+                <span className="truncate text-xs font-medium text-foreground">
+                  {order.customer_name}
                 </span>
+                <bdi
+                  dir="ltr"
+                  className="truncate text-start text-[11px] text-muted-foreground"
+                >
+                  {formatPhoneDisplay(order.customer_phone)}
+                </bdi>
               </div>
             </div>
           )
         },
       },
       {
-        id: "customer_name",
-        accessorKey: "customer_name",
+        id: "order_number",
+        accessorKey: "order_number",
         enableHiding: true,
-        header: t("COLUMN_CUSTOMER"),
-        cell: ({ row }) => (
-          <div className="flex max-w-45 flex-col">
-            <span className="truncate text-xs font-medium text-foreground">
-              {row.original.customer_name}
-            </span>
-            <bdi
-              dir="ltr"
-              className="truncate text-start text-[11px] text-muted-foreground"
-            >
-              {formatPhoneDisplay(row.original.customer_phone)}
-            </bdi>
-          </div>
-        ),
+        header: t("COLUMN_ORDER"),
+        cell: ({ row }) => {
+          const order = row.original
+          return (
+            <div className="flex min-w-0 flex-col">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleOpenOrderReview(order.id)
+                }}
+                className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
+              >
+                #{order.order_number}
+              </button>
+              <span className="text-[11px] text-muted-foreground">
+                {t("ITEMS_COUNT", { count: order.items.length })}
+              </span>
+            </div>
+          )
+        },
       },
       {
         id: "city",
@@ -398,23 +399,16 @@ export function OrdersTable({
           const order = row.original
           const isPaid = order.payment_status === "paid"
           return (
-            <div className="flex items-center gap-1.5">
-              <Badge
-                variant="outline"
-                className={`px-2 py-0.5 text-[11px] font-normal ${
-                  isPaid
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                }`}
-              >
-                {t(`PAYMENT_STATUS_${order.payment_status.toUpperCase()}`)}
-              </Badge>
-              {order.payment_receipt_url && (
-                <span title={t("HAS_RECEIPT_TOOLTIP")} className="text-primary">
-                  <ReceiptIcon className="size-3.5" />
-                </span>
-              )}
-            </div>
+            <Badge
+              variant="outline"
+              className={`px-2 py-0.5 text-[11px] font-normal ${
+                isPaid
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              }`}
+            >
+              {t(`PAYMENT_STATUS_${order.payment_status.toUpperCase()}`)}
+            </Badge>
           )
         },
       },

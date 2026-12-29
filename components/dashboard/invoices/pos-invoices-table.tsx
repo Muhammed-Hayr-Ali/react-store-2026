@@ -1,14 +1,15 @@
-// المسار: components/dashboard/invoices/invoices-table.tsx
+// المسار: components/dashboard/invoices/pos-invoices-table.tsx
 "use client"
 
 /**
- * @file components/dashboard/invoices/invoices-table.tsx
- * @role Client data table for browsing and inspecting store invoices in the admin dashboard.
+ * @file components/dashboard/invoices/pos-invoices-table.tsx
+ * @description Standard TanStack Table v8 data table for browsing POS sales invoices.
  */
 
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import {
   flexRender,
   getCoreRowModel,
@@ -20,7 +21,6 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
-import { useLocale, useTranslations } from "next-intl"
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -29,11 +29,8 @@ import {
   ChevronRightIcon,
   ChevronsLeftIcon,
   ChevronsRightIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  ClockIcon,
   Columns3Icon,
-  ExternalLinkIcon,
+  EyeIcon,
   FilterIcon,
   MoreHorizontalIcon,
   ReceiptTextIcon,
@@ -43,6 +40,11 @@ import {
   XIcon,
 } from "lucide-react"
 
+import type { PosInvoiceListItem } from "@/lib/actions/invoices/types"
+import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -70,13 +72,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { StorageImage } from "@/components/shared/storage-image"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { cn } from "@/lib/utils"
-import type { InvoiceListItem } from "@/lib/actions/invoices"
 
-type InvoiceFilter = "all" | "paid" | "pending" | "refunded"
-const HIDEABLE_COLUMNS = ["payment_method", "items_count"]
+type PosFilterTab = "all" | "paid" | "credit" | "refunded"
+
+const HIDEABLE_COLUMNS = [
+  "sale_number",
+  "cashier_name",
+  "payment_method",
+  "created_at",
+]
 
 interface SavedScrollPosition {
   windowY: number
@@ -89,7 +93,7 @@ function SortableHeader({
   label,
   align = "start",
 }: {
-  column: Column<InvoiceListItem, unknown>
+  column: Column<PosInvoiceListItem, unknown>
   label: string
   align?: "start" | "end"
 }) {
@@ -116,32 +120,31 @@ function SortableHeader({
   )
 }
 
-interface InvoicesTableProps {
-  initialInvoices: InvoiceListItem[]
+interface PosInvoicesTableProps {
+  data: PosInvoiceListItem[]
   initialIsMobile?: boolean
 }
 
-export function InvoicesTable({
-  initialInvoices,
+export function PosInvoicesTable({
+  data,
   initialIsMobile = false,
-}: InvoicesTableProps) {
-  const router = useRouter()
+}: PosInvoicesTableProps) {
+  const t = useTranslations("PosInvoicesManagement")
   const locale = useLocale()
-  const t = useTranslations("InvoicesManagement")
+  const format = useFormatter()
+  const router = useRouter()
   const isMobile = useIsMobile()
 
-  const [invoices, setInvoices] =
-    React.useState<InvoiceListItem[]>(initialInvoices)
-  const [search, setSearch] = React.useState("")
-  const [filter, setFilter] = React.useState<InvoiceFilter>("all")
+  const [currentTab, setCurrentTab] = React.useState<PosFilterTab>("all")
+  const [searchQuery, setSearchQuery] = React.useState("")
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "created_at", desc: true },
   ])
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
-      HIDEABLE_COLUMNS.forEach((column) => {
-        initial[column] = !initialIsMobile
+      HIDEABLE_COLUMNS.forEach((colId) => {
+        initial[colId] = !initialIsMobile
       })
       return initial
     })
@@ -182,22 +185,19 @@ export function InvoicesTable({
     restore()
     const rafId = window.requestAnimationFrame(restore)
     return () => window.cancelAnimationFrame(rafId)
-  }, [invoices])
+  }, [data])
 
   React.useEffect(() => {
-    setInvoices(initialInvoices)
-  }, [initialInvoices])
-
-  React.useEffect(() => {
-    setColumnVisibility((current) => {
-      const next: VisibilityState = { ...current }
-      HIDEABLE_COLUMNS.forEach((column) => {
-        next[column] = !isMobile
+    setColumnVisibility((prev) => {
+      const next: VisibilityState = { ...prev }
+      HIDEABLE_COLUMNS.forEach((colId) => {
+        next[colId] = !isMobile
       })
       return next
     })
-    setPagination((current) => ({
-      ...current,
+
+    setPagination((prev) => ({
+      ...prev,
       pageSize: isMobile ? 20 : 10,
       pageIndex: 0,
     }))
@@ -205,83 +205,93 @@ export function InvoicesTable({
 
   const counts = React.useMemo(() => {
     let paid = 0
-    let pending = 0
+    let credit = 0
     let refunded = 0
-    for (const row of invoices) {
-      if (row.paymentStatus === "paid") paid += 1
-      else if (row.paymentStatus === "refunded") refunded += 1
-      else pending += 1
+    for (const row of data) {
+      if (row.status === "paid") paid += 1
+      else if (row.status === "credit" || row.status === "partial") credit += 1
+      else if (
+        row.status === "refunded" ||
+        row.status === "partially_refunded" ||
+        row.status === "voided"
+      ) {
+        refunded += 1
+      }
     }
-    return { all: invoices.length, paid, pending, refunded }
-  }, [invoices])
+    return { all: data.length, paid, credit, refunded }
+  }, [data])
 
   const filteredData = React.useMemo(() => {
-    const q = search.trim().toLocaleLowerCase()
-    return invoices.filter((row) => {
-      if (filter === "paid" && row.paymentStatus !== "paid") return false
+    const q = searchQuery.trim().toLowerCase()
+    return data.filter((row) => {
+      if (currentTab === "paid" && row.status !== "paid") return false
       if (
-        filter === "pending" &&
-        (row.paymentStatus === "paid" || row.paymentStatus === "refunded")
+        currentTab === "credit" &&
+        row.status !== "credit" &&
+        row.status !== "partial"
       ) {
         return false
       }
-      if (filter === "refunded" && row.paymentStatus !== "refunded")
+      if (
+        currentTab === "refunded" &&
+        row.status !== "refunded" &&
+        row.status !== "partially_refunded" &&
+        row.status !== "voided"
+      ) {
         return false
+      }
 
       if (!q) return true
-      return [
-        row.orderNumber,
-        row.customerName,
-        row.customerPhone,
-        row.paymentReference,
-      ]
-        .filter(Boolean)
-        .some((v) => v!.toLocaleLowerCase().includes(q))
+      return (
+        row.saleNumber.toLowerCase().includes(q) ||
+        row.customerName.toLowerCase().includes(q) ||
+        (row.customerPhone ?? "").toLowerCase().includes(q) ||
+        row.cashierName.toLowerCase().includes(q) ||
+        (row.notes ?? "").toLowerCase().includes(q)
+      )
     })
-  }, [invoices, filter, search])
+  }, [data, currentTab, searchQuery])
 
-  const hasActiveFilters = filter !== "all" || Boolean(search.trim())
+  const hasActiveFilters = currentTab !== "all" || Boolean(searchQuery.trim())
 
   const resetFilters = React.useCallback(() => {
-    setFilter("all")
-    setSearch("")
-    setPagination((current) => ({ ...current, pageIndex: 0 }))
-  }, [])
-
-  const selectFilter = (nextFilter: InvoiceFilter) => {
     captureScrollPosition()
-    setFilter(nextFilter)
-    setPagination((current) => ({ ...current, pageIndex: 0 }))
-  }
+    setCurrentTab("all")
+    setSearchQuery("")
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+  }, [captureScrollPosition])
 
-  const columns = React.useMemo<ColumnDef<InvoiceListItem>[]>(
+  const selectTab = React.useCallback(
+    (tab: PosFilterTab) => {
+      captureScrollPosition()
+      setCurrentTab(tab)
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+    },
+    [captureScrollPosition]
+  )
+
+  const getInvoiceHref = React.useCallback(
+    (id: string) => `/${locale}/dashboard/invoices/pos/${id}`,
+    [locale]
+  )
+
+  const columns = React.useMemo<ColumnDef<PosInvoiceListItem>[]>(
     () => [
       {
-        id: "order_number",
-        accessorFn: (row) => row.orderNumber,
-        header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_INVOICE")} />
-        ),
+        id: "customer_name",
+        accessorKey: "customerName",
         enableHiding: false,
+        header: t("COLUMN_CUSTOMER"),
         cell: ({ row }) => {
-          const invoice = row.original
-          const profile = invoice.customerProfile
-          const fullName =
-            invoice.customerName ||
-            [profile?.first_name, profile?.last_name]
-              .filter(Boolean)
-              .join(" ")
-              .trim() ||
-            "—"
-
+          const inv = row.original
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
-                {profile?.avatar ? (
+              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+                {inv.customerAvatar ? (
                   <StorageImage
-                    src={profile.avatar}
+                    src={inv.customerAvatar}
                     bucket="avatars"
-                    alt={fullName}
+                    alt={inv.customerName}
                     fill
                     sizes="28px"
                     className="size-full object-cover"
@@ -290,42 +300,65 @@ export function InvoicesTable({
                   <UserIcon className="size-3.5 text-primary" />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col items-start">
-                <span className="truncate text-sm font-medium text-foreground tabular-nums">
-                  #{invoice.orderNumber}
+              <div className="flex max-w-44 min-w-0 flex-col">
+                <span className="truncate text-xs font-medium text-foreground">
+                  {inv.customerName}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {fullName}
-                  {invoice.customerPhone ? (
-                    <>
-                      {" · "}
-                      <span dir="ltr">{invoice.customerPhone}</span>
-                    </>
-                  ) : null}
-                </span>
+                {inv.customerPhone && (
+                  <bdi
+                    dir="ltr"
+                    className="truncate text-start text-[11px] text-muted-foreground"
+                  >
+                    {formatPhoneDisplay(inv.customerPhone)}
+                  </bdi>
+                )}
               </div>
             </div>
           )
         },
       },
       {
-        id: "items_count",
-        accessorFn: (row) => row.itemsCount,
+        id: "sale_number",
+        accessorKey: "saleNumber",
+        enableHiding: true,
         header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_ITEMS_COUNT")} />
+          <SortableHeader column={column} label={t("COLUMN_SALE")} />
         ),
+        cell: ({ row }) => {
+          const inv = row.original
+          return (
+            <div className="flex min-w-0 flex-col">
+              <Link
+                href={getInvoiceHref(inv.id)}
+                onClick={(e) => e.stopPropagation()}
+                dir="ltr"
+                className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
+              >
+                #{inv.saleNumber}
+              </Link>
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {t("ITEMS_COUNT", { count: inv.itemsQuantity })}
+              </span>
+            </div>
+          )
+        },
+      },
+      {
+        id: "cashier_name",
+        accessorKey: "cashierName",
+        enableHiding: true,
+        header: t("COLUMN_CASHIER"),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {row.original.itemsCount.toLocaleString(locale)}
+          <span className="text-xs text-foreground">
+            {row.original.cashierName}
           </span>
         ),
       },
       {
         id: "payment_method",
-        accessorFn: (row) => row.paymentMethod,
-        header: ({ column }) => (
-          <SortableHeader column={column} label={t("COLUMN_PAYMENT_METHOD")} />
-        ),
+        accessorKey: "paymentMethod",
+        enableHiding: true,
+        header: t("COLUMN_PAYMENT_METHOD"),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
             {t(`METHOD_${row.original.paymentMethod.toUpperCase()}`)}
@@ -333,75 +366,62 @@ export function InvoicesTable({
         ),
       },
       {
-        id: "total_amount",
-        accessorFn: (row) => row.totalAmount,
-        header: ({ column }) => (
-          <SortableHeader
-            column={column}
-            label={`${t("COLUMN_TOTAL")} (SYP)`}
-          />
-        ),
+        id: "status",
+        accessorKey: "status",
         enableHiding: false,
-        cell: ({ row }) => (
-          <span className="text-sm font-semibold text-foreground tabular-nums">
-            {row.original.totalAmount.toLocaleString(locale)}
-          </span>
-        ),
-      },
-      {
-        id: "payment_status",
-        accessorFn: (row) => row.paymentStatus,
         header: ({ column }) => (
           <SortableHeader column={column} label={t("COLUMN_STATUS")} />
         ),
         cell: ({ row }) => {
-          const status = row.original.paymentStatus
-          if (status === "paid") {
-            return (
-              <Badge
-                variant="outline"
-                className="gap-1 truncate rounded-full border-emerald-500/30 px-2 py-0.5 text-xs leading-tight font-normal text-emerald-600 dark:text-emerald-400"
-              >
-                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
-                {t("PAYMENT_PAID")}
-              </Badge>
-            )
-          }
-          if (status === "refunded" || status === "failed") {
-            return (
-              <Badge
-                variant="outline"
-                className="gap-1 truncate rounded-full border-destructive/30 px-2 py-0.5 text-xs leading-tight font-normal text-destructive"
-              >
-                <CircleAlertIcon className="size-3 fill-destructive text-background" />
-                {t(`PAYMENT_${status.toUpperCase()}`)}
-              </Badge>
-            )
-          }
+          const status = row.original.status
+          const badgeClass =
+            status === "paid"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+              : status === "refunded" ||
+                  status === "partially_refunded" ||
+                  status === "voided"
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+
           return (
             <Badge
               variant="outline"
-              className="gap-1 truncate rounded-full border-amber-500/30 px-2 py-0.5 text-xs leading-tight font-normal text-amber-600 dark:text-amber-400"
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                badgeClass
+              )}
             >
-              <ClockIcon className="size-3" />
-              {t("PAYMENT_PENDING")}
+              {t(`STATUS_${status.toUpperCase()}`)}
             </Badge>
           )
         },
       },
       {
+        id: "total_amount",
+        accessorKey: "totalAmount",
+        enableHiding: false,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_TOTAL")} />
+        ),
+        cell: ({ row }) => (
+          <bdi className="text-xs font-semibold text-foreground tabular-nums">
+            {row.original.totalAmount.toLocaleString(locale)} SYP
+          </bdi>
+        ),
+      },
+      {
         id: "created_at",
-        accessorFn: (row) => row.createdAt,
+        accessorKey: "createdAt",
+        enableHiding: true,
         header: ({ column }) => (
           <SortableHeader column={column} label={t("COLUMN_DATE")} />
         ),
         cell: ({ row }) => (
           <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-            {new Intl.DateTimeFormat(locale, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            }).format(new Date(row.original.createdAt))}
+            {format.dateTime(new Date(row.original.createdAt), {
+              dateStyle: "short",
+              timeStyle: "short",
+            })}
           </span>
         ),
       },
@@ -411,13 +431,11 @@ export function InvoicesTable({
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => {
-          const invoice = row.original
-          const href = `/${locale}/dashboard/invoices/${invoice.id}`
-
+          const href = getInvoiceHref(row.original.id)
           return (
             <div
               className="flex justify-end"
-              onClick={(event) => event.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
             >
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -425,7 +443,7 @@ export function InvoicesTable({
                     variant="ghost"
                     size="icon"
                     className="size-7 text-muted-foreground data-[state=open]:bg-muted"
-                    aria-label={t("ACTIONS_LABEL")}
+                    aria-label={t("VIEW_INVOICE")}
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
@@ -433,8 +451,8 @@ export function InvoicesTable({
                 <DropdownMenuContent align="end" className="w-40 text-xs">
                   <DropdownMenuItem asChild className="cursor-pointer">
                     <Link href={href}>
-                      <ExternalLinkIcon className="me-2 size-3.5" />
-                      {t("VIEW_INVOICE_ACTION")}
+                      <EyeIcon className="me-2 size-3.5" />
+                      {t("VIEW_INVOICE")}
                     </Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -444,7 +462,7 @@ export function InvoicesTable({
         },
       },
     ],
-    [locale, t]
+    [t, locale, format, getInvoiceHref]
   )
 
   const table = useReactTable({
@@ -452,52 +470,58 @@ export function InvoicesTable({
     data: filteredData,
     columns,
     state: { sorting, columnVisibility, pagination },
+    getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange: setPagination,
-    getRowId: (invoice) => invoice.id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
 
-  const columnLabels: Record<string, string> = {
-    items_count: t("COLUMN_ITEMS_COUNT"),
+  const pageCount = table.getPageCount()
+  React.useEffect(() => {
+    if (pageCount > 0 && pagination.pageIndex >= pageCount) {
+      setPagination((current) => ({ ...current, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, pagination.pageIndex])
+
+  const columnLabelsMap: Record<string, string> = {
+    sale_number: t("COLUMN_SALE"),
+    cashier_name: t("COLUMN_CASHIER"),
     payment_method: t("COLUMN_PAYMENT_METHOD"),
     created_at: t("COLUMN_DATE"),
   }
 
-  const filterTabs: { key: InvoiceFilter; label: string; count: number }[] = [
-    { key: "all", label: t("FILTER_ALL"), count: counts.all },
-    { key: "paid", label: t("FILTER_PAID"), count: counts.paid },
-    { key: "pending", label: t("FILTER_PENDING"), count: counts.pending },
-    { key: "refunded", label: t("FILTER_REFUNDED"), count: counts.refunded },
+  const filterTabs: Array<[PosFilterTab, string, number]> = [
+    ["all", t("FILTER_ALL"), counts.all],
+    ["paid", t("FILTER_PAID"), counts.paid],
+    ["credit", t("FILTER_CREDIT"), counts.credit],
+    ["refunded", t("FILTER_REFUNDED"), counts.refunded],
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-nowrap items-center gap-2">
+    <div className="flex w-full flex-col justify-start gap-4">
+      <div className="flex w-full items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPagination((current) => ({ ...current, pageIndex: 0 }))
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              table.setPageIndex(0)
             }}
             placeholder={t("SEARCH_PLACEHOLDER")}
-            aria-label={t("SEARCH_PLACEHOLDER")}
             className="h-8 w-full ps-8 pe-8 text-xs"
           />
-          {search && (
+          {searchQuery && (
             <button
               type="button"
               onClick={() => {
-                setSearch("")
-                setPagination((current) => ({ ...current, pageIndex: 0 }))
+                setSearchQuery("")
+                table.setPageIndex(0)
               }}
               className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              aria-label={t("CLEAR_SEARCH")}
             >
               <XIcon className="size-3.5" />
             </button>
@@ -518,33 +542,29 @@ export function InvoicesTable({
             </Button>
           )}
 
-          <div className="shrink-0 sm:hidden">
+          <div className="block sm:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="size-8"
-                  aria-label={t("FILTER_BUTTON")}
-                >
+                <Button variant="outline" size="icon" className="size-8">
                   <FilterIcon className="size-3.5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40 text-xs">
-                {filterTabs.map((tab) => (
+                {filterTabs.map(([key, label, count]) => (
                   <DropdownMenuItem
-                    key={tab.key}
-                    onClick={() => selectFilter(tab.key)}
-                    className={`flex cursor-pointer items-center justify-between ${
-                      filter === tab.key ? "bg-muted font-semibold" : ""
-                    }`}
+                    key={key}
+                    onClick={() => selectTab(key)}
+                    className={cn(
+                      "flex cursor-pointer items-center justify-between",
+                      currentTab === key && "bg-muted font-semibold"
+                    )}
                   >
-                    <span>{tab.label}</span>
+                    <span>{label}</span>
                     <Badge
                       variant="secondary"
                       className="px-1 py-0 text-[10px]"
                     >
-                      {tab.count}
+                      {count}
                     </Badge>
                   </DropdownMenuItem>
                 ))}
@@ -552,25 +572,25 @@ export function InvoicesTable({
             </DropdownMenu>
           </div>
 
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {filterTabs.map((tab) => (
+          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
+            {filterTabs.map(([key, label, count]) => (
               <button
-                key={tab.key}
+                key={key}
                 type="button"
-                onClick={() => selectFilter(tab.key)}
-                aria-pressed={filter === tab.key}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === tab.key
+                onClick={() => selectTab(key)}
+                className={cn(
+                  "inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors",
+                  currentTab === key
                     ? "bg-muted font-semibold text-foreground shadow-xs"
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
+                )}
               >
-                {tab.label}
+                {label}
                 <Badge
                   variant="secondary"
                   className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
                 >
-                  {tab.count}
+                  {count}
                 </Badge>
               </button>
             ))}
@@ -578,29 +598,24 @@ export function InvoicesTable({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title={t("TOGGLE_COLUMNS")}
-              >
+              <Button variant="outline" size="icon" className="size-8">
                 <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40 text-xs">
               {table
                 .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
+                .filter(
+                  (col) =>
+                    typeof col.accessorFn !== "undefined" && col.getCanHide()
+                )
+                .map((col) => (
                   <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      column.toggleVisibility(Boolean(visible))
-                    }
+                    key={col.id}
+                    checked={col.getIsVisible()}
+                    onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
                   >
-                    {columnLabels[column.id] ?? column.id}
+                    {columnLabelsMap[col.id] ?? col.id}
                   </DropdownMenuCheckboxItem>
                 ))}
             </DropdownMenuContent>
@@ -620,6 +635,7 @@ export function InvoicesTable({
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
+                      colSpan={header.colSpan}
                       className="text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
@@ -638,11 +654,7 @@ export function InvoicesTable({
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    onClick={() =>
-                      router.push(
-                        `/${locale}/dashboard/invoices/${row.original.id}`
-                      )
-                    }
+                    onClick={() => router.push(getInvoiceHref(row.original.id))}
                     className="cursor-pointer transition-colors hover:bg-muted/20"
                   >
                     {row.getVisibleCells().map((cell) => (
@@ -661,25 +673,9 @@ export function InvoicesTable({
                     colSpan={columns.length}
                     className="h-28 text-center text-xs text-muted-foreground"
                   >
-                    <div className="flex flex-col items-center gap-2">
+                    <div className="flex flex-col items-center gap-1.5">
                       <ReceiptTextIcon className="size-5 opacity-60" />
-                      <p>
-                        {invoices.length === 0
-                          ? t("NO_INVOICES_FOUND")
-                          : t("NO_INVOICES_MATCH")}
-                      </p>
-                      {hasActiveFilters && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={resetFilters}
-                          className="h-8 gap-1 text-xs"
-                        >
-                          <RotateCcwIcon className="size-3" />
-                          {t("FILTER_ALL")}
-                        </Button>
-                      )}
+                      <span>{t("NO_INVOICES_FOUND")}</span>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -692,7 +688,7 @@ export function InvoicesTable({
       <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
-            htmlFor="invoice-rows-per-page"
+            htmlFor="pos-invoices-rows-per-page"
             className="text-xs font-medium whitespace-nowrap max-sm:sr-only"
           >
             {t("ROWS_PER_PAGE")}
@@ -703,8 +699,8 @@ export function InvoicesTable({
           >
             <SelectTrigger
               size="sm"
+              id="pos-invoices-rows-per-page"
               className="h-8 w-18 shrink-0 text-xs"
-              id="invoice-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
@@ -737,10 +733,8 @@ export function InvoicesTable({
             className="hidden size-8 sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
-            title={t("FIRST_PAGE")}
           >
             <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
-            <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
@@ -748,10 +742,8 @@ export function InvoicesTable({
             className="size-8"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
-            title={t("PREVIOUS_PAGE")}
           >
             <ChevronLeftIcon className="size-4 rtl:rotate-180" />
-            <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
@@ -759,10 +751,8 @@ export function InvoicesTable({
             className="size-8"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
-            title={t("NEXT_PAGE")}
           >
             <ChevronRightIcon className="size-4 rtl:rotate-180" />
-            <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
             variant="outline"
@@ -770,10 +760,8 @@ export function InvoicesTable({
             className="hidden size-8 sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
-            title={t("LAST_PAGE")}
           >
             <ChevronsRightIcon className="size-4 rtl:rotate-180" />
-            <span className="sr-only">{t("LAST_PAGE")}</span>
           </Button>
         </div>
       </div>
