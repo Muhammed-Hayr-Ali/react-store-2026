@@ -33,8 +33,8 @@ export default async function Page({ params }: PageProps) {
   }
 
   const { locale } = await params
-  const t = await getTranslations({ locale, namespace: "PosCreditsManagement" })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
+  const t = await getTranslations({ locale, namespace: "PosCreditsManagement" })
 
   const [customersRes, summaryRes] = await Promise.all([
     getPosCreditCustomers(),

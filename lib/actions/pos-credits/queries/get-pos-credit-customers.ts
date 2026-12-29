@@ -27,12 +27,15 @@ export async function getPosCreditCustomers(): Promise<
         .select("profile_id, direction, amount, created_at"),
     ])
 
-    if (profilesRes.error)
+    if (profilesRes.error) {
       return { success: false, error: profilesRes.error.message }
-    if (creditProfilesRes.error)
+    }
+    if (creditProfilesRes.error) {
       return { success: false, error: creditProfilesRes.error.message }
-    if (ledgerRes.error)
+    }
+    if (ledgerRes.error) {
       return { success: false, error: ledgerRes.error.message }
+    }
 
     const creditProfileMap = new Map(
       (creditProfilesRes.data ?? []).map((cp) => [cp.profile_id, cp])
@@ -40,18 +43,24 @@ export async function getPosCreditCustomers(): Promise<
 
     const ledgerStats = new Map<
       string,
-      { balance: number; lastActivityAt: string | null }
+      { balance: number; lastActivityAt: string | null; count: number }
     >()
 
     for (const row of ledgerRes.data ?? []) {
       const current = ledgerStats.get(row.profile_id) ?? {
         balance: 0,
         lastActivityAt: null,
+        count: 0,
       }
       const amt = Number(row.amount ?? 0)
       // موجب = ذمة مستحقة على الزبون، سالب = رصيد دائن لصالح الزبون
       current.balance += row.direction === "debit" ? amt : -amt
-      if (!current.lastActivityAt || row.created_at > current.lastActivityAt) {
+      current.count += 1
+
+      if (
+        !current.lastActivityAt ||
+        Date.parse(row.created_at) > Date.parse(current.lastActivityAt)
+      ) {
         current.lastActivityAt = row.created_at
       }
       ledgerStats.set(row.profile_id, current)
@@ -79,7 +88,14 @@ export async function getPosCreditCustomers(): Promise<
           last_activity_at: stats?.lastActivityAt ?? null,
         }
       })
-      .filter((row) => row.balance_due !== 0 || row.credit_limit > 0)
+      .filter((row) => {
+        const stats = ledgerStats.get(row.profile_id)
+        return (
+          row.balance_due !== 0 ||
+          row.credit_limit > 0 ||
+          (stats?.count ?? 0) > 0
+        )
+      })
       .sort((a, b) => b.balance_due - a.balance_due)
 
     return { success: true, data: rows }
