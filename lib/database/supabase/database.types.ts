@@ -1000,6 +1000,46 @@ export type Database = {
           },
         ]
       }
+      pos_shift_closes: {
+        Row: {
+          cash_difference: number
+          closed_at: string
+          closed_by_user_id: string
+          counted_cash_amount: number
+          expected_cash_amount: number
+          id: string
+          notes: string | null
+          opening_cash_amount: number
+          shift_date: string
+          summary_snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          cash_difference?: number
+          closed_at?: string
+          closed_by_user_id: string
+          counted_cash_amount?: number
+          expected_cash_amount?: number
+          id?: string
+          notes?: string | null
+          opening_cash_amount?: number
+          shift_date: string
+          summary_snapshot?: NonNullable<Json>
+        }
+        Update: {
+          cash_difference?: number
+          closed_at?: string
+          closed_by_user_id?: string
+          counted_cash_amount?: number
+          expected_cash_amount?: number
+          id?: string
+          notes?: string | null
+          opening_cash_amount?: number
+          shift_date?: string
+          summary_snapshot?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       product_reviews: {
         Row: {
           content: string
