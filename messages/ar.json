@@ -3857,7 +3857,8 @@
         "CATEGORY_REQUIRED": "يرجى اختيار التصنيف",
         "BRAND_REQUIRED": "يرجى تحديد العلامة التجارية",
         "SUBMIT_FAILED": "تعذر حفظ المنتج، تحقق من البيانات"
-      }
+      },
+      "COMPARE_AT_PRICE": "السعر قبل الخصم"
     },
     "HOME": "الرئيسية",
     "paymentMethodLabel": "طريقة الدفع",

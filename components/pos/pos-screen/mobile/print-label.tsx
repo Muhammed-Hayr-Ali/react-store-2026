@@ -1,16 +1,19 @@
 /**
- * بطاقة (اسم المنتج + سعر البيع + باركود اختياري) لطابعة Xprinter XP-P802A.
- * ترسم كصورة لأن خطوط الطابعة الداخلية لا تعرض العربية بشكل موثوق،
- * ثم ترسل بأوامر ESC/POS عبر تطبيق RawBT على أندرويد.
+ * بطاقة (اسم المنتج + سعر البيع بالليرة السورية + سعر قبل الخصم مشطوب إن وجد)
+ * لطابعة Xprinter XP-P802A. ترسم كصورة لأن خطوط الطابعة الداخلية لا تعرض العربية
+ * بشكل موثوق، ثم ترسل بأوامر ESC/POS عبر تطبيق RawBT على أندرويد.
  */
 
 export interface LabelData {
   name: string
   price: string
+  compareAtPrice?: string | null
   currency: "SYP" | "USD"
   barcode?: string | null
   sku?: string | null
   storeName?: string
+  /** تحويل السعر إلى الليرة السورية (مثلاً من useMoney() أو usePricing()) */
+  toSypLabel?: (amount: number, currency: "SYP" | "USD") => string
 }
 
 /** 576 نقطة = 72mm (ورق 80mm). لورق 58mm استخدم 384. */
@@ -23,19 +26,13 @@ function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines = 3
+  maxLines = 2
 ): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
 
   const lines: string[] = []
   let current = ""
-
-  const pushLine = (value: string) => {
-    if (lines.length < maxLines) {
-      lines.push(value)
-    }
-  }
 
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word
@@ -44,7 +41,7 @@ function wrapText(
       continue
     }
 
-    pushLine(current)
+    lines.push(current)
     if (lines.length === maxLines) {
       current = ""
       break
@@ -57,7 +54,7 @@ function wrapText(
       for (const ch of word) {
         const nextChunk = chunk + ch
         if (ctx.measureText(nextChunk).width > maxWidth && chunk) {
-          pushLine(chunk)
+          lines.push(chunk)
           chunk = ch
           if (lines.length === maxLines) break
         } else {
@@ -69,66 +66,97 @@ function wrapText(
   }
 
   if (current && lines.length < maxLines) {
-    pushLine(current)
+    lines.push(current)
   }
 
-  if (lines.length === maxLines && words.length > 0) {
-    const lastIdx = maxLines - 1
-    if (!lines[lastIdx].endsWith("…") && ctx.measureText(text).width > maxWidth * maxLines) {
-      lines[lastIdx] = `${lines[lastIdx].replace(/…+$/, "")}…`
-    }
+  if (
+    lines.length === maxLines &&
+    ctx.measureText(text).width > maxWidth * maxLines
+  ) {
+    const last = lines[maxLines - 1].replace(/…+$/, "")
+    lines[maxLines - 1] = `${last}…`
   }
 
   return lines
 }
 
+function formatSypText(
+  rawAmount: string | null | undefined,
+  currency: "SYP" | "USD",
+  toSypLabel?: (amount: number, currency: "SYP" | "USD") => string
+): string | null {
+  if (rawAmount == null || rawAmount.trim() === "") return null
+  const num = Number(rawAmount)
+  if (!Number.isFinite(num) || num <= 0) return null
+
+  if (toSypLabel) {
+    return toSypLabel(num, currency)
+  }
+
+  return `${Math.round(num).toLocaleString("en-US")} ل.س`
+}
+
 export function drawLabel({
   name,
   price,
+  compareAtPrice,
   currency,
   barcode,
   sku,
   storeName,
+  toSypLabel,
 }: LabelData): HTMLCanvasElement {
   const canvas = document.createElement("canvas")
   const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) throw new Error("Canvas is not supported")
 
-  const maxWidth = WIDTH - PADDING * 2
+  const innerWidth = WIDTH - PADDING * 2 - 20
   const codeText = (barcode || sku || "").trim()
 
-  const headerHeight = storeName?.trim() ? 34 : 0
-  const nameFont = `700 42px ${FONT}`
+  const headerHeight = storeName?.trim() ? 24 : 0
+  const nameFont = `700 36px ${FONT}`
   ctx.font = nameFont
-  const nameLines = wrapText(ctx, name, maxWidth, 3)
-  const nameHeight = Math.max(1, nameLines.length) * 54
-  const codeHeight = codeText ? 34 : 0
-  const priceBlockHeight = 108
+  const nameLines = wrapText(ctx, name, innerWidth, 2)
+  const nameHeight = Math.max(1, nameLines.length) * 44
+  const codeHeight = codeText ? 24 : 0
+
+  const currentPriceText =
+    formatSypText(price, currency, toSypLabel) ?? "0 ل.س"
+  const compareText = formatSypText(compareAtPrice, currency, toSypLabel)
+  const hasCompare = Boolean(compareText)
+
+  const priceBoxHeight = hasCompare ? 76 : 80
+  const gapBeforePriceBox = 14
 
   canvas.width = WIDTH
   canvas.height =
     PADDING * 2 +
-    headerHeight +
-    (headerHeight ? 10 : 0) +
+    (headerHeight ? headerHeight + 6 : 0) +
     nameHeight +
-    14 +
-    (codeHeight ? codeHeight + 10 : 0) +
-    priceBlockHeight
+    (codeHeight ? codeHeight + 6 : 0) +
+    gapBeforePriceBox +
+    priceBoxHeight +
+    8
 
   // خلفية بيضاء نقية بعد ضبط الأبعاد
   ctx.fillStyle = "#fff"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  let y = PADDING
+  // مربع خارجي أوسع مع هوامش داخلية مريحة
+  ctx.strokeStyle = "#000"
+  ctx.lineWidth = 3
+  ctx.strokeRect(6, 6, WIDTH - 12, canvas.height - 12)
+
+  let y = PADDING + 4
 
   if (storeName?.trim()) {
     ctx.fillStyle = "#000"
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.direction = "rtl"
-    ctx.font = `600 24px ${FONT}`
-    ctx.fillText(storeName.trim(), WIDTH / 2, y + 16, maxWidth)
-    y += headerHeight + 10
+    ctx.font = `600 20px ${FONT}`
+    ctx.fillText(storeName.trim(), WIDTH / 2, y + 11, innerWidth)
+    y += headerHeight + 6
   }
 
   // اسم المنتج
@@ -138,36 +166,62 @@ export function drawLabel({
   ctx.direction = "rtl"
   ctx.font = nameFont
   nameLines.forEach((line, i) => {
-    ctx.fillText(line, WIDTH / 2, y + i * 54 + 27, maxWidth)
+    ctx.fillText(line, WIDTH / 2, y + i * 44 + 22, innerWidth)
   })
-  y += nameHeight + 10
+  y += nameHeight + 6
 
-  // باركود أو رمز SKU اختياري
+  // باركود أو SKU اختياري
   if (codeText) {
-    ctx.font = `600 24px ui-monospace, SFMono-Regular, Menlo, monospace`
+    ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`
     ctx.direction = "ltr"
-    ctx.fillText(codeText, WIDTH / 2, y + 16, maxWidth)
-    y += codeHeight + 10
+    ctx.fillText(codeText, WIDTH / 2, y + 11, innerWidth)
+    y += codeHeight + 6
   }
 
-  // خط فاصل أنيق بين البيانات والسعر
+  // مربع مستقل حول السعر (بدون خط فاصل أسفل الاسم)
+  const boxX = PADDING + 6
+  const boxY = y + gapBeforePriceBox - 4
+  const boxW = WIDTH - (PADDING + 6) * 2
+  const boxH = priceBoxHeight
+
   ctx.strokeStyle = "#000"
   ctx.lineWidth = 2.5
-  ctx.beginPath()
-  ctx.moveTo(PADDING + 24, y + 4)
-  ctx.lineTo(WIDTH - PADDING - 24, y + 4)
-  ctx.stroke()
-  y += 18
+  ctx.strokeRect(boxX, boxY, boxW, boxH)
 
-  // السعر البارز
-  const amount = (Number(price) || 0).toLocaleString("en-US")
-  const priceText = currency === "USD" ? `$${amount}` : `${amount} ل.س`
+  // السعر الحالي بالليرة السورية + سعر قبل الخصم مشطوب إن وجد داخل المربع
+  const centerY = boxY + boxH / 2
+  const boxInnerWidth = boxW - 28
   ctx.fillStyle = "#000"
-  ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.font = `900 78px ${FONT}`
-  ctx.direction = currency === "USD" ? "ltr" : "rtl"
-  ctx.fillText(priceText, WIDTH / 2, y + 44, maxWidth)
+
+  if (hasCompare && compareText) {
+    ctx.font = `900 54px ${FONT}`
+    ctx.direction = "rtl"
+    ctx.textAlign = "right"
+    const priceX = boxX + boxW - 16
+    ctx.fillText(currentPriceText, priceX, centerY, boxInnerWidth * 0.65)
+
+    const strikeFont = `600 28px ${FONT}`
+    ctx.font = strikeFont
+    ctx.textAlign = "left"
+    const strikeX = boxX + 16
+    const strikeWidth = Math.min(
+      ctx.measureText(compareText).width,
+      boxInnerWidth * 0.32
+    )
+    ctx.fillText(compareText, strikeX, centerY, boxInnerWidth * 0.32)
+
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.moveTo(strikeX - 2, centerY)
+    ctx.lineTo(strikeX + strikeWidth + 2, centerY)
+    ctx.stroke()
+  } else {
+    ctx.font = `900 60px ${FONT}`
+    ctx.direction = "rtl"
+    ctx.textAlign = "center"
+    ctx.fillText(currentPriceText, WIDTH / 2, centerY, boxInnerWidth)
+  }
 
   return canvas
 }
@@ -177,7 +231,7 @@ function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
   const { width, height } = canvas
   const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height)
   const rowBytes = Math.ceil(width / 8)
-  const bytes: number[] = [0x1b, 0x40] // تهيئة الطابعة
+  const bytes: number[] = [0x1b, 0x40]
 
   for (let top = 0; top < height; top += 128) {
     const rows = Math.min(128, height - top)
@@ -198,7 +252,7 @@ function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
     }
   }
 
-  bytes.push(0x1b, 0x64, 0x04) // تقديم الورق 4 أسطر للقص اليدوي
+  bytes.push(0x1b, 0x64, 0x03)
   return Uint8Array.from(bytes)
 }
 

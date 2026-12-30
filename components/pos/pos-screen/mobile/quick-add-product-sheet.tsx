@@ -1,3 +1,4 @@
+
 "use client"
 
 import {
@@ -32,6 +33,7 @@ import { createProduct } from "@/lib/actions/products/mutations/create"
 import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ProductItem } from "@/lib/actions/pos/types"
+import { useCurrency } from "@/lib/context/currency-context"
 
 import type { LabelData } from "./print-label"
 
@@ -58,6 +60,26 @@ function toSlug(name: string, barcode: string | null): string {
   return base ? `${base}-${suffix}` : `product-${suffix}`
 }
 
+function toStoredMoney(
+  raw: string,
+  currency: PricingCurrency,
+  emptyValue: number | null
+): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return emptyValue
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed) || parsed < 0) return emptyValue
+  if (currency === "USD") {
+    return Math.round(Number((parsed * 100).toFixed(6)))
+  }
+  return Math.round(parsed)
+}
+
+function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
+  const fixed = (packCost / unitsPerPack).toFixed(1)
+  return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
+}
+
 export function QuickAddProductSheet({
   open,
   barcode,
@@ -67,12 +89,14 @@ export function QuickAddProductSheet({
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const router = useRouter()
+  const { toSypPrice } = useCurrency()
   const [pending, startTransition] = useTransition()
 
   const hasBarcode = barcode !== null && barcode.trim() !== ""
 
   const [name, setName] = useState("")
   const [price, setPrice] = useState("")
+  const [compareAtPrice, setCompareAtPrice] = useState("")
   const [currency, setCurrency] = useState<PricingCurrency>("SYP")
   const [unitsPerPack, setUnitsPerPack] = useState("")
   const [packCost, setPackCost] = useState("")
@@ -89,8 +113,11 @@ export function QuickAddProductSheet({
     packCost.trim() !== "" &&
     Number.isFinite(parsedPackCost) &&
     parsedPackCost >= 0
-      ? Math.round(parsedPackCost / parsedUnits)
+      ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
       : null
+
+  const moneyStep = currency === "USD" ? "0.01" : "1"
+  const moneyInputMode = currency === "USD" ? "decimal" : "numeric"
 
   useEffect(() => {
     if (!open) return
@@ -135,6 +162,20 @@ export function QuickAddProductSheet({
     }
 
     const generatedSku = generateRandomSku(trimmedName)
+    const displayPrice = price.trim() || "0"
+    const displayCompareAt = compareAtPrice.trim() || null
+    const storedPrice = toStoredMoney(displayPrice, currency, 0) ?? 0
+    const storedCompareAt = toStoredMoney(compareAtPrice, currency, null)
+    const storedPackCost = toStoredMoney(packCost, currency, null)
+
+    const toSypLabel = (amount: number, curr: "SYP" | "USD") => {
+      const syp =
+        curr === "USD"
+          ? toSypPrice({ price: amount * 100, pricingCurrency: "USD" })
+          : Math.round(amount)
+      const safe = Number.isFinite(syp) ? Math.round(syp) : 0
+      return `${safe.toLocaleString("en-US")} ل.س`
+    }
 
     startTransition(async () => {
       const result = await createProduct({
@@ -146,12 +187,12 @@ export function QuickAddProductSheet({
         barcode: hasBarcode ? barcode.trim() : null,
         sku: generatedSku,
         pricing_currency: currency,
-        price: price.trim() || "0",
-        compare_at_price: null,
-        pack_cost: packCost.trim() === "" ? null : packCost.trim(),
+        price: storedPrice,
+        compare_at_price: storedCompareAt,
+        pack_cost: storedPackCost,
         units_per_pack: parsedUnits,
-        stock_quantity: "0",
-        low_stock_threshold: "0",
+        stock_quantity: 0,
+        low_stock_threshold: 0,
         track_inventory: false,
         expiration_date: null,
         description: null,
@@ -169,12 +210,17 @@ export function QuickAddProductSheet({
 
       setName("")
       setPrice("")
+      setCompareAtPrice("")
       setUnitsPerPack("")
       setPackCost("")
       onCreated?.(result.product, {
         name: trimmedName,
-        price: price.trim() || "0",
+        price: displayPrice,
+        compareAtPrice: displayCompareAt,
         currency,
+        barcode: hasBarcode ? barcode.trim() : null,
+        sku: generatedSku,
+        toSypLabel,
       })
       router.refresh()
       onClose()
@@ -247,43 +293,28 @@ export function QuickAddProductSheet({
               />
             </div>
 
-            <div className="grid grid-cols-[1.35fr_1fr] gap-2.5">
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
-                <Input
-                  id="qa-price"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                  dir="ltr"
-                />
-              </div>
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-                <Select
-                  value={currency}
-                  onValueChange={(value) =>
-                    setCurrency(value === "USD" ? "USD" : "SYP")
-                  }
+            <div className="space-y-1.5">
+              <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
+              <Select
+                value={currency}
+                onValueChange={(value) =>
+                  setCurrency(value === "USD" ? "USD" : "SYP")
+                }
+              >
+                <SelectTrigger
+                  id="qa-currency"
+                  className="h-11 w-full rounded-xl px-3 font-normal"
                 >
-                  <SelectTrigger
-                    id="qa-currency"
-                    className="h-11 w-full rounded-xl px-3 font-normal"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent dir={dir} className="z-80">
-                    {CURRENCY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent dir={dir} className="z-80">
+                  {CURRENCY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -293,7 +324,8 @@ export function QuickAddProductSheet({
                   id="qa-pack-cost"
                   type="number"
                   min={0}
-                  step="1"
+                  step={moneyStep}
+                  inputMode={moneyInputMode}
                   value={packCost}
                   onChange={(e) => setPackCost(e.target.value)}
                   dir="ltr"
@@ -308,6 +340,7 @@ export function QuickAddProductSheet({
                   type="number"
                   min={1}
                   step="1"
+                  inputMode="numeric"
                   value={unitsPerPack}
                   onChange={(e) => setUnitsPerPack(e.target.value)}
                   dir="ltr"
@@ -316,13 +349,46 @@ export function QuickAddProductSheet({
             </div>
 
             {estimatedUnitCost !== null && (
-              <p className="text-xs text-muted-foreground tabular-nums">
+              <div className="rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
                 {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
                   cost: estimatedUnitCost,
                   currency,
                 })}
-              </p>
+              </div>
             )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
+                <Input
+                  id="qa-price"
+                  type="number"
+                  min={0}
+                  step={moneyStep}
+                  inputMode={moneyInputMode}
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  required
+                  dir="ltr"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-compare-at">
+                  {t("QUICK_ADD.COMPARE_AT_PRICE")}
+                </Label>
+                <Input
+                  id="qa-compare-at"
+                  type="number"
+                  min={0}
+                  step={moneyStep}
+                  inputMode={moneyInputMode}
+                  value={compareAtPrice}
+                  onChange={(e) => setCompareAtPrice(e.target.value)}
+                  dir="ltr"
+                />
+              </div>
+            </div>
 
             <div className="flex gap-2 pt-2">
               <Button
@@ -347,4 +413,4 @@ export function QuickAddProductSheet({
       </BottomSheetContent>
     </BottomSheet>
   )
-}
+}
