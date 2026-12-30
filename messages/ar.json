@@ -3720,6 +3720,9 @@
     "TORCH": "الفلاش",
     "CATEGORIES": "الأقسام",
     "ALL_PRODUCTS": "كل المنتجات",
+    "AMOUNT_DUE": "المبلغ المطلوب",
+    "CHANGE": "المرتجع",
+
     "ALL_IN_CATEGORY": "الكل",
     "INACTIVE": "غير مفعّل",
     "paymentCash": "نقدي",
@@ -3740,7 +3743,7 @@
     "notesPlaceholder": "اختياري",
     "shiftNotesPlaceholder": "ملاحظات الإغلاق (اختياري)",
     "submittingSale": "جاري الإتمام...",
-    "completeSaleWithTotal": "إتمام الفاتورة ({total})",
+    "completeSale": "إتمام الفاتورة",
     "shiftCloseTitle": "إغلاق الصندوق اليومي",
     "shiftSalesCount": "الفواتير: {count}",
     "shiftNetSales": "صافي المبيعات: {amount}",
@@ -3760,6 +3763,7 @@
     "loadingShiftHistory": "جاري التحميل...",
     "noShiftClosesYet": "لا توجد إغلاقات مسجلة بعد",
     "SALE_COMPLETED": "تم إتمام عملية البيع بنجاح",
+
     "STOCK": {
       "OUT": "نفدت الكمية",
       "AVAILABLE": "متوفر",
@@ -3801,7 +3805,8 @@
       "NO_STOCK": "لا توجد كمية إضافية من {name}",
       "INACTIVE": "هذا المنتج غير مفعّل",
       "NOT_FOUND": "لا يوجد منتج بهذا الباركود",
-      "ALREADY_EXISTS": "هذا المنتج موجود بالفعل"
+      "ALREADY_EXISTS": "هذا المنتج موجود بالفعل",
+      "CAMERA_UNAVAILABLE": "الكاميرا غير متاحة على هذا الجهاز، يمكنك استخدام البحث اليدوي."
     },
     "EMPTY": {
       "SEARCH": "لا توجد نتائج مطابقة",
@@ -3852,7 +3857,9 @@
         "SUBMIT_FAILED": "تعذر حفظ المنتج، تحقق من البيانات"
       }
     },
-    "HOME": "الرئيسية"
+    "HOME": "الرئيسية",
+    "paymentMethodLabel": "طريقة الدفع",
+    "AmountDue": "المبلغ المطلوب"
   },
   "PosCreditsManagement": {
     "META_TITLE": "إدارة ذمم نقطة البيع",

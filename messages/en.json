@@ -3714,6 +3714,8 @@
     "TORCH": "Flash",
     "CATEGORIES": "Categories",
     "ALL_PRODUCTS": "All products",
+    "AMOUNT_DUE": "Amount Due",
+    "CHANGE": "Change",
     "ALL_IN_CATEGORY": "All",
     "INACTIVE": "Inactive",
     "paymentCash": "Cash",
@@ -3734,7 +3736,7 @@
     "notesPlaceholder": "Optional",
     "shiftNotesPlaceholder": "Closing notes (optional)",
     "submittingSale": "Submitting...",
-    "completeSaleWithTotal": "Complete sale ({total})",
+    "completeSale": "Complete sale",
     "shiftCloseTitle": "Daily Drawer Close",
     "shiftSalesCount": "Sales: {count}",
     "shiftNetSales": "Net sales: {amount}",
@@ -3795,7 +3797,8 @@
       "NO_STOCK": "No more stock for {name}",
       "INACTIVE": "This product is inactive",
       "NOT_FOUND": "No product found for this barcode",
-      "ALREADY_EXISTS": "This product already exists"
+      "ALREADY_EXISTS": "This product already exists",
+      "CAMERA_UNAVAILABLE": "Camera is unavailable on this device. You can use manual search."
     },
     "EMPTY": {
       "SEARCH": "No matching results",
@@ -3846,7 +3849,9 @@
         "SUBMIT_FAILED": "Could not save product, check your inputs"
       }
     },
-    "HOME": "Home"
+    "HOME": "Home",
+    "paymentMethodLabel": "Payment Method",
+    "AmountDue": "Amount Due"
   },
   "PosCreditsManagement": {
     "META_TITLE": "POS Credit Management",

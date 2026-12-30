@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
+import type { CheckoutPaymentState } from "@/lib/actions/pos/queries/pos-checkout-state"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -33,7 +34,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import type { CheckoutPaymentState } from "@/lib/actions/pos/queries/pos-checkout-state"
 import { playErrorBeep } from "../shared/beep"
 import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
@@ -63,6 +63,8 @@ import { MobileVariantPicker } from "./variant-picker"
 const UNDO_MS = 5000
 const LONG_PRESS_MS = 500
 const POS_BACK_GUARD_KEY = "__pos_back_guard__"
+const POS_SCANNER_COOKIE = "marketna_pos_scanner"
+const POS_SCANNER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 
 const STEP = "size-9 rounded-full bg-background/90"
 
@@ -85,6 +87,27 @@ function productTint(id: string): string {
     hash = (hash * 31 + id.charCodeAt(i)) >>> 0
   }
   return PRODUCT_TINTS[hash % PRODUCT_TINTS.length]
+}
+
+function readScannerCookie(): boolean | null {
+  if (typeof document === "undefined") return null
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${POS_SCANNER_COOKIE}=`))
+  if (!match) return null
+  const value = decodeURIComponent(match.split("=")[1] ?? "")
+  if (value === "1" || value === "true") return true
+  if (value === "0" || value === "false") return false
+  return null
+}
+
+function writeScannerCookie(enabled: boolean) {
+  if (typeof document === "undefined") return
+  const secure =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? "; Secure"
+      : ""
+  document.cookie = `${POS_SCANNER_COOKIE}=${enabled ? "1" : "0"}; Path=/; Max-Age=${POS_SCANNER_COOKIE_MAX_AGE}; SameSite=Lax${secure}`
 }
 
 export function MobilePos({ pos }: { pos: PosController }) {
@@ -119,6 +142,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const { submitting, failed, lastError, checkout, resetFailed } =
     useCheckout(lines)
 
+  const [cameraSupported, setCameraSupported] = useState(true)
   const [productsOpen, setProductsOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [heldOpen, setHeldOpen] = useState(false)
@@ -139,12 +163,14 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const longPressTimer = useRef<number | undefined>(undefined)
   const longPressTriggered = useRef(false)
   const guardActiveRef = useRef(false)
+  const restoredCookieRef = useRef(false)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
   const hasSearch = query.trim() !== ""
-  const searching = !scannerOpen && hasSearch
+  const effectiveScannerOpen = cameraSupported && scannerOpen
+  const searching = !effectiveScannerOpen && hasSearch
 
   const showLocalNotice = (text: string, error = false) => {
     window.clearTimeout(localNoticeTimer.current)
@@ -161,6 +187,58 @@ export function MobilePos({ pos }: { pos: PosController }) {
       window.clearTimeout(longPressTimer.current)
     }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const detectCamera = async () => {
+      const supported =
+        typeof navigator !== "undefined" &&
+        Boolean(navigator.mediaDevices?.getUserMedia)
+
+      if (!supported) {
+        if (!cancelled) {
+          setCameraSupported(false)
+          setAddScanMode(false)
+          writeScannerCookie(false)
+          if (scannerOpen) toggleScanner()
+        }
+        return
+      }
+
+      if (navigator.permissions?.query) {
+        try {
+          const status = await navigator.permissions.query({
+            name: "camera" as PermissionName,
+          })
+          if (!cancelled && status.state === "denied") {
+            setCameraSupported(false)
+            setAddScanMode(false)
+            writeScannerCookie(false)
+            if (scannerOpen) toggleScanner()
+            return
+          }
+        } catch {
+          // بعض المتصفحات لا تدعم استعلام صلاحية الكاميرا مسبقاً
+        }
+      }
+
+      if (!cancelled && !restoredCookieRef.current) {
+        restoredCookieRef.current = true
+        const saved = readScannerCookie()
+        if (saved === true && !scannerOpen) {
+          toggleScanner()
+        } else if (saved === false && scannerOpen) {
+          toggleScanner()
+        }
+      }
+    }
+
+    void detectCamera()
+    return () => {
+      cancelled = true
+    }
+  }, [scannerOpen, toggleScanner])
 
   useEffect(() => {
     const pushGuard = () => {
@@ -231,11 +309,28 @@ export function MobilePos({ pos }: { pos: PosController }) {
     setRemoved(null)
   }
 
+  const disableScannerAndPersist = () => {
+    setCameraSupported(false)
+    setAddScanMode(false)
+    writeScannerCookie(false)
+    if (scannerOpen) {
+      setQuery("")
+      toggleScanner()
+    }
+    window.requestAnimationFrame(() => searchRef.current?.focus())
+  }
+
   const onToggleScanner = () => {
+    if (!cameraSupported) {
+      disableScannerAndPersist()
+      return
+    }
+    const nextOpen = !scannerOpen
     if (scannerOpen) {
       setQuery("")
       setAddScanMode(false)
     }
+    writeScannerCookie(nextOpen)
     toggleScanner()
   }
 
@@ -264,9 +359,15 @@ export function MobilePos({ pos }: { pos: PosController }) {
       longPressTriggered.current = false
       return
     }
+    if (!cameraSupported) {
+      setAddScanMode(false)
+      setQuickAddState({ open: true, barcode: null })
+      return
+    }
     const next = !addScanMode
     setAddScanMode(next)
     if (next && !scannerOpen) {
+      writeScannerCookie(true)
       toggleScanner()
     }
   }
@@ -351,7 +452,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
         <h1 className="sr-only">{t("META_TITLE")}</h1>
 
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
-          {scannerOpen ? (
+          {effectiveScannerOpen ? (
             <MobileScanner
               active={!productsOpen && !quickAddState.open && !checkoutOpen}
               beepOnDetect={!addScanMode}
@@ -466,7 +567,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-pressed={addScanMode}
+                      aria-pressed={cameraSupported && addScanMode}
                       aria-label={t("ADD_PRODUCT_SCAN")}
                       title={t("ADD_PRODUCT_SCAN")}
                       onPointerDown={handlePlusPointerDown}
@@ -476,7 +577,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       onContextMenu={(e) => e.preventDefault()}
                       onClick={handlePlusClick}
                       className={`touch-none select-none ${
-                        addScanMode
+                        cameraSupported && addScanMode
                           ? "relative size-8 rounded-full bg-emerald-600 text-white hover:bg-emerald-500 hover:text-white min-[360px]:size-9"
                           : CARD_ICON_TOOL
                       }`}

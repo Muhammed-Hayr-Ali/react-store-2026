@@ -6,11 +6,12 @@ export interface PosCustomerCreditSummary {
   fullName: string
   phone: string | null
   email: string | null
+  avatar: string | null
   status: string
   creditLimit: number
   isCreditBlocked: boolean
   currentBalance: number
-  availableCredit: number | null // null إذا لم يُحدَّد سقف رقمي (0 يعني غير مقيّد في الـ RPC الحالي)
+  availableCredit: number | null // null إذا لم يُحدَّد سقف رقمي (0 يعني غير مقيّد في الـ RPC الحالي)
 }
 
 export type GetPosCustomersSuccess = Extract<

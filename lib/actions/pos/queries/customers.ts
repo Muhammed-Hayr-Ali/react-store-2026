@@ -22,7 +22,7 @@ export async function getPosCustomersForCredit(
     const term = (search?.trim() ?? "").replace(/[\\%_]/g, "\\$&")
 
     const { rows } = await getPool().query(
-      `select p.id, p.first_name, p.last_name, p.phone, p.email, p.status,
+      `select p.id, p.first_name, p.last_name, p.phone, p.email, p.avatar, p.status,
               coalesce(c.credit_limit, 0) as credit_limit,
               coalesce(c.is_credit_blocked, false) as is_credit_blocked,
               coalesce((
@@ -54,6 +54,7 @@ export async function getPosCustomersForCredit(
             row.id,
           phone: row.phone,
           email: row.email,
+          avatar: row.avatar ?? null,
           status: row.status,
           creditLimit,
           isCreditBlocked: row.is_credit_blocked,
