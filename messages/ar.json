@@ -3763,7 +3763,7 @@
     "loadingShiftHistory": "جاري التحميل...",
     "noShiftClosesYet": "لا توجد إغلاقات مسجلة بعد",
     "SALE_COMPLETED": "تم إتمام عملية البيع بنجاح",
-
+    "newTotalDebtLabel": "الدين الكلي الجديد",
     "STOCK": {
       "OUT": "نفدت الكمية",
       "AVAILABLE": "متوفر",

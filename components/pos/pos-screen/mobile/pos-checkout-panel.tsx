@@ -228,6 +228,27 @@ export function PosCheckoutPanel({
     [safeSubtotal, paymentState]
   )
 
+  const newTotalDebt = selectedCustomer
+    ? Math.max(
+        0,
+        selectedCustomer.currentBalance +
+          validation.creditAmount -
+          overpaymentAmount
+      )
+    : 0
+
+  const hasCreditLimit =
+    Boolean(selectedCustomer) && (selectedCustomer?.creditLimit ?? 0) > 0
+  const creditLimit = selectedCustomer?.creditLimit ?? 0
+  const creditRatioPct = hasCreditLimit
+    ? Math.round((newTotalDebt / creditLimit) * 100)
+    : 0
+  const creditBarWidthPct = hasCreditLimit
+    ? Math.min(100, Math.max(0, (newTotalDebt / creditLimit) * 100))
+    : 0
+  const isOverCreditLimit = hasCreditLimit && newTotalDebt > creditLimit
+  const isNearCreditLimit = hasCreditLimit && !isOverCreditLimit && creditRatioPct >= 80
+
   const activeErrorKey = validation.blockingReason ?? serverErrorKey ?? null
 
   const quickCashPresets = useMemo(() => {
@@ -485,30 +506,86 @@ export function PosCheckoutPanel({
             </div>
 
             {selectedCustomer && (
-              <div className="space-y-1 rounded-2xl bg-muted/50 px-4 py-2.5 text-[12.5px]">
-                <div className="text-muted-foreground tabular-nums">
-                  {t("outstandingBalanceLabel", {
-                    balance: selectedCustomer.currentBalance.toLocaleString(),
-                  })}
+              <div className="space-y-2.5 rounded-2xl bg-muted/50 px-4 py-3">
+                <div className="flex items-center justify-between gap-4">
+                  {/* الجهة الأولى: الرصيد الحالي، السقف، الآجل */}
+                  <div className="min-w-0 space-y-1 text-[12.5px]">
+                    <div className="text-muted-foreground tabular-nums">
+                      {t("outstandingBalanceLabel", {
+                        balance:
+                          selectedCustomer.currentBalance.toLocaleString(),
+                      })}
+                    </div>
+                    <div className="text-muted-foreground tabular-nums">
+                      {t("creditLimitLabel", {
+                        limit:
+                          selectedCustomer.creditLimit > 0
+                            ? selectedCustomer.creditLimit.toLocaleString()
+                            : t("unlimitedCredit"),
+                      })}
+                    </div>
+                    <div className="font-medium text-foreground tabular-nums">
+                      {t("invoiceCreditAmountLabel", {
+                        amount: validation.creditAmount.toLocaleString(),
+                      })}
+                    </div>
+                    {overpaymentAmount > 0 && (
+                      <div className="font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
+                        {t("debtPaymentLabel", {
+                          amount: overpaymentAmount.toLocaleString(),
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* الجهة المقابلة: المبلغ الكلي الجديد للدين */}
+                  <div className="flex shrink-0 flex-col items-end justify-center gap-0.5 text-end">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {t("newTotalDebtLabel")}
+                    </span>
+                    <CurrencyAmount
+                      amount={newTotalDebt}
+                      amountClassName={cn(
+                        "text-2xl",
+                        isOverCreditLimit
+                          ? "text-destructive"
+                          : "text-foreground"
+                      )}
+                    />
+                  </div>
                 </div>
-                <div className="text-muted-foreground tabular-nums">
-                  {t("creditLimitLabel", {
-                    limit:
-                      selectedCustomer.creditLimit > 0
-                        ? selectedCustomer.creditLimit.toLocaleString()
-                        : t("unlimitedCredit"),
-                  })}
-                </div>
-                <div className="tabular-nums">
-                  {t("invoiceCreditAmountLabel", {
-                    amount: validation.creditAmount.toLocaleString(),
-                  })}
-                </div>
-                {overpaymentAmount > 0 && (
-                  <div className="font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
-                    {t("debtPaymentLabel", {
-                      amount: overpaymentAmount.toLocaleString(),
-                    })}
+
+                {/* خط النسبة للسقف */}
+                {hasCreditLimit && (
+                  <div className="space-y-1 pt-0.5">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                      <span>{t("creditLimitLabel", { limit: creditLimit.toLocaleString() })}</span>
+                      <span
+                        className={cn(
+                          "font-semibold",
+                          isOverCreditLimit
+                            ? "text-destructive"
+                            : isNearCreditLimit
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-foreground/80"
+                        )}
+                      >
+                        {creditRatioPct}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/70">
+                      <div
+                        style={{ width: `${creditBarWidthPct}%` }}
+                        className={cn(
+                          "h-full rounded-full transition-all duration-200",
+                          isOverCreditLimit
+                            ? "bg-destructive"
+                            : isNearCreditLimit
+                              ? "bg-amber-500"
+                              : "bg-foreground"
+                        )}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
