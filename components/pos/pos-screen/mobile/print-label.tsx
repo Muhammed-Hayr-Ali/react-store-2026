@@ -1,6 +1,7 @@
 /**
- * بطاقة رف (اسم المنتج + سعر البيع + باركود/SKU اختياري) لطابعة Xprinter XP-P802A.
- * ترسم كصورة عالية التباين لأن الخطوط الحرارية الداخلية لا تعرض العربية دائماً بشكل مثالي.
+ * بطاقة (اسم المنتج + سعر البيع + باركود اختياري) لطابعة Xprinter XP-P802A.
+ * ترسم كصورة لأن خطوط الطابعة الداخلية لا تعرض العربية بشكل موثوق،
+ * ثم ترسل بأوامر ESC/POS عبر تطبيق RawBT على أندرويد.
  */
 
 export interface LabelData {
@@ -12,10 +13,11 @@ export interface LabelData {
   storeName?: string
 }
 
-/** 576 نقطة = 72mm (منطقة الطباعة الفعلية لورق 80mm في XP-P802A). */
+/** 576 نقطة = 72mm (ورق 80mm). لورق 58mm استخدم 384. */
 const WIDTH = 576
-const PADDING = 22
+const PADDING = 20
 const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
+const MAX_INTENT_BASE64_CHARS = 90_000
 
 function wrapText(
   ctx: CanvasRenderingContext2D,
@@ -29,27 +31,52 @@ function wrapText(
   const lines: string[] = []
   let current = ""
 
+  const pushLine = (value: string) => {
+    if (lines.length < maxLines) {
+      lines.push(value)
+    }
+  }
+
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word
     if (!current || ctx.measureText(candidate).width <= maxWidth) {
       current = candidate
-    } else {
-      lines.push(current)
+      continue
+    }
+
+    pushLine(current)
+    if (lines.length === maxLines) {
+      current = ""
+      break
+    }
+
+    if (ctx.measureText(word).width <= maxWidth) {
       current = word
-      if (lines.length === maxLines) break
+    } else {
+      let chunk = ""
+      for (const ch of word) {
+        const nextChunk = chunk + ch
+        if (ctx.measureText(nextChunk).width > maxWidth && chunk) {
+          pushLine(chunk)
+          chunk = ch
+          if (lines.length === maxLines) break
+        } else {
+          chunk = nextChunk
+        }
+      }
+      current = lines.length < maxLines ? chunk : ""
     }
   }
 
   if (current && lines.length < maxLines) {
-    lines.push(current)
+    pushLine(current)
   }
 
-  if (
-    lines.length === maxLines &&
-    ctx.measureText(text).width > maxWidth * maxLines
-  ) {
-    const last = lines[maxLines - 1].replace(/…+$/, "")
-    lines[maxLines - 1] = `${last}…`
+  if (lines.length === maxLines && words.length > 0) {
+    const lastIdx = maxLines - 1
+    if (!lines[lastIdx].endsWith("…") && ctx.measureText(text).width > maxWidth * maxLines) {
+      lines[lastIdx] = `${lines[lastIdx].replace(/…+$/, "")}…`
+    }
   }
 
   return lines
@@ -67,214 +94,166 @@ export function drawLabel({
   const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) throw new Error("Canvas is not supported")
 
-  const innerWidth = WIDTH - PADDING * 2
+  const maxWidth = WIDTH - PADDING * 2
   const codeText = (barcode || sku || "").trim()
 
-  const storeHeaderHeight = storeName?.trim() ? 32 : 0
-  const nameFont = `700 40px ${FONT}`
+  const headerHeight = storeName?.trim() ? 34 : 0
+  const nameFont = `700 42px ${FONT}`
   ctx.font = nameFont
-  const nameLines = wrapText(ctx, name, innerWidth - 24, 3)
-  const nameBlockHeight = Math.max(1, nameLines.length) * 52
-  const codeHeight = codeText ? 30 : 0
-  const priceBoxHeight = 114
+  const nameLines = wrapText(ctx, name, maxWidth, 3)
+  const nameHeight = Math.max(1, nameLines.length) * 54
+  const codeHeight = codeText ? 34 : 0
+  const priceBlockHeight = 108
 
   canvas.width = WIDTH
   canvas.height =
     PADDING * 2 +
-    (storeHeaderHeight ? storeHeaderHeight + 12 : 0) +
-    nameBlockHeight +
-    (codeHeight ? codeHeight + 12 : 0) +
-    16 +
-    priceBoxHeight
+    headerHeight +
+    (headerHeight ? 10 : 0) +
+    nameHeight +
+    14 +
+    (codeHeight ? codeHeight + 10 : 0) +
+    priceBlockHeight
 
-  ctx.fillStyle = "#ffffff"
+  // خلفية بيضاء نقية بعد ضبط الأبعاد
+  ctx.fillStyle = "#fff"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-  ctx.strokeStyle = "#000000"
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.roundRect(6, 6, WIDTH - 12, canvas.height - 12, 16)
-  ctx.stroke()
 
   let y = PADDING
 
   if (storeName?.trim()) {
-    ctx.fillStyle = "#000000"
+    ctx.fillStyle = "#000"
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.direction = "rtl"
-    ctx.font = `600 22px ${FONT}`
-    ctx.fillText(storeName.trim(), WIDTH / 2, y + 14, innerWidth - 20)
-    y += storeHeaderHeight + 12
+    ctx.font = `600 24px ${FONT}`
+    ctx.fillText(storeName.trim(), WIDTH / 2, y + 16, maxWidth)
+    y += headerHeight + 10
   }
 
-  ctx.fillStyle = "#000000"
+  // اسم المنتج
+  ctx.fillStyle = "#000"
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
   ctx.direction = "rtl"
   ctx.font = nameFont
   nameLines.forEach((line, i) => {
-    ctx.fillText(line, WIDTH / 2, y + i * 52 + 26, innerWidth - 24)
+    ctx.fillText(line, WIDTH / 2, y + i * 54 + 27, maxWidth)
   })
-  y += nameBlockHeight + 10
+  y += nameHeight + 10
 
+  // باركود أو رمز SKU اختياري
   if (codeText) {
-    ctx.font = `600 22px ui-monospace, SFMono-Regular, Menlo, monospace`
+    ctx.font = `600 24px ui-monospace, SFMono-Regular, Menlo, monospace`
     ctx.direction = "ltr"
-    ctx.fillText(codeText, WIDTH / 2, y + 14, innerWidth - 24)
+    ctx.fillText(codeText, WIDTH / 2, y + 16, maxWidth)
     y += codeHeight + 10
   }
 
-  const boxX = PADDING
-  const boxY = y + 4
-  const boxW = innerWidth
-  const boxH = priceBoxHeight - 8
-
-  ctx.fillStyle = "#000000"
+  // خط فاصل أنيق بين البيانات والسعر
+  ctx.strokeStyle = "#000"
+  ctx.lineWidth = 2.5
   ctx.beginPath()
-  ctx.roundRect(boxX, boxY, boxW, boxH, 14)
-  ctx.fill()
+  ctx.moveTo(PADDING + 24, y + 4)
+  ctx.lineTo(WIDTH - PADDING - 24, y + 4)
+  ctx.stroke()
+  y += 18
 
+  // السعر البارز
   const amount = (Number(price) || 0).toLocaleString("en-US")
   const priceText = currency === "USD" ? `$${amount}` : `${amount} ل.س`
-
-  ctx.fillStyle = "#ffffff"
+  ctx.fillStyle = "#000"
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.font = `900 74px ${FONT}`
+  ctx.font = `900 78px ${FONT}`
   ctx.direction = currency === "USD" ? "ltr" : "rtl"
-  ctx.fillText(priceText, WIDTH / 2, boxY + boxH / 2 + 2, boxW - 24)
+  ctx.fillText(priceText, WIDTH / 2, y + 44, maxWidth)
 
   return canvas
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
+/** تحويل الصورة إلى أمر GS v 0 (صورة نقطية أبيض وأسود). */
+function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
+  const { width, height } = canvas
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height)
+  const rowBytes = Math.ceil(width / 8)
+  const bytes: number[] = [0x1b, 0x40] // تهيئة الطابعة
+
+  for (let top = 0; top < height; top += 128) {
+    const rows = Math.min(128, height - top)
+    bytes.push(0x1d, 0x76, 0x30, 0x00)
+    bytes.push(rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8)
+
+    for (let y = top; y < top + rows; y += 1) {
+      for (let xByte = 0; xByte < rowBytes; xByte += 1) {
+        let value = 0
+        for (let bit = 0; bit < 8; bit += 1) {
+          const x = xByte * 8 + bit
+          if (x < width && data[(y * width + x) * 4] < 165) {
+            value |= 0x80 >> bit
+          }
+        }
+        bytes.push(value)
+      }
+    }
+  }
+
+  bytes.push(0x1b, 0x64, 0x04) // تقديم الورق 4 أسطر للقص اليدوي
+  return Uint8Array.from(bytes)
 }
 
-/**
- * يفتح نافذة معاينة صغيرة فيها زر طباعة مباشر (ويستدعي الطباعة أو يتركها بزر واحد).
- */
-export function openLabelPrintWindow(
-  label: LabelData,
-  options?: { autoPrint?: boolean }
-): void {
-  const canvas = drawLabel(label)
-  const dataUrl = canvas.toDataURL("image/png")
-  const title = escapeHtml(label.name || "Shelf Label")
-  const autoPrintScript = options?.autoPrint
-    ? "window.addEventListener('load', () => setTimeout(() => window.print(), 150));"
-    : ""
-
-  const win = window.open("", "_blank", "popup=yes,width=420,height=560")
-  if (!win) return
-
-  win.document.write(`<!doctype html>
-<html dir="rtl" lang="ar">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
-    <style>
-      @page { size: 80mm auto; margin: 0; }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        padding: 16px;
-        background: #f4f4f5;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-        font-family: system-ui, -apple-system, sans-serif;
-      }
-      .card {
-        background: #fff;
-        padding: 12px;
-        border-radius: 14px;
-        box-shadow: 0 6px 24px rgba(0,0,0,.08);
-        max-width: 360px;
-        width: 100%;
-      }
-      img {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-      .actions {
-        display: flex;
-        gap: 8px;
-        width: 100%;
-        max-width: 360px;
-      }
-      button {
-        flex: 1;
-        height: 42px;
-        border: 0;
-        border-radius: 999px;
-        background: #111827;
-        color: #fff;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      button.secondary {
-        flex: 0 0 auto;
-        padding: 0 16px;
-        background: #fff;
-        color: #111827;
-        border: 1px solid #d4d4d8;
-      }
-      @media print {
-        body { padding: 0; background: #fff; }
-        .card { padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
-        .actions { display: none; }
-      }
-    </style>
-  </head>
-  <body>
-    <div class="card">
-      <img src="${dataUrl}" alt="${title}" />
-    </div>
-    <div class="actions">
-      <button type="button" onclick="window.print()">طباعة</button>
-      <button type="button" class="secondary" onclick="window.close()">إغلاق</button>
-    </div>
-    <script>${autoPrintScript}</script>
-  </body>
-</html>`)
-  win.document.close()
-  win.focus()
+function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000
+  let binary = ""
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize)
+    binary += String.fromCharCode(...slice)
+  }
+  return btoa(binary)
 }
 
-export async function shareLabelImage(label: LabelData): Promise<void> {
-  const canvas = drawLabel(label)
+async function fallbackShareOrDownloadLabel(
+  canvas: HTMLCanvasElement,
+  fileName: string
+): Promise<void> {
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png", 1)
+    canvas.toBlob(resolve, "image/png")
   )
   if (!blob) return
 
-  const safeName = (label.barcode || label.sku || "shelf-label").trim()
-  const file = new File([blob], `${safeName}.png`, { type: "image/png" })
-
+  const file = new File([blob], fileName, { type: "image/png" })
   if (
     typeof navigator !== "undefined" &&
     typeof navigator.canShare === "function" &&
     navigator.canShare({ files: [file] })
   ) {
-    try {
-      await navigator.share({ files: [file], title: label.name })
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return
-    }
+    await navigator.share({ files: [file], title: fileName })
+    return
   }
+
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
-/** التوافق مع الاستدعاء الحالي في mobile-pos.tsx: يفتح النافذة الصغيرة وفيها زر طباعة. */
+/** يجب استدعاؤها مباشرة من ضغطة زر، وإلا قد يمنع المتصفح فتح RawBT. */
 export function printLabel(label: LabelData): void {
-  openLabelPrintWindow(label, { autoPrint: false })
+  const canvas = drawLabel(label)
+  const bytes = toEscPos(canvas)
+  const base64 = bytesToBase64(bytes)
+
+  const isAndroid =
+    typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
+
+  if (isAndroid && base64.length <= MAX_INTENT_BASE64_CHARS) {
+    window.location.href = `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`
+    return
+  }
+
+  void fallbackShareOrDownloadLabel(canvas, "shelf-label.png")
 }
