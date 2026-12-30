@@ -3722,7 +3722,6 @@
     "ALL_PRODUCTS": "كل المنتجات",
     "AMOUNT_DUE": "المبلغ المطلوب",
     "CHANGE": "المرتجع",
-
     "ALL_IN_CATEGORY": "الكل",
     "INACTIVE": "غير مفعّل",
     "paymentCash": "نقدي",
@@ -3860,7 +3859,9 @@
     },
     "HOME": "الرئيسية",
     "paymentMethodLabel": "طريقة الدفع",
-    "AmountDue": "المبلغ المطلوب"
+    "AmountDue": "المبلغ المطلوب",
+    "refreshCustomers": "تحديث بيانات العملاء",
+    "customerRequiredForCredit": "عميل مطلوب للحصول على ائتمان"
   },
   "PosCreditsManagement": {
     "META_TITLE": "إدارة ذمم نقطة البيع",

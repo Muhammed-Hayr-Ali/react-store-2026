@@ -3853,7 +3853,9 @@
     },
     "HOME": "Home",
     "paymentMethodLabel": "Payment Method",
-    "AmountDue": "Amount Due"
+    "AmountDue": "Amount Due",
+    "refreshCustomers": "Refresh Customers",
+    "customerRequiredForCredit": "Customer Required For Credit"
   },
   "PosCreditsManagement": {
     "META_TITLE": "POS Credit Management",
