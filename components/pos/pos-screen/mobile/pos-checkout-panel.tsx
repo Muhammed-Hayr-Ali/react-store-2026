@@ -147,7 +147,7 @@ export function PosCheckoutPanel({
   }>({ query: null, items: [] })
   const [selectedCustomer, setSelectedCustomer] =
     useState<PosCustomerCreditSummary | null>(null)
-  const [paidAmount, setPaidAmount] = useState<number>(0)
+  const [mixedPaidInput, setMixedPaidInput] = useState<string>("")
   const [cashTendered, setCashTendered] = useState<string>("")
   const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [notes, setNotes] = useState("")
@@ -197,12 +197,17 @@ export function PosCheckoutPanel({
   const cashChangeAmount =
     paymentMethod === "cash" ? Math.max(0, parsedCashTendered - netTotal) : 0
 
+  const parsedMixedPaid =
+    mixedPaidInput.trim() === ""
+      ? 0
+      : Math.max(0, Math.round(Number(mixedPaidInput) || 0))
+
   const effectivePaidAmount =
     paymentMethod === "cash"
       ? netTotal
       : paymentMethod === "credit"
         ? 0
-        : Math.max(0, Math.round(paidAmount))
+        : parsedMixedPaid
 
   const overpaymentAmount =
     paymentMethod === "mixed" ? Math.max(0, effectivePaidAmount - netTotal) : 0
@@ -260,12 +265,12 @@ export function PosCheckoutPanel({
                 onClick={() => {
                   setPaymentMethod(mode.id)
                   if (mode.id === "cash") {
-                    setPaidAmount(netTotal)
+                    setMixedPaidInput("")
                     setCashTendered("")
                   } else if (mode.id === "credit") {
-                    setPaidAmount(0)
+                    setMixedPaidInput("")
                   } else if (mode.id === "mixed") {
-                    setPaidAmount(0)
+                    setMixedPaidInput("")
                   }
                 }}
                 className={cn(
@@ -518,10 +523,10 @@ export function PosCheckoutPanel({
                   >
                     {t("paidCashNowLabel")}
                   </Label>
-                  {paidAmount !== 0 && (
+                  {mixedPaidInput.trim() !== "" && (
                     <button
                       type="button"
-                      onClick={() => setPaidAmount(0)}
+                      onClick={() => setMixedPaidInput("")}
                       className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <RotateCcw aria-hidden="true" className="size-3" />
@@ -534,9 +539,10 @@ export function PosCheckoutPanel({
                   type="number"
                   inputMode="numeric"
                   min={0}
-                  value={paidAmount}
+                  value={mixedPaidInput}
+                  placeholder="0"
                   onFocus={scrollFieldIntoView}
-                  onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
+                  onChange={(e) => setMixedPaidInput(e.target.value)}
                   className="h-11 rounded-full border-border/60 bg-muted/40 px-4 text-center text-base font-semibold tabular-nums"
                 />
               </div>
