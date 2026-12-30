@@ -10,13 +10,13 @@ import { Button } from "@/components/ui/button"
 import { useBarcodeCamera } from "../shared/use-barcode-camera"
 
 /**
- * المراجع المعمارية للملف:
- * [1] إعدادات الكثافة والتباعد والوتيرة (DOT_COUNT, MIN_SEPARATION_PCT, SPAWN_INTERVAL_MS)
- * [2] خوارزمية التوزيع المتباعد وإنشاء النقاط المتفاوتة الحجم (pickNonOverlappingSpot, createDot)
- * [3] دورة حياة التوليد والانتهاء التلقائي للنقاط (useEffect الخاص بـ active و hasError)
- * [4] تعريف حركة النبض/التلاشي في CSS (@keyframes scannerDotSearch)
- * [5] شريط التحكم العلوي (Home، إيقاف الكاميرا، الفلاش)
- * [6] طبقة العرض: معاينة الفيديو، حالة الخطأ، وإطار المسح المزوّد بالنقاط
+- المراجع المعمارية للملف:
+- [1] إعدادات الكثافة والتباعد والوتيرة (DOT_COUNT, MIN_SEPARATION_PCT, SPAWN_INTERVAL_MS)
+- [2] خوارزمية التوزيع المتباعد وإنشاء النقاط المتفاوتة الحجم (pickNonOverlappingSpot, createDot)
+- [3] دورة حياة التوليد والانتهاء التلقائي للنقاط (useEffect الخاص بـ active و hasError)
+- [4] تعريف حركة النبض/التلاشي في CSS (@keyframes scannerDotSearch)
+- [5] شريط التحكم العلوي (البحث أولاً في وضع الكاميرا، Home، الفلاش)
+- [6] طبقة العرض: معاينة الفيديو، حالة الخطأ، وإطار المسح المزوّد بالنقاط
  */
 
 interface MobileScannerProps {
@@ -181,20 +181,20 @@ export function MobileScanner({
           <Button
             type="button"
             size="icon"
-            onClick={handleHomeClick}
-            aria-label={t("HOME")}
-            className="size-10 rounded-full bg-foreground/65"
-          >
-            <Home aria-hidden className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
             onClick={handleStopClick}
             aria-label={t("STOP_CAMERA")}
             className="size-10 rounded-full bg-foreground/65"
           >
             <Search aria-hidden className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            onClick={handleHomeClick}
+            aria-label={t("HOME")}
+            className="size-10 rounded-full bg-foreground/65"
+          >
+            <Home aria-hidden className="size-4" />
           </Button>
           {torchSupported && !hasError && (
             <Button
