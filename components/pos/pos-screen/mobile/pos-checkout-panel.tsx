@@ -6,6 +6,7 @@ import {
   ChevronLeftIcon,
   Clock,
   Layers,
+  RefreshCw,
   RotateCcw,
   UserRound,
   X,
@@ -140,11 +141,13 @@ export function PosCheckoutPanel({
 
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>("cash")
   const [search, setSearch] = useState("")
+  const [refreshKey, setRefreshKey] = useState(0)
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
   const [customerState, setCustomerState] = useState<{
     query: string | null
+    refreshKey: number
     items: PosCustomerCreditSummary[]
-  }>({ query: null, items: [] })
+  }>({ query: null, refreshKey: 0, items: [] })
   const [selectedCustomer, setSelectedCustomer] =
     useState<PosCustomerCreditSummary | null>(null)
   const [mixedPaidInput, setMixedPaidInput] = useState<string>("")
@@ -160,12 +163,14 @@ export function PosCheckoutPanel({
 
     let active = true
     const currentQuery = search
+    const currentRefreshKey = refreshKey
 
     void (async () => {
       const res = await getPosCustomersForCredit(currentQuery)
       if (!active) return
       setCustomerState((prev) => ({
         query: currentQuery,
+        refreshKey: currentRefreshKey,
         items: res.success ? res.data : prev.items,
       }))
     })()
@@ -173,10 +178,11 @@ export function PosCheckoutPanel({
     return () => {
       active = false
     }
-  }, [paymentMethod, search])
+  }, [paymentMethod, search, refreshKey])
 
   const loadingCustomers =
-    paymentMethod !== "cash" && customerState.query !== search
+    paymentMethod !== "cash" &&
+    (customerState.query !== search || customerState.refreshKey !== refreshKey)
   const customers = customerState.items
 
   const safeSubtotal = Math.max(0, Math.round(subtotalAmount))
@@ -236,6 +242,9 @@ export function PosCheckoutPanel({
     [safeSubtotal, paymentState]
   )
 
+  const isCustomerRequiredAndMissing =
+    paymentMethod !== "cash" && !selectedCustomer
+
   const newTotalDebt = selectedCustomer
     ? Math.max(
         0,
@@ -269,13 +278,28 @@ export function PosCheckoutPanel({
     return [...new Set(candidates)]
   }, [netTotal])
 
+  const mixedCashPresets = useMemo(() => {
+    if (netTotal <= 0) return []
+    const candidates = [
+      ...QUICK_CASH_DENOMINATIONS.filter((value) => value < netTotal),
+      netTotal,
+    ]
+    return [...new Set(candidates)]
+  }, [netTotal])
+
   const canSubmit =
     !isSubmitting &&
     validation.valid &&
     netTotal > 0 &&
     !isCashBelowTotal &&
     isCashMultipleOf5 &&
-    isMixedMultipleOf5
+    isMixedMultipleOf5 &&
+    !isCustomerRequiredAndMissing
+
+  const handleConfirm = () => {
+    if (!canSubmit) return
+    onConfirm(paymentState)
+  }
 
   const activeModeLabel = t(
     PAYMENT_MODES.find((m) => m.id === paymentMethod)?.labelKey ?? "paymentCash"
@@ -450,77 +474,104 @@ export function PosCheckoutPanel({
               <CurrencyAmount amount={netTotal} amountClassName="text-4xl" />
             </div>
 
-            {/* زر اختيار الزبون (يفتح نافذة البطاقات) */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCustomerPickerOpen(true)}
-                className={cn(
-                  "group flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-start transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                  selectedCustomer
-                    ? "border-border bg-muted/40"
-                    : "border-dashed border-border/80 bg-muted/25 hover:bg-muted/50"
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar className="size-10 shrink-0 ring-1 ring-border/60">
-                    {selectedCustomer && (
-                      <AvatarImage
-                        src={getCustomerAvatar(selectedCustomer)}
-                        alt={selectedCustomer.fullName}
-                        className="object-cover"
-                      />
-                    )}
-                    <AvatarFallback className="bg-background text-xs font-semibold text-muted-foreground">
-                      {selectedCustomer ? (
-                        getInitials(selectedCustomer.fullName)
-                      ) : (
-                        <UserRound aria-hidden="true" className="size-4" />
+            {/* زر اختيار الزبون + زر التحديث + زر المسح */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCustomerPickerOpen(true)}
+                  className={cn(
+                    "group flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl border px-3 py-2 text-start transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
+                    selectedCustomer
+                      ? "border-border bg-muted/40"
+                      : "border-dashed border-border/80 bg-muted/25 hover:bg-muted/50"
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar className="size-10 shrink-0 ring-1 ring-border/60">
+                      {selectedCustomer && (
+                        <AvatarImage
+                          src={getCustomerAvatar(selectedCustomer)}
+                          alt={selectedCustomer.fullName}
+                          className="object-cover"
+                        />
                       )}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {selectedCustomer
-                        ? selectedCustomer.fullName
-                        : t("customerSearchPlaceholder")}
-                    </p>
-                    {selectedCustomer ? (
-                      <p className="truncate text-xs text-muted-foreground tabular-nums">
-                        {selectedCustomer.phone
-                          ? `${selectedCustomer.phone} · `
-                          : ""}
-                        {t("customerBalanceShort", {
-                          balance:
-                            selectedCustomer.currentBalance.toLocaleString(),
-                        })}
+                      <AvatarFallback className="bg-background text-xs font-semibold text-muted-foreground">
+                        {selectedCustomer ? (
+                          getInitials(selectedCustomer.fullName)
+                        ) : (
+                          <UserRound aria-hidden="true" className="size-4" />
+                        )}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {selectedCustomer
+                          ? selectedCustomer.fullName
+                          : t("customerSearchPlaceholder")}
                       </p>
-                    ) : (
-                      <p className="truncate text-xs text-muted-foreground">
-                        {loadingCustomers
-                          ? t("loadingCustomers")
-                          : `${customers.length}`}
-                      </p>
-                    )}
+                      {selectedCustomer ? (
+                        <p className="truncate text-xs text-muted-foreground tabular-nums">
+                          {selectedCustomer.phone
+                            ? `${selectedCustomer.phone} · `
+                            : ""}
+                          {t("customerBalanceShort", {
+                            balance:
+                              selectedCustomer.currentBalance.toLocaleString(),
+                          })}
+                        </p>
+                      ) : (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {loadingCustomers
+                            ? t("loadingCustomers")
+                            : `${customers.length}`}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <ChevronLeftIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground/60 ltr:rotate-180"
-                />
-              </button>
+                  <ChevronLeftIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground/60 ltr:rotate-180"
+                  />
+                </button>
 
-              {selectedCustomer && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={t("CLEAR")}
-                  onClick={() => setSelectedCustomer(null)}
-                  className="size-11 shrink-0 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  disabled={loadingCustomers}
+                  aria-label={t("refreshCustomers")}
+                  title={t("refreshCustomers")}
+                  onClick={() => setRefreshKey((prev) => prev + 1)}
+                  className="size-11 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  <X aria-hidden="true" className="size-4" />
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4",
+                      loadingCustomers && "animate-spin"
+                    )}
+                  />
                 </Button>
+
+                {selectedCustomer && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("CLEAR")}
+                    onClick={() => setSelectedCustomer(null)}
+                    className="size-11 shrink-0 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                  </Button>
+                )}
+              </div>
+
+              {isCustomerRequiredAndMissing && (
+                <p className="px-2 text-xs font-medium text-destructive">
+                  {t("customerRequiredForCredit")}
+                </p>
               )}
             </div>
 
@@ -615,7 +666,7 @@ export function PosCheckoutPanel({
             )}
 
             {paymentMethod === "mixed" && (
-              <div className="space-y-1.5 px-1">
+              <div className="space-y-2 px-1">
                 <div className="flex items-center justify-between gap-2">
                   <Label
                     htmlFor="pos-mixed-paid"
@@ -654,6 +705,35 @@ export function PosCheckoutPanel({
                   <p className="text-center text-xs font-medium text-destructive">
                     {t("paidAmountMustEndWith0Or5")}
                   </p>
+                )}
+
+                {mixedCashPresets.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-1.5 pt-0.5">
+                    {mixedCashPresets.map((preset) => {
+                      const selected =
+                        mixedPaidInput.trim() !== "" &&
+                        parsedMixedPaid === preset
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setMixedPaidInput(String(preset))}
+                          className={cn(
+                            "h-8 rounded-full px-3.5 text-xs font-medium transition-all duration-200",
+                            selected
+                              ? "bg-foreground text-background shadow-2xs"
+                              : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <CurrencyAmount
+                            amount={preset}
+                            amountClassName="text-xs"
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
               </div>
             )}
@@ -734,7 +814,7 @@ export function PosCheckoutPanel({
           <Button
             type="button"
             disabled={!canSubmit}
-            onClick={() => onConfirm(paymentState)}
+            onClick={handleConfirm}
             className="h-13 w-full rounded-full text-[15px] font-semibold"
           >
             {isSubmitting ? (
@@ -763,7 +843,7 @@ export function PosCheckoutPanel({
               ? { maxHeight: `${pickerKeyboardOffset.maxHeightPx}px` }
               : {}),
           }}
-          className="z-100 flex max-h-[82dvh] flex-col overflow-hidden transition-[bottom] duration-150"
+          className="z-[100] flex max-h-[82dvh] flex-col overflow-hidden transition-[bottom] duration-150"
         >
           <BottomSheetHeader className="shrink-0 pt-0">
             <BottomSheetTitle>
@@ -771,14 +851,31 @@ export function PosCheckoutPanel({
             </BottomSheetTitle>
           </BottomSheetHeader>
           <BottomSheetBody className="flex min-h-0 flex-1 flex-col gap-3 px-3 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Input
-              type="search"
-              value={search}
-              onFocus={scrollFieldIntoView}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("customerSearchPlaceholder")}
-              className="h-11 shrink-0 rounded-full border-border/60 bg-muted/40 px-4 text-sm"
-            />
+            <div className="flex shrink-0 items-center gap-2">
+              <Input
+                type="search"
+                value={search}
+                onFocus={scrollFieldIntoView}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("customerSearchPlaceholder")}
+                className="h-11 min-w-0 flex-1 rounded-full border-border/60 bg-muted/40 px-4 text-sm"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={loadingCustomers}
+                aria-label={t("refreshCustomers")}
+                title={t("refreshCustomers")}
+                onClick={() => setRefreshKey((prev) => prev + 1)}
+                className="size-11 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={cn("size-4", loadingCustomers && "animate-spin")}
+                />
+              </Button>
+            </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
               {loadingCustomers ? (
