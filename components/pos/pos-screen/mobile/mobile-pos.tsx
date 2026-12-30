@@ -307,7 +307,6 @@ export function MobilePos({ pos }: { pos: PosController }) {
 
     if (!result?.success) return
 
-    cartActions.clear()
     setRemoved(null)
     setCheckoutOpen(false)
     showLocalNotice(

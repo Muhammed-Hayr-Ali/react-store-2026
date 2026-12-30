@@ -78,9 +78,7 @@ export function PosCheckoutPanel({
         : Math.max(0, Math.round(paidAmount))
 
   const overpaymentAmount =
-    paymentMethod === "mixed"
-      ? Math.max(0, effectivePaidAmount - netTotal)
-      : 0
+    paymentMethod === "mixed" ? Math.max(0, effectivePaidAmount - netTotal) : 0
 
   const paymentState: CheckoutPaymentState = useMemo(
     () => ({
@@ -144,31 +142,41 @@ export function PosCheckoutPanel({
             <p className="text-xs opacity-70">{t("loadingCustomers")}</p>
           ) : (
             <div className="max-h-36 space-y-1 overflow-y-auto">
-              {customers.map((c) => (
-                <button
-                  key={c.profileId}
-                  type="button"
-                  onClick={() => setSelectedCustomer(c)}
-                  className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-start text-xs ${
-                    selectedCustomer?.profileId === c.profileId
-                      ? "border-foreground font-semibold"
-                      : ""
-                  }`}
-                >
-                  <span>
-                    {c.fullName} {c.phone ? `(${c.phone})` : ""}
-                  </span>
-                  <span>
-                    {t("customerBalanceShort", {
-                      balance: c.currentBalance.toLocaleString(),
-                    })}
-                    {c.creditLimit > 0
-                      ? ` / ${c.creditLimit.toLocaleString()}`
-                      : ""}
-                    {c.isCreditBlocked ? ` · ${t("creditBlocked")}` : ""}
-                  </span>
-                </button>
-              ))}
+              {customers.map((c) => {
+                const isOverLimit =
+                  c.creditLimit > 0 && c.currentBalance >= c.creditLimit
+                return (
+                  <button
+                    key={c.profileId}
+                    type="button"
+                    onClick={() => setSelectedCustomer(c)}
+                    className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-start text-xs ${
+                      selectedCustomer?.profileId === c.profileId
+                        ? "border-foreground font-semibold"
+                        : ""
+                    }`}
+                  >
+                    <span>
+                      {c.fullName} {c.phone ? `(${c.phone})` : ""}
+                    </span>
+                    <span>
+                      {t("customerBalanceShort", {
+                        balance: c.currentBalance.toLocaleString(),
+                      })}
+                      {c.creditLimit > 0
+                        ? ` / ${c.creditLimit.toLocaleString()}`
+                        : ""}
+                      {c.isCreditBlocked ? ` · ${t("creditBlocked")}` : ""}
+                      {isOverLimit ? (
+                        <span className="text-destructive">
+                          {" · "}
+                          {t("creditLimitReached")}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           )}
 
@@ -199,7 +207,9 @@ export function PosCheckoutPanel({
               </div>
               {overpaymentAmount > 0 && (
                 <div className="font-medium text-emerald-600 dark:text-emerald-400">
-                  {overpaymentAmount.toLocaleString()} SYP
+                  {t("debtPaymentLabel", {
+                    amount: overpaymentAmount.toLocaleString(),
+                  })}
                 </div>
               )}
             </div>
