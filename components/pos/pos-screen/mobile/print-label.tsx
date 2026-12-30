@@ -18,9 +18,14 @@ export interface LabelData {
 
 /** 576 نقطة = 72mm (ورق 80mm). لورق 58mm استخدم 384. */
 const WIDTH = 576
-const PADDING = 20
+const PADDING = 14
 const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
 const MAX_INTENT_BASE64_CHARS = 90_000
+
+interface SplitPrice {
+  amountText: string
+  unitText: string
+}
 
 function wrapText(
   ctx: CanvasRenderingContext2D,
@@ -96,6 +101,90 @@ function formatSypText(
   return `${Math.round(num).toLocaleString("en-US")} ل.س`
 }
 
+function splitPriceAndUnit(formatted: string): SplitPrice {
+  const trimmed = formatted.trim()
+  const spaced = trimmed.match(/^(.*?)[\s\u00a0]+([^\s\u00a0]+)$/)
+  if (spaced) {
+    return { amountText: spaced[1], unitText: spaced[2] }
+  }
+  const suffix = trimmed.match(/^([0-9.,\u0660-\u0669]+)(.+)$/)
+  if (suffix) {
+    return { amountText: suffix[1], unitText: suffix[2].trim() }
+  }
+  return { amountText: trimmed, unitText: "" }
+}
+
+function drawPriceCenteredWithSmallUnit(
+  ctx: CanvasRenderingContext2D,
+  formatted: string,
+  centerX: number,
+  centerY: number,
+  maxWidth: number,
+  amountSizePx: number,
+  unitSizePx: number,
+  weight: 900 | 700 = 900
+): void {
+  const { amountText, unitText } = splitPriceAndUnit(formatted)
+  const gap = unitText ? 10 : 0
+
+  ctx.save()
+  ctx.fillStyle = "#000"
+  ctx.textBaseline = "middle"
+  ctx.textAlign = "left"
+  ctx.direction = "ltr"
+
+  ctx.font = `700 ${unitSizePx}px ${FONT}`
+  const unitW = unitText ? ctx.measureText(unitText).width : 0
+
+  ctx.font = `${weight} ${amountSizePx}px ${FONT}`
+  const rawAmountW = ctx.measureText(amountText).width
+  const availableAmountW = Math.max(40, maxWidth - unitW - gap)
+  const scale = rawAmountW > availableAmountW ? availableAmountW / rawAmountW : 1
+  const amountW = rawAmountW * scale
+
+  const totalW = amountW + gap + unitW
+  const startX = centerX - totalW / 2
+
+  ctx.fillText(amountText, startX, centerY, availableAmountW)
+
+  if (unitText) {
+    ctx.font = `700 ${unitSizePx}px ${FONT}`
+    const unitY = centerY + Math.round((amountSizePx * scale - unitSizePx) * 0.22)
+    ctx.fillText(unitText, startX + amountW + gap, unitY)
+  }
+
+  ctx.restore()
+}
+
+function drawStrikethroughCompareLine(
+  ctx: CanvasRenderingContext2D,
+  compareText: string,
+  centerX: number,
+  centerY: number,
+  maxWidth: number
+): void {
+  const label = `قبل ${compareText}`
+  ctx.save()
+  ctx.fillStyle = "#000"
+  ctx.strokeStyle = "#000"
+  ctx.font = `600 24px ${FONT}`
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  ctx.direction = "rtl"
+
+  const textW = Math.min(ctx.measureText(label).width, maxWidth)
+  ctx.fillText(label, centerX, centerY, maxWidth)
+
+  const strikeStart = centerX - textW / 2 - 4
+  const strikeEnd = centerX + textW / 2 + 4
+  ctx.lineWidth = 2.4
+  ctx.beginPath()
+  ctx.moveTo(strikeStart, centerY)
+  ctx.lineTo(strikeEnd, centerY)
+  ctx.stroke()
+  ctx.restore()
+}
+
 export function drawLabel({
   name,
   price,
@@ -110,53 +199,54 @@ export function drawLabel({
   const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) throw new Error("Canvas is not supported")
 
-  const innerWidth = WIDTH - PADDING * 2 - 20
+  const innerWidth = WIDTH - PADDING * 2 - 16
   const codeText = (barcode || sku || "").trim()
 
-  const headerHeight = storeName?.trim() ? 24 : 0
+  const headerHeight = storeName?.trim() ? 22 : 0
   const nameFont = `700 36px ${FONT}`
   ctx.font = nameFont
   const nameLines = wrapText(ctx, name, innerWidth, 2)
-  const nameHeight = Math.max(1, nameLines.length) * 44
-  const codeHeight = codeText ? 24 : 0
+  const nameHeight = Math.max(1, nameLines.length) * 42
+  const codeHeight = codeText ? 22 : 0
 
   const currentPriceText =
     formatSypText(price, currency, toSypLabel) ?? "0 ل.س"
   const compareText = formatSypText(compareAtPrice, currency, toSypLabel)
   const hasCompare = Boolean(compareText)
 
-  const priceBoxHeight = hasCompare ? 76 : 80
-  const gapBeforePriceBox = 14
+  const compareRowHeight = hasCompare ? 34 : 0
+  const priceBoxHeight = 76
+  const gapBeforePriceBox = 8
 
   canvas.width = WIDTH
   canvas.height =
     PADDING * 2 +
-    (headerHeight ? headerHeight + 6 : 0) +
+    (headerHeight ? headerHeight + 4 : 0) +
     nameHeight +
-    (codeHeight ? codeHeight + 6 : 0) +
+    (codeHeight ? codeHeight + 4 : 0) +
     gapBeforePriceBox +
-    priceBoxHeight +
-    8
+    compareRowHeight +
+    priceBoxHeight
 
   // خلفية بيضاء نقية بعد ضبط الأبعاد
   ctx.fillStyle = "#fff"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  // مربع خارجي أوسع مع هوامش داخلية مريحة
+  // إطار خارجي مع هوامش داخلية مريحة
   ctx.strokeStyle = "#000"
   ctx.lineWidth = 3
-  ctx.strokeRect(6, 6, WIDTH - 12, canvas.height - 12)
+  ctx.strokeRect(3, 3, WIDTH - 6, canvas.height - 6)
 
-  let y = PADDING + 4
+  let y = PADDING
 
   if (storeName?.trim()) {
     ctx.fillStyle = "#000"
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.direction = "rtl"
-    ctx.font = `600 20px ${FONT}`
-    ctx.fillText(storeName.trim(), WIDTH / 2, y + 11, innerWidth)
-    y += headerHeight + 6
+    ctx.font = `600 19px ${FONT}`
+    ctx.fillText(storeName.trim(), WIDTH / 2, y + 10, innerWidth)
+    y += headerHeight + 4
   }
 
   // اسم المنتج
@@ -166,62 +256,50 @@ export function drawLabel({
   ctx.direction = "rtl"
   ctx.font = nameFont
   nameLines.forEach((line, i) => {
-    ctx.fillText(line, WIDTH / 2, y + i * 44 + 22, innerWidth)
+    ctx.fillText(line, WIDTH / 2, y + i * 42 + 21, innerWidth)
   })
-  y += nameHeight + 6
+  y += nameHeight + 4
 
   // باركود أو SKU اختياري
   if (codeText) {
-    ctx.font = `600 20px ui-monospace, SFMono-Regular, Menlo, monospace`
+    ctx.font = `600 19px ui-monospace, SFMono-Regular, Menlo, monospace`
     ctx.direction = "ltr"
-    ctx.fillText(codeText, WIDTH / 2, y + 11, innerWidth)
-    y += codeHeight + 6
+    ctx.fillText(codeText, WIDTH / 2, y + 10, innerWidth)
+    y += codeHeight + 4
   }
 
-  // مربع مستقل حول السعر (بدون خط فاصل أسفل الاسم)
-  const boxX = PADDING + 6
-  const boxY = y + gapBeforePriceBox - 4
-  const boxW = WIDTH - (PADDING + 6) * 2
-  const boxH = priceBoxHeight
+  y += gapBeforePriceBox
+
+  // مكان مخصص ومستقل للسعر القديم المشطوب فوق مربع السعر الحالي
+  if (hasCompare && compareText) {
+    drawStrikethroughCompareLine(
+      ctx,
+      compareText,
+      WIDTH / 2,
+      y + compareRowHeight / 2 - 2,
+      innerWidth
+    )
+    y += compareRowHeight
+  }
+
+  // مربع مستقل حول السعر الحالي (بدون خط فاصل أسفل الاسم)
+  const boxX = PADDING + 4
+  const boxW = WIDTH - (PADDING + 4) * 2
 
   ctx.strokeStyle = "#000"
   ctx.lineWidth = 2.5
-  ctx.strokeRect(boxX, boxY, boxW, boxH)
+  ctx.strokeRect(boxX, y, boxW, priceBoxHeight)
 
-  // السعر الحالي بالليرة السورية + سعر قبل الخصم مشطوب إن وجد داخل المربع
-  const centerY = boxY + boxH / 2
-  const boxInnerWidth = boxW - 28
-  ctx.fillStyle = "#000"
-  ctx.textBaseline = "middle"
-
-  if (hasCompare && compareText) {
-    ctx.font = `900 54px ${FONT}`
-    ctx.direction = "rtl"
-    ctx.textAlign = "right"
-    const priceX = boxX + boxW - 16
-    ctx.fillText(currentPriceText, priceX, centerY, boxInnerWidth * 0.65)
-
-    const strikeFont = `600 28px ${FONT}`
-    ctx.font = strikeFont
-    ctx.textAlign = "left"
-    const strikeX = boxX + 16
-    const strikeWidth = Math.min(
-      ctx.measureText(compareText).width,
-      boxInnerWidth * 0.32
-    )
-    ctx.fillText(compareText, strikeX, centerY, boxInnerWidth * 0.32)
-
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.moveTo(strikeX - 2, centerY)
-    ctx.lineTo(strikeX + strikeWidth + 2, centerY)
-    ctx.stroke()
-  } else {
-    ctx.font = `900 60px ${FONT}`
-    ctx.direction = "rtl"
-    ctx.textAlign = "center"
-    ctx.fillText(currentPriceText, WIDTH / 2, centerY, boxInnerWidth)
-  }
+  drawPriceCenteredWithSmallUnit(
+    ctx,
+    currentPriceText,
+    WIDTH / 2,
+    y + priceBoxHeight / 2 + 1,
+    boxW - 24,
+    60,
+    24,
+    900
+  )
 
   return canvas
 }
@@ -252,7 +330,7 @@ function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
     }
   }
 
-  bytes.push(0x1b, 0x64, 0x03)
+  bytes.push(0x1b, 0x64, 0x02)
   return Uint8Array.from(bytes)
 }
 
