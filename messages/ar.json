@@ -365,7 +365,8 @@
     "INVALID_POS_SALE_ID": "معرّف فاتورة الكاشير غير صالح.",
     "FETCH_POS_INVOICE_FAILED": "تعذّر جلب تفاصيل فاتورة الكاشير.",
     "INVALID_POS_INVOICES_FILTER": "معايير تصفية فواتير الكاشير غير صالحة.",
-    "FETCH_POS_INVOICES_FAILED": "تعذّر جلب قائمة فواتير الكاشير."
+    "FETCH_POS_INVOICES_FAILED": "تعذّر جلب قائمة فواتير الكاشير.",
+    "GENERIC_ERROR": "حدث خطأ غير متوقع. يرجى المحاولة مجدداً."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "يرجى التحقق من صحة البيانات المدخلة.",
