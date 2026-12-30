@@ -2,7 +2,7 @@
 
 type AudioContextConstructor = typeof AudioContext
 
-interface SoundNote {
+interface ToneSpec {
   freq: number
   start: number
   duration: number
@@ -12,7 +12,7 @@ interface SoundNote {
 
 let sharedAudioContext: AudioContext | null = null
 let isMuted = false
-let lastErrorSoundAt = 0
+let lastErrorPlayedAt = 0
 
 function getAudioContextConstructor(): AudioContextConstructor | null {
   if (typeof window === "undefined") return null
@@ -38,23 +38,6 @@ function getOrCreateAudioContext(): AudioContext | null {
   return sharedAudioContext
 }
 
-/**
- * استدعِ هذه الدالة عند نقرة زر إتمام البيع (قبل انتظار رد السيرفر)
- * لرفع قيود التشغيل التلقائي في iOS Safari وAndroid Chrome.
- */
-export async function preparePosAudio(): Promise<void> {
-  const ctx = getOrCreateAudioContext()
-  if (!ctx) return
-
-  if (ctx.state === "suspended") {
-    try {
-      await ctx.resume()
-    } catch {
-      // تجاهل الأخطاء في حال عدم سماح المتصفح بعد
-    }
-  }
-}
-
 export function setPosSoundsMuted(muted: boolean): void {
   isMuted = muted
 }
@@ -63,93 +46,125 @@ export function isPosSoundsMuted(): boolean {
   return isMuted
 }
 
-async function playToneSequence(notes: SoundNote[]): Promise<void> {
+/**
+ * يُستدعى عند نقرة زر إتمام البيع (قبل الـ await) لفتح السياق ضمن لفتة المستخدم.
+ */
+export async function preparePosAudio(): Promise<boolean> {
+  const ctx = getOrCreateAudioContext()
+  if (!ctx) return false
+
+  try {
+    if (ctx.state === "suspended") {
+      await ctx.resume()
+    }
+    return ctx.state === "running"
+  } catch {
+    return false
+  }
+}
+
+export function unlockBeep(): void {
+  void preparePosAudio()
+}
+
+export function playAddVibrate(): void {
+  try {
+    navigator.vibrate?.(35)
+  } catch {
+    // تجاهل على الأجهزة غير الداعمة
+  }
+}
+
+async function playSequence(
+  tones: ToneSpec[],
+  vibratePattern?: number | number[]
+): Promise<void> {
   if (isMuted) return
 
   const ctx = getOrCreateAudioContext()
   if (!ctx) return
 
-  if (ctx.state === "suspended") {
-    try {
+  try {
+    if (ctx.state === "suspended") {
       await ctx.resume()
-    } catch {
-      return
     }
-  }
+    if (ctx.state !== "running") return
 
-  const now = ctx.currentTime + 0.01
+    const baseTime = ctx.currentTime + 0.015
+    const masterGain = ctx.createGain()
+    masterGain.gain.setValueAtTime(1, baseTime)
+    masterGain.connect(ctx.destination)
 
-  // فلتر تمرير منخفض ناعم لإعطاء النغمة طابعاً دافئاً قريباً من أجهزة Apple
-  const masterFilter = ctx.createBiquadFilter()
-  masterFilter.type = "lowpass"
-  masterFilter.frequency.setValueAtTime(3400, now)
+    let maxEnd = baseTime
 
-  const masterGain = ctx.createGain()
-  masterGain.gain.setValueAtTime(0.85, now)
+    for (const tone of tones) {
+      const startTime = baseTime + tone.start
+      const endTime = startTime + tone.duration
+      maxEnd = Math.max(maxEnd, endTime)
 
-  masterFilter.connect(masterGain)
-  masterGain.connect(ctx.destination)
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
 
-  let maxEndTime = now
+      osc.type = tone.type ?? "sine"
+      osc.frequency.setValueAtTime(tone.freq, startTime)
 
-  for (const note of notes) {
-    const startTime = now + note.start
-    const endTime = startTime + note.duration
-    maxEndTime = Math.max(maxEndTime, endTime)
+      gain.gain.setValueAtTime(0.0001, startTime)
+      gain.gain.exponentialRampToValueAtTime(
+        Math.max(0.0002, tone.gain),
+        startTime + 0.014
+      )
+      gain.gain.exponentialRampToValueAtTime(0.0001, endTime)
 
-    const osc = ctx.createOscillator()
-    const noteGain = ctx.createGain()
+      osc.connect(gain)
+      gain.connect(masterGain)
 
-    osc.type = note.type ?? "sine"
-    osc.frequency.setValueAtTime(note.freq, startTime)
-
-    // هجوم سريع وتلاشٍ ناعم بدون فرقعة
-    noteGain.gain.setValueAtTime(0.0001, startTime)
-    noteGain.gain.exponentialRampToValueAtTime(
-      Math.max(0.0002, note.gain),
-      startTime + 0.014
-    )
-    noteGain.gain.exponentialRampToValueAtTime(0.0001, endTime)
-
-    osc.connect(noteGain)
-    noteGain.connect(masterFilter)
-
-    osc.start(startTime)
-    osc.stop(endTime + 0.025)
-  }
-
-  // فصل العقد بعد انتهاء النغمة دون إغلاق السياق المشترك
-  const cleanupMs = Math.ceil((maxEndTime - ctx.currentTime + 0.1) * 1000)
-  window.setTimeout(() => {
-    try {
-      masterFilter.disconnect()
-      masterGain.disconnect()
-    } catch {
-      // تجاهل
+      osc.start(startTime)
+      osc.stop(endTime + 0.03)
     }
-  }, Math.max(100, cleanupMs))
+
+    if (vibratePattern !== undefined) {
+      try {
+        navigator.vibrate?.(vibratePattern)
+      } catch {
+        // تجاهل
+      }
+    }
+
+    const cleanupMs = Math.ceil((maxEnd - ctx.currentTime + 0.12) * 1000)
+    window.setTimeout(() => {
+      try {
+        masterGain.disconnect()
+      } catch {
+        // تجاهل
+      }
+    }, Math.max(120, cleanupMs))
+  } catch {
+    // تجاهل قيود المتصفح
+  }
 }
 
-/**
- * نغمة نجاح قريبة من صوت Apple Pay (B5 -> E6) عند إتمام البيع بنجاح.
- */
+/** صوت نجاح البيع (نغمة شبيهة بـ Apple Pay). */
 export function playApplePaySuccessSound(): void {
-  void playToneSequence([
-    { freq: 987.77, start: 0, duration: 0.15, gain: 0.16, type: "sine" },
-    { freq: 1318.51, start: 0.095, duration: 0.32, gain: 0.2, type: "sine" },
-  ])
+  void playSequence(
+    [
+      { freq: 987.77, start: 0, duration: 0.14, gain: 0.18, type: "sine" },
+      { freq: 1318.51, start: 0.095, duration: 0.3, gain: 0.22, type: "sine" },
+    ],
+    [40, 30, 70]
+  )
 }
 
-/**
- * نغمة فشل واضحة وهادئة (نبضتان هابطتان) عند رفض العملية أو خطأ السيرفر.
- */
+/** صوت فشل البيع (نبضتان هابطتان واضحتان مع منع التكرار السريع). */
 export function playPosErrorSound(): void {
-  const nowMs = Date.now()
-  if (nowMs - lastErrorSoundAt < 450) return
-  lastErrorSoundAt = nowMs
+  const now = Date.now()
+  if (now - lastErrorPlayedAt < 450) return
+  lastErrorPlayedAt = now
 
-  void playToneSequence([
-    { freq: 311.13, start: 0, duration: 0.12, gain: 0.14, type: "triangle" },
-    { freq: 220, start: 0.14, duration: 0.24, gain: 0.15, type: "triangle" },
-  ])
+  void playSequence(
+    [
+      { freq: 311.13, start: 0, duration: 0.13, gain: 0.16, type: "triangle" },
+      { freq: 220, start: 0.14, duration: 0.24, gain: 0.17, type: "triangle" },
+    ],
+    [80, 40, 80]
+  )
 }

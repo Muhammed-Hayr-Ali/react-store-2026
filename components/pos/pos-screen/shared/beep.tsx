@@ -1,8 +1,7 @@
 let audioCtx: AudioContext | null = null
 
-/** Call from a click: iOS only starts audio after a user gesture. */
-export function unlockBeep() {
-  if (typeof window === "undefined") return
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null
 
   try {
     const AudioContextClass =
@@ -10,14 +9,46 @@ export function unlockBeep() {
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext
 
-    if (!AudioContextClass) return
+    if (!AudioContextClass) return null
 
-    audioCtx ??= new AudioContextClass()
-    if (audioCtx.state === "suspended") {
-      void audioCtx.resume()
+    if (!audioCtx || audioCtx.state === "closed") {
+      audioCtx = new AudioContextClass()
+    }
+
+    return audioCtx
+  } catch {
+    return null
+  }
+}
+
+/** Call from a click: iOS only starts audio after a user gesture. */
+export function unlockBeep() {
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  try {
+    if (ctx.state === "suspended") {
+      void ctx.resume()
     }
   } catch {
     // Audio may be blocked on restricted browsers.
+  }
+}
+
+async function withUnlockedContext(
+  run: (ctx: AudioContext) => void
+): Promise<void> {
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  try {
+    if (ctx.state === "suspended") {
+      await ctx.resume()
+    }
+    if (ctx.state !== "running") return
+    run(ctx)
+  } catch {
+    // Ignore audio blocks on restricted browsers.
   }
 }
 
@@ -31,43 +62,34 @@ export function playAddVibrate() {
 }
 
 export function playScanBeep() {
-  unlockBeep()
-  if (!audioCtx) return
-
-  try {
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
+  void withUnlockedContext((ctx) => {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
 
     osc.type = "sine"
-    osc.frequency.setValueAtTime(1400, audioCtx.currentTime)
+    osc.frequency.setValueAtTime(1400, ctx.currentTime)
 
-    gain.gain.setValueAtTime(0.001, audioCtx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.16, audioCtx.currentTime + 0.015)
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.13)
+    gain.gain.setValueAtTime(0.001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.13)
 
     osc.connect(gain)
-    gain.connect(audioCtx.destination)
+    gain.connect(ctx.destination)
 
     osc.start()
-    osc.stop(audioCtx.currentTime + 0.14)
+    osc.stop(ctx.currentTime + 0.14)
 
     navigator.vibrate?.(60)
-  } catch {
-    // Ignore audio/vibration blocks on restricted browsers.
-  }
+  })
 }
 
 /** Two low tones to signal a missing, inactive, or out-of-stock product. */
 export function playErrorBeep() {
-  unlockBeep()
-  if (!audioCtx) return
-
-  try {
-    const now = audioCtx.currentTime
+  void withUnlockedContext((ctx) => {
+    const now = ctx.currentTime
     const playTone = (start: number, duration: number, freq: number) => {
-      if (!audioCtx) return
-      const osc = audioCtx.createOscillator()
-      const gain = audioCtx.createGain()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
 
       osc.type = "sawtooth"
       osc.frequency.setValueAtTime(freq, start)
@@ -77,7 +99,7 @@ export function playErrorBeep() {
       gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
 
       osc.connect(gain)
-      gain.connect(audioCtx.destination)
+      gain.connect(ctx.destination)
 
       osc.start(start)
       osc.stop(start + duration + 0.01)
@@ -87,22 +109,16 @@ export function playErrorBeep() {
     playTone(now + 0.15, 0.18, 220)
 
     navigator.vibrate?.([80, 40, 80])
-  } catch {
-    // Ignore audio/vibration blocks on restricted browsers.
-  }
+  })
 }
 
 /** Ascending three-note chime to confirm a completed sale. */
 export function playCheckoutBeep() {
-  unlockBeep()
-  if (!audioCtx) return
-
-  try {
-    const now = audioCtx.currentTime
+  void withUnlockedContext((ctx) => {
+    const now = ctx.currentTime + 0.01
     const playTone = (start: number, duration: number, freq: number) => {
-      if (!audioCtx) return
-      const osc = audioCtx.createOscillator()
-      const gain = audioCtx.createGain()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
 
       osc.type = "triangle"
       osc.frequency.setValueAtTime(freq, start)
@@ -112,7 +128,7 @@ export function playCheckoutBeep() {
       gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
 
       osc.connect(gain)
-      gain.connect(audioCtx.destination)
+      gain.connect(ctx.destination)
 
       osc.start(start)
       osc.stop(start + duration + 0.01)
@@ -123,7 +139,5 @@ export function playCheckoutBeep() {
     playTone(now + 0.19, 0.28, 1568)
 
     navigator.vibrate?.([40, 30, 70])
-  } catch {
-    // Ignore audio/vibration blocks on restricted browsers.
-  }
+  })
 }
