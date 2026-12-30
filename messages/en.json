@@ -391,8 +391,7 @@
     "ACCESS_DENIED": "Sign-in access was denied by the provider.",
     "MISSING_AUTH_CODE": "Authorization code is missing from the callback URL.",
     "EXCHANGE_FAILED": "Failed to complete sign-in verification.",
-    "GENERIC_ERROR": "An unexpected error occurred. Please try again.",
-    "CREDIT_LOOKUP_FAILED": "Failed to check customer credit balance, please try again"
+    "GENERIC_ERROR": "An unexpected error occurred. Please try again."
   },
   "AuthValidation": {
     "EMAIL_REQUIRED": "Email is required.",
