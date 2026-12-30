@@ -194,6 +194,10 @@ export function PosCheckoutPanel({
     paymentMethod === "cash" &&
     cashTendered.trim() !== "" &&
     parsedCashTendered < netTotal
+  const isCashMultipleOf5 =
+    paymentMethod !== "cash" ||
+    cashTendered.trim() === "" ||
+    parsedCashTendered % 5 === 0
   const cashChangeAmount =
     paymentMethod === "cash" ? Math.max(0, parsedCashTendered - netTotal) : 0
 
@@ -201,6 +205,10 @@ export function PosCheckoutPanel({
     mixedPaidInput.trim() === ""
       ? 0
       : Math.max(0, Math.round(Number(mixedPaidInput) || 0))
+  const isMixedMultipleOf5 =
+    paymentMethod !== "mixed" ||
+    mixedPaidInput.trim() === "" ||
+    parsedMixedPaid % 5 === 0
 
   const effectivePaidAmount =
     paymentMethod === "cash"
@@ -247,7 +255,8 @@ export function PosCheckoutPanel({
     ? Math.min(100, Math.max(0, (newTotalDebt / creditLimit) * 100))
     : 0
   const isOverCreditLimit = hasCreditLimit && newTotalDebt > creditLimit
-  const isNearCreditLimit = hasCreditLimit && !isOverCreditLimit && creditRatioPct >= 80
+  const isNearCreditLimit =
+    hasCreditLimit && !isOverCreditLimit && creditRatioPct >= 80
 
   const activeErrorKey = validation.blockingReason ?? serverErrorKey ?? null
 
@@ -261,7 +270,12 @@ export function PosCheckoutPanel({
   }, [netTotal])
 
   const canSubmit =
-    !isSubmitting && validation.valid && netTotal > 0 && !isCashBelowTotal
+    !isSubmitting &&
+    validation.valid &&
+    netTotal > 0 &&
+    !isCashBelowTotal &&
+    isCashMultipleOf5 &&
+    isMixedMultipleOf5
 
   const activeModeLabel = t(
     PAYMENT_MODES.find((m) => m.id === paymentMethod)?.labelKey ?? "paymentCash"
@@ -318,14 +332,14 @@ export function PosCheckoutPanel({
         </div>
 
         {/* 3. تفاصيل الدفع النقدي */}
-      {paymentMethod === "cash" && (
-        <div className="space-y-3 border-t border-border/50 pt-3">
-          <div className="flex items-baseline justify-between gap-3 px-1">
-            <span className="text-[13px] font-medium text-muted-foreground">
-              {t("AMOUNT_DUE")}
-            </span>
-            <CurrencyAmount amount={netTotal} amountClassName="text-4xl" />
-          </div>
+        {paymentMethod === "cash" && (
+          <div className="space-y-3 border-t border-border/50 pt-3">
+            <div className="flex items-baseline justify-between gap-3 px-1">
+              <span className="text-[13px] font-medium text-muted-foreground">
+                {t("AMOUNT_DUE")}
+              </span>
+              <CurrencyAmount amount={netTotal} amountClassName="text-4xl" />
+            </div>
 
             <div className="space-y-1.5 px-1">
               <div className="flex items-center justify-between gap-2">
@@ -354,20 +368,25 @@ export function PosCheckoutPanel({
                 type="number"
                 inputMode="numeric"
                 min={netTotal}
-                step={1}
+                step={5}
                 value={cashTendered}
                 placeholder={netTotal.toLocaleString()}
                 onFocus={scrollFieldIntoView}
                 onChange={(e) => setCashTendered(e.target.value)}
                 className={cn(
                   "h-12 rounded-full border-border/60 bg-muted/40 px-4 text-center text-lg font-semibold tabular-nums",
-                  isCashBelowTotal &&
+                  (isCashBelowTotal || !isCashMultipleOf5) &&
                     "border-destructive focus-visible:ring-destructive"
                 )}
               />
               {isCashBelowTotal && (
                 <p className="text-center text-xs font-medium text-destructive">
                   <CurrencyAmount amount={netTotal} amountClassName="text-xs" />
+                </p>
+              )}
+              {!isCashMultipleOf5 && (
+                <p className="text-center text-xs font-medium text-destructive">
+                  {t("paidAmountMustEndWith0Or5")}
                 </p>
               )}
             </div>
@@ -559,7 +578,11 @@ export function PosCheckoutPanel({
                 {hasCreditLimit && (
                   <div className="space-y-1 pt-0.5">
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                      <span>{t("creditLimitLabel", { limit: creditLimit.toLocaleString() })}</span>
+                      <span>
+                        {t("creditLimitLabel", {
+                          limit: creditLimit.toLocaleString(),
+                        })}
+                      </span>
                       <span
                         className={cn(
                           "font-semibold",
@@ -616,12 +639,22 @@ export function PosCheckoutPanel({
                   type="number"
                   inputMode="numeric"
                   min={0}
+                  step={5}
                   value={mixedPaidInput}
                   placeholder="0"
                   onFocus={scrollFieldIntoView}
                   onChange={(e) => setMixedPaidInput(e.target.value)}
-                  className="h-11 rounded-full border-border/60 bg-muted/40 px-4 text-center text-base font-semibold tabular-nums"
+                  className={cn(
+                    "h-11 rounded-full border-border/60 bg-muted/40 px-4 text-center text-base font-semibold tabular-nums",
+                    !isMixedMultipleOf5 &&
+                      "border-destructive focus-visible:ring-destructive"
+                  )}
                 />
+                {!isMixedMultipleOf5 && (
+                  <p className="text-center text-xs font-medium text-destructive">
+                    {t("paidAmountMustEndWith0Or5")}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -730,12 +763,14 @@ export function PosCheckoutPanel({
               ? { maxHeight: `${pickerKeyboardOffset.maxHeightPx}px` }
               : {}),
           }}
-          className="z-[100] flex max-h-[82dvh] flex-col overflow-hidden transition-[bottom] duration-150"
+          className="z-100 flex max-h-[82dvh] flex-col overflow-hidden transition-[bottom] duration-150"
         >
           <BottomSheetHeader className="shrink-0 pt-0">
-            <BottomSheetTitle>{t("customerSearchPlaceholder")}</BottomSheetTitle>
+            <BottomSheetTitle>
+              {t("customerSearchPlaceholder")}
+            </BottomSheetTitle>
           </BottomSheetHeader>
-          <BottomSheetBody className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0">
+          <BottomSheetBody className="flex min-h-0 flex-1 flex-col gap-3 px-3 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Input
               type="search"
               value={search}
