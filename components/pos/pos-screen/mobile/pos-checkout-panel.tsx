@@ -549,10 +549,7 @@ export function PosCheckoutPanel({
                 >
                   <RefreshCw
                     aria-hidden="true"
-                    className={cn(
-                      "size-4",
-                      loadingCustomers && "animate-spin"
-                    )}
+                    className={cn("size-4", loadingCustomers && "animate-spin")}
                   />
                 </Button>
 
@@ -569,12 +566,6 @@ export function PosCheckoutPanel({
                   </Button>
                 )}
               </div>
-
-              {isCustomerRequiredAndMissing && (
-                <p className="px-2 text-xs font-medium text-destructive">
-                  {t("customerRequiredForCredit")}
-                </p>
-              )}
             </div>
 
             {selectedCustomer && (

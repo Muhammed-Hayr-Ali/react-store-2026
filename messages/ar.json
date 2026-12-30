@@ -3860,8 +3860,7 @@
     "HOME": "الرئيسية",
     "paymentMethodLabel": "طريقة الدفع",
     "AmountDue": "المبلغ المطلوب",
-    "refreshCustomers": "تحديث بيانات العملاء",
-    "customerRequiredForCredit": "عميل مطلوب للحصول على ائتمان"
+    "refreshCustomers": "تحديث بيانات العملاء"
   },
   "PosCreditsManagement": {
     "META_TITLE": "إدارة ذمم نقطة البيع",

@@ -38,6 +38,31 @@ function getOrCreateAudioContext(): AudioContext | null {
   return sharedAudioContext
 }
 
+const SUCCESS_MP3 = "/sounds/success.mp3"
+const ERROR_MP3 = "/sounds/error.mp3"
+const buffers = new Map<string, Promise<AudioBuffer | null>>()
+
+function loadSound(
+  ctx: AudioContext,
+  url: string
+): Promise<AudioBuffer | null> {
+  let buffer = buffers.get(url)
+  if (!buffer) {
+    buffer = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(res.statusText)
+        return res.arrayBuffer()
+      })
+      .then((data) => ctx.decodeAudioData(data))
+      .catch(() => {
+        buffers.delete(url) // أعد المحاولة في المرة القادمة
+        return null
+      })
+    buffers.set(url, buffer)
+  }
+  return buffer
+}
+
 export function setPosSoundsMuted(muted: boolean): void {
   isMuted = muted
 }
@@ -53,8 +78,12 @@ export async function preparePosAudio(): Promise<boolean> {
   const ctx = getOrCreateAudioContext()
   if (!ctx) return false
 
+  // تحميل مسبق حتى يعمل صوت الفشل عند انقطاع الإنترنت
+  void loadSound(ctx, SUCCESS_MP3)
+  void loadSound(ctx, ERROR_MP3)
+
   try {
-    if (ctx.state === "suspended") {
+    if (ctx.state !== "running") {
       await ctx.resume()
     }
     return ctx.state === "running"
@@ -85,7 +114,7 @@ async function playSequence(
   if (!ctx) return
 
   try {
-    if (ctx.state === "suspended") {
+    if (ctx.state !== "running") {
       await ctx.resume()
     }
     if (ctx.state !== "running") return
@@ -143,15 +172,42 @@ async function playSequence(
   }
 }
 
+/** يشغّل ملف mp3، ويعود إلى النغمة المولّدة إن تعذّر تحميله. */
+async function playMp3(url: string, fallback: ToneSpec[]): Promise<void> {
+  const ctx = getOrCreateAudioContext()
+  if (!ctx) return
+
+  try {
+    if (ctx.state !== "running") {
+      await ctx.resume()
+    }
+    const buffer = await loadSound(ctx, url)
+    if (!buffer) return playSequence(fallback)
+
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.connect(ctx.destination)
+    source.start()
+  } catch {
+    // تجاهل قيود المتصفح
+  }
+}
+
+function vibrate(pattern: number[]): void {
+  try {
+    navigator.vibrate?.(pattern)
+  } catch {
+    // تجاهل
+  }
+}
+
 /** صوت نجاح البيع (نغمة شبيهة بـ Apple Pay). */
 export function playApplePaySuccessSound(): void {
-  void playSequence(
-    [
-      { freq: 987.77, start: 0, duration: 0.14, gain: 0.18, type: "sine" },
-      { freq: 1318.51, start: 0.095, duration: 0.3, gain: 0.22, type: "sine" },
-    ],
-    [40, 30, 70]
-  )
+  vibrate([40, 30, 70])
+  void playMp3(SUCCESS_MP3, [
+    { freq: 987.77, start: 0, duration: 0.14, gain: 0.18, type: "sine" },
+    { freq: 1318.51, start: 0.095, duration: 0.3, gain: 0.22, type: "sine" },
+  ])
 }
 
 /** صوت فشل البيع (نبضتان هابطتان واضحتان مع منع التكرار السريع). */
@@ -160,11 +216,9 @@ export function playPosErrorSound(): void {
   if (now - lastErrorPlayedAt < 450) return
   lastErrorPlayedAt = now
 
-  void playSequence(
-    [
-      { freq: 311.13, start: 0, duration: 0.13, gain: 0.16, type: "triangle" },
-      { freq: 220, start: 0.14, duration: 0.24, gain: 0.17, type: "triangle" },
-    ],
-    [80, 40, 80]
-  )
+  vibrate([80, 40, 80])
+  void playMp3(ERROR_MP3, [
+    { freq: 311.13, start: 0, duration: 0.13, gain: 0.16, type: "triangle" },
+    { freq: 220, start: 0.14, duration: 0.24, gain: 0.17, type: "triangle" },
+  ])
 }

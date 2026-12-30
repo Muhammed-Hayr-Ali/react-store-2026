@@ -13,6 +13,11 @@ import {
   type Currency,
   type SubmitPosOrderResult,
 } from "./logic"
+import {
+  playApplePaySuccessSound,
+  playPosErrorSound,
+  preparePosAudio,
+} from "./pos-sounds"
 
 /* ───── Pricing ───── */
 
@@ -289,6 +294,8 @@ export function useCheckout(lines: CartLine[]) {
   ): Promise<SubmitPosOrderResult | null> => {
     if (lines.length === 0 || submitting) return null
 
+    // Unlock audio before any await, while still inside the user's tap.
+    void preparePosAudio()
     setSubmitting(true)
     setFailed(false)
     setLastError(null)
@@ -306,15 +313,18 @@ export function useCheckout(lines: CartLine[]) {
       const result = await submitOrder(entries, options)
       if (result.success) {
         cartActions.completeOrder(sold)
+        playApplePaySuccessSound()
         return result
       }
 
       setFailed(true)
       setLastError(result.error)
+      playPosErrorSound()
       return result
     } catch {
       setFailed(true)
       setLastError("UNEXPECTED_ERROR")
+      playPosErrorSound()
       return null
     } finally {
       setSubmitting(false)

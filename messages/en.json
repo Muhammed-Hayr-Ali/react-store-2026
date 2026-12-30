@@ -3854,8 +3854,7 @@
     "HOME": "Home",
     "paymentMethodLabel": "Payment Method",
     "AmountDue": "Amount Due",
-    "refreshCustomers": "Refresh Customers",
-    "customerRequiredForCredit": "Customer Required For Credit"
+    "refreshCustomers": "Refresh Customers"
   },
   "PosCreditsManagement": {
     "META_TITLE": "POS Credit Management",
