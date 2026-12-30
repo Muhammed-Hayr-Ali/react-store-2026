@@ -10,7 +10,9 @@ import {
   Minus,
   Pause,
   Plus,
+  Printer,
   Trash2,
+  X,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -53,6 +55,7 @@ import { MobileHeldOrders } from "./held-orders"
 import { MobileModal } from "./modal"
 import { MoneyValue } from "./money-value"
 import { MobileNotice } from "./notice"
+import { printLabel, type LabelData } from "./print-label"
 import { PosCheckoutPanel } from "./pos-checkout-panel"
 import { MobileProductCard } from "./product-card"
 import { QuickAddProductSheet } from "./quick-add-product-sheet"
@@ -161,6 +164,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   } | null>(null)
 
   const [saleResult, setSaleResult] = useState<SaleResult | null>(null)
+  const [pendingLabel, setPendingLabel] = useState<LabelData | null>(null)
 
   const lastLineRef = useRef<HTMLLIElement>(null)
   const localNoticeTimer = useRef<number | undefined>(undefined)
@@ -766,6 +770,31 @@ export function MobilePos({ pos }: { pos: PosController }) {
               </Button>
             </div>
           )}
+          {pendingLabel && (
+            <div className="flex items-center gap-2 rounded-2xl bg-muted/60 py-1 ps-3.5 pe-1.5">
+              <bdi className="min-w-0 flex-1 truncate text-sm">
+                {pendingLabel.name}
+              </bdi>
+              <Button
+                type="button"
+                onClick={() => printLabel(pendingLabel)}
+                className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+              >
+                <Printer aria-hidden className="size-4" />
+                {t("PRINT_LABEL")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("CLOSE")}
+                onClick={() => setPendingLabel(null)}
+                className="size-9 shrink-0 rounded-full"
+              >
+                <X aria-hidden className="size-4" />
+              </Button>
+            </div>
+          )}
           {total === null && (
             <Alert variant="destructive">
               <AlertDescription>{t("PRICE_UNAVAILABLE")}</AlertDescription>
@@ -877,8 +906,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
         open={quickAddState.open}
         barcode={quickAddState.barcode}
         onClose={() => setQuickAddState({ open: false, barcode: null })}
-        onCreated={(createdProduct) => {
+        onCreated={(createdProduct, label) => {
           prependProduct(createdProduct)
+          setPendingLabel(label)
           showLocalNotice(t("QUICK_ADD.CREATED"), false)
         }}
       />

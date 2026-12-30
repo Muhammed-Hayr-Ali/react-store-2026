@@ -3703,6 +3703,7 @@
     "META_TITLE": "Point of Sale",
     "META_DESCRIPTION": "Sell products and manage orders at the point of sale.",
     "SEARCH_LABEL": "Search product",
+    "PRINT_LABEL": "Print Label",
     "SEARCH_PLACEHOLDER": "Search by name or scan barcode",
     "CLEAR_SEARCH": "Clear search",
     "SCAN_CAMERA": "Scan",

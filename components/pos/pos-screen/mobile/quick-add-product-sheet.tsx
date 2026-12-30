@@ -33,11 +33,13 @@ import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ProductItem } from "@/lib/actions/pos/types"
 
+import type { LabelData } from "./print-label"
+
 interface QuickAddProductSheetProps {
   open: boolean
   barcode: string | null
   onClose: () => void
-  onCreated?: (product: ProductItem, barcode: string | null) => void
+  onCreated?: (product: ProductItem, label: LabelData) => void
 }
 
 const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
@@ -169,7 +171,11 @@ export function QuickAddProductSheet({
       setPrice("")
       setUnitsPerPack("")
       setPackCost("")
-      onCreated?.(result.product, barcode)
+      onCreated?.(result.product, {
+        name: trimmedName,
+        price: price.trim() || "0",
+        currency,
+      })
       router.refresh()
       onClose()
     })
@@ -341,4 +347,4 @@ export function QuickAddProductSheet({
       </BottomSheetContent>
     </BottomSheet>
   )
-}
+}
