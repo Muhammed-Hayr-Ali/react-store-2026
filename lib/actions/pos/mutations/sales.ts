@@ -1,19 +1,18 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import type { PoolClient } from "pg"
 
-import {
-  getActionErrorKey,
-  type ActionErrorKey,
-} from "@/lib/actions/error-keys"
-import { requirePermission } from "@/lib/actions/role/guards"
+import type { ActionErrorKey } from "@/lib/actions/error-keys"
+import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { CACHE_TAG } from "@/lib/config/app_config"
+import { withTransaction } from "@/lib/database/pg"
 import { createServerClient } from "@/lib/database/supabase/server"
+import { toSyp } from "@/lib/pricing/to-syp"
 import type {
   CreatePartialReturnInput,
   CreatePartialReturnResult,
-  PosCreditPaymentMethod,
   PosPaymentMethod,
   PosSaleStatus,
   RecordCreditPaymentInput,
@@ -22,461 +21,558 @@ import type {
   SubmitPosOrderResult,
 } from "../sales-types"
 
-const ALLOWED_CREDIT_PAYMENT_METHODS = new Set<PosCreditPaymentMethod>([
-  "cash",
-  "sham_cash",
-  "card",
-  "transfer",
-  "other",
-])
+/* ───── Helpers ───── */
 
-function toRpcOptionalText(value: string | null | undefined): string {
-  return value?.trim() ?? ""
+class PosError extends Error {
+  constructor(readonly key: ActionErrorKey) {
+    super(key)
+  }
 }
 
-function generateDocNumber(prefix: string): string {
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[-:TZ.]/g, "")
-    .slice(0, 14)
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
+function fail(context: string, error: unknown) {
+  if (error instanceof PosError) {
+    return { success: false as const, error: error.key }
+  }
+  console.error(`[POS][${context}]`, error)
+  const code = (error as { code?: string } | null)?.code
+  const key: ActionErrorKey =
+    code === "22P02" ? "VALIDATION_ERROR" : "DATABASE_ERROR"
+  return { success: false as const, error: key }
+}
+
+async function getUserId(): Promise<string> {
+  const supabase = await createServerClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) throw new PosError("UNAUTHORIZED")
+  return user.id
+}
+
+function docNumber(prefix: string): string {
+  const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14)
+  const rand = crypto.randomUUID().slice(0, 6).toUpperCase()
   return `${prefix}-${stamp}-${rand}`
 }
 
-function extractPgError(err: unknown): { code: string; text: string } {
-  if (!err || typeof err !== "object") {
-    return { code: "", text: String(err ?? "") }
+/** يقفل سطر الزبون حتى نهاية المعاملة، فلا يتجاوز كاشيران الحد معاً. */
+async function lockCustomer(db: PoolClient, profileId: string) {
+  const { rowCount } = await db.query(
+    "select id from profiles where id = $1 for update",
+    [profileId]
+  )
+  if (!rowCount) throw new PosError("POS_CUSTOMER_NOT_FOUND")
+}
+
+async function getBalance(db: PoolClient, profileId: string): Promise<number> {
+  const { rows } = await db.query(
+    `select coalesce(sum(case when direction = 'debit' then amount else -amount end), 0) as balance
+       from pos_credit_ledger where profile_id = $1`,
+    [profileId]
+  )
+  return Number(rows[0].balance)
+}
+
+async function addLedgerEntry(
+  db: PoolClient,
+  entry: {
+    profileId: string
+    type: "sale_debit" | "payment_credit" | "return_credit"
+    amount: number
+    createdBy: string
+    saleId?: string
+    returnId?: string
+    paymentMethod?: string
+    note?: string | null
   }
-  const e = err as { code?: unknown; message?: unknown; details?: unknown }
-  const code = typeof e.code === "string" ? e.code : ""
-  const message = typeof e.message === "string" ? e.message : ""
-  const details = typeof e.details === "string" ? e.details : ""
-  return { code, text: `${code} ${message} ${details}`.toUpperCase() }
+): Promise<string> {
+  const { rows } = await db.query(
+    `insert into pos_credit_ledger
+       (profile_id, entry_type, direction, amount, sale_id, return_id, payment_method, reference_note, created_by)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+    [
+      entry.profileId,
+      entry.type,
+      entry.type === "sale_debit" ? "debit" : "credit",
+      entry.amount,
+      entry.saleId ?? null,
+      entry.returnId ?? null,
+      entry.paymentMethod ?? null,
+      entry.note ?? null,
+      entry.createdBy,
+    ]
+  )
+  return rows[0].id
 }
 
-function logPosError(
-  context: string,
-  err: unknown,
-  meta?: Record<string, unknown>
-): void {
-  const e =
-    err && typeof err === "object"
-      ? (err as {
-          code?: unknown
-          message?: unknown
-          details?: unknown
-          hint?: unknown
-          stack?: unknown
-        })
-      : undefined
-
-  console.error(`[POS][${context}]`, {
-    code: e?.code ?? null,
-    message: e?.message ?? (err instanceof Error ? err.message : String(err)),
-    details: e?.details ?? null,
-    hint: e?.hint ?? null,
-    stack: e?.stack ?? null,
-    ...(meta ? { meta } : {}),
-  })
+function refreshCatalog() {
+  revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
+  revalidatePath("/", "layout")
 }
 
-function mapSaleError(err: unknown): ActionErrorKey {
-  const { code, text } = extractPgError(err)
-
-  if (text.includes("SALE_EMPTY_ITEMS")) return "POS_SALE_EMPTY_ITEMS"
-  if (text.includes("INVALID_PAYMENT_METHOD"))
-    return "POS_INVALID_PAYMENT_METHOD"
-  if (text.includes("INVALID_ITEM_QUANTITY")) return "POS_INVALID_ITEM_QUANTITY"
-  if (text.includes("PRODUCT_NOT_FOUND")) return "PRODUCT_NOT_FOUND"
-  if (text.includes("VARIANT_NOT_FOUND")) return "POS_VARIANT_NOT_FOUND"
-  if (text.includes("INSUFFICIENT_STOCK")) return "POS_INSUFFICIENT_STOCK"
-  if (text.includes("CUSTOMER_REQUIRED_FOR_CREDIT"))
-    return "POS_CUSTOMER_REQUIRED_FOR_CREDIT"
-  if (text.includes("CUSTOMER_CREDIT_BLOCKED"))
-    return "POS_CUSTOMER_CREDIT_BLOCKED"
-  if (text.includes("CREDIT_LIMIT_EXCEEDED")) return "POS_CREDIT_LIMIT_EXCEEDED"
-  if (code === "22P02") return "VALIDATION_ERROR"
-  if (code === "23503") return "POS_CUSTOMER_NOT_FOUND"
-  if (code === "P0001") return "POS_RPC_FAILED"
-
-  return getActionErrorKey("DATABASE_ERROR")
-}
-
-function mapPaymentError(err: unknown): ActionErrorKey {
-  const { code, text } = extractPgError(err)
-
-  if (text.includes("INVALID_PAYMENT_AMOUNT") || code === "22P02")
-    return "POS_INVALID_PAYMENT_AMOUNT"
-  if (code === "23503") return "POS_CUSTOMER_NOT_FOUND"
-  if (code === "P0001") return "POS_RPC_FAILED"
-
-  return getActionErrorKey("DATABASE_ERROR")
-}
-
-function mapReturnError(err: unknown): ActionErrorKey {
-  const { code, text } = extractPgError(err)
-
-  if (text.includes("RETURN_EMPTY_ITEMS")) return "POS_RETURN_EMPTY_ITEMS"
-  if (text.includes("SALE_NOT_FOUND")) return "POS_SALE_NOT_FOUND"
-  if (text.includes("SALE_ITEM_NOT_FOUND")) return "POS_SALE_ITEM_NOT_FOUND"
-  if (text.includes("INVALID_RETURN_QUANTITY") || code === "22P02")
-    return "POS_INVALID_RETURN_QUANTITY"
-  if (text.includes("RETURN_EXCEEDS_SOLD_QUANTITY"))
-    return "POS_RETURN_EXCEEDS_SOLD_QUANTITY"
-  if (code === "P0001") return "POS_RPC_FAILED"
-
-  return getActionErrorKey("DATABASE_ERROR")
-}
-
-async function getLatestUsdRate(
-  supabase: Awaited<ReturnType<typeof createServerClient>>
-): Promise<number | null> {
-  const { data, error } = await supabase
-    .from("exchange_rates")
-    .select("store_rate, raw_sell")
-    .eq("currency_code", "USD")
-    .order("fetched_at", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  if (error) {
-    logPosError("getLatestUsdRate", error)
-    return null
-  }
-  if (!data) return null
-  const rate = data.store_rate ?? data.raw_sell
-  return typeof rate === "number" && Number.isFinite(rate) && rate > 0
-    ? rate
-    : null
-}
+/* ───── Sale ───── */
 
 export async function submitPosOrder(
   input: SubmitPosOrderInput
 ): Promise<SubmitPosOrderResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
-    }
-
-    if (!Array.isArray(input.items) || input.items.length === 0) {
-      return { success: false, error: "POS_SALE_EMPTY_ITEMS" }
-    }
-
-    const paymentMethod: PosPaymentMethod = input.paymentMethod ?? "cash"
-    const customerProfileId = input.customerProfileId?.trim() || null
-    const discountAmount = Math.max(0, Math.round(input.discountAmount ?? 0))
-    const paidAmount = Math.max(0, Math.round(input.paidAmount ?? 0))
-
-    if (
-      (paymentMethod === "credit" || paymentMethod === "mixed") &&
-      !customerProfileId
-    ) {
-      return { success: false, error: "POS_CUSTOMER_REQUIRED_FOR_CREDIT" }
-    }
-
-    const supabase = await createServerClient()
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      if (authError) logPosError("submitPosOrder:auth", authError)
-      return { success: false, error: "UNAUTHORIZED" }
-    }
-
-    const productIds = Array.from(
-      new Set(input.items.map((item) => item.productId).filter(Boolean))
-    )
-    const variantIds = Array.from(
-      new Set(
-        input.items
-          .map((item) => item.variantId)
-          .filter((id): id is string => Boolean(id))
-      )
-    )
-
-    const [
-      { data: products, error: prodError },
-      { data: variants, error: varError },
-    ] = await Promise.all([
-      productIds.length > 0
-        ? supabase
-            .from("products")
-            .select("id, price, pricing_currency")
-            .in("id", productIds)
-        : Promise.resolve({ data: [], error: null }),
-      variantIds.length > 0
-        ? supabase
-            .from("product_variants")
-            .select("id, product_id, price, pricing_currency")
-            .in("id", variantIds)
-        : Promise.resolve({ data: [], error: null }),
+    const canSell = await hasPermission([
+      PERMISSIONS.CREATE_POS_SALE,
+      PERMISSIONS.MANAGE_POS,
     ])
-
-    if (prodError || varError) {
-      logPosError("submitPosOrder:catalogQuery", prodError ?? varError, {
-        productIds,
-        variantIds,
-      })
-      return { success: false, error: mapSaleError(prodError ?? varError) }
+    if (!canSell) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
-    const productMap = new Map((products ?? []).map((p) => [p.id, p]))
-    const variantMap = new Map((variants ?? []).map((v) => [v.id, v]))
-
-    const hasUsdItem = input.items.some((item) => {
-      const v = item.variantId ? variantMap.get(item.variantId) : null
-      const p = productMap.get(item.productId)
-      const currency = v?.pricing_currency ?? p?.pricing_currency ?? "SYP"
-      return currency === "USD"
-    })
-
-    const usdRate = await getLatestUsdRate(supabase)
-    if (hasUsdItem && usdRate === null) {
-      return { success: false, error: "POS_EXCHANGE_RATE_UNAVAILABLE" }
+    const method: PosPaymentMethod = input.paymentMethod ?? "cash"
+    if (!["cash", "credit", "mixed"].includes(method)) {
+      throw new PosError("POS_INVALID_PAYMENT_METHOD")
+    }
+    const customerId =
+      method === "cash" ? null : input.customerProfileId?.trim() || null
+    if (method !== "cash" && !customerId) {
+      throw new PosError("POS_CUSTOMER_REQUIRED_FOR_CREDIT")
+    }
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      throw new PosError("POS_SALE_EMPTY_ITEMS")
     }
 
-    const rpcItems = input.items.map((item) => {
+    // دمج السطور المكررة
+    const merged = new Map<
+      string,
+      { productId: string; variantId: string | null; quantity: number }
+    >()
+    for (const item of input.items) {
       if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-        throw new Error("POS_INVALID_ITEM_QUANTITY")
+        throw new PosError("POS_INVALID_ITEM_QUANTITY")
       }
-      const p = productMap.get(item.productId)
-      if (!p) {
-        throw new Error("PRODUCT_NOT_FOUND")
-      }
-      const v = item.variantId ? variantMap.get(item.variantId) : null
-      if (item.variantId && !v) {
-        throw new Error("POS_VARIANT_NOT_FOUND")
+      const key = `${item.productId}:${item.variantId ?? ""}`
+      const quantity = (merged.get(key)?.quantity ?? 0) + item.quantity
+      merged.set(key, { ...item, quantity })
+    }
+    // ترتيب ثابت للأقفال يمنع التعارض المتبادل
+    const items = [...merged.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, item]) => item)
+
+    const userId = await getUserId()
+
+    const data = await withTransaction(async (db) => {
+      const rateResult = await db.query(
+        `select store_rate from exchange_rates
+          where currency_code = 'USD' and city = 'damascus'
+          order by fetched_at desc limit 1`
+      )
+      const rate = Number(rateResult.rows[0]?.store_rate ?? 0)
+
+      const lines = []
+      for (const item of items) {
+        const { rows: found } = await db.query(
+          `select name, sku, barcode, price, pricing_currency, unit_cost,
+                  stock_quantity, track_inventory, is_active
+             from products where id = $1 for update`,
+          [item.productId]
+        )
+        const product = found[0]
+        if (!product) throw new PosError("PRODUCT_NOT_FOUND")
+
+        let variant = null
+        if (item.variantId) {
+          const { rows } = await db.query(
+            `select name, sku, barcode, price, pricing_currency, unit_cost,
+                    stock_quantity, track_inventory, is_active
+               from product_variants where id = $1 and product_id = $2 for update`,
+            [item.variantId, item.productId]
+          )
+          variant = rows[0]
+          if (!variant) throw new PosError("POS_VARIANT_NOT_FOUND")
+          if (!variant.is_active) throw new PosError("VARIANT_UNAVAILABLE")
+        } else {
+          const { rowCount } = await db.query(
+            "select 1 from product_variants where product_id = $1 limit 1",
+            [item.productId]
+          )
+          if (rowCount) throw new PosError("POS_VARIANT_NOT_FOUND")
+        }
+
+        const source = variant ?? product
+        if (source.track_inventory) {
+          if (source.stock_quantity < item.quantity) {
+            throw new PosError("POS_INSUFFICIENT_STOCK")
+          }
+          await db.query(
+            `update ${variant ? "product_variants" : "products"}
+                set stock_quantity = stock_quantity - $2 where id = $1`,
+            [variant ? item.variantId : item.productId, item.quantity]
+          )
+        }
+
+        const currency: string = source.pricing_currency
+        const sourcePrice = Number(source.price)
+        if (currency === "USD" && !(rate > 0)) {
+          throw new PosError("POS_EXCHANGE_RATE_UNAVAILABLE")
+        }
+        const unitPrice = Math.round(toSyp(sourcePrice, currency, rate))
+        const cost = Number(source.unit_cost ?? 0)
+        // التكلفة لا تُقرَّب للأعلى إلى 5 حتى لا يتشوه الربح
+        const unitCost = Math.round(
+          currency === "USD" ? (cost * rate) / 100 : cost
+        )
+
+        lines.push({
+          ...item,
+          product,
+          variant,
+          currency,
+          sourcePrice,
+          unitPrice,
+          unitCost,
+          lineTotal: unitPrice * item.quantity,
+        })
       }
 
-      const sourceCurrency = v?.pricing_currency ?? p.pricing_currency ?? "SYP"
-      const sourceUnitPrice = Number(v?.price ?? p.price ?? 0)
-      const unitPriceSyp =
-        sourceCurrency === "USD"
-          ? Math.round(sourceUnitPrice * (usdRate ?? 1))
-          : Math.round(sourceUnitPrice)
+      const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0)
+      const discount = Math.min(
+        subtotal,
+        Math.max(0, Math.round(input.discountAmount ?? 0))
+      )
+      const total = subtotal - discount
+      if (total <= 0) throw new PosError("POS_VALIDATION_ERROR")
+
+      // ما دفعه الزبون الآن
+      const tendered =
+        method === "cash"
+          ? total
+          : method === "credit"
+            ? 0
+            : Math.max(0, Math.round(input.paidAmount ?? 0))
+      const paid = Math.min(tendered, total) // يخص هذه الفاتورة
+      const credit = total - paid // يسجل ديناً
+      const excess = tendered - paid // يخصم من الدين السابق
+
+      if (customerId) {
+        await lockCustomer(db, customerId)
+        if (credit > 0) {
+          const { rows } = await db.query(
+            `select credit_limit, is_credit_blocked
+               from pos_customer_credit_profiles where profile_id = $1 for update`,
+            [customerId]
+          )
+          if (rows[0]?.is_credit_blocked) {
+            throw new PosError("POS_CUSTOMER_CREDIT_BLOCKED")
+          }
+          const limit = Number(rows[0]?.credit_limit ?? 0)
+          if (limit > 0 && (await getBalance(db, customerId)) + credit > limit) {
+            throw new PosError("POS_CREDIT_LIMIT_EXCEEDED")
+          }
+        }
+      }
+
+      const status: PosSaleStatus =
+        credit === 0 ? "paid" : paid === 0 ? "credit" : "partial"
+      const saleNumber = docNumber("POS")
+
+      const { rows: saleRows } = await db.query(
+        `insert into pos_sales
+           (sale_number, customer_profile_id, cashier_user_id, payment_method, status,
+            subtotal_amount, discount_amount, total_amount, paid_amount, credit_amount,
+            exchange_rate_used, has_draft_items, notes)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
+        [
+          saleNumber,
+          customerId,
+          userId,
+          method,
+          status,
+          subtotal,
+          discount,
+          total,
+          paid,
+          credit,
+          rate > 0 ? rate : null,
+          lines.some((l) => !l.product.is_active),
+          input.notes?.trim() || null,
+        ]
+      )
+      const saleId: string = saleRows[0].id
+
+      for (const l of lines) {
+        await db.query(
+          `insert into pos_sale_items
+             (sale_id, product_id, variant_id, product_name, variant_name, sku, barcode,
+              source_currency, source_unit_price, exchange_rate_used, quantity,
+              unit_price, unit_cost, line_total, was_inactive_at_sale)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+          [
+            saleId,
+            l.productId,
+            l.variantId,
+            l.product.name,
+            l.variant?.name ?? null,
+            (l.variant ?? l.product).sku,
+            (l.variant ?? l.product).barcode,
+            l.currency,
+            l.sourcePrice,
+            l.currency === "USD" ? rate : null,
+            l.quantity,
+            l.unitPrice,
+            l.unitCost,
+            l.lineTotal,
+            !l.product.is_active,
+          ]
+        )
+      }
+
+      if (customerId && credit > 0) {
+        await addLedgerEntry(db, {
+          profileId: customerId,
+          type: "sale_debit",
+          amount: credit,
+          saleId,
+          createdBy: userId,
+          paymentMethod: method,
+        })
+      }
+      if (customerId && excess > 0) {
+        await addLedgerEntry(db, {
+          profileId: customerId,
+          type: "payment_credit",
+          amount: excess,
+          saleId,
+          createdBy: userId,
+          paymentMethod: "cash",
+          note: saleNumber,
+        })
+      }
 
       return {
-        product_id: item.productId,
-        variant_id: item.variantId,
-        quantity: item.quantity,
-        unit_price: unitPriceSyp,
-        source_currency: sourceCurrency,
-        source_unit_price: sourceUnitPrice,
+        saleId,
+        saleNumber,
+        totalAmount: total,
+        creditAmount: credit,
+        status,
       }
     })
 
-    const saleNumber = generateDocNumber("POS")
-    const { data, error } = await supabase.rpc("pos_create_sale", {
-      p_sale_number: saleNumber,
-      p_cashier_user_id: user.id,
-      p_customer_profile_id: customerProfileId ?? undefined,
-      p_payment_method: paymentMethod,
-      p_paid_amount: paidAmount,
-      p_discount_amount: discountAmount,
-      p_exchange_rate_used: usdRate ?? 0,
-      p_notes: toRpcOptionalText(input.notes),
-      p_items: rpcItems,
-    })
-    if (error) {
-      logPosError("submitPosOrder:rpc", error, {
-        saleNumber,
-        cashierUserId: user.id,
-        customerProfileId,
-        paymentMethod,
-        paidAmount,
-        discountAmount,
-        itemsCount: rpcItems.length,
-      })
-      return { success: false, error: mapSaleError(error) }
-    }
-
-    const row = Array.isArray(data) ? data[0] : data
-    if (!row) {
-      logPosError("submitPosOrder:emptyRpcRow", new Error("Empty RPC result"), {
-        saleNumber,
-      })
-      return { success: false, error: "POS_RPC_FAILED" }
-    }
-
-    revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
-    revalidatePath("/", "layout")
-
-    return {
-      success: true,
-      data: {
-        saleId: row.sale_id as string,
-        saleNumber: row.sale_number as string,
-        totalAmount: Number(row.total_amount ?? 0),
-        creditAmount: Number(row.credit_amount ?? 0),
-        status: row.status as PosSaleStatus,
-      },
-    }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : ""
-    logPosError("submitPosOrder:catch", err, {
-      paymentMethod: input.paymentMethod,
-      customerProfileId: input.customerProfileId ?? null,
-    })
-    if (
-      message === "POS_INVALID_ITEM_QUANTITY" ||
-      message === "PRODUCT_NOT_FOUND" ||
-      message === "POS_VARIANT_NOT_FOUND"
-    ) {
-      return { success: false, error: message }
-    }
-    return { success: false, error: mapSaleError(err) }
+    refreshCatalog()
+    return { success: true, data }
+  } catch (error) {
+    return fail("submitPosOrder", error)
   }
 }
+
+/* ───── Debt payment ───── */
 
 export async function recordPosCreditPayment(
   input: RecordCreditPaymentInput
 ): Promise<RecordCreditPaymentResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
+    const canRecord = await hasPermission([
+      PERMISSIONS.RECORD_POS_CREDIT_PAYMENT,
+      PERMISSIONS.MANAGE_POS_CREDITS,
+    ])
+    if (!canRecord) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const amount = Math.round(input.amount)
+    const methods = ["cash", "sham_cash", "card", "transfer", "other"]
     if (
-      !input.profileId?.trim() ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      !ALLOWED_CREDIT_PAYMENT_METHODS.has(input.paymentMethod)
+      !methods.includes(input.paymentMethod)
     ) {
-      return { success: false, error: "POS_INVALID_PAYMENT_AMOUNT" }
+      throw new PosError("POS_INVALID_PAYMENT_AMOUNT")
     }
 
-    const supabase = await createServerClient()
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      if (authError) logPosError("recordPosCreditPayment:auth", authError)
-      return { success: false, error: "UNAUTHORIZED" }
-    }
-
-    const { data, error } = await supabase.rpc("pos_record_credit_payment", {
-      p_profile_id: input.profileId.trim(),
-      p_amount: amount,
-      p_payment_method: input.paymentMethod,
-      p_reference_note: toRpcOptionalText(input.referenceNote),
-      p_created_by: user.id,
-    })
-
-    if (error) {
-      logPosError("recordPosCreditPayment:rpc", error, {
-        profileId: input.profileId.trim(),
+    const userId = await getUserId()
+    const data = await withTransaction(async (db) => {
+      await lockCustomer(db, input.profileId)
+      const ledgerId = await addLedgerEntry(db, {
+        profileId: input.profileId,
+        type: "payment_credit",
         amount,
+        createdBy: userId,
         paymentMethod: input.paymentMethod,
-        createdBy: user.id,
+        note: input.referenceNote?.trim() || null,
       })
-      return { success: false, error: mapPaymentError(error) }
-    }
-
-    const row = Array.isArray(data) ? data[0] : data
-    revalidatePath("/", "layout")
-
-    return {
-      success: true,
-      data: {
-        ledgerId: row?.ledger_id as string | undefined,
-        remainingBalance: Number(row?.remaining_balance ?? 0),
-      },
-    }
-  } catch (err) {
-    logPosError("recordPosCreditPayment:catch", err, {
-      profileId: input.profileId,
-      amount: input.amount,
+      return {
+        ledgerId,
+        remainingBalance: await getBalance(db, input.profileId),
+      }
     })
-    return { success: false, error: mapPaymentError(err) }
+
+    revalidatePath("/", "layout")
+    return { success: true, data }
+  } catch (error) {
+    return fail("recordPosCreditPayment", error)
   }
 }
+
+/* ───── Partial return ───── */
 
 export async function createPosPartialReturn(
   input: CreatePartialReturnInput
 ): Promise<CreatePartialReturnResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
+    const canRefund = await hasPermission([
+      PERMISSIONS.REFUND_POS_SALE,
+      PERMISSIONS.MANAGE_POS,
+    ])
+    if (!canRefund) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
-    if (
-      !input.saleId?.trim() ||
-      !Array.isArray(input.items) ||
-      input.items.length === 0
-    ) {
-      return { success: false, error: "POS_RETURN_EMPTY_ITEMS" }
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      throw new PosError("POS_RETURN_EMPTY_ITEMS")
     }
-
+    const wanted = new Map<string, number>()
     for (const item of input.items) {
-      if (
-        !item.saleItemId?.trim() ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity <= 0
-      ) {
-        return { success: false, error: "POS_INVALID_RETURN_QUANTITY" }
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        throw new PosError("POS_INVALID_RETURN_QUANTITY")
       }
+      wanted.set(
+        item.saleItemId,
+        (wanted.get(item.saleItemId) ?? 0) + item.quantity
+      )
     }
 
-    const supabase = await createServerClient()
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
+    const userId = await getUserId()
+    const data = await withTransaction(async (db) => {
+      const { rows: sales } = await db.query(
+        `select customer_profile_id, status, subtotal_amount, total_amount,
+                credit_amount, refunded_amount
+           from pos_sales where id = $1 for update`,
+        [input.saleId]
+      )
+      const sale = sales[0]
+      if (!sale || sale.status === "voided") {
+        throw new PosError("POS_SALE_NOT_FOUND")
+      }
+      // توزيع خصم الفاتورة على البنود
+      const ratio = Number(sale.total_amount) / Number(sale.subtotal_amount)
 
-    if (authError || !user) {
-      if (authError) logPosError("createPosPartialReturn:auth", authError)
-      return { success: false, error: "UNAUTHORIZED" }
-    }
+      const returned = []
+      let refund = 0
+      for (const [saleItemId, quantity] of [...wanted].sort()) {
+        const { rows } = await db.query(
+          `select product_id, variant_id, quantity, returned_quantity, unit_price
+             from pos_sale_items where id = $1 and sale_id = $2 for update`,
+          [saleItemId, input.saleId]
+        )
+        const item = rows[0]
+        if (!item) throw new PosError("POS_SALE_ITEM_NOT_FOUND")
+        const before = item.returned_quantity
+        if (before + quantity > item.quantity) {
+          throw new PosError("POS_RETURN_EXCEEDS_SOLD_QUANTITY")
+        }
+        const unitPrice = Number(item.unit_price)
+        const value = (q: number) => Math.round(unitPrice * q * ratio)
+        const lineRefund = value(before + quantity) - value(before)
+        refund += lineRefund
+        returned.push({ saleItemId, quantity, unitPrice, lineRefund, item })
+      }
+      refund = Math.min(
+        refund,
+        Number(sale.total_amount) - Number(sale.refunded_amount)
+      )
 
-    const returnNumber = generateDocNumber("RET")
-    const rpcItems = input.items.map((item) => ({
-      sale_item_id: item.saleItemId.trim(),
-      quantity: item.quantity,
-    }))
+      // يُنقص الدين أولاً، والباقي يُرد نقداً
+      let creditReduction = 0
+      const customerId: string | null = sale.customer_profile_id
+      if (customerId) {
+        await lockCustomer(db, customerId)
+        const { rows } = await db.query(
+          `select coalesce(sum(credit_reduction_amount), 0) as used
+             from pos_sale_returns where sale_id = $1`,
+          [input.saleId]
+        )
+        creditReduction = Math.max(
+          0,
+          Math.min(
+            refund,
+            Number(sale.credit_amount) - Number(rows[0].used),
+            await getBalance(db, customerId)
+          )
+        )
+      }
+      const cashRefund = refund - creditReduction
 
-    const { data, error } = await supabase.rpc("pos_create_partial_return", {
-      p_return_number: returnNumber,
-      p_sale_id: input.saleId.trim(),
-      p_processed_by: user.id,
-      p_reason: toRpcOptionalText(input.reason),
-      p_items: rpcItems,
+      const { rows: created } = await db.query(
+        `insert into pos_sale_returns
+           (return_number, sale_id, customer_profile_id, processed_by,
+            refund_amount, credit_reduction_amount, cash_refund_amount, reason)
+         values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+        [
+          docNumber("RET"),
+          input.saleId,
+          customerId,
+          userId,
+          refund,
+          creditReduction,
+          cashRefund,
+          input.reason?.trim() || null,
+        ]
+      )
+      const returnId: string = created[0].id
+
+      for (const r of returned) {
+        await db.query(
+          `insert into pos_sale_return_items
+             (return_id, sale_item_id, quantity, unit_price, line_refund)
+           values ($1,$2,$3,$4,$5)`,
+          [returnId, r.saleItemId, r.quantity, r.unitPrice, r.lineRefund]
+        )
+        await db.query(
+          `update pos_sale_items set returned_quantity = returned_quantity + $2
+            where id = $1`,
+          [r.saleItemId, r.quantity]
+        )
+        // إعادة المخزون
+        const table = r.item.variant_id ? "product_variants" : "products"
+        const id = r.item.variant_id ?? r.item.product_id
+        if (id) {
+          await db.query(
+            `update ${table} set stock_quantity = stock_quantity + $2
+              where id = $1 and track_inventory`,
+            [id, r.quantity]
+          )
+        }
+      }
+
+      if (customerId && creditReduction > 0) {
+        await addLedgerEntry(db, {
+          profileId: customerId,
+          type: "return_credit",
+          amount: creditReduction,
+          saleId: input.saleId,
+          returnId,
+          createdBy: userId,
+        })
+      }
+
+      await db.query(
+        `update pos_sales set
+           refunded_amount = refunded_amount + $2,
+           status = case when exists (
+             select 1 from pos_sale_items where sale_id = $1 and returned_quantity < quantity
+           ) then 'partially_refunded' else 'refunded' end,
+           updated_at = now()
+         where id = $1`,
+        [input.saleId, refund]
+      )
+
+      return {
+        returnId,
+        refundAmount: refund,
+        creditReductionAmount: creditReduction,
+        cashRefundAmount: cashRefund,
+      }
     })
 
-    if (error) {
-      logPosError("createPosPartialReturn:rpc", error, {
-        returnNumber,
-        saleId: input.saleId.trim(),
-        processedBy: user.id,
-        itemsCount: rpcItems.length,
-      })
-      return { success: false, error: mapReturnError(error) }
-    }
-
-    const row = Array.isArray(data) ? data[0] : data
-    revalidateTag(CACHE_TAG.PRODUCTS, { expire: 0 })
-    revalidatePath("/", "layout")
-
-    return {
-      success: true,
-      data: {
-        returnId: row?.return_id as string | undefined,
-        refundAmount: Number(row?.refund_amount ?? 0),
-        creditReductionAmount: Number(row?.credit_reduction_amount ?? 0),
-        cashRefundAmount: Number(row?.cash_refund_amount ?? 0),
-      },
-    }
-  } catch (err) {
-    logPosError("createPosPartialReturn:catch", err, {
-      saleId: input.saleId,
-    })
-    return { success: false, error: mapReturnError(err) }
+    refreshCatalog()
+    return { success: true, data }
+  } catch (error) {
+    return fail("createPosPartialReturn", error)
   }
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
-import { requirePermission } from "@/lib/actions/role/guards"
+import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
  import type { PosDailySummaryPayload } from "../ledger-types"
@@ -53,9 +53,11 @@ export async function closePosShift(
   input: ClosePosShiftInput
 ): Promise<ClosePosShiftResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
+    const canClose = await hasPermission([
+      PERMISSIONS.MANAGE_POS,
+    ])
+    if (!canClose) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const shiftDate = normalizeDate(input.shiftDate)
@@ -137,9 +139,11 @@ export async function getPosShiftCloses(
   limit = 20
 ): Promise<GetPosShiftClosesResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
+    const canViewCloses = await hasPermission([
+      PERMISSIONS.MANAGE_POS,
+    ])
+    if (!canViewCloses) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const safeLimit = Math.max(1, Math.min(100, Math.round(limit)))
@@ -189,4 +193,4 @@ export async function getPosShiftCloses(
   } catch {
     return { success: false, error: "DATABASE_ERROR" }
   }
-}
+}

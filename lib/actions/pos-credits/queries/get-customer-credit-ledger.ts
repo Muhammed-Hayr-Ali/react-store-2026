@@ -17,7 +17,7 @@ export async function getCustomerCreditLedger(
   try {
     const canView = await hasPermission(PERMISSIONS.VIEW_ORDERS_DASHBOARD)
     if (!canView) {
-      return { success: false, error: "FORBIDDEN" }
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const supabase = await createClient()

@@ -78,10 +78,10 @@ export function validateCheckoutPayment(
       }
     }
 
-    const effectiveBalance = Math.max(0, state.customer.currentBalance)
+    // الرصيد السالب (رصيد للزبون) يزيد المتاح، مثل فحص الخادم
     if (
       state.customer.creditLimit > 0 &&
-      effectiveBalance + creditAmount > state.customer.creditLimit
+      state.customer.currentBalance + creditAmount > state.customer.creditLimit
     ) {
       return {
         valid: false,
@@ -93,4 +93,4 @@ export function validateCheckoutPayment(
   }
 
   return { valid: true, creditAmount, overpaymentAmount }
-}
+}

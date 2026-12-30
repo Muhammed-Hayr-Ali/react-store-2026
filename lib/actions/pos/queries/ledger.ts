@@ -1,6 +1,6 @@
 "use server"
 
-import { requirePermission } from "@/lib/actions/role/guards"
+import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
 import { createServerClient } from "@/lib/database/supabase/server"
 import type {
@@ -31,9 +31,13 @@ export async function getPosCustomerLedger(
 
     const isOwner = user.id === trimmedId
     if (!isOwner) {
-      const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-      if (denied) {
-        return { success: false, error: "UNAUTHORIZED" }
+      const canViewLedger = await hasPermission([
+        PERMISSIONS.READ_POS_CREDITS,
+        PERMISSIONS.MANAGE_POS_CREDITS,
+        PERMISSIONS.MANAGE_POS,
+      ])
+      if (!canViewLedger) {
+        return { success: false, error: "PERMISSION_DENIED" }
       }
     }
 
@@ -143,9 +147,12 @@ export async function getPosDailySummary(
   dateIso?: string
 ): Promise<GetPosDailySummaryResult> {
   try {
-    const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
-    if (denied) {
-      return { success: false, error: "UNAUTHORIZED" }
+    const canViewSummary = await hasPermission([
+      PERMISSIONS.READ_POS_SALES,
+      PERMISSIONS.MANAGE_POS,
+    ])
+    if (!canViewSummary) {
+      return { success: false, error: "PERMISSION_DENIED" }
     }
 
     const day = dateIso?.trim() || new Date().toISOString().slice(0, 10)
@@ -242,4 +249,4 @@ export async function getPosDailySummary(
   } catch {
     return { success: false, error: "DATABASE_ERROR" }
   }
-}
+}
