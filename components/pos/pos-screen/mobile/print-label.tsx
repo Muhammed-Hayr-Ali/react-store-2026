@@ -1,7 +1,6 @@
 /**
- * بطاقة رف احترافية لطابعة Xprinter XP-P802A (عرض 80mm = 576px).
- * ترسم البطاقة بدقة عالية ثم ترسلها مباشرة لتطبيق Xprinter الرسمي عبر مشاركة الملفات
- * أو عبر نافذة الطباعة القياسية في المتصفح.
+ * بطاقة رف (اسم المنتج + سعر البيع + باركود/SKU اختياري) لطابعة Xprinter XP-P802A.
+ * ترسم كصورة عالية التباين لأن الخطوط الحرارية الداخلية لا تعرض العربية دائماً بشكل مثالي.
  */
 
 export interface LabelData {
@@ -13,7 +12,7 @@ export interface LabelData {
   storeName?: string
 }
 
-/** 576 نقطة = 72mm (منطقة الطباعة الفعلية لورق 80mm في XP-P802A) */
+/** 576 نقطة = 72mm (منطقة الطباعة الفعلية لورق 80mm في XP-P802A). */
 const WIDTH = 576
 const PADDING = 22
 const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
@@ -45,7 +44,10 @@ function wrapText(
     lines.push(current)
   }
 
-  if (lines.length === maxLines && ctx.measureText(text).width > maxWidth * maxLines) {
+  if (
+    lines.length === maxLines &&
+    ctx.measureText(text).width > maxWidth * maxLines
+  ) {
     const last = lines[maxLines - 1].replace(/…+$/, "")
     lines[maxLines - 1] = `${last}…`
   }
@@ -85,11 +87,9 @@ export function drawLabel({
     16 +
     priceBoxHeight
 
-  // خلفية بيضاء نقية للطباعة الحرارية
   ctx.fillStyle = "#ffffff"
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  // إطار خارجي أنيق بزوايا دائرية خفيفة
   ctx.strokeStyle = "#000000"
   ctx.lineWidth = 3
   ctx.beginPath()
@@ -98,7 +98,6 @@ export function drawLabel({
 
   let y = PADDING
 
-  // اسم المتجر (اختياري)
   if (storeName?.trim()) {
     ctx.fillStyle = "#000000"
     ctx.textAlign = "center"
@@ -109,7 +108,6 @@ export function drawLabel({
     y += storeHeaderHeight + 12
   }
 
-  // اسم المنتج
   ctx.fillStyle = "#000000"
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
@@ -120,7 +118,6 @@ export function drawLabel({
   })
   y += nameBlockHeight + 10
 
-  // الباركود أو SKU
   if (codeText) {
     ctx.font = `600 22px ui-monospace, SFMono-Regular, Menlo, monospace`
     ctx.direction = "ltr"
@@ -128,7 +125,6 @@ export function drawLabel({
     y += codeHeight + 10
   }
 
-  // صندوق السعر السفلي (خلفية داكنة بنص أبيض عالي التباين للطابعات الحرارية)
   const boxX = PADDING
   const boxY = y + 4
   const boxW = innerWidth
@@ -152,71 +148,133 @@ export function drawLabel({
   return canvas
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+}
+
 /**
- * إرسال البطاقة كصورة PNG عالية الدقة لتطبيق Xprinter الرسمي على أندرويد
- * (عبر نظام مشاركة الملفات)، مع بديل الطباعة القياسية للمتصفح.
+ * يفتح نافذة معاينة صغيرة فيها زر طباعة مباشر (ويستدعي الطباعة أو يتركها بزر واحد).
  */
-export async function printLabel(label: LabelData): Promise<void> {
+export function openLabelPrintWindow(
+  label: LabelData,
+  options?: { autoPrint?: boolean }
+): void {
+  const canvas = drawLabel(label)
+  const dataUrl = canvas.toDataURL("image/png")
+  const title = escapeHtml(label.name || "Shelf Label")
+  const autoPrintScript = options?.autoPrint
+    ? "window.addEventListener('load', () => setTimeout(() => window.print(), 150));"
+    : ""
+
+  const win = window.open("", "_blank", "popup=yes,width=420,height=560")
+  if (!win) return
+
+  win.document.write(`<!doctype html>
+<html dir="rtl" lang="ar">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    <style>
+      @page { size: 80mm auto; margin: 0; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #f4f4f5;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        background: #fff;
+        padding: 12px;
+        border-radius: 14px;
+        box-shadow: 0 6px 24px rgba(0,0,0,.08);
+        max-width: 360px;
+        width: 100%;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+        max-width: 360px;
+      }
+      button {
+        flex: 1;
+        height: 42px;
+        border: 0;
+        border-radius: 999px;
+        background: #111827;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.secondary {
+        flex: 0 0 auto;
+        padding: 0 16px;
+        background: #fff;
+        color: #111827;
+        border: 1px solid #d4d4d8;
+      }
+      @media print {
+        body { padding: 0; background: #fff; }
+        .card { padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
+        .actions { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <img src="${dataUrl}" alt="${title}" />
+    </div>
+    <div class="actions">
+      <button type="button" onclick="window.print()">طباعة</button>
+      <button type="button" class="secondary" onclick="window.close()">إغلاق</button>
+    </div>
+    <script>${autoPrintScript}</script>
+  </body>
+</html>`)
+  win.document.close()
+  win.focus()
+}
+
+export async function shareLabelImage(label: LabelData): Promise<void> {
   const canvas = drawLabel(label)
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png", 1)
   )
   if (!blob) return
 
-  const safeName =
-    label.barcode?.trim() ||
-    label.sku?.trim() ||
-    "shelf-label"
+  const safeName = (label.barcode || label.sku || "shelf-label").trim()
   const file = new File([blob], `${safeName}.png`, { type: "image/png" })
 
-  // 1. على أندرويد: يفتح قائمة المشاركة لاختيار تطبيق Xprinter الرسمي مباشرة
   if (
     typeof navigator !== "undefined" &&
     typeof navigator.canShare === "function" &&
     navigator.canShare({ files: [file] })
   ) {
     try {
-      await navigator.share({
-        files: [file],
-        title: label.name,
-      })
-      return
+      await navigator.share({ files: [file], title: label.name })
     } catch (err) {
-      // إذا ألغى المستخدم المشاركة يدوياً نتوقف بصمت
       if (err instanceof DOMException && err.name === "AbortError") return
     }
   }
+}
 
-  // 2. بديل: فتح نافذة الطباعة القياسية (تعمل مباشرة إذا كان تعريف Xprinter مثبتاً على أندرويد أو ويندوز)
-  const dataUrl = canvas.toDataURL("image/png")
-  const printWindow = window.open("", "_blank", "width=420,height=600")
-  if (printWindow) {
-    printWindow.document.write(`<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${label.name}</title>
-    <style>
-      @page { size: 80mm auto; margin: 0; }
-      html, body { margin: 0; padding: 0; background: #fff; text-align: center; }
-      img { width: 72mm; max-width: 100%; height: auto; display: block; margin: 0 auto; }
-    </style>
-  </head>
-  <body>
-    <img src="${dataUrl}" onload="window.focus(); window.print(); window.close();" />
-  </body>
-</html>`)
-    printWindow.document.close()
-    return
-  }
-
-  // 3. ملاذ أخير: تنزيل الصورة لطباعتها من التطبيق
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = `${safeName}.png`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+/** التوافق مع الاستدعاء الحالي في mobile-pos.tsx: يفتح النافذة الصغيرة وفيها زر طباعة. */
+export function printLabel(label: LabelData): void {
+  openLabelPrintWindow(label, { autoPrint: false })
 }
