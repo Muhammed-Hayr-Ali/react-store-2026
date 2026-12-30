@@ -3764,6 +3764,7 @@
     "noShiftClosesYet": "لا توجد إغلاقات مسجلة بعد",
     "SALE_COMPLETED": "تم إتمام عملية البيع بنجاح",
     "newTotalDebtLabel": "الدين الكلي الجديد",
+    "paidAmountMustEndWith0Or5": "يجب أن ينتهي المبلغ المدفوع بـ 0 أو 5 فقط.",
     "STOCK": {
       "OUT": "نفدت الكمية",
       "AVAILABLE": "متوفر",

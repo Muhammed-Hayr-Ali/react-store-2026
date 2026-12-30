@@ -3757,6 +3757,7 @@
     "noShiftClosesYet": "No drawer closes recorded yet",
     "SALE_COMPLETED": "Sale completed successfully",
     "newTotalDebtLabel": "New Total Debt",
+    "paidAmountMustEndWith0Or5": "Paid amount must end with 0 or 5.",
     "STOCK": {
       "OUT": "Out of stock",
       "AVAILABLE": "Available",
