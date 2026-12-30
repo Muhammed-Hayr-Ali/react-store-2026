@@ -3712,6 +3712,8 @@
     "SEARCH_PLACEHOLDER": "ابحث بالاسم أو امسح الباركود",
     "CLEAR_SEARCH": "مسح البحث",
     "SCAN_CAMERA": "مسح",
+    "creditLimitReached": "بلغ حد الدين",
+    "debtPaymentLabel": "يُخصم من الدين السابق: {amount} ل.س",
     "OPEN_CAMERA": "فتح الماسح بالكاميرا",
     "STOP_CAMERA": "إيقاف الكاميرا",
     "CAMERA_SCANNER": "الماسح بالكاميرا",

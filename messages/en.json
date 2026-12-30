@@ -3707,6 +3707,8 @@
     "CLEAR_SEARCH": "Clear search",
     "SCAN_CAMERA": "Scan",
     "OPEN_CAMERA": "Open camera scanner",
+    "creditLimitReached": "Credit limit reached",
+    "debtPaymentLabel": "Deducted from previous debt: {amount} SYP",
     "STOP_CAMERA": "Stop camera",
     "CAMERA_SCANNER": "Camera scanner",
     "TORCH": "Flash",
