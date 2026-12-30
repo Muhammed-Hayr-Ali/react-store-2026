@@ -33,6 +33,7 @@ import {
 } from "@/lib/actions/pos/queries/pos-checkout-state"
 import type { PosPaymentMethod } from "@/lib/actions/pos/sales-types"
 import { cn } from "@/lib/utils"
+import { preparePosAudio } from "../shared/pos-sounds"
 
 interface PosCheckoutPanelProps {
   subtotalAmount: number
@@ -298,6 +299,7 @@ export function PosCheckoutPanel({
 
   const handleConfirm = () => {
     if (!canSubmit) return
+    void preparePosAudio()
     onConfirm(paymentState)
   }
 
