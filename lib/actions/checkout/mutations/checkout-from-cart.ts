@@ -2,15 +2,17 @@
 
 /**
  * @file lib/actions/checkout/mutations/checkout-from-cart.ts
- * @role Validates receipt upload, computes shipping fee from verified SYP subtotal,
- *       executes atomic order creation + stock deduction + cart clearing via Postgres RPC,
- *       and dispatches admin notifications (new_order + low_stock) without blocking checkout.
+ * @role Validates receipt upload, computes shipping fee from verified SYP subtotal
+ *       and customer credit free-shipping eligibility, executes atomic order creation
+ *       + stock deduction + cart clearing via Postgres RPC, and dispatches admin
+ *       notifications (new_order + low_stock) without blocking checkout.
  */
 
 import { revalidatePath } from "next/cache"
 import { calculateShipping } from "@/lib/config/shipping"
 import { SHAM_CASH_CONFIG } from "@/lib/config/sham-cash"
 import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
+import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
 import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
@@ -170,7 +172,7 @@ export async function checkoutFromCart(
       return { success: false, error: "ORDER_ITEMS_REQUIRED" }
     }
 
-    const [itemsRes, rateRes] = await Promise.all([
+    const [itemsRes, rateRes, creditRes] = await Promise.all([
       supabase
         .from("cart_items")
         .select(
@@ -183,6 +185,7 @@ export async function checkoutFromCart(
         .eq("cart_id", cartRow.id)
         .returns<CartPricingRow[]>(),
       getStoreExchangeRate(),
+      getCustomerCreditStatus(user.id),
     ])
 
     if (itemsRes.error || !itemsRes.data || itemsRes.data.length === 0) {
@@ -212,11 +215,15 @@ export async function checkoutFromCart(
       deliveryFee?: number
       deliveryFeeCents?: number
     }
-    const deliveryFee = shippingRecord.isFreeShipping
-      ? 0
-      : normalizeSypInt(
-          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
-        )
+    const qualifiesForCreditFreeShipping = Boolean(
+      creditRes.success && creditRes.data?.qualifiesForFreeShipping
+    )
+    const deliveryFee =
+      shippingRecord.isFreeShipping || qualifiesForCreditFreeShipping
+        ? 0
+        : normalizeSypInt(
+            shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
+          )
 
     if (input.payment_method === "sham_cash" && receiptEntry instanceof File) {
       const ext = getFileExtension(receiptEntry.type)

@@ -2,11 +2,11 @@
 
 /**
  * @file components/store/checkout/checkout-section.tsx
- * @role Full interactive checkout experience: smooth animated inline address form/selection, hybrid shipping summary, Sham Cash payment, and order confirmation screen.
+ * @role Full interactive checkout experience: smooth animated inline address form/selection, hybrid shipping summary, credit free-shipping eligibility, Sham Cash payment, and order confirmation screen.
  */
 
 import * as React from "react"
- import { useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
@@ -33,6 +33,7 @@ import {
   type CheckoutSummaryData,
   type OrderWithItems,
 } from "@/lib/actions/checkout"
+import type { CustomerCreditStatusPayload } from "@/lib/actions/checkout/get-customer-credit-status.types"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"
@@ -49,6 +50,7 @@ import { StorageImage } from "@/components/shared/storage-image"
 
 interface CheckoutSectionProps {
   initialSummary: CheckoutSummaryData
+  creditStatus?: CustomerCreditStatusPayload | null
 }
 
 const addressPanelTransition = {
@@ -56,7 +58,10 @@ const addressPanelTransition = {
   ease: [0.22, 1, 0.36, 1] as const,
 }
 
-export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
+export function CheckoutSection({
+  initialSummary,
+  creditStatus = null,
+}: CheckoutSectionProps) {
   const tErrors = useTranslations("ActionErrors")
   const tAddresses = useTranslations("Addresses")
   const t = useTranslations("Checkout")
@@ -158,7 +163,11 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
     pricingCurrency: "SYP",
   })
 
-  const deliveryFeeAmount = initialSummary.shipping.isFreeShipping
+  const isFreeShippingByCredit = Boolean(creditStatus?.qualifiesForFreeShipping)
+  const isFreeShipping =
+    initialSummary.shipping.isFreeShipping || isFreeShippingByCredit
+
+  const deliveryFeeAmount = isFreeShipping
     ? 0
     : Number.isFinite(rawTotal) && Number.isFinite(rawSubtotal)
       ? Math.max(0, rawTotal - rawSubtotal)
@@ -180,6 +189,13 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
   const safeRemainingForFree = Number.isFinite(remainingForFreeShipping)
     ? Math.max(0, remainingForFreeShipping)
     : 0
+
+  const availableCredit =
+    creditStatus?.status === "credit" ? Math.max(0, creditStatus.availableCredit) : 0
+
+  const shippingProgressPercent = isFreeShipping
+    ? 100
+    : initialSummary.shipping.progressPercent
 
   if (completedOrder) {
     return (
@@ -633,11 +649,11 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             </span>
           </div>
 
-          <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
+          <div className="space-y-2 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
             <div className="flex items-center gap-2 text-foreground">
               <TruckIcon className="size-4 shrink-0 text-primary" />
               <span className="font-medium">
-                {initialSummary.shipping.isFreeShipping
+                {isFreeShipping
                   ? t("FREE_SHIPPING_UNLOCKED")
                   : t("FREE_SHIPPING_REMAINING", {
                       amount: safeRemainingForFree,
@@ -647,9 +663,25 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${initialSummary.shipping.progressPercent}%` }}
+                style={{ width: `${shippingProgressPercent}%` }}
               />
             </div>
+
+            {availableCredit > 0 && (
+              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-[11px]">
+                <span className="text-muted-foreground">
+                  {isRtl ? "رصيدك الدائن" : "Credit balance"}
+                </span>
+                <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                  +{availableCredit.toLocaleString(locale)} {currencySymbol}
+                  {isFreeShippingByCredit
+                    ? isRtl
+                      ? " · شحن مجاني"
+                      : " · Free shipping"
+                    : ""}
+                </span>
+              </div>
+            )}
           </div>
 
           <ul className="max-h-64 divide-y divide-border/50 overflow-y-auto pe-1">
@@ -675,7 +707,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                       ) : (
                         <ShoppingBagIcon className="size-4 text-muted-foreground/60" />
                       )}
-                    </div>{" "}
+                    </div>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-foreground">
                         {item.product_name}
@@ -720,7 +752,7 @@ export function CheckoutSection({ initialSummary }: CheckoutSectionProps) {
                 {t("DELIVERY_FEE_LABEL")}
               </dt>
               <dd className="inline-flex items-baseline gap-1 font-medium text-foreground tabular-nums">
-                {initialSummary.shipping.isFreeShipping ? (
+                {isFreeShipping ? (
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {t("FREE_LABEL")}
                   </span>

@@ -162,6 +162,11 @@ export const SUPPORTED_COUNTRIES = [
   },
 ] as const
 
+
+
+
+export const FREE_SHIPPING_CREDIT_THRESHOLD = 1000
+
 export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number]
 export const FALLBACK_IMAGE_SRC = "/images/placeholder-product.svg"
 

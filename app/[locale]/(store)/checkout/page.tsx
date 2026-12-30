@@ -1,6 +1,6 @@
 /**
  * @file app/[locale]/(store)/checkout/page.tsx
- * @role Store checkout route page fetching verified cart summary and user addresses.
+ * @role Store checkout route page fetching verified cart summary, user addresses, and credit status.
  */
 
 import type { Metadata } from "next"
@@ -9,6 +9,7 @@ import { getTranslations } from "next-intl/server"
 import { AlertCircleIcon } from "lucide-react"
 
 import { getCheckoutSummary } from "@/lib/actions/checkout"
+import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -29,7 +30,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CheckoutPage() {
-  const result = await getCheckoutSummary()
+  const [result, creditResult] = await Promise.all([
+    getCheckoutSummary(),
+    getCustomerCreditStatus(),
+  ])
 
   if (!result.success) {
     if (
@@ -52,9 +56,19 @@ export default async function CheckoutPage() {
     )
   }
 
+  const creditStatus = creditResult.success ? creditResult.data : null
+
   return (
     <div className="container mx-auto max-w-6xl py-6 sm:py-8">
-      <CheckoutSection initialSummary={result.data} />
+      <CheckoutSection
+        initialSummary={result.data}
+        creditStatus={creditStatus}
+      />
     </div>
   )
 }
+
+// ```[cite: 8]
+
+// ### نقطة أمان مهمة في السيرفر (`checkoutFromCart`)
+// الواجهة الآن تعكس الشحن المجاني فوراً، لكن يفضّل أيضاً التحقق من `getCustomerCreditStatus()` داخل `checkoutFromCart` على السيرفر عند احتساب `delivery_fee` النهائي حتى لا يُعتمد على الواجهة فقط في الطلبات الفعلية.

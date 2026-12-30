@@ -515,7 +515,6 @@ export function PosCreditsTable({
                   {t("VIEW_LEDGER_ACTION")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  disabled={row.original.balance_due <= 0}
                   onClick={() => setPayingCustomer(row.original)}
                   className="cursor-pointer"
                 >
