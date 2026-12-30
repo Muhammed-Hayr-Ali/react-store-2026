@@ -364,7 +364,8 @@
     "INVALID_POS_SALE_ID": "Invalid POS sale ID.",
     "FETCH_POS_INVOICE_FAILED": "Failed to fetch POS invoice details.",
     "INVALID_POS_INVOICES_FILTER": "Invalid POS invoices filter parameters.",
-    "FETCH_POS_INVOICES_FAILED": "Failed to fetch POS invoices list."
+    "FETCH_POS_INVOICES_FAILED": "Failed to fetch POS invoices list.",
+    "GENERIC_ERROR": "An unexpected error occurred. Please try again."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -390,8 +391,7 @@
     "INVALID_OTP_CODE": "Please enter a valid 6-digit verification code.",
     "ACCESS_DENIED": "Sign-in access was denied by the provider.",
     "MISSING_AUTH_CODE": "Authorization code is missing from the callback URL.",
-    "EXCHANGE_FAILED": "Failed to complete sign-in verification.",
-    "GENERIC_ERROR": "An unexpected error occurred. Please try again."
+    "EXCHANGE_FAILED": "Failed to complete sign-in verification."
   },
   "AuthValidation": {
     "EMAIL_REQUIRED": "Email is required.",
