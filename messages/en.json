@@ -3864,6 +3864,7 @@
     "SEARCH_PLACEHOLDER": "Search by name, phone or email...",
     "CLEAR_SEARCH": "Clear search",
     "FILTER_BUTTON": "Filter",
+    "OVERPAYMENT_CREDIT_LABEL": "Overpayment credit",
     "FILTER_ALL": "All",
     "FILTER_DEBTORS": "Debtors",
     "FILTER_CREDIT": "In credit",

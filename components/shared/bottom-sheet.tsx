@@ -1,10 +1,3 @@
-/**
- * @file components/shared/bottom-sheet.tsx
- * @role Accessible BottomSheet built on Radix Dialog primitives:
- *       floating bottom card with comfortable side and bottom inset on mobile and desktop.
- * @inputs open, defaultOpen, onOpenChange, children, className, showCloseButton, showHandle
- * @outputs Rendered JSX via Portal.
- */
 "use client"
 
 import * as React from "react"
@@ -14,6 +7,51 @@ import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+
+function useKeyboardInset(enabled: boolean) {
+  const [state, setState] = React.useState<{
+    keyboardOffset: number
+    viewportHeight: number | null
+  }>({ keyboardOffset: 0, viewportHeight: null })
+
+  React.useEffect(() => {
+    if (!enabled || typeof window === "undefined") return
+
+    const vv = window.visualViewport
+    const mq = window.matchMedia("(max-width: 639px)")
+
+    const update = () => {
+      if (!mq.matches || !vv) {
+        setState({ keyboardOffset: 0, viewportHeight: null })
+        return
+      }
+
+      const rawOffset = Math.round(
+        window.innerHeight - vv.height - vv.offsetTop
+      )
+      const keyboardOffset = rawOffset > 80 ? rawOffset : 0
+      setState({
+        keyboardOffset,
+        viewportHeight: keyboardOffset > 0 ? Math.round(vv.height) : null,
+      })
+    }
+
+    update()
+    vv?.addEventListener("resize", update)
+    vv?.addEventListener("scroll", update)
+    mq.addEventListener("change", update)
+    window.addEventListener("resize", update)
+
+    return () => {
+      vv?.removeEventListener("resize", update)
+      vv?.removeEventListener("scroll", update)
+      mq.removeEventListener("change", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [enabled])
+
+  return enabled ? state : { keyboardOffset: 0, viewportHeight: null }
+}
 
 function BottomSheet({
   ...props
@@ -94,16 +132,30 @@ function BottomSheetContent({
   children,
   showCloseButton = true,
   showHandle = true,
+  avoidKeyboard = true,
   ariaLabel,
   onCloseAutoFocus,
+  style,
   ...props
 }: React.ComponentProps<typeof BottomSheetPrimitive.Content> & {
   overlayClassName?: string
   showCloseButton?: boolean
   showHandle?: boolean
+  avoidKeyboard?: boolean
   ariaLabel?: string
 }) {
   const t = useTranslations("Common")
+  const { keyboardOffset, viewportHeight } = useKeyboardInset(avoidKeyboard)
+
+  const keyboardStyle: React.CSSProperties =
+    keyboardOffset > 0
+      ? {
+          bottom: `calc(${keyboardOffset}px + 0.75rem)`,
+          maxHeight: viewportHeight
+            ? `${Math.max(240, viewportHeight - 20)}px`
+            : undefined,
+        }
+      : {}
 
   return (
     <BottomSheetPortal>
@@ -111,6 +163,7 @@ function BottomSheetContent({
       <BottomSheetPrimitive.Content
         data-slot="bottom-sheet-content"
         aria-label={ariaLabel}
+        style={{ ...style, ...keyboardStyle }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
           if (event.defaultPrevented) return

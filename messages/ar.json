@@ -3870,6 +3870,7 @@
     "SEARCH_PLACEHOLDER": "ابحث بالاسم أو الهاتف أو البريد...",
     "CLEAR_SEARCH": "مسح البحث",
     "FILTER_BUTTON": "تصفية",
+    "OVERPAYMENT_CREDIT_LABEL": "فائض يُضاف كرصيد دائن",
     "FILTER_ALL": "الكل",
     "FILTER_DEBTORS": "المدينون",
     "FILTER_CREDIT": "أرصدة دائنة",
