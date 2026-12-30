@@ -1,50 +1,37 @@
 /**
  * @file lib/actions/role/permission-checker.ts
- * @role Checks whether the current user has any requested permission (no RPC).
+ * @role Checks whether the current user has any requested permission.
+ * @inputs permission: AppPermission | AppPermission[]
+ * @outputs Promise<boolean>
  */
 "use server"
 
 import { cache } from "react"
 
 import { createServerClient } from "@/lib/database/supabase/server"
-import { getPool } from "@/lib/database/pg"
 
-import { normalizeRolePermissions, type AppPermission } from "./types"
+import type { AppPermission } from "./types"
 
-/** صلاحيات المستخدم الحالي من user_roles ثم roles. */
-const getCurrentPermissions = cache(async (): Promise<Set<string>> => {
-  const supabase = await createServerClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return new Set()
-
-  // الحساب الموقوف أو المحظور لا يملك أي صلاحية
-  const { rows } = await getPool().query(
-    `select r.permissions
-       from user_roles ur
-       join roles r on r.id = ur.role_id
-       join profiles p on p.id = ur.user_id
-      where ur.user_id = $1 and p.status = 'active'`,
-    [user.id]
-  )
-
-  return new Set(
-    rows.flatMap((row) => normalizeRolePermissions(row.permissions) ?? [])
-  )
-})
-
+/** تتحقق من امتلاك المستخدم الحالي لصلاحية واحدة أو أكثر. */
 export const hasPermission = cache(
   async (permission: AppPermission | AppPermission[]): Promise<boolean> => {
-    const wanted = Array.isArray(permission) ? permission : [permission]
-    if (wanted.length === 0) return false
+    const permissions = Array.isArray(permission) ? permission : [permission]
 
-    try {
-      const granted = await getCurrentPermissions()
-      return wanted.some((p) => granted.has(p))
-    } catch (error) {
-      console.error("[hasPermission]", error)
-      return false
-    }
+    if (permissions.length === 0) return false
+
+    const supabase = await createServerClient()
+
+    const results = await Promise.all(
+      permissions.map(async (p) => {
+        const { data, error } = await supabase.rpc("check_user_permission", {
+          p_permission: p,
+        })
+
+        if (error) return false
+        return Boolean(data)
+      })
+    )
+
+    return results.some(Boolean)
   }
 )
