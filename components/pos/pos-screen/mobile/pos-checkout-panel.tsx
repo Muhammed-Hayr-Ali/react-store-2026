@@ -317,7 +317,7 @@ export function PosCheckoutPanel({
           </span>
         </div>
 
-  {/* 3. تفاصيل الدفع النقدي */}
+        {/* 3. تفاصيل الدفع النقدي */}
       {paymentMethod === "cash" && (
         <div className="space-y-3 border-t border-border/50 pt-3">
           <div className="flex items-baseline justify-between gap-3 px-1">
@@ -326,9 +326,101 @@ export function PosCheckoutPanel({
             </span>
             <CurrencyAmount amount={netTotal} amountClassName="text-4xl" />
           </div>
-          {/* باقي حقول الدفع النقدي كما هي */}
-        </div>
-      )}
+
+            <div className="space-y-1.5 px-1">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  htmlFor="pos-cash-tendered"
+                  className="text-[12.5px] font-medium text-foreground/85"
+                >
+                  {t("paidCashNowLabel")}
+                </Label>
+                {cashTendered.trim() !== "" && (
+                  <button
+                    type="button"
+                    onClick={() => setCashTendered("")}
+                    className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <RotateCcw aria-hidden="true" className="size-3" />
+                    <CurrencyAmount
+                      amount={netTotal}
+                      amountClassName="text-[11px]"
+                    />
+                  </button>
+                )}
+              </div>
+              <Input
+                id="pos-cash-tendered"
+                type="number"
+                inputMode="numeric"
+                min={netTotal}
+                step={1}
+                value={cashTendered}
+                placeholder={netTotal.toLocaleString()}
+                onFocus={scrollFieldIntoView}
+                onChange={(e) => setCashTendered(e.target.value)}
+                className={cn(
+                  "h-12 rounded-full border-border/60 bg-muted/40 px-4 text-center text-lg font-semibold tabular-nums",
+                  isCashBelowTotal &&
+                    "border-destructive focus-visible:ring-destructive"
+                )}
+              />
+              {isCashBelowTotal && (
+                <p className="text-center text-xs font-medium text-destructive">
+                  <CurrencyAmount amount={netTotal} amountClassName="text-xs" />
+                </p>
+              )}
+            </div>
+
+            {quickCashPresets.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-1.5 px-1">
+                {quickCashPresets.map((preset) => {
+                  const selected =
+                    parsedCashTendered === preset && cashTendered.trim() !== ""
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setCashTendered(String(preset))}
+                      className={cn(
+                        "h-8 rounded-full px-3.5 text-xs font-medium transition-all duration-200",
+                        selected
+                          ? "bg-foreground text-background shadow-2xs"
+                          : "bg-muted/60 text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <CurrencyAmount
+                        amount={preset}
+                        amountClassName="text-xs"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* حاوية المرتجع ظاهرة دائماً لمنع قفز الواجهة */}
+            <div
+              className={cn(
+                "flex items-center justify-between rounded-full px-4 py-2.5 transition-colors duration-200",
+                cashChangeAmount > 0
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "bg-muted/40 text-muted-foreground"
+              )}
+            >
+              <span className="text-[13px] font-medium">{t("CHANGE")}</span>
+              <CurrencyAmount
+                amount={cashChangeAmount}
+                amountClassName={cn(
+                  "text-2xl transition-opacity duration-200",
+                  cashChangeAmount === 0 && "opacity-60"
+                )}
+              />
+            </div>
+          </div>
+        )}
+
         {/* 4. الآجل والمختلط */}
         {paymentMethod !== "cash" && (
           <div className="space-y-3 border-t border-border/50 pt-3">
