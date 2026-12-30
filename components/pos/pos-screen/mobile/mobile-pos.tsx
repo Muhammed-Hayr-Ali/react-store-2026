@@ -56,11 +56,13 @@ import { MobileNotice } from "./notice"
 import { PosCheckoutPanel } from "./pos-checkout-panel"
 import { MobileProductCard } from "./product-card"
 import { QuickAddProductSheet } from "./quick-add-product-sheet"
+import { MobileSaleResult, type SaleResult } from "./sale-result"
 import { MobileScanner } from "./scanner"
 import { MobileSearchBar } from "./search-bar"
 import { MobileVariantPicker } from "./variant-picker"
 
 const UNDO_MS = 5000
+const SALE_RESULT_MS = 1500
 const LONG_PRESS_MS = 500
 const POS_BACK_GUARD_KEY = "__pos_back_guard__"
 const POS_SCANNER_COOKIE = "marketna_pos_scanner"
@@ -139,7 +141,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const money = useMoney()
   const variantLabel = useVariantLabel()
-  const { submitting, failed, lastError, checkout, resetFailed } =
+  const { submitting, lastError, checkout, resetFailed } =
     useCheckout(lines)
 
   const [cameraSupported, setCameraSupported] = useState(true)
@@ -157,6 +159,8 @@ export function MobilePos({ pos }: { pos: PosController }) {
     text: string
     error: boolean
   } | null>(null)
+
+  const [saleResult, setSaleResult] = useState<SaleResult | null>(null)
 
   const lastLineRef = useRef<HTMLLIElement>(null)
   const localNoticeTimer = useRef<number | undefined>(undefined)
@@ -297,6 +301,12 @@ export function MobilePos({ pos }: { pos: PosController }) {
     return () => window.clearTimeout(timer)
   }, [removed])
 
+  useEffect(() => {
+    if (!saleResult) return
+    const timer = window.setTimeout(() => setSaleResult(null), SALE_RESULT_MS)
+    return () => window.clearTimeout(timer)
+  }, [saleResult])
+
   const setQuantity = (line: CartLine, quantity: number) => {
     resetFailed()
     cartActions.setQuantity(line.productId, line.variantId, quantity)
@@ -406,14 +416,17 @@ export function MobilePos({ pos }: { pos: PosController }) {
       notes: state.notes.trim() || null,
     })
 
-    if (!result?.success) return
+    if (!result?.success) {
+      setSaleResult({ success: false, message: t("CHECKOUT_FAILED") })
+      return
+    }
 
     setRemoved(null)
     setCheckoutOpen(false)
-    showLocalNotice(
-      t("SALE_COMPLETED", { saleNumber: result.data.saleNumber }),
-      false
-    )
+    setSaleResult({
+      success: true,
+      message: t("SALE_COMPLETED", { saleNumber: result.data.saleNumber }),
+    })
     router.refresh()
   }
 
@@ -753,11 +766,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
               </Button>
             </div>
           )}
-          {(failed || total === null) && (
+          {total === null && (
             <Alert variant="destructive">
-              <AlertDescription>
-                {total === null ? t("PRICE_UNAVAILABLE") : t("CHECKOUT_FAILED")}
-              </AlertDescription>
+              <AlertDescription>{t("PRICE_UNAVAILABLE")}</AlertDescription>
             </Alert>
           )}
           <div className="flex h-14 w-full items-center gap-1.5 rounded-full bg-foreground py-1 ps-1 pe-2.5 text-background">
@@ -879,6 +890,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
         onPick={pickVariant}
       />
       <MobileNotice notice={localNotice ?? notice} />
+      <MobileSaleResult result={saleResult} />
     </>
   )
 }
