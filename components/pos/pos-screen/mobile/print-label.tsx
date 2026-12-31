@@ -1,7 +1,8 @@
 /**
  * بطاقة (اسم المنتج + سعر البيع بالليرة السورية + سعر قبل الخصم مشطوب إن وجد)
  * لطابعة Xprinter XP-P802A. ترسم كصورة لأن خطوط الطابعة الداخلية لا تعرض العربية
- * بشكل موثوق، ثم ترسل بأوامر ESC/POS عبر تطبيق RawBT على أندرويد.
+ * بشكل موثوق. الطباعة عبر نظام طباعة أندرويد، ويختار المستخدم طابعة
+ * تطبيق ESCPrint Service (xp.print.printservice.esc).
  */
 
 export interface LabelData {
@@ -20,7 +21,9 @@ export interface LabelData {
 const WIDTH = 576
 const PADDING = 14
 const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
-const MAX_INTENT_BASE64_CHARS = 90_000
+/** دقة الطابعة 203dpi أي 8 نقاط لكل ملم. */
+const DOTS_PER_MM = 8
+const PRINT_ROOT_ID = "pos-label-print-root"
 
 interface SplitPrice {
   amountText: string
@@ -196,7 +199,7 @@ export function drawLabel({
   toSypLabel,
 }: LabelData): HTMLCanvasElement {
   const canvas = document.createElement("canvas")
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })
+  const ctx = canvas.getContext("2d")
   if (!ctx) throw new Error("Canvas is not supported")
 
   const innerWidth = WIDTH - PADDING * 2 - 16
@@ -304,88 +307,53 @@ export function drawLabel({
   return canvas
 }
 
-/** تحويل الصورة إلى أمر GS v 0 (صورة نقطية أبيض وأسود). */
-function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
-  const { width, height } = canvas
-  const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height)
-  const rowBytes = Math.ceil(width / 8)
-  const bytes: number[] = [0x1b, 0x40]
-
-  for (let top = 0; top < height; top += 128) {
-    const rows = Math.min(128, height - top)
-    bytes.push(0x1d, 0x76, 0x30, 0x00)
-    bytes.push(rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8)
-
-    for (let y = top; y < top + rows; y += 1) {
-      for (let xByte = 0; xByte < rowBytes; xByte += 1) {
-        let value = 0
-        for (let bit = 0; bit < 8; bit += 1) {
-          const x = xByte * 8 + bit
-          if (x < width && data[(y * width + x) * 4] < 165) {
-            value |= 0x80 >> bit
-          }
-        }
-        bytes.push(value)
-      }
-    }
-  }
-
-  bytes.push(0x1b, 0x64, 0x02)
-  return Uint8Array.from(bytes)
+function removePrintRoot(): void {
+  document.getElementById(PRINT_ROOT_ID)?.remove()
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunkSize = 0x8000
-  let binary = ""
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const slice = bytes.subarray(i, i + chunkSize)
-    binary += String.fromCharCode(...slice)
-  }
-  return btoa(binary)
-}
-
-async function fallbackShareOrDownloadLabel(
-  canvas: HTMLCanvasElement,
-  fileName: string
-): Promise<void> {
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png")
-  )
-  if (!blob) return
-
-  const file = new File([blob], fileName, { type: "image/png" })
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.canShare === "function" &&
-    navigator.canShare({ files: [file] })
-  ) {
-    await navigator.share({ files: [file], title: fileName })
-    return
-  }
-
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
-}
-
-/** يجب استدعاؤها مباشرة من ضغطة زر، وإلا قد يمنع المتصفح فتح RawBT. */
+/**
+ * تفتح نافذة طباعة أندرويد وفيها البطاقة فقط.
+ * يجب استدعاؤها مباشرة من ضغطة زر، وإلا قد يمنع المتصفح الطباعة.
+ */
 export function printLabel(label: LabelData): void {
   const canvas = drawLabel(label)
-  const bytes = toEscPos(canvas)
-  const base64 = bytesToBase64(bytes)
+  const widthMm = canvas.width / DOTS_PER_MM
+  const heightMm = Math.ceil(canvas.height / DOTS_PER_MM)
 
-  const isAndroid =
-    typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
+  removePrintRoot()
 
-  if (isAndroid && base64.length <= MAX_INTENT_BASE64_CHARS) {
-    window.location.href = `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`
-    return
-  }
+  const root = document.createElement("div")
+  root.id = PRINT_ROOT_ID
 
-  void fallbackShareOrDownloadLabel(canvas, "shelf-label.png")
+  const style = document.createElement("style")
+  style.textContent = `
+    @media screen {
+      #${PRINT_ROOT_ID} { display: none; }
+    }
+    @media print {
+      @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+      html, body {
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+      }
+      body > :not(#${PRINT_ROOT_ID}) { display: none !important; }
+      #${PRINT_ROOT_ID} canvas { display: block; width: 100%; height: auto; }
+    }
+  `
+
+  root.append(style, canvas)
+  document.body.appendChild(root)
+
+  // لا نحذف البطاقة فور استدعاء print لأن كروم على أندرويد لا يوقف التنفيذ،
+  // وقد تُقرأ الصفحة بعد الحذف. نحذفها عند أول لمسة بعد إغلاق نافذة الطباعة.
+  window.addEventListener("pointerdown", removePrintRoot, {
+    capture: true,
+    once: true,
+  })
+
+  window.print()
 }
