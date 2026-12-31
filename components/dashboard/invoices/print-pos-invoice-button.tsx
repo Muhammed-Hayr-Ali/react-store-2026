@@ -2,19 +2,28 @@
 "use client"
 
 import * as React from "react"
-import { useReactToPrint } from "react-to-print"
-import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { PrinterIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { LoaderCircleIcon, PrinterIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import type { PosInvoiceDetails } from "@/lib/actions/invoices/types"
-import { formatPhoneDisplay } from "@/lib/utils/phone"
-import { APP_CONFIG } from "@/lib/config/app_config"
+import {
+  printReceipt,
+  type ReceiptData,
+} from "@/components/pos/pos-screen/mobile/receipt" // عدّل المسار إذا كان مختلفاً في مشروعك
 
 interface PrintPosInvoiceButtonProps {
   invoice: PosInvoiceDetails
   label: string
   className?: string
+}
+
+function normalizePaymentMethod(
+  method: string | null | undefined
+): ReceiptData["paymentMethod"] {
+  if (method === "credit" || method === "mixed") return method
+  return "cash"
 }
 
 export function PrintPosInvoiceButton({
@@ -23,131 +32,81 @@ export function PrintPosInvoiceButton({
   className,
 }: PrintPosInvoiceButtonProps) {
   const t = useTranslations("PosInvoiceDetails")
-  const locale = useLocale()
-  const format = useFormatter()
-  const dir = locale === "ar" ? "rtl" : "ltr"
+  const [isPrinting, setIsPrinting] = React.useState(false)
 
-  const printRef = React.useRef<HTMLDivElement>(null)
-  const handlePrint = useReactToPrint({
-    contentRef: printRef,
-    documentTitle: `POS-Invoice-${invoice.saleNumber}`,
-  })
+  const handlePrint = async () => {
+    if (isPrinting) return
+    setIsPrinting(true)
+
+    try {
+      const paymentMethod = normalizePaymentMethod(invoice.paymentMethod)
+      const subtotal = Number(invoice.subtotalAmount ?? invoice.totalAmount ?? 0)
+      const discount = Number(invoice.discountAmount ?? 0)
+      const total = Number(invoice.totalAmount ?? Math.max(0, subtotal - discount))
+      const paid = Number(invoice.paidAmount ?? (paymentMethod === "cash" ? total : 0))
+      const creditAmount = Number(
+        invoice.creditAmount ?? Math.max(0, total - paid)
+      )
+      const tendered = Number(invoice.totalAmount ?? paid)
+      const debtPayment =
+        "debtPayment" in invoice && typeof invoice.debtPayment === "number"
+          ? invoice.debtPayment
+          : Math.max(0, tendered - paid)
+      const change =
+        "changeAmount" in invoice && typeof invoice.changeAmount === "number"
+          ? invoice.changeAmount
+          : Math.max(0, tendered - total)
+      const newBalance =
+        "customerBalanceAfter" in invoice &&
+        typeof invoice.customerBalanceAfter === "number"
+          ? invoice.customerBalanceAfter
+          : null
+
+      const receiptData: ReceiptData = {
+        saleNumber: invoice.saleNumber,
+        date: new Date(invoice.createdAt),
+        items: invoice.items.map((item) => ({
+          name: item.variantName
+            ? `${item.productName} - ${item.variantName}`
+            : item.productName,
+          quantity: Number(item.quantity ?? 0),
+          unitPrice: Number(item.unitPrice ?? 0),
+          total: Number(item.lineTotal ?? 0),
+        })),
+        subtotal,
+        discount,
+        paymentMethod,
+        received: paymentMethod === "cash" ? tendered : paid,
+        change,
+        customerName: invoice.customerName ?? null,
+        creditAmount,
+        debtPayment,
+        newBalance,
+      }
+
+      await printReceipt(receiptData)
+    } catch (error) {
+      console.error("[PrintPosInvoiceButton] thermal print failed:", error)
+      toast.error(t("PRINT_ERROR"))
+    } finally {
+      setIsPrinting(false)
+    }
+  }
 
   return (
-    <>
-      <div className="hidden">
-        <div
-          ref={printRef}
-          dir={dir}
-          className="mx-auto w-full max-w-[210mm] bg-white p-8 text-black"
-        >
-          <div className="flex items-start justify-between border-b-2 border-black pb-4">
-            <div>
-              <p className="text-xl font-extrabold">{APP_CONFIG.NAME}</p>
-              <p className="text-xs text-neutral-600">{t("PRINT_SUBTITLE")}</p>
-            </div>
-            <div className="text-end">
-              <p dir="ltr" className="font-mono text-lg font-extrabold">
-                #{invoice.saleNumber}
-              </p>
-              <p className="text-xs text-neutral-600 tabular-nums">
-                {format.dateTime(new Date(invoice.createdAt), {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 border-b border-neutral-300 py-4 text-xs">
-            <div>
-              <p className="font-bold text-neutral-500">
-                {t("CUSTOMER_LABEL")}
-              </p>
-              <p className="font-semibold">{invoice.customerName}</p>
-              {invoice.customerPhone && (
-                <p dir="ltr" className="font-mono text-neutral-700">
-                  {formatPhoneDisplay(invoice.customerPhone)}
-                </p>
-              )}
-            </div>
-            <div className="text-end">
-              <p className="font-bold text-neutral-500">{t("CASHIER_LABEL")}</p>
-              <p className="font-semibold">{invoice.cashierName}</p>
-              <p className="text-neutral-700">
-                {t(`METHOD_${invoice.paymentMethod.toUpperCase()}`)} ·{" "}
-                {t(`STATUS_${invoice.status.toUpperCase()}`)}
-              </p>
-            </div>
-          </div>
-
-          <table className="mt-4 w-full border-collapse text-xs">
-            <thead>
-              <tr className="border-b-2 border-black bg-neutral-100">
-                <th className="px-3 py-2 text-start">{t("COLUMN_ITEM")}</th>
-                <th className="px-3 py-2 text-center">{t("COLUMN_QTY")}</th>
-                <th className="px-3 py-2 text-end">
-                  {t("COLUMN_UNIT_PRICE")} (SYP)
-                </th>
-                <th className="px-3 py-2 text-end">
-                  {t("COLUMN_LINE_TOTAL")} (SYP)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {invoice.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-3 py-2">{item.productName}</td>
-                  <td className="px-3 py-2 text-center font-mono tabular-nums">
-                    {item.quantity}
-                  </td>
-                  <td className="px-3 py-2 text-end tabular-nums">
-                    {item.unitPrice.toLocaleString(locale)}
-                  </td>
-                  <td className="px-3 py-2 text-end font-semibold tabular-nums">
-                    {item.lineTotal.toLocaleString(locale)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="mt-5 flex justify-end">
-            <div className="w-64 space-y-1.5 border-t-2 border-black pt-2.5 text-xs">
-              <div className="flex justify-between">
-                <span>{t("SUBTOTAL_LABEL")}</span>
-                <span className="tabular-nums">
-                  {invoice.subtotalAmount.toLocaleString(locale)} SYP
-                </span>
-              </div>
-              {invoice.discountAmount > 0 && (
-                <div className="flex justify-between">
-                  <span>{t("DISCOUNT_LABEL")}</span>
-                  <span className="tabular-nums">
-                    -{invoice.discountAmount.toLocaleString(locale)} SYP
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-black pt-1.5 text-sm font-extrabold">
-                <span>{t("TOTAL_LABEL")}</span>
-                <span className="tabular-nums">
-                  {invoice.totalAmount.toLocaleString(locale)} SYP
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <Button
-        type="button"
-        size="sm"
-        onClick={() => handlePrint()}
-        className={className ?? "h-8 gap-1.5 text-xs"}
-      >
+    <Button
+      type="button"
+      size="sm"
+      disabled={isPrinting}
+      onClick={() => void handlePrint()}
+      className={className ?? "h-8 gap-1.5 text-xs"}
+    >
+      {isPrinting ? (
+        <LoaderCircleIcon className="size-3.5 animate-spin" />
+      ) : (
         <PrinterIcon className="size-3.5" />
-        <span>{label}</span>
-      </Button>
-    </>
+      )}
+      <span>{label}</span>
+    </Button>
   )
 }

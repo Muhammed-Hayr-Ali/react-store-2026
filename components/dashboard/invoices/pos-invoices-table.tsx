@@ -32,15 +32,25 @@ import {
   Columns3Icon,
   EyeIcon,
   FilterIcon,
+  LoaderCircleIcon,
   MoreHorizontalIcon,
+  PrinterIcon,
   ReceiptTextIcon,
   RotateCcwIcon,
   SearchIcon,
   UserIcon,
   XIcon,
 } from "lucide-react"
+import { toast } from "sonner"
 
-import type { PosInvoiceListItem } from "@/lib/actions/invoices/types"
+import type {
+  PosInvoiceDetails,
+  PosInvoiceListItem,
+} from "@/lib/actions/invoices/types"
+ import {
+  printReceipt,
+  type ReceiptData,
+} from "@/components/pos/pos-screen/mobile/receipt" // عدّل المسار إذا كان مختلفاً
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { StorageImage } from "@/components/shared/storage-image"
@@ -71,6 +81,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { getPosInvoiceById } from "@/lib/actions/invoices/queries/get-pos-invoice-by-id"
 
 type PosFilterTab = "all" | "paid" | "credit" | "refunded"
 
@@ -85,6 +96,62 @@ interface SavedScrollPosition {
   windowY: number
   containerLeft: number
   containerTop: number
+}
+
+function normalizePaymentMethod(
+  method: string | null | undefined
+): ReceiptData["paymentMethod"] {
+  if (method === "credit" || method === "mixed") return method
+  return "cash"
+}
+
+function buildReceiptData(invoice: PosInvoiceDetails): ReceiptData {
+  const paymentMethod = normalizePaymentMethod(invoice.paymentMethod)
+  const subtotal = Number(invoice.subtotalAmount ?? invoice.totalAmount ?? 0)
+  const discount = Number(invoice.discountAmount ?? 0)
+  const total = Number(invoice.totalAmount ?? Math.max(0, subtotal - discount))
+  const paid = Number(
+    invoice.paidAmount ?? (paymentMethod === "cash" ? total : 0)
+  )
+  const creditAmount = Number(
+    invoice.creditAmount ?? Math.max(0, total - paid)
+  )
+  const tendered = Number(invoice.totalAmount ?? paid)
+  const debtPayment =
+    "debtPayment" in invoice && typeof invoice.debtPayment === "number"
+      ? invoice.debtPayment
+      : Math.max(0, tendered - paid)
+  const change =
+    "changeAmount" in invoice && typeof invoice.changeAmount === "number"
+      ? invoice.changeAmount
+      : Math.max(0, tendered - total)
+  const newBalance =
+    "customerBalanceAfter" in invoice &&
+    typeof invoice.customerBalanceAfter === "number"
+      ? invoice.customerBalanceAfter
+      : null
+
+  return {
+    saleNumber: invoice.saleNumber,
+    date: new Date(invoice.createdAt),
+    items: invoice.items.map((item) => ({
+      name: item.variantName
+        ? `${item.productName} - ${item.variantName}`
+        : item.productName,
+      quantity: Number(item.quantity ?? 0),
+      unitPrice: Number(item.unitPrice ?? 0),
+      total: Number(item.lineTotal ?? 0),
+    })),
+    subtotal,
+    discount,
+    paymentMethod,
+    received: paymentMethod === "cash" ? tendered : paid,
+    change,
+    customerName: invoice.customerName ?? null,
+    creditAmount,
+    debtPayment,
+    newBalance,
+  }
 }
 
 function SortableHeader({
@@ -129,6 +196,7 @@ export function PosInvoicesTable({
   initialIsMobile = false,
 }: PosInvoicesTableProps) {
   const t = useTranslations("PosInvoicesManagement")
+  const tDetails = useTranslations("PosInvoiceDetails")
   const locale = useLocale()
   const format = useFormatter()
   const router = useRouter()
@@ -136,6 +204,9 @@ export function PosInvoicesTable({
 
   const [currentTab, setCurrentTab] = React.useState<PosFilterTab>("all")
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [printingInvoiceId, setPrintingInvoiceId] = React.useState<
+    string | null
+  >(null)
   const [sorting, setSorting] = React.useState<SortingState>([
     { id: "created_at", desc: true },
   ])
@@ -201,6 +272,29 @@ export function PosInvoicesTable({
       pageIndex: 0,
     }))
   }, [isMobile])
+
+  const handlePrintInvoice = React.useCallback(
+    async (invoiceId: string) => {
+      if (printingInvoiceId) return
+      setPrintingInvoiceId(invoiceId)
+
+      try {
+        const res = await getPosInvoiceById(invoiceId)
+        if (!res.success || !res.data) {
+          toast.error(tDetails("PRINT_ERROR"))
+          return
+        }
+
+        await printReceipt(buildReceiptData(res.data))
+      } catch (error) {
+        console.error("[PosInvoicesTable] thermal print failed:", error)
+        toast.error(tDetails("PRINT_ERROR"))
+      } finally {
+        setPrintingInvoiceId(null)
+      }
+    },
+    [printingInvoiceId, tDetails]
+  )
 
   const counts = React.useMemo(() => {
     let paid = 0
@@ -418,7 +512,9 @@ export function PosInvoicesTable({
         enableSorting: false,
         enableHiding: false,
         cell: ({ row }) => {
-          const href = getInvoiceHref(row.original.id)
+          const inv = row.original
+          const href = getInvoiceHref(inv.id)
+          const isPrinting = printingInvoiceId === inv.id
           return (
             <div
               className="flex justify-end"
@@ -435,12 +531,24 @@ export function PosInvoicesTable({
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40 text-xs">
+                <DropdownMenuContent align="end" className="w-44 text-xs">
                   <DropdownMenuItem asChild className="cursor-pointer">
                     <Link href={href}>
                       <EyeIcon className="me-2 size-3.5" />
                       {t("VIEW_INVOICE")}
                     </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={Boolean(printingInvoiceId)}
+                    onClick={() => void handlePrintInvoice(inv.id)}
+                    className="cursor-pointer"
+                  >
+                    {isPrinting ? (
+                      <LoaderCircleIcon className="me-2 size-3.5 animate-spin" />
+                    ) : (
+                      <PrinterIcon className="me-2 size-3.5" />
+                    )}
+                    {tDetails("PRINT_BUTTON")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -449,7 +557,7 @@ export function PosInvoicesTable({
         },
       },
     ],
-    [t, locale, format, getInvoiceHref]
+    [t, tDetails, locale, format, getInvoiceHref, handlePrintInvoice, printingInvoiceId]
   )
 
   const table = useReactTable({

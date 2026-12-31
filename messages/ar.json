@@ -4109,7 +4109,8 @@
     "COLUMN_UNIT_PRICE": "سعر الوحدة",
     "COLUMN_PROFIT": "الربح",
     "COLUMN_LINE_TOTAL": "الإجمالي",
-    "POS_CREDITS": "ذمم نقاط البيع"
+    "POS_CREDITS": "ذمم نقاط البيع",
+    "PRINT_BUTTON": "طباعة"
   },
   "SettingsManagement": {
     "META_TITLE": "إعدادات المتجر",

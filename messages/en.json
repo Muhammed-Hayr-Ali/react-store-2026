@@ -3728,10 +3728,8 @@
     "META_TITLE": "Point of Sale",
     "PRINT_LABEL": "Print label",
     "printReceipt": "Print receipt",
-
     "creditDisabled": "Credit disabled (0)",
     "customerCreditShort": "Credit {balance}",
-
     "META_DESCRIPTION": "Sell products and manage orders at the point of sale.",
     "SEARCH_LABEL": "Search for a product",
     "SEARCH_PLACEHOLDER": "Search by name or scan barcode",
@@ -4104,7 +4102,8 @@
     "COLUMN_UNIT_PRICE": "Unit price",
     "COLUMN_PROFIT": "Profit",
     "COLUMN_LINE_TOTAL": "Total",
-    "POS_CREDITS": "POS Credits"
+    "POS_CREDITS": "POS Credits",
+    "PRINT_BUTTON": "Print"
   },
   "SettingsManagement": {
     "META_TITLE": "Store Settings",
