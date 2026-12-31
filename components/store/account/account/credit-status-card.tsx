@@ -6,8 +6,8 @@
 import { getLocale, getTranslations } from "next-intl/server"
 import { TruckIcon, WalletIcon } from "lucide-react"
 
-import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
-import { Badge } from "@/components/ui/badge"
+ import { Badge } from "@/components/ui/badge"
+import { getCustomerCreditStatus } from "@/lib/actions/users/queries/customer-credit-status"
 
 export async function CreditStatusCard() {
   // دون profileId: رصيد المستخدم الحالي فقط
