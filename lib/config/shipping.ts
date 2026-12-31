@@ -2,12 +2,6 @@
 
 import { getSettings } from "../actions/settings/queries/getSettings"
 
-/**
- * @file lib/config/shipping.ts
- * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
- */
-
- 
 export const SHIPPING_CONFIG = {
   /** رسوم التوصيل الثابتة بالليرة السورية */
   FLAT_FEE: 150,
@@ -47,11 +41,13 @@ export async function calculateShipping(
 
   try {
     const settings = await getSettings()
+
     threshold = resolveNonNegativeNumber(
       settings.free_shipping_threshold ??
         settings["shipping.free_shipping_threshold"],
       SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
     )
+
     flatFee = Math.round(
       resolveNonNegativeNumber(
         settings["shipping.shipping_fees"] ?? settings.shipping_fees,
