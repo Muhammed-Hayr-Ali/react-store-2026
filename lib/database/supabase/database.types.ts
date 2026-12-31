@@ -1419,6 +1419,40 @@ export type Database = {
         }
         Relationships: []
       }
+      store_settings: {
+        Row: {
+          description: string | null
+          group_name: string
+          is_public: boolean
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+          value_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          group_name?: string
+          is_public?: boolean
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: NonNullable<Json>
+          value_type?: string
+        }
+        Update: {
+          description?: string | null
+          group_name?: string
+          is_public?: boolean
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+          value_type?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           body: string
@@ -1720,72 +1754,6 @@ export type Database = {
       }
       inspect_brands_json: { Args: Record<PropertyKey, never>; Returns: Json }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
-      pos_create_partial_return: {
-        Args: {
-          p_items: Json
-          p_processed_by: string
-          p_reason: string
-          p_return_number: string
-          p_sale_id: string
-        }
-        Returns: {
-          cash_refund_amount: number
-          credit_reduction_amount: number
-          refund_amount: number
-          return_id: string
-        }[]
-      }
-      pos_create_sale: {
-        Args: {
-          p_cashier_user_id: string
-          p_customer_profile_id?: string
-          p_discount_amount?: number
-          p_exchange_rate_used?: number
-          p_items?: Json
-          p_notes?: string
-          p_paid_amount?: number
-          p_payment_method?: string
-          p_sale_number: string
-        }
-        Returns: {
-          credit_amount: number
-          sale_id: string
-          sale_number: string
-          status: string
-          total_amount: number
-        }[]
-      }
-      pos_get_customer_balance: {
-        Args: { p_profile_id: string }
-        Returns: number
-      }
-      pos_record_credit_payment: {
-        Args: {
-          p_amount: number
-          p_created_by?: string
-          p_payment_method: string
-          p_profile_id: string
-          p_reference_note?: string
-        }
-        Returns: {
-          ledger_id: string
-          remaining_balance: number
-        }[]
-      }
-      pos_record_sale_overpayment_credit: {
-        Args: {
-          p_created_by?: string
-          p_overpayment_amount: number
-          p_payment_method?: string
-          p_profile_id: string
-          p_reference_note?: string
-          p_sale_id: string
-        }
-        Returns: {
-          ledger_id: string
-          remaining_balance: number
-        }[]
-      }
       read_roles_and_permissions: {
         Args: Record<PropertyKey, never>
         Returns: Json

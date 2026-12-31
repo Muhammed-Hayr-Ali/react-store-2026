@@ -143,6 +143,15 @@ export const PERMISSIONS = {
   PRINT_INVOICES: "print_invoices",
   MANAGE_INVOICES: "manage_invoices",
   
+
+  // --- 17. Settings Management ---
+  VIEW_SETTINGS_DASHBOARD: "view_settings_dashboard",
+  READ_SETTINGS: "read_settings",
+  EXPORT_SETTINGS: "export_settings",
+  IMPORT_SETTINGS: "import_settings",
+  MANAGE_SETTINGS: "manage_settings",
+
+  
 } as const
 
 export type AppPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

@@ -688,5 +688,44 @@ export const PERMISSION_GROUPS = [
       },
     ],
   },
+
+
+
+  // ==========================================
+  // 17. Settings Management
+  // ==========================================
+  {
+    id: "settings_group",
+    label: "settings_group",
+    permissions: [
+      {
+        key: PERMISSIONS.VIEW_SETTINGS_DASHBOARD,
+        label: "view_settings_dashboard",
+        description: "view_settings_dashboard_desc",
+      },
+      {
+        key: PERMISSIONS.READ_SETTINGS,
+        label: "read_settings",
+        description: "read_settings_desc",
+      },
+      {
+        key: PERMISSIONS.EXPORT_SETTINGS,
+        label: "export_settings",
+        description: "export_settings_desc",
+      },
+      {
+        key: PERMISSIONS.IMPORT_SETTINGS,
+        label: "import_settings",
+        description: "import_settings_desc",
+      },
+      {
+        key: PERMISSIONS.MANAGE_SETTINGS,
+        label: "manage_settings",
+        description: "manage_settings_desc",
+      },
+    ],
+  },
   
+
+
 ] as const satisfies PermissionGroup[]

@@ -365,7 +365,8 @@
     "FETCH_POS_INVOICE_FAILED": "Failed to fetch POS invoice details.",
     "INVALID_POS_INVOICES_FILTER": "Invalid POS invoices filter parameters.",
     "FETCH_POS_INVOICES_FAILED": "Failed to fetch POS invoices list.",
-    "GENERIC_ERROR": "An unexpected error occurred. Please try again."
+    "GENERIC_ERROR": "An unexpected error occurred. Please try again.",
+    "NOT_FOUND": "The requested setting was not found."
   },
   "AuthErrors": {
     "VALIDATION_ERROR": "Please check the entered details and try again.",
@@ -2053,7 +2054,19 @@
       "print_invoices": "Print Invoices",
       "print_invoices_desc": "Allow previewing and printing invoice copies.",
       "manage_invoices": "Manage Invoices",
-      "manage_invoices_desc": "Grant full access to view, export, print, and manage all invoices."
+      "manage_invoices_desc": "Grant full access to view, export, print, and manage all invoices.",
+
+      "settings_group": "Settings Management",
+      "view_settings_dashboard": "View Settings Dashboard",
+      "view_settings_dashboard_desc": "Allow access to the general settings page in the dashboard.",
+      "read_settings": "Read Settings",
+      "read_settings_desc": "Allow viewing the current store settings values.",
+      "export_settings": "Export Settings",
+      "export_settings_desc": "Allow exporting store settings to a file.",
+      "import_settings": "Import Settings",
+      "import_settings_desc": "Allow importing and applying store settings from a file.",
+      "manage_settings": "Manage Settings",
+      "manage_settings_desc": "Allow editing and saving general store settings."
     },
     "no_roles_found": "No roles found",
     "NO_DESCRIPTION": "No description.",

@@ -378,6 +378,13 @@ export const ACTION_ERROR_KEYS = [
   "FETCH_POS_INVOICES_FAILED",
 
   "CREDIT_LOOKUP_FAILED",
+
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "VALIDATION_ERROR",
+  "DATABASE_ERROR",
+  "NOT_FOUND",
+  "UNEXPECTED_ERROR",
 ] as const
 
 export type ActionErrorKey = (typeof ACTION_ERROR_KEYS)[number]

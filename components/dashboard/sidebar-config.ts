@@ -16,6 +16,7 @@ import {
   UserIcon,
   PackageCheckIcon,
   DatabaseBackup,
+  Settings,
   Headset,
   WalletCardsIcon,
   ReceiptText,
@@ -199,6 +200,15 @@ export const SIDEBAR_CONFIG: SidebarConfig = {
       url: APP_ROUTES.DASHBOARD.BACKUPS,
       icon: DatabaseBackup,
       requiredPermission: PERMISSIONS.VIEW_BACKUPS_DASHBOARD,
+    },
+    {
+      key: "settings-management",
+      shortLabel: "SHORT_SETTINGS",
+      section: "ADMIN",
+      label: "SETTINGS_MANAGEMENT",
+      url: APP_ROUTES.DASHBOARD.SETTINGS,
+      icon: Settings,
+      requiredPermission: PERMISSIONS.VIEW_SETTINGS_DASHBOARD,
     },
   ],
 

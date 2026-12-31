@@ -11,13 +11,13 @@ export const APP_CONFIG = {
     "E-commerce",
     "Fresh Food",
     "Grocery",
-    "Delivery Saudi Arabia",
+    "Delivery Syria",
     "ماركتنا",
     "تسوق أونلاين",
     "توصيل سريع",
     "مواد غذائية",
   ],
-  LOCALE: "en_US",
+  LOCALE: "ar_SYR",
   TWITTER_HANDLE: "@marketna",
   ICONS: {
     icon: "/favicon.ico",
@@ -52,6 +52,7 @@ export const CACHE_TAG = {
   WISHLIST: "wishlist",
   CART: "cart",
   PROMO_BANNERS: "promo_banners",
+  SETTINGS: "settings",
 } as const
 
 export const SUPPORTED_COUNTRIES = [
