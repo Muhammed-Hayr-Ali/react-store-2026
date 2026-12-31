@@ -168,12 +168,14 @@ function drawPriceCenteredWithSmallUnit(
   const totalW = amountW + gap + unitW
   const startX = centerX - totalW / 2
 
-  ctx.fillText(amountText, startX, centerY, availableAmountW)
+  // رمز العملة على اليسار ثم المبلغ
+  const amountX = startX + unitW + gap
+  ctx.fillText(amountText, amountX, centerY, availableAmountW)
 
   if (unitText) {
     ctx.font = `700 ${unitSizePx}px ${FONT}`
     const unitY = centerY + Math.round((amountSizePx * scale - unitSizePx) * 0.22)
-    ctx.fillText(unitText, startX + amountW + gap, unitY)
+    ctx.fillText(unitText, startX, unitY)
   }
 
   ctx.restore()
