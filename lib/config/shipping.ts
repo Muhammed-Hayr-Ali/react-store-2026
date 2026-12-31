@@ -46,15 +46,17 @@ export async function calculateShipping(
   try {
     const settings = await getSettings()
 
-    threshold = resolveNonNegativeNumber(
-      settings.free_shipping_threshold ??
-        settings["shipping.free_shipping_threshold"],
-      SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+    // المفاتيح كما هي في جدول store_settings؛ إن غاب أحدها نستخدم الرقم الافتراضي
+    threshold = Math.round(
+      resolveNonNegativeNumber(
+        settings["shipping.free_threshold_syp"],
+        SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+      )
     )
 
     flatFee = Math.round(
       resolveNonNegativeNumber(
-        settings["shipping.shipping_fees"] ?? settings.shipping_fees,
+        settings["shipping.shipping_fees"],
         SHIPPING_CONFIG.FLAT_FEE
       )
     )
