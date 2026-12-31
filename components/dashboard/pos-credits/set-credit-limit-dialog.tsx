@@ -131,6 +131,23 @@ export function SetCreditLimitDialog({
     })
   }
 
+  const balanceSummary =
+    currentBalance < 0 ? (
+      <>
+        {t("CREDIT_BALANCE")}:{" "}
+        <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+          +{Math.abs(currentBalance).toLocaleString(locale)} SYP
+        </span>
+      </>
+    ) : (
+      <>
+        {t("CURRENT_BALANCE")}:{" "}
+        <span className="font-semibold text-foreground tabular-nums">
+          {currentBalance.toLocaleString(locale)} SYP
+        </span>
+      </>
+    )
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
@@ -151,11 +168,7 @@ export function SetCreditLimitDialog({
             {t("SET_CREDIT_LIMIT_TITLE")}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground tabular-nums">
-            {customer?.full_name ?? customer?.profile_id} ·{" "}
-            {t("CURRENT_BALANCE")}:{" "}
-            <span className="font-semibold text-foreground">
-              {currentBalance.toLocaleString(locale)} SYP
-            </span>
+            {customer?.full_name ?? customer?.profile_id} · {balanceSummary}
           </DialogDescription>
         </DialogHeader>
 
@@ -204,11 +217,8 @@ export function SetCreditLimitDialog({
                       aria-pressed={isZeroLimit}
                       className="h-8 rounded-full text-xs aria-pressed:bg-muted aria-pressed:font-semibold"
                     >
-                      {t("BLOCK_CREDIT_ACTION")}
+                      {t("SET_LIMIT_TO_ZERO")}
                     </Button>
-                    <p className="text-[11px] text-muted-foreground">
-                      {t("CREDIT_LIMIT_ZERO_HINT")}
-                    </p>
                     {fieldState.invalid && (
                       <FieldError errors={[fieldState.error]} />
                     )}
@@ -216,12 +226,11 @@ export function SetCreditLimitDialog({
                 )}
               />
               {isZeroLimit ? (
-                <div className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-700 dark:text-amber-300">
-                  <p>{t("CREDIT_LIMIT_ZERO_HINT")}</p>
-                  {currentBalance > 0 && (
-                    <p>{t("CREDIT_LIMIT_BELOW_BALANCE")}</p>
-                  )}
-                </div>
+                currentBalance > 0 && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                    {t("CREDIT_LIMIT_BELOW_BALANCE")}
+                  </div>
+                )
               ) : (
                 <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5">
                   <CreditUsageBar

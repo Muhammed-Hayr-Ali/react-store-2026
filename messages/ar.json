@@ -2064,7 +2064,6 @@
       "print_invoices_desc": "السماح بمعاينة وطباعة نسخ الفواتير.",
       "manage_invoices": "إدارة الفواتير بالكامل",
       "manage_invoices_desc": "منح صلاحية كاملة لعرض وتصدير وطباعة وإدارة جميع الفواتير.",
-
       "settings_group": "إدارة الإعدادات",
       "view_settings_dashboard": "عرض لوحة الإعدادات",
       "view_settings_dashboard_desc": "السماح بالوصول إلى صفحة الإعدادات العامة في لوحة التحكم.",
@@ -3007,18 +3006,18 @@
     "STATUS_BANNED": "محظور",
     "ACCOUNT_BANNED_TITLE": "الحساب محظور",
     "ACCOUNT_BANNED_DEFAULT_REASON": "تم حظر هذا الحساب مؤقتاً أو بشكل دائم.",
- 
-  "CREDIT": {
-    "TITLE": "رصيدك لدينا",
-    "AMOUNT": "{amount} ل.س",
-    "STATUS_CREDIT": "لك رصيد",
-    "STATUS_DEBIT": "عليك دين",
-    "STATUS_SETTLED": "لا يوجد رصيد",
-    "TOTAL_CREDIT": "إجمالي الدفعات والمرتجعات",
-    "TOTAL_DEBIT": "إجمالي المشتريات بالدين",
-    "FREE_SHIPPING_ELIGIBLE": "رصيدك يؤهلك للتوصيل المجاني.",
-    "FREE_SHIPPING_REMAINING": "أضف {amount} إلى رصيدك لتحصل على التوصيل المجاني."
-  } },
+    "CREDIT": {
+      "TITLE": "رصيدك لدينا",
+      "AMOUNT": "{amount} ل.س",
+      "STATUS_CREDIT": "لك رصيد",
+      "STATUS_DEBIT": "عليك دين",
+      "STATUS_SETTLED": "لا يوجد رصيد",
+      "TOTAL_CREDIT": "إجمالي الدفعات والمرتجعات",
+      "TOTAL_DEBIT": "إجمالي المشتريات بالدين",
+      "FREE_SHIPPING_ELIGIBLE": "رصيدك يؤهلك للتوصيل المجاني.",
+      "FREE_SHIPPING_REMAINING": "أضف {amount} إلى رصيدك لتحصل على التوصيل المجاني."
+    }
+  },
   "RemoveAvatarDialog": {
     "TITLE": "حذف الصورة الشخصية",
     "DESCRIPTION": "هل أنت متأكد من حذف صورتك الشخصية؟ ستظهر الصورة الافتراضية بدلاً منها.",
@@ -3736,6 +3735,8 @@
     "META_TITLE": "نقطة البيع",
     "PRINT_LABEL": "طباعة البطاقة",
     "printReceipt": "طباعة الفاتورة",
+    "creditDisabled": "الآجل متوقف (0)",
+    "customerCreditShort": "له رصيد {balance}",
     "META_DESCRIPTION": "بيع المنتجات وإدارة الطلبات عند نقطة البيع.",
     "SEARCH_LABEL": "البحث عن منتج",
     "SEARCH_PLACEHOLDER": "ابحث بالاسم أو امسح الباركود",
@@ -3858,7 +3859,6 @@
     "REMOVED": "حُذف {name}",
     "UNDO": "تراجع",
     "ADD_PRODUCT_SCAN": "إضافة منتج بالمسح",
-
     "PRODUCT_ACTIONS": {
       "DUPLICATE": "نسخ المنتج",
       "DUPLICATED": "تم نسخ المنتج",
@@ -3866,7 +3866,6 @@
       "EDIT": "تعديل المنتج",
       "REPRINT": "إعادة طباعة البطاقة"
     },
-
     "QUICK_ADD": {
       "TITLE": "إضافة منتج جديد",
       "BARCODE": "الباركود",
@@ -3889,7 +3888,6 @@
       "SAVING": "جاي الحفظ...",
       "CREATED": "تمت إضافة المنتج بنجاح",
       "EDIT_TITLE": "تعديل المنتج",
-
       "ERRORS": {
         "LOAD_FAILED": "تعذر تحميل بيانات المنتج",
         "UPDATE_FAILED": "تعذر حفظ التعديلات",
@@ -3979,7 +3977,6 @@
     "PAYMENT_ERROR": "تعذر تسجيل الدفعة",
     "SET_CREDIT_LIMIT_TITLE": "تعديل السقف الائتماني",
     "CREDIT_LIMIT_LABEL": "السقف الائتماني",
-    "CREDIT_LIMIT_ZERO_HINT": "القيمة 0 تعني سقفاً غير محدد",
     "CREDIT_LIMIT_MIN_ERROR": "لا يمكن أن يكون السقف سالباً",
     "CREDIT_LIMIT_BELOW_BALANCE": "السقف أقل من الرصيد الحالي",
     "CREDIT_LIMIT_SUCCESS": "تم تحديث السقف",
@@ -3990,7 +3987,8 @@
     "CREDIT_BLOCKED_SUCCESS": "تم حظر البيع بالذمة للزبون.",
     "CREDIT_UNBLOCKED_SUCCESS": "تم إلغاء حظر الذمة للزبون.",
     "BLOCK_CREDIT_ACTION": "حظر الذمة",
-    "UNBLOCK_CREDIT_ACTION": "إلغاء حظر الذمة"
+    "UNBLOCK_CREDIT_ACTION": "إلغاء حظر الذمة",
+    "SET_LIMIT_TO_ZERO": "إيقاف الدين"
   },
   "InvoiceDetails": {
     "META_TITLE": "تفاصيل الفاتورة",

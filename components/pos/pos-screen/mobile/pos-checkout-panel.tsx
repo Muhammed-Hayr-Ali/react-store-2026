@@ -566,10 +566,16 @@ export function PosCheckoutPanel({
                           {selectedCustomer.phone
                             ? `${selectedCustomer.phone} · `
                             : ""}
-                          {t("customerBalanceShort", {
-                            balance:
-                              selectedCustomer.currentBalance.toLocaleString(),
-                          })}
+                          {selectedCustomer.currentBalance < 0
+                            ? t("customerCreditShort", {
+                                balance: Math.abs(
+                                  selectedCustomer.currentBalance
+                                ).toLocaleString(),
+                              })
+                            : t("customerBalanceShort", {
+                                balance:
+                                  selectedCustomer.currentBalance.toLocaleString(),
+                              })}
                         </p>
                       ) : (
                         <p className="truncate text-xs text-muted-foreground">
@@ -623,18 +629,23 @@ export function PosCheckoutPanel({
                   {/* الجهة الأولى: الرصيد الحالي، السقف، الآجل */}
                   <div className="min-w-0 space-y-1 text-[12.5px]">
                     <div className="text-muted-foreground tabular-nums">
-                      {t("outstandingBalanceLabel", {
-                        balance:
-                          selectedCustomer.currentBalance.toLocaleString(),
-                      })}
+                      {selectedCustomer.currentBalance < 0
+                        ? t("customerCreditShort", {
+                            balance: Math.abs(
+                              selectedCustomer.currentBalance
+                            ).toLocaleString(),
+                          })
+                        : t("outstandingBalanceLabel", {
+                            balance:
+                              selectedCustomer.currentBalance.toLocaleString(),
+                          })}
                     </div>
                     <div className="text-muted-foreground tabular-nums">
-                      {t("creditLimitLabel", {
-                        limit:
-                          selectedCustomer.creditLimit > 0
-                            ? selectedCustomer.creditLimit.toLocaleString()
-                            : t("unlimitedCredit"),
-                      })}
+                      {selectedCustomer.creditLimit > 0
+                        ? t("creditLimitLabel", {
+                            limit: selectedCustomer.creditLimit.toLocaleString(),
+                          })
+                        : t("creditDisabled")}
                     </div>
                     <div className="font-medium text-foreground tabular-nums">
                       {t("invoiceCreditAmountLabel", {
@@ -932,7 +943,8 @@ export function PosCheckoutPanel({
                 <div className="space-y-2 pb-2">
                   {customers.map((c) => {
                     const isOverLimit =
-                      c.creditLimit > 0 && c.currentBalance >= c.creditLimit
+                      (c.creditLimit > 0 && c.currentBalance > c.creditLimit) ||
+                      (c.creditLimit === 0 && c.currentBalance > 0)
                     const isSelected =
                       selectedCustomer?.profileId === c.profileId
 
@@ -968,7 +980,9 @@ export function PosCheckoutPanel({
                               {c.fullName}
                             </span>
                             <span className="shrink-0 text-xs font-bold text-foreground tabular-nums">
-                              {c.currentBalance.toLocaleString()}
+                              {c.currentBalance < 0
+                                ? `+${Math.abs(c.currentBalance).toLocaleString()}`
+                                : c.currentBalance.toLocaleString()}
                               {c.creditLimit > 0
                                 ? ` / ${c.creditLimit.toLocaleString()}`
                                 : ""}

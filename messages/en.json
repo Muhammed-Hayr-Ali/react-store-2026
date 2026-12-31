@@ -2057,7 +2057,6 @@
       "print_invoices_desc": "Allow previewing and printing invoice copies.",
       "manage_invoices": "Manage Invoices",
       "manage_invoices_desc": "Grant full access to view, export, print, and manage all invoices.",
-
       "settings_group": "Settings Management",
       "view_settings_dashboard": "View Settings Dashboard",
       "view_settings_dashboard_desc": "Allow access to the general settings page in the dashboard.",
@@ -3000,7 +2999,6 @@
     "STATUS_BANNED": "Banned",
     "ACCOUNT_BANNED_TITLE": "Account banned",
     "ACCOUNT_BANNED_DEFAULT_REASON": "This account has been suspended or banned.",
-
     "CREDIT": {
       "TITLE": "Your balance",
       "AMOUNT": "{amount} SYP",
@@ -3730,6 +3728,10 @@
     "META_TITLE": "Point of Sale",
     "PRINT_LABEL": "Print label",
     "printReceipt": "Print receipt",
+
+    "creditDisabled": "Credit disabled (0)",
+    "customerCreditShort": "Credit {balance}",
+
     "META_DESCRIPTION": "Sell products and manage orders at the point of sale.",
     "SEARCH_LABEL": "Search for a product",
     "SEARCH_PLACEHOLDER": "Search by name or scan barcode",
@@ -3970,7 +3972,6 @@
     "PAYMENT_ERROR": "Could not record the payment",
     "SET_CREDIT_LIMIT_TITLE": "Set credit limit",
     "CREDIT_LIMIT_LABEL": "Credit limit",
-    "CREDIT_LIMIT_ZERO_HINT": "0 means unlimited",
     "CREDIT_LIMIT_MIN_ERROR": "Limit cannot be negative",
     "CREDIT_LIMIT_BELOW_BALANCE": "Limit is below the current balance",
     "CREDIT_LIMIT_SUCCESS": "Credit limit updated",
@@ -3981,7 +3982,8 @@
     "CREDIT_BLOCKED_SUCCESS": "Customer credit has been blocked.",
     "CREDIT_UNBLOCKED_SUCCESS": "Customer credit has been unblocked.",
     "BLOCK_CREDIT_ACTION": "Block credit",
-    "UNBLOCK_CREDIT_ACTION": "Unblock credit"
+    "UNBLOCK_CREDIT_ACTION": "Unblock credit",
+    "SET_LIMIT_TO_ZERO": "Disable credit"
   },
   "InvoiceDetails": {
     "META_TITLE": "Invoice Details",
