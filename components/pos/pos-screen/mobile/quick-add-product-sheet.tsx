@@ -1,4 +1,3 @@
-
 "use client"
 
 import {
@@ -34,6 +33,7 @@ import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ProductItem } from "@/lib/actions/pos/types"
 import { useCurrency } from "@/lib/context/currency-context"
+import { cn } from "@/lib/utils"
 
 import type { LabelData } from "./print-label"
 
@@ -75,9 +75,13 @@ function toStoredMoney(
   return Math.round(parsed)
 }
 
-function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
-  const fixed = (packCost / unitsPerPack).toFixed(1)
+function formatOneDecimal(value: number): string {
+  const fixed = value.toFixed(1)
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
+}
+
+function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
+  return formatOneDecimal(packCost / unitsPerPack)
 }
 
 export function QuickAddProductSheet({
@@ -109,11 +113,36 @@ export function QuickAddProductSheet({
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
-  const estimatedUnitCost =
+  const hasValidPackCost =
     packCost.trim() !== "" &&
     Number.isFinite(parsedPackCost) &&
     parsedPackCost >= 0
-      ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
+
+  const unitCostExact = hasValidPackCost ? parsedPackCost / parsedUnits : null
+  const estimatedUnitCost = hasValidPackCost
+    ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
+    : null
+
+  const parsedPrice = Number.parseFloat(price)
+  const hasValidPrice =
+    price.trim() !== "" && Number.isFinite(parsedPrice) && parsedPrice >= 0
+
+  const profitSummary =
+    unitCostExact !== null && hasValidPrice
+      ? (() => {
+          const amount = parsedPrice - unitCostExact
+          const percent =
+            unitCostExact > 0 ? (amount / unitCostExact) * 100 : null
+          return {
+            amount,
+            formattedAmount: `${amount > 0 ? "+" : ""}${formatOneDecimal(amount)}`,
+            formattedPercent:
+              percent !== null
+                ? `${percent > 0 ? "+" : ""}${formatOneDecimal(percent)}%`
+                : null,
+            isLoss: amount < 0,
+          }
+        })()
       : null
 
   const moneyStep = currency === "USD" ? "0.01" : "1"
@@ -348,15 +377,6 @@ export function QuickAddProductSheet({
               </div>
             </div>
 
-            {estimatedUnitCost !== null && (
-              <div className="rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
-                  cost: estimatedUnitCost,
-                  currency,
-                })}
-              </div>
-            )}
-
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
                 <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
@@ -389,6 +409,32 @@ export function QuickAddProductSheet({
                 />
               </div>
             </div>
+
+            {estimatedUnitCost !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
+                    cost: estimatedUnitCost,
+                    currency,
+                  })}
+                </span>
+                {profitSummary && (
+                  <span
+                    className={cn(
+                      "font-medium",
+                      profitSummary.isLoss
+                        ? "text-destructive"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    )}
+                  >
+                    {profitSummary.formattedAmount} {currency}
+                    {profitSummary.formattedPercent
+                      ? ` (${profitSummary.formattedPercent})`
+                      : ""}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-2 pt-2">
               <Button
