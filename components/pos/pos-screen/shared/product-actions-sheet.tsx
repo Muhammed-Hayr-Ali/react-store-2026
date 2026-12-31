@@ -20,7 +20,7 @@ import { useProductSummary } from "../shared/use-product-summary"
 import { useVariantOptions } from "../shared/use-variant-options"
 import { printLabel } from "../mobile/print-label"
  
-const ACTION = "h-14 w-full justify-start gap-3 rounded-2xl px-4 text-base"
+const ACTION = "h-14 w-full justify-start gap-3  px-4 text-base"
 
 interface ProductActionsSheetProps {
   product: Product | null
