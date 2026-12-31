@@ -1,4 +1,3 @@
-
 "use client"
 
 import {
@@ -30,14 +29,11 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { createProduct } from "@/lib/actions/products/mutations/create"
-import {
-  SUGGESTED_MARKUPS,
-  suggestSalePrice,
-} from "@/lib/actions/products/pricing"
 import { generateRandomSku } from "@/lib/actions/products/sku"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ProductItem } from "@/lib/actions/pos/types"
 import { useCurrency } from "@/lib/context/currency-context"
+import { cn } from "@/lib/utils"
 
 import type { LabelData } from "./print-label"
 
@@ -52,6 +48,16 @@ const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
   { value: "SYP", label: "SYP" },
   { value: "USD", label: "USD" },
 ]
+
+const NO_AUTOFILL_PROPS = {
+  autoComplete: "off",
+  autoCorrect: "off",
+  spellCheck: false,
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
+} as const
 
 function toSlug(name: string, barcode: string | null): string {
   const base = name
@@ -79,9 +85,13 @@ function toStoredMoney(
   return Math.round(parsed)
 }
 
-function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
-  const fixed = (packCost / unitsPerPack).toFixed(1)
+function formatOneDecimal(value: number): string {
+  const fixed = value.toFixed(1)
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
+}
+
+function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
+  return formatOneDecimal(packCost / unitsPerPack)
 }
 
 export function QuickAddProductSheet({
@@ -113,25 +123,37 @@ export function QuickAddProductSheet({
 
   const parsedUnits = Math.max(1, Number.parseInt(unitsPerPack || "1", 10) || 1)
   const parsedPackCost = Number.parseFloat(packCost)
-  const estimatedUnitCost =
+  const hasValidPackCost =
     packCost.trim() !== "" &&
     Number.isFinite(parsedPackCost) &&
     parsedPackCost >= 0
-      ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
-      : null
 
-  const priceSuggestions =
-    unitsPerPack.trim() === ""
-      ? []
-      : SUGGESTED_MARKUPS.flatMap((markup) => {
-          const value = suggestSalePrice(
-            parsedPackCost,
-            parsedUnits,
-            currency,
-            markup
-          )
-          return value === null ? [] : [{ markup, value }]
-        })
+  const unitCostExact = hasValidPackCost ? parsedPackCost / parsedUnits : null
+  const estimatedUnitCost = hasValidPackCost
+    ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
+    : null
+
+  const parsedPrice = Number.parseFloat(price)
+  const hasValidPrice =
+    price.trim() !== "" && Number.isFinite(parsedPrice) && parsedPrice >= 0
+
+  const profitSummary =
+    unitCostExact !== null && hasValidPrice
+      ? (() => {
+          const amount = parsedPrice - unitCostExact
+          const percent =
+            unitCostExact > 0 ? (amount / unitCostExact) * 100 : null
+          return {
+            amount,
+            formattedAmount: `${amount > 0 ? "+" : ""}${formatOneDecimal(amount)}`,
+            formattedPercent:
+              percent !== null
+                ? `${percent > 0 ? "+" : ""}${formatOneDecimal(percent)}%`
+                : null,
+            isLoss: amount < 0,
+          }
+        })()
+      : null
 
   const moneyStep = currency === "USD" ? "0.01" : "1"
   const moneyInputMode = currency === "USD" ? "decimal" : "numeric"
@@ -272,7 +294,12 @@ export function QuickAddProductSheet({
           <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
         </BottomSheetHeader>
         <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form
+            onSubmit={handleSubmit}
+            autoComplete="off"
+            data-form-type="other"
+            className="space-y-3.5"
+          >
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -297,12 +324,14 @@ export function QuickAddProductSheet({
               <Input
                 ref={nameInputRef}
                 id="qa-name"
+                name="qa_product_name"
                 type="text"
                 autoComplete="off"
                 autoCorrect="on"
                 spellCheck={true}
                 data-1p-ignore="true"
                 data-lpignore="true"
+                data-bwignore="true"
                 data-form-type="other"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -339,6 +368,7 @@ export function QuickAddProductSheet({
                 <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
                 <Input
                   id="qa-pack-cost"
+                  name="qa_pack_cost"
                   type="number"
                   min={0}
                   step={moneyStep}
@@ -346,6 +376,7 @@ export function QuickAddProductSheet({
                   value={packCost}
                   onChange={(e) => setPackCost(e.target.value)}
                   dir="ltr"
+                  {...NO_AUTOFILL_PROPS}
                 />
               </div>
               <div className="space-y-1.5">
@@ -354,6 +385,7 @@ export function QuickAddProductSheet({
                 </Label>
                 <Input
                   id="qa-units"
+                  name="qa_units_per_pack"
                   type="number"
                   min={1}
                   step="1"
@@ -361,52 +393,17 @@ export function QuickAddProductSheet({
                   value={unitsPerPack}
                   onChange={(e) => setUnitsPerPack(e.target.value)}
                   dir="ltr"
+                  {...NO_AUTOFILL_PROPS}
                 />
               </div>
             </div>
-
-            {estimatedUnitCost !== null && (
-              <div className="rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
-                  cost: estimatedUnitCost,
-                  currency,
-                })}
-              </div>
-            )}
-
-            {priceSuggestions.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-xs text-muted-foreground">
-                  {t("QUICK_ADD.SUGGESTED_PRICE")}
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {priceSuggestions.map(({ markup, value }) => {
-                    const selected = price !== "" && Number(price) === value
-                    return (
-                      <Button
-                        key={markup}
-                        type="button"
-                        variant={selected ? "default" : "outline"}
-                        aria-pressed={selected}
-                        onClick={() => setPrice(String(value))}
-                        className="h-12 flex-col gap-0 rounded-2xl tabular-nums"
-                      >
-                        <bdi className="text-sm font-bold">
-                          {value.toLocaleString("en-US")}
-                        </bdi>
-                        <bdi className="text-[10px] opacity-70">+{markup}%</bdi>
-                      </Button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
                 <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
                 <Input
                   id="qa-price"
+                  name="qa_sell_price"
                   type="number"
                   min={0}
                   step={moneyStep}
@@ -415,6 +412,7 @@ export function QuickAddProductSheet({
                   onChange={(e) => setPrice(e.target.value)}
                   required
                   dir="ltr"
+                  {...NO_AUTOFILL_PROPS}
                 />
               </div>
 
@@ -424,6 +422,7 @@ export function QuickAddProductSheet({
                 </Label>
                 <Input
                   id="qa-compare-at"
+                  name="qa_compare_price"
                   type="number"
                   min={0}
                   step={moneyStep}
@@ -431,9 +430,36 @@ export function QuickAddProductSheet({
                   value={compareAtPrice}
                   onChange={(e) => setCompareAtPrice(e.target.value)}
                   dir="ltr"
+                  {...NO_AUTOFILL_PROPS}
                 />
               </div>
             </div>
+
+            {estimatedUnitCost !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
+                    cost: estimatedUnitCost,
+                    currency,
+                  })}
+                </span>
+                {profitSummary && (
+                  <span
+                    className={cn(
+                      "font-medium",
+                      profitSummary.isLoss
+                        ? "text-destructive"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    )}
+                  >
+                    {profitSummary.formattedAmount} {currency}
+                    {profitSummary.formattedPercent
+                      ? ` (${profitSummary.formattedPercent})`
+                      : ""}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-2 pt-2">
               <Button
