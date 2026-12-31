@@ -1,10 +1,53 @@
 /** فاتورة حرارية 80mm: تُرسم كصورة ثم تُطبع عبر نفس مسار طباعة البطاقة. */
 import { printCanvas, wrapText } from "./print-label"
+import {
+  getStoreInfo,
+  type StoreInfo,
+} from "@/lib/actions/settings/queries/get-store-info"
 
-const STORE = {
+/** تُستخدم إن تعذر جلب الإعدادات ولم تُحفظ نسخة سابقة، أو كانت القيمة فارغة. */
+const DEFAULT_STORE: StoreInfo = {
   name: "ميني ماركة أبو وسيم",
   address: "الحزاونة - شارع العباس",
   phone: "0992058010",
+  footer: "شكراً لزيارتكم",
+}
+const STORE_CACHE_KEY = "receipt-store-info"
+const LOGO_NAME = "Marketna"
+
+let store: StoreInfo = DEFAULT_STORE
+
+const withDefaults = (info: Partial<StoreInfo>): StoreInfo => ({
+  name: info.name || DEFAULT_STORE.name,
+  address: info.address || DEFAULT_STORE.address,
+  phone: info.phone || DEFAULT_STORE.phone,
+  footer: info.footer || DEFAULT_STORE.footer,
+})
+
+/**
+ * يحدّث معلومات المتجر قبل الرسم. يحفظ آخر نسخة في الجهاز، ولا ينتظر
+ * أكثر من ثانيتين حتى لا تتعطل الطباعة عند ضعف الاتصال.
+ */
+export async function loadStoreInfo(): Promise<void> {
+  try {
+    const saved = localStorage.getItem(STORE_CACHE_KEY)
+    if (saved) store = withDefaults(JSON.parse(saved))
+  } catch {
+    // التخزين غير متاح
+  }
+
+  const request = getStoreInfo()
+    .then((info) => {
+      if (!info) return
+      store = withDefaults(info)
+      localStorage.setItem(STORE_CACHE_KEY, JSON.stringify(store))
+    })
+    .catch((error) => console.error("[receipt] store info failed", error))
+
+  await Promise.race([
+    request,
+    new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+  ])
 }
 
 export interface ReceiptItem {
@@ -125,11 +168,13 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
 
   drawLogo(ctx, WIDTH / 2, y)
   y += 86
-  text(STORE.name, WIDTH / 2, "center", 28, 600)
-  y += 36
-  text(STORE.address, WIDTH / 2, "center", 20)
+  if (store.name.toLowerCase() !== LOGO_NAME.toLowerCase()) {
+    text(store.name, WIDTH / 2, "center", 28, 600)
+    y += 36
+  }
+  text(store.address, WIDTH / 2, "center", 20)
   y += 30
-  text(STORE.phone, WIDTH / 2, "center", 20, 500, "ltr")
+  text(store.phone, WIDTH / 2, "center", 20, 500, "ltr")
   y += 18
   divider(false)
 
@@ -176,7 +221,7 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   }
 
   divider(false)
-  text("شكراً لزيارتكم", WIDTH / 2, "center", 22, 600)
+  text(store.footer, WIDTH / 2, "center", 22, 600)
   y += 26
 
   const canvas = document.createElement("canvas")
@@ -186,6 +231,7 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   return canvas
 }
 
-export function printReceipt(data: ReceiptData): Promise<void> {
+export async function printReceipt(data: ReceiptData): Promise<void> {
+  await loadStoreInfo()
   return printCanvas(drawReceipt(data))
 }
