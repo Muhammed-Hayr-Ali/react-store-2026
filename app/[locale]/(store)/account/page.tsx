@@ -5,8 +5,10 @@
  * @outputs Rendered JSX.
  */
 
+import { Suspense } from "react"
 import { getTranslations } from "next-intl/server"
 import { AccountSection } from "@/components/store/account/account/account-section"
+import { CreditStatusCard } from "@/components/store/account/account/credit-status-card"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 
@@ -24,5 +26,13 @@ export async function generateMetadata() {
 }
 
 export default function AccountPage() {
-  return <AccountSection />
+  return (
+    <AccountSection
+      creditCard={
+        <Suspense fallback={null}>
+          <CreditStatusCard />
+        </Suspense>
+      }
+    />
+  )
 }

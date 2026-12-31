@@ -9,7 +9,7 @@ import { getTranslations } from "next-intl/server"
 import { AlertCircleIcon } from "lucide-react"
 
 import { getCheckoutSummary } from "@/lib/actions/checkout"
-import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
+import { getCustomerCreditStatus } from "@/lib/actions/users/queries/customer-credit-status"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { Alert, AlertDescription } from "@/components/ui/alert"

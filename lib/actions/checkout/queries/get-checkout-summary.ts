@@ -5,7 +5,11 @@
  * @role Fetches user addresses, verified cart items normalized to SYP integers, and hybrid shipping totals.
  */
 
-import { calculateShipping } from "@/lib/config/shipping"
+import {
+  calculateShipping,
+  resolveShippingConfig,
+} from "@/lib/config/shipping"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type {
@@ -73,7 +77,7 @@ export async function getCheckoutSummary(): Promise<
       return { success: false, error: "AUTH_REQUIRED" }
     }
 
-    const [addressesRes, cartRes, rateRes] = await Promise.all([
+    const [addressesRes, cartRes, rateRes, settings] = await Promise.all([
       supabase
         .from("addresses")
         .select("*")
@@ -87,7 +91,10 @@ export async function getCheckoutSummary(): Promise<
         .eq("user_id", user.id)
         .maybeSingle<{ id: string }>(),
       getStoreExchangeRate(),
+      getSettings(),
     ])
+
+    const shippingConfig = resolveShippingConfig(settings)
 
     if (addressesRes.error) {
       return { success: false, error: "DATABASE_ERROR" }
@@ -114,7 +121,7 @@ export async function getCheckoutSummary(): Promise<
           defaultAddress,
           items: [],
           subtotal: 0,
-          shipping: await calculateShipping(0),
+          shipping: calculateShipping(0, shippingConfig),
           total: 0,
           totalItemsCount: 0,
         },
@@ -203,20 +210,8 @@ export async function getCheckoutSummary(): Promise<
       })
     }
 
-    const shipping = await calculateShipping(subtotal)
-    const shippingRecord = shipping as {
-      isFreeShipping?: boolean
-      deliveryFee?: number
-      deliveryFeeCents?: number
-    }
-    const deliveryFee = shippingRecord.isFreeShipping
-      ? 0
-      : resolvePriceToSypInt(
-          shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0,
-          "SYP",
-          storeRate
-        )
-    const total = subtotal + deliveryFee
+    const shipping = calculateShipping(subtotal, shippingConfig)
+    const total = subtotal + shipping.deliveryFee
 
     return {
       success: true,

@@ -167,7 +167,13 @@ export const SUPPORTED_COUNTRIES = [
 
 
 export const FREE_SHIPPING_CREDIT_THRESHOLD = 1000
-export const FREE_SHIPPING_THRESHOLD = 1000
+ 
+export const SHIPPING_CONFIG = {
+  /** رسوم التوصيل الثابتة بالليرة السورية */
+  FLAT_FEE: 150,
+  /** الحد الأدنى للطلب للحصول على توصيل مجاني بالليرة السورية */
+  FREE_SHIPPING_THRESHOLD: 1500,
+} as const
 
 
 export type SupportedCountry = (typeof SUPPORTED_COUNTRIES)[number]

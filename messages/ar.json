@@ -3008,6 +3008,17 @@
     "ACCOUNT_BANNED_TITLE": "الحساب محظور",
     "ACCOUNT_BANNED_DEFAULT_REASON": "تم حظر هذا الحساب مؤقتاً أو بشكل دائم."
   },
+  "CREDIT": {
+    "TITLE": "رصيدك لدينا",
+    "AMOUNT": "{amount} ل.س",
+    "STATUS_CREDIT": "لك رصيد",
+    "STATUS_DEBIT": "عليك دين",
+    "STATUS_SETTLED": "لا يوجد رصيد",
+    "TOTAL_CREDIT": "إجمالي الدفعات والمرتجعات",
+    "TOTAL_DEBIT": "إجمالي المشتريات بالدين",
+    "FREE_SHIPPING_ELIGIBLE": "رصيدك يؤهلك للتوصيل المجاني.",
+    "FREE_SHIPPING_REMAINING": "أضف {amount} إلى رصيدك لتحصل على التوصيل المجاني."
+  },
   "RemoveAvatarDialog": {
     "TITLE": "حذف الصورة الشخصية",
     "DESCRIPTION": "هل أنت متأكد من حذف صورتك الشخصية؟ ستظهر الصورة الافتراضية بدلاً منها.",

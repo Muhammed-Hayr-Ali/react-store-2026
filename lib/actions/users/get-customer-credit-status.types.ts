@@ -1,5 +1,5 @@
 /**
- * @file lib/actions/checkout/get-customer-credit-status.types.ts
+ * @file lib/actions/users/get-customer-credit-status.types.ts
  * @role Defines customer credit status types and API result wrappers (checkout domain).
  * @inputs None (types/re-exports only).
  * @outputs CustomerBalanceStatus, CustomerCreditStatusPayload, GetCustomerCreditStatusSuccess, GetCustomerCreditStatusFailure, GetCustomerCreditStatusResult

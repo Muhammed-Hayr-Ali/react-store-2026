@@ -3,9 +3,8 @@
  * @role REST GET endpoint for fetching the current user's wishlist products or product IDs.
  * @query ?format=ids (optional) — returns { productIds: string[] } instead of full wishlist items.
  */
-import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
+import { getCustomerCreditStatus } from "@/lib/actions/users/queries/customer-credit-status"
 import { NextResponse } from "next/server"
-
 
 export async function GET() {
   try {

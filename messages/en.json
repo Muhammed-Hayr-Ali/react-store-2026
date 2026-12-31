@@ -3001,6 +3001,18 @@
     "ACCOUNT_BANNED_TITLE": "Account banned",
     "ACCOUNT_BANNED_DEFAULT_REASON": "This account has been suspended or banned."
   },
+
+  "CREDIT": {
+    "TITLE": "Your balance",
+    "AMOUNT": "{amount} SYP",
+    "STATUS_CREDIT": "In credit",
+    "STATUS_DEBIT": "Amount due",
+    "STATUS_SETTLED": "No balance",
+    "TOTAL_CREDIT": "Total payments and returns",
+    "TOTAL_DEBIT": "Total bought on credit",
+    "FREE_SHIPPING_ELIGIBLE": "Your balance qualifies you for free delivery.",
+    "FREE_SHIPPING_REMAINING": "Add {amount} to your balance to get free delivery."
+  },
   "RemoveAvatarDialog": {
     "TITLE": "Remove profile photo",
     "DESCRIPTION": "Are you sure you want to remove your profile photo? The default image will be shown instead.",

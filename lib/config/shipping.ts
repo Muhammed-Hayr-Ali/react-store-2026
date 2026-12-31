@@ -1,17 +1,9 @@
 /**
  * @file lib/config/shipping.ts
- * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
+ * @role Pure shipping fee calculation in raw SYP integers (matching database & checkout flow).
  */
 
-import { getSettings } from "../actions/settings/queries/getSettings"
-
-
-export const SHIPPING_CONFIG = {
-  /** رسوم التوصيل الثابتة بالليرة السورية */
-  FLAT_FEE: 150,
-  /** الحد الأدنى للطلب للحصول على توصيل مجاني بالليرة السورية */
-  FREE_SHIPPING_THRESHOLD: 1500,
-} as const
+import { SHIPPING_CONFIG } from "./app_config"
 
 export interface ShippingCalculation {
   deliveryFee: number
@@ -33,36 +25,38 @@ function resolveNonNegativeNumber(value: unknown, fallback: number): number {
   return fallback
 }
 
-export async function calculateShipping(
-  subtotal: number
-): Promise<ShippingCalculation> {
-  const safeSubtotal = Number.isFinite(subtotal)
-    ? Math.max(0, Math.round(subtotal))
-    : 0
+export interface ShippingConfig {
+  flatFee: number
+  freeThreshold: number
+}
 
-  let threshold: number = SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
-  let flatFee: number = SHIPPING_CONFIG.FLAT_FEE
-
-  try {
-    const settings = await getSettings()
-
-    // المفاتيح كما هي في جدول store_settings؛ إن غاب أحدها نستخدم الرقم الافتراضي
-    threshold = Math.round(
+/** يستخرج إعدادات الشحن من إعدادات المتجر، مع الأرقام الافتراضية عند غيابها. */
+export function resolveShippingConfig(
+  settings: Record<string, unknown>
+): ShippingConfig {
+  return {
+    freeThreshold: Math.round(
       resolveNonNegativeNumber(
         settings["shipping.free_threshold_syp"],
         SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
       )
-    )
-
-    flatFee = Math.round(
+    ),
+    flatFee: Math.round(
       resolveNonNegativeNumber(
         settings["shipping.shipping_fees"],
         SHIPPING_CONFIG.FLAT_FEE
       )
-    )
-  } catch {
-    // fallback to SHIPPING_CONFIG
+    ),
   }
+}
+
+export function calculateShipping(
+  subtotal: number,
+  { freeThreshold: threshold, flatFee }: ShippingConfig
+): ShippingCalculation {
+  const safeSubtotal = Number.isFinite(subtotal)
+    ? Math.max(0, Math.round(subtotal))
+    : 0
 
   if (threshold <= 0) {
     return {

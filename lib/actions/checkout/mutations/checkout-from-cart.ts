@@ -9,10 +9,11 @@
  */
 
 import { revalidatePath } from "next/cache"
-import { calculateShipping } from "@/lib/config/shipping"
+import { calculateShipping, resolveShippingConfig } from "@/lib/config/shipping"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import { SHAM_CASH_CONFIG } from "@/lib/config/sham-cash"
 import { getStoreExchangeRate } from "@/lib/actions/store/queries/get-exchange-rate"
-import { getCustomerCreditStatus } from "@/lib/actions/checkout/queries/customer-credit-status"
+import { getCustomerCreditStatus } from "@/lib/actions/users/queries/customer-credit-status"
 import { notifyAdmins } from "@/lib/actions/notifications/server/notify-admins"
 import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
@@ -172,7 +173,7 @@ export async function checkoutFromCart(
       return { success: false, error: "ORDER_ITEMS_REQUIRED" }
     }
 
-    const [itemsRes, rateRes, creditRes] = await Promise.all([
+    const [itemsRes, rateRes, creditRes, settings] = await Promise.all([
       supabase
         .from("cart_items")
         .select(
@@ -186,6 +187,7 @@ export async function checkoutFromCart(
         .returns<CartPricingRow[]>(),
       getStoreExchangeRate(),
       getCustomerCreditStatus(user.id),
+      getSettings(),
     ])
 
     if (itemsRes.error || !itemsRes.data || itemsRes.data.length === 0) {
@@ -209,21 +211,16 @@ export async function checkoutFromCart(
       estimatedSubtotal += unitSyp * row.quantity
     }
 
-    const shipping = calculateShipping(estimatedSubtotal)
-    const shippingRecord = shipping as {
-      isFreeShipping?: boolean
-      deliveryFee?: number
-      deliveryFeeCents?: number
-    }
+    const shipping = calculateShipping(
+      estimatedSubtotal,
+      resolveShippingConfig(settings)
+    )
     const qualifiesForCreditFreeShipping = Boolean(
       creditRes.success && creditRes.data?.qualifiesForFreeShipping
     )
-    const deliveryFee =
-      shippingRecord.isFreeShipping || qualifiesForCreditFreeShipping
-        ? 0
-        : normalizeSypInt(
-            shippingRecord.deliveryFee ?? shippingRecord.deliveryFeeCents ?? 0
-          )
+    const deliveryFee = qualifiesForCreditFreeShipping
+      ? 0
+      : normalizeSypInt(shipping.deliveryFee)
 
     if (input.payment_method === "sham_cash" && receiptEntry instanceof File) {
       const ext = getFileExtension(receiptEntry.type)
@@ -280,11 +277,7 @@ export async function checkoutFromCart(
     }
 
     const [orderRes, orderItemsRes] = await Promise.all([
-      supabase
-        .from("orders")
-        .select("*")
-        .eq("id", orderId)
-        .single<OrderRow>(),
+      supabase.from("orders").select("*").eq("id", orderId).single<OrderRow>(),
       supabase
         .from("order_items")
         .select("*")
@@ -322,10 +315,13 @@ export async function checkoutFromCart(
         })
       }
     } catch (notifyError) {
-      console.error("[checkoutFromCart] Admin notification threw unexpectedly", {
-        orderId: orderData.id,
-        notifyError,
-      })
+      console.error(
+        "[checkoutFromCart] Admin notification threw unexpectedly",
+        {
+          orderId: orderData.id,
+          notifyError,
+        }
+      )
     }
 
     // فحص المخزون بعد الخصم وإرسال تنبيهات low_stock للإدارة

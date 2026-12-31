@@ -33,7 +33,7 @@ import {
   type CheckoutSummaryData,
   type OrderWithItems,
 } from "@/lib/actions/checkout"
-import type { CustomerCreditStatusPayload } from "@/lib/actions/checkout/get-customer-credit-status.types"
+import type { CustomerCreditStatusPayload } from "@/lib/actions/users/get-customer-credit-status.types"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { useCart } from "@/lib/context/cart-context"
 import { useCurrency } from "@/lib/context/currency-context"

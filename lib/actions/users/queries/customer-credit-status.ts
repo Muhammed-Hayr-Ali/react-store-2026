@@ -1,7 +1,7 @@
 "use server"
 
 /**
- * @file lib/actions/checkout/queries/get-customer-credit-status.ts
+ * @file lib/actions/users/queries/get-customer-credit-status.ts
  * @role Checks the current (or specified) customer's credit ledger balance and free-shipping eligibility.
  */
 
@@ -22,6 +22,23 @@ function fail(
   return fieldErrors
     ? { success: false, error, fieldErrors }
     : { success: false, error }
+}
+
+/** الحد من إعدادات المتجر، وعند أي فشل أو قيمة صفر FREE_SHIPPING_CREDIT_THRESHOLD. */
+async function resolveCreditThreshold(): Promise<number> {
+  try {
+    const settings = await getSettings()
+    const raw = settings["shipping.min_credit_balance_for_default_shipping"]
+    const value =
+      typeof raw === "number" || (typeof raw === "string" && raw.trim() !== "")
+        ? Number(raw)
+        : Number.NaN
+
+    if (Number.isFinite(value) && value > 0) return value
+  } catch (error) {
+    console.error("[getCustomerCreditStatus] settings unavailable", error)
+  }
+  return FREE_SHIPPING_CREDIT_THRESHOLD
 }
 
 /**
@@ -48,20 +65,10 @@ export async function getCustomerCreditStatus(
       return fail("INVALID_PROFILE_ID" as ActionErrorKey)
     }
 
-    // const threshold =
-    //   thresholdOverride !== undefined
-    //     ? Math.max(0, thresholdOverride)
-    //     : Math.max(0, FREE_SHIPPING_CREDIT_THRESHOLD)
-
-    const settings = await getSettings()
     const threshold =
       thresholdOverride !== undefined
         ? Math.max(0, thresholdOverride)
-        : Math.max(
-            0,
-            settings.minCreditBalanceForDefaultShipping ??
-              FREE_SHIPPING_CREDIT_THRESHOLD
-          )
+        : await resolveCreditThreshold()
 
     const supabase = await createServerClient()
 

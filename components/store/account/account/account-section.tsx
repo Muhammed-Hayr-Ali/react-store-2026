@@ -3,7 +3,7 @@
 /**
  * @file components/store/account/account/account-section.tsx
  * @role Customer account profile form with avatar crop/upload, account deletion,
- * @inputs None (no props).
+ * @inputs creditCard: server-rendered credit status card.
  * @outputs Rendered JSX.
  */
 
@@ -104,7 +104,11 @@ function formatJoinedDate(
   }).format(parsed)
 }
 
-export function AccountSection() {
+export function AccountSection({
+  creditCard,
+}: {
+  creditCard?: React.ReactNode
+}) {
   const tErrors = useTranslations("ActionErrors")
   const t = useTranslations("AccountManager")
   const locale = useLocale()
@@ -375,6 +379,8 @@ export function AccountSection() {
           </AlertDescription>
         </Alert>
       )}
+
+      {creditCard}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
         <FieldGroup className="gap-8">
