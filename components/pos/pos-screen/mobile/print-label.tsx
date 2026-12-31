@@ -20,6 +20,10 @@ export interface LabelData {
 /** 576 نقطة = 72mm (ورق 80mm). لورق 58mm استخدم 384. */
 const WIDTH = 576
 const PADDING = 14
+/** المسافة داخل الإطار تحت مربع السعر (بالنقاط)، لتساوي المسافة العلوية. */
+const FRAME_BOTTOM_GAP = 14
+/** ورق أبيض تحت الإطار. 8 نقاط = 1mm، زدها أو أنقصها لضبط الهامش السفلي. */
+const PAPER_BOTTOM_MARGIN = 32
 const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
 /** دقة الطابعة 203dpi أي 8 نقاط لكل ملم. */
 const DOTS_PER_MM = 8
@@ -239,13 +243,17 @@ export function drawLabel({
 
   canvas.width = WIDTH
   canvas.height =
-    PADDING * 2 +
+    PADDING +
     (headerHeight ? headerHeight + 4 : 0) +
     nameHeight +
+    4 +
     (codeHeight ? codeHeight + 4 : 0) +
     gapBeforePriceBox +
     compareRowHeight +
-    priceBoxHeight
+    priceBoxHeight +
+    FRAME_BOTTOM_GAP +
+    3 +
+    PAPER_BOTTOM_MARGIN
 
   // خلفية بيضاء نقية بعد ضبط الأبعاد
   ctx.fillStyle = "#fff"
@@ -254,7 +262,7 @@ export function drawLabel({
   // إطار خارجي مع هوامش داخلية مريحة
   ctx.strokeStyle = "#000"
   ctx.lineWidth = 3
-  ctx.strokeRect(3, 3, WIDTH - 6, canvas.height - 6)
+  ctx.strokeRect(3, 3, WIDTH - 6, canvas.height - 6 - PAPER_BOTTOM_MARGIN)
 
   let y = PADDING
 
