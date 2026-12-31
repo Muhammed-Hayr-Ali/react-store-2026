@@ -3709,6 +3709,7 @@
   "POS": {
     "META_TITLE": "نقطة البيع",
     "PRINT_LABEL": "طباعة البطاقة",
+    "printReceipt": "طباعة الفاتورة",
     "META_DESCRIPTION": "بيع المنتجات وإدارة الطلبات عند نقطة البيع.",
     "SEARCH_LABEL": "البحث عن منتج",
     "SEARCH_PLACEHOLDER": "ابحث بالاسم أو امسح الباركود",

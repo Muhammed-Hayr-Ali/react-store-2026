@@ -24,8 +24,9 @@ const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
 /** دقة الطابعة 203dpi أي 8 نقاط لكل ملم. */
 const DOTS_PER_MM = 8
 const PRINT_ROOT_ID = "pos-label-print-root"
-/** مهلة لإتمام الإرسال قبل إغلاق الاتصال. */
-const CLOSE_DELAY_MS = 1000
+/** أقل مهلة قبل إغلاق الاتصال، وتزيد مع حجم المطبوع. */
+const MIN_CLOSE_DELAY_MS = 800
+const BYTES_PER_MS = 20
 
 /** الأجزاء المستخدمة من Web Serial (غير موجودة في أنواع TypeScript الافتراضية). */
 interface BtSerialPort {
@@ -45,7 +46,7 @@ interface SplitPrice {
   unitText: string
 }
 
-function wrapText(
+export function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
@@ -348,7 +349,7 @@ function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
     }
   }
 
-  bytes.push(0x1b, 0x64, 0x02)
+  bytes.push(0x1b, 0x64, 0x03)
   return Uint8Array.from(bytes)
 }
 
@@ -412,41 +413,68 @@ async function sendToPrinter(
     } finally {
       writer.releaseLock()
     }
-    await new Promise((resolve) => window.setTimeout(resolve, CLOSE_DELAY_MS))
+    await new Promise((resolve) =>
+      window.setTimeout(
+        resolve,
+        MIN_CLOSE_DELAY_MS + bytes.length / BYTES_PER_MS
+      )
+    )
   } finally {
     await port.close()
   }
 }
 
-let printing = false
+function getSerial(): BtSerial | undefined {
+  return (navigator as Navigator & { serial?: BtSerial }).serial
+}
+
+async function getPrinterPort(serial: BtSerial): Promise<BtSerialPort> {
+  const granted = await serial.getPorts()
+  return (
+    granted.find((p) => p.getInfo().bluetoothServiceClassId !== undefined) ??
+    (await serial.requestPort())
+  )
+}
 
 /**
- * يجب استدعاؤها مباشرة من ضغطة زر، لأن اختيار الطابعة أول مرة يتطلب ذلك.
+ * يطلب اختيار الطابعة إن لم تُختر من قبل. استدعها من ضغطة زر قبل أي عملية
+ * طويلة (مثل حفظ البيع)، لأن المتصفح لا يسمح بالاختيار بعدها.
  */
-export async function printLabel(label: LabelData): Promise<void> {
-  if (printing) return
-  printing = true
-
-  const canvas = drawLabel(label)
+export async function preparePrinter(): Promise<void> {
+  const serial = getSerial()
+  if (!serial) return
   try {
-    const serial = (navigator as Navigator & { serial?: BtSerial }).serial
+    await getPrinterPort(serial)
+  } catch (error) {
+    console.warn("Printer not selected", error)
+  }
+}
+
+async function runPrintJob(canvas: HTMLCanvasElement): Promise<void> {
+  try {
+    const serial = getSerial()
     if (!serial) {
       printWithDialog(canvas)
       return
     }
-
-    const granted = await serial.getPorts()
-    const port =
-      granted.find((p) => p.getInfo().bluetoothServiceClassId !== undefined) ??
-      (await serial.requestPort())
-
+    const port = await getPrinterPort(serial)
     await sendToPrinter(port, toEscPos(canvas))
   } catch (error) {
     // المستخدم أغلق نافذة اختيار الطابعة
     if (error instanceof DOMException && error.name === "NotFoundError") return
-    console.error("Label printing failed", error)
+    console.error("Printing failed", error)
     printWithDialog(canvas)
-  } finally {
-    printing = false
   }
+}
+
+let printQueue: Promise<void> = Promise.resolve()
+
+/** يطبع بالتتابع حتى لا تضيع فاتورة أثناء طباعة بطاقة. */
+export function printCanvas(canvas: HTMLCanvasElement): Promise<void> {
+  printQueue = printQueue.then(() => runPrintJob(canvas)).catch(console.error)
+  return printQueue
+}
+
+export function printLabel(label: LabelData): Promise<void> {
+  return printCanvas(drawLabel(label))
 }

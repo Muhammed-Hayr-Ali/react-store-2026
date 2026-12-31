@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FocusEvent } from "react"
 import {
   Banknote,
+  Check,
   ChevronLeftIcon,
   Clock,
   Layers,
@@ -39,7 +40,26 @@ interface PosCheckoutPanelProps {
   subtotalAmount: number
   isSubmitting: boolean
   serverErrorKey?: string | null
-  onConfirm: (state: CheckoutPaymentState) => void
+  onConfirm: (state: CheckoutPaymentState, options: CheckoutOptions) => void
+}
+
+export interface CheckoutOptions {
+  printReceipt: boolean
+  /** المبلغ المستلم فعلياً من الزبون */
+  received: number
+  change: number
+}
+
+const PRINT_COOKIE = "marketna_pos_print_receipt"
+
+function readPrintCookie(): boolean {
+  if (typeof document === "undefined") return false
+  return document.cookie.split("; ").includes(`${PRINT_COOKIE}=1`)
+}
+
+function writePrintCookie(enabled: boolean) {
+  const secure = window.location.protocol === "https:" ? "; Secure" : ""
+  document.cookie = `${PRINT_COOKIE}=${enabled ? "1" : "0"}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax${secure}`
 }
 
 const PAYMENT_MODES = [
@@ -156,6 +176,7 @@ export function PosCheckoutPanel({
   const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [notes, setNotes] = useState("")
   const [extrasOpen, setExtrasOpen] = useState(false)
+  const [printReceipt, setPrintReceipt] = useState(readPrintCookie)
 
   const pickerKeyboardOffset = useKeyboardViewportOffset(customerPickerOpen)
 
@@ -300,7 +321,12 @@ export function PosCheckoutPanel({
   const handleConfirm = () => {
     if (!canSubmit) return
     void preparePosAudio()
-    onConfirm(paymentState)
+    onConfirm(paymentState, {
+      printReceipt,
+      received:
+        paymentMethod === "cash" ? parsedCashTendered : effectivePaidAmount,
+      change: cashChangeAmount,
+    })
   }
 
   const activeModeLabel = t(
@@ -356,6 +382,29 @@ export function PosCheckoutPanel({
             {activeModeLabel}
           </span>
         </div>
+
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={printReceipt}
+          onClick={() => {
+            writePrintCookie(!printReceipt)
+            setPrintReceipt(!printReceipt)
+          }}
+          className="flex min-h-11 w-full items-center gap-3 rounded-full bg-muted/40 px-3 text-start text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
+        >
+          <span
+            className={cn(
+              "flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors",
+              printReceipt
+                ? "border-foreground bg-foreground text-background"
+                : "border-muted-foreground/40"
+            )}
+          >
+            {printReceipt && <Check aria-hidden="true" className="size-4" />}
+          </span>
+          {t("printReceipt")}
+        </button>
 
         {/* 3. تفاصيل الدفع النقدي */}
         {paymentMethod === "cash" && (

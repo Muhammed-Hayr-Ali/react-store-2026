@@ -10,9 +10,7 @@ import {
   Minus,
   Pause,
   Plus,
-  Printer,
   Trash2,
-  X,
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
@@ -55,10 +53,12 @@ import { MobileHeldOrders } from "./held-orders"
 import { MobileModal } from "./modal"
 import { MoneyValue } from "./money-value"
 import { MobileNotice } from "./notice"
-import { printLabel, type LabelData } from "./print-label"
-import { PosCheckoutPanel } from "./pos-checkout-panel"
+import { LabelPrintBar } from "./label-print-bar"
+import { PosCheckoutPanel, type CheckoutOptions } from "./pos-checkout-panel"
+import { preparePrinter, type LabelData } from "./print-label"
 import { MobileProductCard } from "./product-card"
 import { QuickAddProductSheet } from "./quick-add-product-sheet"
+import { printReceipt, type ReceiptData } from "./receipt"
 import { MobileSaleResult, type SaleResult } from "./sale-result"
 import { MobileScanner } from "./scanner"
 import { MobileSearchBar } from "./search-bar"
@@ -172,6 +172,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const longPressTriggered = useRef(false)
   const guardActiveRef = useRef(false)
   const restoredCookieRef = useRef(false)
+  const confirmingRef = useRef(false)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
@@ -411,27 +412,80 @@ export function MobilePos({ pos }: { pos: PosController }) {
     setQuickAddState({ open: true, barcode: code.trim() })
   }
 
-  const handleConfirmCheckout = async (state: CheckoutPaymentState) => {
-    const result = await checkout({
-      paymentMethod: state.paymentMethod,
-      customerProfileId: state.customer?.profileId ?? null,
-      paidAmount: state.paidAmount,
-      discountAmount: state.discountAmount,
-      notes: state.notes.trim() || null,
-    })
+  const handleConfirmCheckout = async (
+    state: CheckoutPaymentState,
+    options: CheckoutOptions
+  ) => {
+    if (confirmingRef.current) return
+    confirmingRef.current = true
 
-    if (!result?.success) {
-      setSaleResult({ success: false, message: t("CHECKOUT_FAILED") })
-      return
+    try {
+      // نجهز بيانات الفاتورة قبل الحفظ لأن السلة تُفرغ بعده
+      const subtotal = total ?? 0
+      const net = subtotal - state.discountAmount
+      const creditAmount = Math.max(0, net - state.paidAmount)
+      const debtPayment =
+        state.paymentMethod === "mixed"
+          ? Math.max(0, state.paidAmount - net)
+          : 0
+      const customer = state.paymentMethod === "cash" ? null : state.customer
+
+      const receipt: Omit<ReceiptData, "saleNumber" | "date"> = {
+        items: lines.map((line) => ({
+          name: line.variant
+            ? `${line.product.name} - ${variantLabel(line.product, line.variant)}`
+            : line.product.name,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice ?? 0,
+          total: lineTotal(line) ?? 0,
+        })),
+        subtotal,
+        discount: state.discountAmount,
+        paymentMethod: state.paymentMethod,
+        received: options.received,
+        change: options.change,
+        customerName: customer?.fullName,
+        creditAmount,
+        debtPayment,
+        newBalance: customer
+          ? Math.max(0, customer.currentBalance + creditAmount - debtPayment)
+          : null,
+      }
+
+      // اختيار الطابعة أول مرة يجب أن يتم قبل انتظار الخادم
+      if (options.printReceipt) await preparePrinter()
+
+      const result = await checkout({
+        paymentMethod: state.paymentMethod,
+        customerProfileId: state.customer?.profileId ?? null,
+        paidAmount: state.paidAmount,
+        discountAmount: state.discountAmount,
+        notes: state.notes.trim() || null,
+      })
+
+      if (!result?.success) {
+        setSaleResult({ success: false, message: t("CHECKOUT_FAILED") })
+        return
+      }
+
+      setRemoved(null)
+      setCheckoutOpen(false)
+      setSaleResult({
+        success: true,
+        message: t("SALE_COMPLETED", { saleNumber: result.data.saleNumber }),
+      })
+
+      if (options.printReceipt) {
+        void printReceipt({
+          ...receipt,
+          saleNumber: result.data.saleNumber,
+          date: new Date(),
+        })
+      }
+      router.refresh()
+    } finally {
+      confirmingRef.current = false
     }
-
-    setRemoved(null)
-    setCheckoutOpen(false)
-    setSaleResult({
-      success: true,
-      message: t("SALE_COMPLETED", { saleNumber: result.data.saleNumber }),
-    })
-    router.refresh()
   }
 
   const grid = (onPick: (product: Product) => void): ReactNode =>
@@ -771,29 +825,10 @@ export function MobilePos({ pos }: { pos: PosController }) {
             </div>
           )}
           {pendingLabel && (
-            <div className="flex items-center gap-2 rounded-2xl bg-muted/60 py-1 ps-3.5 pe-1.5">
-              <bdi className="min-w-0 flex-1 truncate text-sm">
-                {pendingLabel.name}
-              </bdi>
-              <Button
-                type="button"
-                onClick={() => printLabel(pendingLabel)}
-                className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
-              >
-                <Printer aria-hidden className="size-4" />
-                {t("PRINT_LABEL")}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("CLOSE")}
-                onClick={() => setPendingLabel(null)}
-                className="size-9 shrink-0 rounded-full"
-              >
-                <X aria-hidden className="size-4" />
-              </Button>
-            </div>
+            <LabelPrintBar
+              label={pendingLabel}
+              onClose={() => setPendingLabel(null)}
+            />
           )}
           {total === null && (
             <Alert variant="destructive">
