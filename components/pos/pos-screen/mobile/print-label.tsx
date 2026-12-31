@@ -1,8 +1,8 @@
 /**
  * بطاقة (اسم المنتج + سعر البيع بالليرة السورية + سعر قبل الخصم مشطوب إن وجد)
  * لطابعة Xprinter XP-P802A. ترسم كصورة لأن خطوط الطابعة الداخلية لا تعرض العربية
- * بشكل موثوق. الطباعة عبر نظام طباعة أندرويد، ويختار المستخدم طابعة
- * تطبيق ESCPrint Service (xp.print.printservice.esc).
+ * بشكل موثوق. ترسل بأوامر ESC/POS مباشرة عبر البلوتوث (Web Serial) دون نافذة
+ * معاينة، وعند عدم الدعم أو فشل الاتصال تفتح نافذة طباعة أندرويد.
  */
 
 export interface LabelData {
@@ -24,6 +24,21 @@ const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
 /** دقة الطابعة 203dpi أي 8 نقاط لكل ملم. */
 const DOTS_PER_MM = 8
 const PRINT_ROOT_ID = "pos-label-print-root"
+/** مهلة لإتمام الإرسال قبل إغلاق الاتصال. */
+const CLOSE_DELAY_MS = 1000
+
+/** الأجزاء المستخدمة من Web Serial (غير موجودة في أنواع TypeScript الافتراضية). */
+interface BtSerialPort {
+  readonly writable: WritableStream<Uint8Array> | null
+  getInfo(): { bluetoothServiceClassId?: number | string }
+  open(options: { baudRate: number }): Promise<void>
+  close(): Promise<void>
+}
+
+interface BtSerial {
+  getPorts(): Promise<BtSerialPort[]>
+  requestPort(): Promise<BtSerialPort>
+}
 
 interface SplitPrice {
   amountText: string
@@ -199,7 +214,7 @@ export function drawLabel({
   toSypLabel,
 }: LabelData): HTMLCanvasElement {
   const canvas = document.createElement("canvas")
-  const ctx = canvas.getContext("2d")
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })
   if (!ctx) throw new Error("Canvas is not supported")
 
   const innerWidth = WIDTH - PADDING * 2 - 16
@@ -307,16 +322,42 @@ export function drawLabel({
   return canvas
 }
 
+/** تحويل الصورة إلى أمر GS v 0 (صورة نقطية أبيض وأسود). */
+function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
+  const { width, height } = canvas
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height)
+  const rowBytes = Math.ceil(width / 8)
+  const bytes: number[] = [0x1b, 0x40]
+
+  for (let top = 0; top < height; top += 128) {
+    const rows = Math.min(128, height - top)
+    bytes.push(0x1d, 0x76, 0x30, 0x00)
+    bytes.push(rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8)
+
+    for (let y = top; y < top + rows; y += 1) {
+      for (let xByte = 0; xByte < rowBytes; xByte += 1) {
+        let value = 0
+        for (let bit = 0; bit < 8; bit += 1) {
+          const x = xByte * 8 + bit
+          if (x < width && data[(y * width + x) * 4] < 165) {
+            value |= 0x80 >> bit
+          }
+        }
+        bytes.push(value)
+      }
+    }
+  }
+
+  bytes.push(0x1b, 0x64, 0x02)
+  return Uint8Array.from(bytes)
+}
+
 function removePrintRoot(): void {
   document.getElementById(PRINT_ROOT_ID)?.remove()
 }
 
-/**
- * تفتح نافذة طباعة أندرويد وفيها البطاقة فقط.
- * يجب استدعاؤها مباشرة من ضغطة زر، وإلا قد يمنع المتصفح الطباعة.
- */
-export function printLabel(label: LabelData): void {
-  const canvas = drawLabel(label)
+/** احتياطي: نافذة طباعة أندرويد وفيها البطاقة فقط. */
+function printWithDialog(canvas: HTMLCanvasElement): void {
   const widthMm = canvas.width / DOTS_PER_MM
   const heightMm = Math.ceil(canvas.height / DOTS_PER_MM)
 
@@ -356,4 +397,56 @@ export function printLabel(label: LabelData): void {
   })
 
   window.print()
+}
+
+async function sendToPrinter(
+  port: BtSerialPort,
+  bytes: Uint8Array
+): Promise<void> {
+  await port.open({ baudRate: 9600 }) // القيمة مطلوبة ولا تؤثر على البلوتوث
+  try {
+    const writer = port.writable!.getWriter()
+    try {
+      await writer.write(bytes)
+      await writer.close()
+    } finally {
+      writer.releaseLock()
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, CLOSE_DELAY_MS))
+  } finally {
+    await port.close()
+  }
+}
+
+let printing = false
+
+/**
+ * يجب استدعاؤها مباشرة من ضغطة زر، لأن اختيار الطابعة أول مرة يتطلب ذلك.
+ */
+export async function printLabel(label: LabelData): Promise<void> {
+  if (printing) return
+  printing = true
+
+  const canvas = drawLabel(label)
+  try {
+    const serial = (navigator as Navigator & { serial?: BtSerial }).serial
+    if (!serial) {
+      printWithDialog(canvas)
+      return
+    }
+
+    const granted = await serial.getPorts()
+    const port =
+      granted.find((p) => p.getInfo().bluetoothServiceClassId !== undefined) ??
+      (await serial.requestPort())
+
+    await sendToPrinter(port, toEscPos(canvas))
+  } catch (error) {
+    // المستخدم أغلق نافذة اختيار الطابعة
+    if (error instanceof DOMException && error.name === "NotFoundError") return
+    console.error("Label printing failed", error)
+    printWithDialog(canvas)
+  } finally {
+    printing = false
+  }
 }
