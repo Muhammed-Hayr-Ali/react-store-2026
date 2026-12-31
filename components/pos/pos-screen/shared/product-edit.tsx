@@ -105,6 +105,7 @@ export async function updateProductQuick(
 
   if (error || !data) {
     if (error) console.error("[updateProductQuick] failed", error)
+      console.log(error)
     return { success: false }
   }
 
