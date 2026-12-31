@@ -18,6 +18,7 @@ import { createServerClient } from "@/lib/database/supabase/server"
 
 import { getValidationDetails } from "../../validation"
 import { getProductActionError } from "../errors"
+import { SUGGESTED_MARKUPS, suggestSalePrice } from "../pricing"
 import { getProductAssistantErrorKey } from "./errors"
 import {
   parseProductAssistantInputSchema,
@@ -89,6 +90,7 @@ const BRAND_CHANGE_PATTERN =
 const I18N_CLARIFY_KEYS: Record<string, ClarificationField> = {
   CLARIFY_COMPARE_AT_PRICE: "compare_at_price",
   CLARIFY_PRICE: "price",
+  SUGGEST_PRICE: "price",
   CLARIFY_STOCK: "stock_quantity",
   CLARIFY_CATEGORY_NUMBERED: "category",
   CLARIFY_CATEGORY_EMPTY: "category",
@@ -554,6 +556,34 @@ function buildClarificationReply(
   }
 }
 
+/**
+ * عند معرفة تكلفة الطرد وعدد القطع دون سعر بيع، يقترح أسعاراً كردود سريعة.
+ * لا يضبط السعر إلا باختيار المستخدم.
+ */
+function applyPriceSuggestion(
+  draft: ProductAssistantDraft,
+  locale: "ar" | "en"
+): void {
+  const { pack_cost: packCost, units_per_pack: units } = draft
+  if (draft.price !== null || draft.variants?.length) return
+  if (!draft.name || packCost === null || units === null) return
+
+  const currency = draft.pricing_currency ?? "SYP"
+  const prices = SUGGESTED_MARKUPS.map((markup) =>
+    suggestSalePrice(packCost, units, currency, markup)
+  ).filter((price): price is number => price !== null)
+  if (prices.length === 0) return
+
+  draft.assistant_reply = encodeAssistantMessageKey("SUGGEST_PRICE", {
+    cost: Number((packCost / units).toFixed(2)),
+    currency,
+  })
+  draft.quick_replies = [...new Set(prices)].map((price) =>
+    locale === "ar" ? `السعر ${price}` : `price ${price}`
+  )
+  draft.intent = "ask"
+}
+
 function createUnclearDraft(
   currentDraft: Partial<ProductAssistantDraft> | null,
   history: readonly ProductAssistantHistoryItem[],
@@ -973,6 +1003,8 @@ export async function parseProductAssistantDraft(
     if (mode === "create") {
       await ensureUniqueProductCodes(supabase, draft, currentDraft)
     }
+
+    applyPriceSuggestion(draft, locale)
 
     const explicitlyRequestedDescription =
       explicitlyRequestsDescription(normalizedMessage)
