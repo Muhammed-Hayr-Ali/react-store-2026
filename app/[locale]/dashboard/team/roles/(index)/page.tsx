@@ -12,7 +12,8 @@ import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { RolesTable } from "@/components/dashboard/roles/roles-table"
-import { getRolesPageData } from "@/lib/actions/role"
+import { getRolesPageData, hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { notFound } from "next/navigation"
 
 interface PageProps {
   params: Promise<{
@@ -35,6 +36,14 @@ export default async function Page({ params }: PageProps) {
   const { locale } = await params
   const t = await getTranslations({ locale, namespace: "RolesManagement" })
   const errorT = await getTranslations({ locale, namespace: "ActionErrors" })
+
+    const canView = await hasPermission(PERMISSIONS.MANAGE_ROLES)
+
+  if (!canView) {
+    notFound()
+  }
+
+
 
   const pageDataResult = await getRolesPageData()
   if (!pageDataResult.success) {

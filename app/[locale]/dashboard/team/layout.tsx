@@ -6,11 +6,5 @@ export default async function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const canView = await hasPermission(PERMISSIONS.MANAGE_ROLES)
-
-  if (!canView) {
-    notFound()
-  }
-
   return <>{children}</>
 }

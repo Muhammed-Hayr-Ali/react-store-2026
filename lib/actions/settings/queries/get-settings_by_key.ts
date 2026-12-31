@@ -197,7 +197,7 @@ const getCachedPublicSettings = unstable_cache(
     return mapRowsToSettings(data)
   },
   ["store-settings-public"],
-  { tags: [CACHE_TAG.SETTINGS] }
+  { tags: [CACHE_TAG.PRODUCTS] }
 )
 
 /** جلب الإعدادات العامة المنسّقة (للمتجر والـ SSR مع كاش). */

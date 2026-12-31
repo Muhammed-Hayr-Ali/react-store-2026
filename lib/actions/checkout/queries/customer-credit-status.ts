@@ -13,6 +13,7 @@ import type {
   CustomerBalanceStatus,
   GetCustomerCreditStatusResult,
 } from "../get-customer-credit-status.types"
+import { getSettings } from "../../settings/queries/getSettings"
 
 function fail(
   error: ActionErrorKey,
@@ -47,10 +48,21 @@ export async function getCustomerCreditStatus(
       return fail("INVALID_PROFILE_ID" as ActionErrorKey)
     }
 
-    const threshold =
-      thresholdOverride !== undefined
-        ? Math.max(0, thresholdOverride)
-        : Math.max(0, FREE_SHIPPING_CREDIT_THRESHOLD)
+    // const threshold =
+    //   thresholdOverride !== undefined
+    //     ? Math.max(0, thresholdOverride)
+    //     : Math.max(0, FREE_SHIPPING_CREDIT_THRESHOLD)
+
+
+    const settings = await getSettings()
+const threshold =
+  thresholdOverride !== undefined
+    ? Math.max(0, thresholdOverride)
+    : Math.max(
+        0,
+        settings.minCreditBalanceForDefaultShipping ??
+          FREE_SHIPPING_CREDIT_THRESHOLD
+      )
 
     const supabase = await createServerClient()
 

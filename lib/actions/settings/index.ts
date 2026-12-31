@@ -40,7 +40,7 @@ export {
   getStoreSettingByKey,
   getStoreSettings,
   getStoreSettingsRows,
-} from "./queries/get-settings"
+} from "./queries/get-settings_by_key"
 
 // Mutations
 export {

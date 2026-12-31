@@ -5,7 +5,7 @@ import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { RoleForm } from "@/components/dashboard/roles/role-form"
 import type { RoleRecord } from "@/lib/actions/role"
-import { getRoleById } from "@/lib/actions/role"
+import { getRoleById, hasPermission, PERMISSIONS } from "@/lib/actions/role"
 
 export const dynamic = "force-dynamic"
 
@@ -30,6 +30,17 @@ interface EditRolePageProps {
 export default async function EditRolePage({ params }: EditRolePageProps) {
   const { id, locale } = await params
   const t = await getTranslations({ locale, namespace: "RolesManagement" })
+
+
+  
+      const canView = await hasPermission(PERMISSIONS.MANAGE_ROLES)
+  
+    if (!canView) {
+      notFound()
+    }
+  
+  
+  
 
   const res = await getRoleById({ roleId: id })
 
