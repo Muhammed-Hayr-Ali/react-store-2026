@@ -47,6 +47,7 @@ import {
   type Product,
 } from "../shared/logic"
 import type { PosController } from "../shared/use-pos-controller"
+import { useLongPress } from "../shared/use-long-press"
 import { useVariantLabel } from "../shared/use-variant-label"
 import { MobileCategoryBar } from "./category-bar"
 import { MobileHeldOrders } from "./held-orders"
@@ -56,6 +57,7 @@ import { MobileNotice } from "./notice"
 import { LabelPrintBar } from "./label-print-bar"
 import { PosCheckoutPanel, type CheckoutOptions } from "./pos-checkout-panel"
 import { preparePrinter, type LabelData } from "./print-label"
+import { ProductActionsSheet } from "../shared/product-actions-sheet"
 import { MobileProductCard } from "./product-card"
 import { QuickAddProductSheet } from "./quick-add-product-sheet"
 import { printReceipt, type ReceiptData } from "./receipt"
@@ -115,6 +117,27 @@ function writeScannerCookie(enabled: boolean) {
   document.cookie = `${POS_SCANNER_COOKIE}=${enabled ? "1" : "0"}; Path=/; Max-Age=${POS_SCANNER_COOKIE_MAX_AGE}; SameSite=Lax${secure}`
 }
 
+/** رأس سطر الطلب: الضغط المطول يفتح خيارات المنتج. */
+function CartLineHeader({
+  onLongPress,
+  children,
+}: {
+  onLongPress: () => void
+  children: ReactNode
+}) {
+  // النقرة العادية لا تفعل شيئاً هنا
+  const press = useLongPress(onLongPress, () => {})
+
+  return (
+    <div
+      {...press}
+      className="flex items-start justify-between gap-3 select-none [-webkit-touch-callout:none]"
+    >
+      {children}
+    </div>
+  )
+}
+
 export function MobilePos({ pos }: { pos: PosController }) {
   const {
     catalog,
@@ -157,7 +180,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const [quickAddState, setQuickAddState] = useState<{
     open: boolean
     barcode: string | null
+    editProductId?: string
   }>({ open: false, barcode: null })
+  const [actionsProduct, setActionsProduct] = useState<Product | null>(null)
   const [localNotice, setLocalNotice] = useState<{
     text: string
     error: boolean
@@ -272,6 +297,8 @@ export function MobilePos({ pos }: { pos: PosController }) {
         setCheckoutOpen(false)
       } else if (quickAddState.open) {
         setQuickAddState({ open: false, barcode: null })
+      } else if (actionsProduct) {
+        setActionsProduct(null)
       } else if (productsOpen) {
         setProductsOpen(false)
       } else if (heldOpen) {
@@ -288,6 +315,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
       window.removeEventListener("popstate", handlePopState)
     }
   }, [
+    actionsProduct,
     checkoutOpen,
     closePicker,
     heldOpen,
@@ -497,6 +525,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
             product={product}
             inCart={quantities.get(product.id) ?? 0}
             onSelect={onPick}
+            onLongPress={setActionsProduct}
           />
         ))}
       </div>
@@ -691,7 +720,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
                         <Card
                           className={`gap-2 rounded-2xl px-3 py-2.5 shadow-none ring-0 ${productTint(line.productId)}`}
                         >
-                          <div className="flex items-start justify-between gap-3">
+                          <CartLineHeader
+                            onLongPress={() => setActionsProduct(line.product)}
+                          >
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
                               <bdi className="truncate text-[17px] leading-snug font-semibold">
                                 {line.product.name}
@@ -741,7 +772,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
                                 <span>× {line.quantity}</span>
                               </span>
                             </div>
-                          </div>
+                          </CartLineHeader>
 
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
@@ -932,12 +963,45 @@ export function MobilePos({ pos }: { pos: PosController }) {
         />
       </div>
 
+      <ProductActionsSheet
+        product={actionsProduct}
+        lines={lines}
+        onClose={() => setActionsProduct(null)}
+        onDuplicated={(success) => {
+          setActionsProduct(null)
+          showLocalNotice(
+            t(
+              success
+                ? "PRODUCT_ACTIONS.DUPLICATED"
+                : "PRODUCT_ACTIONS.DUPLICATE_FAILED"
+            ),
+            !success
+          )
+          if (success) router.refresh()
+        }}
+        onEdit={(product) => {
+          setActionsProduct(null)
+          setQuickAddState({
+            open: true,
+            barcode: null,
+            editProductId: product.id,
+          })
+        }}
+      />
+
       <QuickAddProductSheet
         key={
           quickAddState.open
-            ? (quickAddState.barcode ?? "__no_barcode__")
+            ? (quickAddState.editProductId ??
+              quickAddState.barcode ??
+              "__no_barcode__")
             : "closed"
         }
+        editProductId={quickAddState.editProductId}
+        onUpdated={(label) => {
+          setPendingLabel(label)
+          showLocalNotice(t("QUICK_ADD.UPDATED"), false)
+        }}
         open={quickAddState.open}
         barcode={quickAddState.barcode}
         onClose={() => setQuickAddState({ open: false, barcode: null })}

@@ -3832,6 +3832,16 @@
     "REMOVED": "حُذف {name}",
     "UNDO": "تراجع",
     "ADD_PRODUCT_SCAN": "إضافة منتج بالمسح",
+
+    
+    "PRODUCT_ACTIONS": {
+      "DUPLICATE": "نسخ المنتج",
+      "DUPLICATED": "تم نسخ المنتج",
+      "DUPLICATE_FAILED": "تعذر نسخ المنتج",
+      "EDIT": "تعديل المنتج",
+      "REPRINT": "إعادة طباعة البطاقة"
+    },
+
     "QUICK_ADD": {
       "TITLE": "إضافة منتج جديد",
       "BARCODE": "الباركود",
@@ -3853,13 +3863,18 @@
       "SAVE": "حفظ المنتج",
       "SAVING": "جاي الحفظ...",
       "CREATED": "تمت إضافة المنتج بنجاح",
+      "EDIT_TITLE": "تعديل المنتج",
+
       "ERRORS": {
+        "LOAD_FAILED": "تعذر تحميل بيانات المنتج",
+        "UPDATE_FAILED": "تعذر حفظ التعديلات",
         "NAME_REQUIRED": "يرجى إدخال اسم المنتج",
         "CATEGORY_REQUIRED": "يرجى اختيار التصنيف",
         "BRAND_REQUIRED": "يرجى تحديد العلامة التجارية",
         "SUBMIT_FAILED": "تعذر حفظ المنتج، تحقق من البيانات"
       },
-      "COMPARE_AT_PRICE": "السعر قبل الخصم"
+      "COMPARE_AT_PRICE": "السعر قبل الخصم",
+      "UPDATED": "تحديث"
     },
     "HOME": "الرئيسية",
     "paymentMethodLabel": "طريقة الدفع",

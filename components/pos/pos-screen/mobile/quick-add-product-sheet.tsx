@@ -36,12 +36,20 @@ import { useCurrency } from "@/lib/context/currency-context"
 import { cn } from "@/lib/utils"
 
 import type { LabelData } from "./print-label"
+import {
+  getProductForEdit,
+  updateProductQuick,
+  type EditableProduct,
+} from "../shared/product-edit"
 
 interface QuickAddProductSheetProps {
   open: boolean
   barcode: string | null
+  /** عند تمريره يعمل النموذج في وضع التعديل */
+  editProductId?: string | null
   onClose: () => void
   onCreated?: (product: ProductItem, label: LabelData) => void
+  onUpdated?: (label: LabelData) => void
 }
 
 const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
@@ -85,6 +93,14 @@ function toStoredMoney(
   return Math.round(parsed)
 }
 
+function fromStoredMoney(
+  value: number | null,
+  currency: PricingCurrency
+): string {
+  if (value === null) return ""
+  return String(currency === "USD" ? value / 100 : value)
+}
+
 function formatOneDecimal(value: number): string {
   const fixed = value.toFixed(1)
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
@@ -97,8 +113,10 @@ function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): strin
 export function QuickAddProductSheet({
   open,
   barcode,
+  editProductId = null,
   onClose,
   onCreated,
+  onUpdated,
 }: QuickAddProductSheetProps) {
   const t = useTranslations("POS")
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
@@ -106,7 +124,12 @@ export function QuickAddProductSheet({
   const { toSypPrice } = useCurrency()
   const [pending, startTransition] = useTransition()
 
-  const hasBarcode = barcode !== null && barcode.trim() !== ""
+  const isEdit = editProductId !== null
+  const [existing, setExisting] = useState<EditableProduct | null>(null)
+  const loading = isEdit && existing === null
+  const hidePrices = existing?.hasVariants === true
+  const shownBarcode = isEdit ? (existing?.barcode ?? null) : barcode
+  const hasBarcode = shownBarcode !== null && shownBarcode.trim() !== ""
 
   const [name, setName] = useState("")
   const [price, setPrice] = useState("")
@@ -190,8 +213,38 @@ export function QuickAddProductSheet({
     }
   }, [open])
 
+  // المكوّن يُعاد إنشاؤه لكل منتج (key) لذا يكفي التحميل مرة واحدة
+  useEffect(() => {
+    if (!open || editProductId === null) return
+    let cancelled = false
+
+    void (async () => {
+      const result = await getProductForEdit(editProductId).catch(() => null)
+      if (cancelled) return
+      if (!result?.success) {
+        setError(t("QUICK_ADD.ERRORS.LOAD_FAILED"))
+        return
+      }
+      const data = result.data
+      const money = (value: number | null) =>
+        fromStoredMoney(value, data.pricing_currency)
+      setExisting(data)
+      setName(data.name)
+      setCurrency(data.pricing_currency)
+      setPrice(money(data.price))
+      setCompareAtPrice(money(data.compare_at_price))
+      setPackCost(money(data.pack_cost))
+      setUnitsPerPack(String(data.units_per_pack))
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, editProductId, t])
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (loading) return
     setError(null)
 
     const trimmedName = name.trim()
@@ -200,7 +253,7 @@ export function QuickAddProductSheet({
       return
     }
 
-    const generatedSku = generateRandomSku(trimmedName)
+    const generatedSku = isEdit ? null : generateRandomSku(trimmedName)
     const displayPrice = price.trim() || "0"
     const displayCompareAt = compareAtPrice.trim() || null
     const storedPrice = toStoredMoney(displayPrice, currency, 0) ?? 0
@@ -216,15 +269,50 @@ export function QuickAddProductSheet({
       return `${safe.toLocaleString("en-US")} ل.س`
     }
 
+    const label: LabelData = {
+      name: trimmedName,
+      price: displayPrice,
+      compareAtPrice: displayCompareAt,
+      currency,
+      barcode: hasBarcode ? shownBarcode.trim() : null,
+      sku: isEdit ? (existing?.sku ?? null) : generatedSku,
+      toSypLabel,
+    }
+
     startTransition(async () => {
+      if (editProductId !== null) {
+        // منتج بخيارات: الأسعار تخص الخيارات فلا نلمسها
+        const updated = await updateProductQuick(
+          editProductId,
+          hidePrices
+            ? { name: trimmedName }
+            : {
+                name: trimmedName,
+                pricing_currency: currency,
+                price: storedPrice,
+                compare_at_price: storedCompareAt,
+                pack_cost: storedPackCost,
+                units_per_pack: parsedUnits,
+              }
+        )
+        if (!updated.success) {
+          setError(t("QUICK_ADD.ERRORS.UPDATE_FAILED"))
+          return
+        }
+        if (!hidePrices) onUpdated?.(label)
+        router.refresh()
+        onClose()
+        return
+      }
+
       const result = await createProduct({
         name: trimmedName,
         slug: toSlug(trimmedName, barcode),
         category_id: null,
         brand_id: null,
         default_image_url: "/products/placeholder-product.png",
-        barcode: hasBarcode ? barcode.trim() : null,
-        sku: generatedSku,
+        barcode: hasBarcode ? shownBarcode.trim() : null,
+        sku: generatedSku!,
         pricing_currency: currency,
         price: storedPrice,
         compare_at_price: storedCompareAt,
@@ -252,15 +340,7 @@ export function QuickAddProductSheet({
       setCompareAtPrice("")
       setUnitsPerPack("")
       setPackCost("")
-      onCreated?.(result.product, {
-        name: trimmedName,
-        price: displayPrice,
-        compareAtPrice: displayCompareAt,
-        currency,
-        barcode: hasBarcode ? barcode.trim() : null,
-        sku: generatedSku,
-        toSypLabel,
-      })
+      onCreated?.(result.product, label)
       router.refresh()
       onClose()
     })
@@ -291,7 +371,9 @@ export function QuickAddProductSheet({
         className="z-70 max-h-[85dvh] transition-[bottom] duration-150"
       >
         <BottomSheetHeader className="pt-0 pb-4.5">
-          <BottomSheetTitle>{t("QUICK_ADD.TITLE")}</BottomSheetTitle>
+          <BottomSheetTitle>
+            {t(isEdit ? "QUICK_ADD.EDIT_TITLE" : "QUICK_ADD.TITLE")}
+          </BottomSheetTitle>
         </BottomSheetHeader>
         <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <form
@@ -311,7 +393,7 @@ export function QuickAddProductSheet({
                 <Label htmlFor="qa-barcode">{t("QUICK_ADD.BARCODE")}</Label>
                 <Input
                   id="qa-barcode"
-                  value={barcode}
+                  value={shownBarcode}
                   readOnly
                   tabIndex={-1}
                   dir="ltr"
@@ -339,132 +421,136 @@ export function QuickAddProductSheet({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-              <Select
-                value={currency}
-                onValueChange={(value) =>
-                  setCurrency(value === "USD" ? "USD" : "SYP")
-                }
-              >
-                <SelectTrigger
-                  id="qa-currency"
-                  className="h-11 w-full rounded-xl px-3 font-normal"
+            {!hidePrices && (
+              <>
+              <div className="space-y-1.5">
+                <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
+                <Select
+                  value={currency}
+                  onValueChange={(value) =>
+                    setCurrency(value === "USD" ? "USD" : "SYP")
+                  }
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent dir={dir} className="z-80">
-                  {CURRENCY_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
-                <Input
-                  id="qa-pack-cost"
-                  name="qa_pack_cost"
-                  type="number"
-                  min={0}
-                  step={moneyStep}
-                  inputMode={moneyInputMode}
-                  value={packCost}
-                  onChange={(e) => setPackCost(e.target.value)}
-                  dir="ltr"
-                  {...NO_AUTOFILL_PROPS}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-units">
-                  {t("QUICK_ADD.UNITS_PER_PACK")}
-                </Label>
-                <Input
-                  id="qa-units"
-                  name="qa_units_per_pack"
-                  type="number"
-                  min={1}
-                  step="1"
-                  inputMode="numeric"
-                  value={unitsPerPack}
-                  onChange={(e) => setUnitsPerPack(e.target.value)}
-                  dir="ltr"
-                  {...NO_AUTOFILL_PROPS}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
-                <Input
-                  id="qa-price"
-                  name="qa_sell_price"
-                  type="number"
-                  min={0}
-                  step={moneyStep}
-                  inputMode={moneyInputMode}
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                  dir="ltr"
-                  {...NO_AUTOFILL_PROPS}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-compare-at">
-                  {t("QUICK_ADD.COMPARE_AT_PRICE")}
-                </Label>
-                <Input
-                  id="qa-compare-at"
-                  name="qa_compare_price"
-                  type="number"
-                  min={0}
-                  step={moneyStep}
-                  inputMode={moneyInputMode}
-                  value={compareAtPrice}
-                  onChange={(e) => setCompareAtPrice(e.target.value)}
-                  dir="ltr"
-                  {...NO_AUTOFILL_PROPS}
-                />
-              </div>
-            </div>
-
-            {estimatedUnitCost !== null && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                <span>
-                  {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
-                    cost: estimatedUnitCost,
-                    currency,
-                  })}
-                </span>
-                {profitSummary && (
-                  <span
-                    className={cn(
-                      "font-medium",
-                      profitSummary.isLoss
-                        ? "text-destructive"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    )}
+                  <SelectTrigger
+                    id="qa-currency"
+                    className="h-11 w-full rounded-xl px-3 font-normal"
                   >
-                    {profitSummary.formattedAmount} {currency}
-                    {profitSummary.formattedPercent
-                      ? ` (${profitSummary.formattedPercent})`
-                      : ""}
-                  </span>
-                )}
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent dir={dir} className="z-80">
+                    {CURRENCY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
+                  <Input
+                    id="qa-pack-cost"
+                    name="qa_pack_cost"
+                    type="number"
+                    min={0}
+                    step={moneyStep}
+                    inputMode={moneyInputMode}
+                    value={packCost}
+                    onChange={(e) => setPackCost(e.target.value)}
+                    dir="ltr"
+                    {...NO_AUTOFILL_PROPS}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="qa-units">
+                    {t("QUICK_ADD.UNITS_PER_PACK")}
+                  </Label>
+                  <Input
+                    id="qa-units"
+                    name="qa_units_per_pack"
+                    type="number"
+                    min={1}
+                    step="1"
+                    inputMode="numeric"
+                    value={unitsPerPack}
+                    onChange={(e) => setUnitsPerPack(e.target.value)}
+                    dir="ltr"
+                    {...NO_AUTOFILL_PROPS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
+                  <Input
+                    id="qa-price"
+                    name="qa_sell_price"
+                    type="number"
+                    min={0}
+                    step={moneyStep}
+                    inputMode={moneyInputMode}
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    required
+                    dir="ltr"
+                    {...NO_AUTOFILL_PROPS}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="qa-compare-at">
+                    {t("QUICK_ADD.COMPARE_AT_PRICE")}
+                  </Label>
+                  <Input
+                    id="qa-compare-at"
+                    name="qa_compare_price"
+                    type="number"
+                    min={0}
+                    step={moneyStep}
+                    inputMode={moneyInputMode}
+                    value={compareAtPrice}
+                    onChange={(e) => setCompareAtPrice(e.target.value)}
+                    dir="ltr"
+                    {...NO_AUTOFILL_PROPS}
+                  />
+                </div>
+              </div>
+
+              {estimatedUnitCost !== null && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
+                  <span>
+                    {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
+                      cost: estimatedUnitCost,
+                      currency,
+                    })}
+                  </span>
+                  {profitSummary && (
+                    <span
+                      className={cn(
+                        "font-medium",
+                        profitSummary.isLoss
+                          ? "text-destructive"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      )}
+                    >
+                      {profitSummary.formattedAmount} {currency}
+                      {profitSummary.formattedPercent
+                        ? ` (${profitSummary.formattedPercent})`
+                        : ""}
+                    </span>
+                  )}
+                </div>
+              )}
+              </>
             )}
 
             <div className="flex gap-2 pt-2">
               <Button
                 type="submit"
-                disabled={pending}
+                disabled={pending || loading}
                 className="h-12 flex-[1.6] rounded-full font-semibold"
               >
                 {pending ? t("QUICK_ADD.SAVING") : t("QUICK_ADD.SAVE")}

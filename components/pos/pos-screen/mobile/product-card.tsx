@@ -7,29 +7,39 @@ import { Button } from "@/components/ui/button"
 import type { Product } from "../shared/logic"
 import { useProductSummary } from "../shared/use-product-summary"
 import { ProductImage } from "./product-image"
+import { useLongPress } from "../shared/use-long-press"
 
 interface MobileProductCardProps {
   product: Product
   inCart: number
   onSelect: (product: Product) => void
+  onLongPress: (product: Product) => void
 }
 
 export function MobileProductCard({
   product,
   inCart,
   onSelect,
+  onLongPress,
 }: MobileProductCardProps) {
   const t = useTranslations("POS")
   const { money, options, cheapest, price, disabled, lowStock, stockLabel } =
     useProductSummary(product)
+  const press = useLongPress(
+    () => onLongPress(product),
+    () => {
+      if (!disabled) onSelect(product)
+    }
+  )
 
   return (
     <Button
       type="button"
       variant="outline"
-      disabled={disabled}
-      onClick={() => onSelect(product)}
-      className="group relative h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0 rounded-2xl bg-card p-2 text-start font-normal whitespace-normal hover:border-foreground/30 disabled:opacity-40"
+      // لا نستخدم disabled حتى يعمل الضغط المطول على المنتج النافد
+      aria-disabled={disabled}
+      {...press}
+      className="group relative h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0 rounded-2xl bg-card p-2 text-start font-normal whitespace-normal hover:border-foreground/30 select-none [-webkit-touch-callout:none] aria-disabled:opacity-40"
     >
       <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-white">
         <ProductImage
