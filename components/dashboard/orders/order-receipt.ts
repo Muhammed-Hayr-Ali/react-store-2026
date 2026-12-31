@@ -7,7 +7,7 @@ import {
   printDocument,
   type ReceiptPaper,
   type ReceiptRow,
-} from "@/components/dashboard/pos/mobile/receipt"
+} from "./receipt"
 
 interface OrderReceiptOptions {
   addressLine: string
