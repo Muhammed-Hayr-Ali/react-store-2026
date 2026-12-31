@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl"
 import { CheckIcon } from "lucide-react"
 import { Link } from "@/i18n/navigation"
 import { cn } from "@/lib/utils"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 interface CheckoutStepperProps {
   currentStep: 2 | 3
@@ -30,7 +31,7 @@ export function CheckoutStepper({
     >
       {/* الخطوة 1: سلة التسوق (مكتملة) */}
       <Link
-        href="/cart"
+        href={APP_ROUTES.CART}
         className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:text-sm"
       >
         <span className="flex size-6 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-primary">
