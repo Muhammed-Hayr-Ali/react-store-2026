@@ -1,6 +1,9 @@
-"use server"
+/**
+ * @file lib/config/shipping.ts
+ * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
+ */
 
-import { getSettings } from "../actions/settings/queries/getSettings"
+import { getSettings } from "@/lib/actions/settings"
 
 export const SHIPPING_CONFIG = {
   /** رسوم التوصيل الثابتة بالليرة السورية */
