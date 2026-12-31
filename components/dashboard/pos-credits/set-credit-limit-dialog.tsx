@@ -2,7 +2,7 @@
 
 /**
  * @file components/dashboard/pos-credits/set-credit-limit-dialog.tsx
- * @description Edits a customer's credit limit (0 means unlimited).
+ * @description Edits a customer's credit limit (0 disables borrowing).
  */
 
 import * as React from "react"
@@ -80,6 +80,7 @@ export function SetCreditLimitDialog({
   const watchedLimit = Number(
     useWatch({ control: form.control, name: "creditLimit" }) || 0
   )
+  const isZeroLimit = watchedLimit <= 0
   const isBelowBalance = watchedLimit > 0 && watchedLimit < currentBalance
 
   React.useEffect(() => {
@@ -200,10 +201,10 @@ export function SetCreditLimitDialog({
                         })
                       }
                       disabled={isPending}
-                      aria-pressed={watchedLimit === 0}
+                      aria-pressed={isZeroLimit}
                       className="h-8 rounded-full text-xs aria-pressed:bg-muted aria-pressed:font-semibold"
                     >
-                      {t("UNLIMITED")}
+                      {t("BLOCK_CREDIT_ACTION")}
                     </Button>
                     <p className="text-[11px] text-muted-foreground">
                       {t("CREDIT_LIMIT_ZERO_HINT")}
@@ -214,7 +215,14 @@ export function SetCreditLimitDialog({
                   </Field>
                 )}
               />
-              {watchedLimit > 0 && (
+              {isZeroLimit ? (
+                <div className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  <p>{t("CREDIT_LIMIT_ZERO_HINT")}</p>
+                  {currentBalance > 0 && (
+                    <p>{t("CREDIT_LIMIT_BELOW_BALANCE")}</p>
+                  )}
+                </div>
+              ) : (
                 <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5">
                   <CreditUsageBar
                     balance={currentBalance}

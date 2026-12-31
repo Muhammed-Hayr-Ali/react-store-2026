@@ -5,7 +5,22 @@
 
 import { createClient } from "@/lib/database/supabase/server"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import type { ActionResult, PosCreditSummary } from "../types"
+
+const FALLBACK_DEFAULT_DEBT_LIMIT = 1000
+
+function resolveDefaultDebtLimit(
+  settings: Awaited<ReturnType<typeof getSettings>>
+): number {
+  const raw =
+    settings.defaultMaxDebtLimit ?? settings["credit.default_max_debt_limit"]
+  const parsed = typeof raw === "number" ? raw : Number(raw)
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return parsed
+  }
+  return FALLBACK_DEFAULT_DEBT_LIMIT
+}
 
 export async function getPosCreditSummary(): Promise<
   ActionResult<PosCreditSummary>
@@ -18,18 +33,23 @@ export async function getPosCreditSummary(): Promise<
 
     const supabase = await createClient()
 
-    const [creditProfilesRes, ledgerRes] = await Promise.all([
+    const [creditProfilesRes, ledgerRes, settingsRes] = await Promise.all([
       supabase
         .from("pos_customer_credit_profiles")
         .select("profile_id, credit_limit, is_credit_blocked"),
       supabase
         .from("pos_credit_ledger")
         .select("profile_id, direction, amount"),
+      getSettings().catch(() => null),
     ])
 
     if (creditProfilesRes.error || ledgerRes.error) {
       return { success: false, error: "GET_CREDIT_SUMMARY_ERROR" }
     }
+
+    const defaultCreditLimit = settingsRes
+      ? resolveDefaultDebtLimit(settingsRes)
+      : FALLBACK_DEFAULT_DEBT_LIMIT
 
     const creditProfileMap = new Map(
       (creditProfilesRes.data ?? []).map((cp) => [cp.profile_id, cp])
@@ -60,7 +80,15 @@ export async function getPosCreditSummary(): Promise<
     for (const profileId of allProfileIds) {
       const cp = creditProfileMap.get(profileId)
       const balanceDue = balanceByProfile.get(profileId) ?? 0
-      const creditLimit = Number(cp?.credit_limit ?? 0)
+
+      const hasCustomLimit =
+        cp?.credit_limit !== null && cp?.credit_limit !== undefined
+      const parsedCustomLimit = hasCustomLimit ? Number(cp.credit_limit) : NaN
+      const creditLimit =
+        hasCustomLimit && Number.isFinite(parsedCustomLimit)
+          ? Math.max(0, parsedCustomLimit)
+          : defaultCreditLimit
+
       const isCreditBlocked = Boolean(cp?.is_credit_blocked ?? false)
 
       if (balanceDue > 0) {
@@ -69,13 +97,20 @@ export async function getPosCreditSummary(): Promise<
       }
 
       totalCreditLimit += creditLimit
-      totalAvailableCredit += Math.max(0, creditLimit - Math.max(0, balanceDue))
+
+      const canBorrow = creditLimit > 0 && !isCreditBlocked
+      totalAvailableCredit += canBorrow
+        ? Math.max(0, creditLimit - Math.max(0, balanceDue))
+        : 0
 
       if (isCreditBlocked) {
         blockedCount += 1
       }
 
-      if (creditLimit > 0 && balanceDue > creditLimit) {
+      if (
+        (creditLimit > 0 && balanceDue > creditLimit) ||
+        (creditLimit === 0 && balanceDue > 0)
+      ) {
         overLimitCount += 1
       }
     }

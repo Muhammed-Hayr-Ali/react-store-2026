@@ -3,12 +3,6 @@
 /**
  * @file components/dashboard/pos-credits/pos-credits-table.tsx
  * @role Client data table for managing customer credit balances in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Summarizes outstanding debt and customer credit, and shows credit limit usage.
- * - Searches, filters ("all", "debtors", "credit", "blocked"), sorts and paginates customers.
- * - Opens the ledger on row click, and records payments, sets credit limits, or toggles credit block from row actions.
- * - Updates local state after each action, then refreshes server data.
  */
 
 import * as React from "react"
@@ -94,6 +88,23 @@ interface SavedScrollPosition {
   windowY: number
   containerLeft: number
   containerTop: number
+}
+
+function computeCreditMetrics(
+  balanceDue: number,
+  creditLimit: number,
+  isCreditBlocked: boolean
+) {
+  const safeLimit = Math.max(0, creditLimit)
+  const canBorrow = safeLimit > 0 && !isCreditBlocked
+  const availableCredit = canBorrow
+    ? Math.max(0, safeLimit - Math.max(0, balanceDue))
+    : 0
+  const isOverLimit =
+    (safeLimit > 0 && balanceDue > safeLimit) ||
+    (safeLimit === 0 && balanceDue > 0)
+
+  return { availableCredit, isOverLimit }
 }
 
 function SortableHeader({
@@ -286,15 +297,22 @@ export function PosCreditsTable({
     (payload: RecordCreditPaymentPayload) => {
       captureScrollPosition()
       setCustomers((current) =>
-        current.map((row) =>
-          row.profile_id === payload.profileId
-            ? {
-                ...row,
-                balance_due: Number(payload.remainingBalance),
-                last_activity_at: new Date().toISOString(),
-              }
-            : row
-        )
+        current.map((row) => {
+          if (row.profile_id !== payload.profileId) return row
+          const nextBalance = Number(payload.remainingBalance)
+          const metrics = computeCreditMetrics(
+            nextBalance,
+            row.credit_limit,
+            row.is_credit_blocked
+          )
+          return {
+            ...row,
+            balance_due: nextBalance,
+            available_credit: metrics.availableCredit,
+            is_over_limit: metrics.isOverLimit,
+            last_activity_at: new Date().toISOString(),
+          }
+        })
       )
       router.refresh()
     },
@@ -305,11 +323,21 @@ export function PosCreditsTable({
     (profileId: string, creditLimit: number) => {
       captureScrollPosition()
       setCustomers((current) =>
-        current.map((row) =>
-          row.profile_id === profileId
-            ? { ...row, credit_limit: creditLimit }
-            : row
-        )
+        current.map((row) => {
+          if (row.profile_id !== profileId) return row
+          const safeLimit = Math.max(0, creditLimit)
+          const metrics = computeCreditMetrics(
+            row.balance_due,
+            safeLimit,
+            row.is_credit_blocked
+          )
+          return {
+            ...row,
+            credit_limit: safeLimit,
+            available_credit: metrics.availableCredit,
+            is_over_limit: metrics.isOverLimit,
+          }
+        })
       )
       router.refresh()
     },
@@ -334,11 +362,20 @@ export function PosCreditsTable({
         }
 
         setCustomers((current) =>
-          current.map((row) =>
-            row.profile_id === customer.profile_id
-              ? { ...row, is_credit_blocked: result.data.isCreditBlocked }
-              : row
-          )
+          current.map((row) => {
+            if (row.profile_id !== customer.profile_id) return row
+            const blocked = result.data.isCreditBlocked
+            const metrics = computeCreditMetrics(
+              row.balance_due,
+              row.credit_limit,
+              blocked
+            )
+            return {
+              ...row,
+              is_credit_blocked: blocked,
+              available_credit: metrics.availableCredit,
+            }
+          })
         )
         toast.success(
           result.data.isCreditBlocked
@@ -449,9 +486,7 @@ export function PosCreditsTable({
         cell: ({ row }) => (
           <div className="flex w-32 flex-col gap-1">
             <span className="text-xs text-muted-foreground tabular-nums">
-              {row.original.credit_limit > 0
-                ? row.original.credit_limit.toLocaleString(locale)
-                : t("UNLIMITED")}
+              {row.original.credit_limit.toLocaleString(locale)}
             </span>
             <CreditUsageBar
               balance={row.original.balance_due}

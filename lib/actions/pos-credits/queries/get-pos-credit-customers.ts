@@ -5,7 +5,20 @@
 
 import { createClient } from "@/lib/database/supabase/server"
 import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import type { ActionResult, PosCreditCustomerRow } from "../types"
+
+const FALLBACK_DEFAULT_DEBT_LIMIT = 1000
+
+function resolveDefaultDebtLimit(settings: Awaited<ReturnType<typeof getSettings>>): number {
+  const raw =
+    settings.defaultMaxDebtLimit ?? settings["credit.default_max_debt_limit"]
+  const parsed = typeof raw === "number" ? raw : Number(raw)
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return parsed
+  }
+  return FALLBACK_DEFAULT_DEBT_LIMIT
+}
 
 export async function getPosCreditCustomers(): Promise<
   ActionResult<PosCreditCustomerRow[]>
@@ -18,21 +31,27 @@ export async function getPosCreditCustomers(): Promise<
 
     const supabase = await createClient()
 
-    const [profilesRes, creditProfilesRes, ledgerRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, first_name, last_name, phone, email, avatar"),
-      supabase
-        .from("pos_customer_credit_profiles")
-        .select("profile_id, credit_limit, is_credit_blocked, notes"),
-      supabase
-        .from("pos_credit_ledger")
-        .select("profile_id, direction, amount, created_at"),
-    ])
+    const [profilesRes, creditProfilesRes, ledgerRes, settingsRes] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id, first_name, last_name, phone, email, avatar"),
+        supabase
+          .from("pos_customer_credit_profiles")
+          .select("profile_id, credit_limit, is_credit_blocked, notes"),
+        supabase
+          .from("pos_credit_ledger")
+          .select("profile_id, direction, amount, created_at"),
+        getSettings().catch(() => null),
+      ])
 
     if (profilesRes.error || creditProfilesRes.error || ledgerRes.error) {
       return { success: false, error: "GET_CREDIT_CUSTOMERS_ERROR" }
     }
+
+    const defaultCreditLimit = settingsRes
+      ? resolveDefaultDebtLimit(settingsRes)
+      : FALLBACK_DEFAULT_DEBT_LIMIT
 
     const creditProfileMap = new Map(
       (creditProfilesRes.data ?? []).map((cp) => [cp.profile_id, cp])
@@ -73,13 +92,22 @@ export async function getPosCreditCustomers(): Promise<
           profile.id
 
         const balanceDue = stats?.balance ?? 0
-        const creditLimit = Number(cp?.credit_limit ?? 0)
+        const hasCustomLimit =
+          cp?.credit_limit !== null && cp?.credit_limit !== undefined
+        const parsedCustomLimit = hasCustomLimit ? Number(cp.credit_limit) : NaN
+        const creditLimit =
+          hasCustomLimit && Number.isFinite(parsedCustomLimit)
+            ? Math.max(0, parsedCustomLimit)
+            : defaultCreditLimit
+
         const isCreditBlocked = Boolean(cp?.is_credit_blocked ?? false)
-        const availableCredit = Math.max(
-          0,
-          creditLimit - Math.max(0, balanceDue)
-        )
-        const isOverLimit = creditLimit > 0 && balanceDue > creditLimit
+        const canBorrow = creditLimit > 0 && !isCreditBlocked
+        const availableCredit = canBorrow
+          ? Math.max(0, creditLimit - Math.max(0, balanceDue))
+          : 0
+        const isOverLimit =
+          (creditLimit > 0 && balanceDue > creditLimit) ||
+          (creditLimit === 0 && balanceDue > 0)
 
         return {
           avatar: profile.avatar,

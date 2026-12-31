@@ -37,6 +37,7 @@ export async function setPosCreditLimit(
 
     const supabase = await createClient()
     const { profileId, creditLimit, notes } = parsed.data
+    const normalizedLimit = Math.max(0, Math.round(creditLimit))
 
     const { data: existing, error: selectError } = await supabase
       .from("pos_customer_credit_profiles")
@@ -58,7 +59,7 @@ export async function setPosCreditLimit(
       .upsert(
         {
           profile_id: profileId,
-          credit_limit: creditLimit,
+          credit_limit: normalizedLimit,
           is_credit_blocked: existing?.is_credit_blocked ?? false,
           notes:
             notes !== undefined ? notes || null : (existing?.notes ?? null),
@@ -70,7 +71,7 @@ export async function setPosCreditLimit(
     if (error) {
       console.error("[setPosCreditLimit] Upsert error:", {
         profileId,
-        creditLimit,
+        creditLimit: normalizedLimit,
         message: error.message,
         code: error.code,
       })
@@ -79,7 +80,10 @@ export async function setPosCreditLimit(
     }
 
     revalidatePath("/dashboard")
-    return { success: true, data: { profileId, creditLimit } }
+    return {
+      success: true,
+      data: { profileId, creditLimit: normalizedLimit },
+    }
   } catch (err) {
     console.error("[setPosCreditLimit] Unexpected error:", err)
     console.error(err)

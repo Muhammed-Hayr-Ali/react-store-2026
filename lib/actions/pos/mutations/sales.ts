@@ -6,6 +6,7 @@ import type { PoolClient } from "pg"
 import type { ActionErrorKey } from "@/lib/actions/error-keys"
 import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import { CACHE_TAG } from "@/lib/config/app_config"
 import { withTransaction } from "@/lib/database/pg"
 import { createServerClient } from "@/lib/database/supabase/server"
@@ -22,6 +23,8 @@ import type {
 } from "../sales-types"
 
 /* ───── Helpers ───── */
+
+const FALLBACK_DEFAULT_DEBT_LIMIT = 1000
 
 class PosError extends Error {
   constructor(readonly key: ActionErrorKey) {
@@ -47,6 +50,21 @@ async function getUserId(): Promise<string> {
   } = await supabase.auth.getUser()
   if (!user) throw new PosError("UNAUTHORIZED")
   return user.id
+}
+
+async function getDefaultDebtLimit(): Promise<number> {
+  try {
+    const settings = await getSettings()
+    const raw =
+      settings.defaultMaxDebtLimit ?? settings["credit.default_max_debt_limit"]
+    const parsed = typeof raw === "number" ? raw : Number(raw)
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return parsed
+    }
+  } catch {
+    // fallback
+  }
+  return FALLBACK_DEFAULT_DEBT_LIMIT
 }
 
 function docNumber(prefix: string): string {
@@ -155,7 +173,10 @@ export async function submitPosOrder(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, item]) => item)
 
-    const userId = await getUserId()
+    const [userId, defaultDebtLimit] = await Promise.all([
+      getUserId(),
+      customerId ? getDefaultDebtLimit() : Promise.resolve(FALLBACK_DEFAULT_DEBT_LIMIT),
+    ])
 
     const data = await withTransaction(async (db) => {
       const rateResult = await db.query(
@@ -258,11 +279,29 @@ export async function submitPosOrder(
                from pos_customer_credit_profiles where profile_id = $1 for update`,
             [customerId]
           )
-          if (rows[0]?.is_credit_blocked) {
+          const profile = rows[0]
+          if (profile?.is_credit_blocked) {
             throw new PosError("POS_CUSTOMER_CREDIT_BLOCKED")
           }
-          const limit = Number(rows[0]?.credit_limit ?? 0)
-          if (limit > 0 && (await getBalance(db, customerId)) + credit > limit) {
+
+          const hasCustomLimit =
+            profile?.credit_limit !== null &&
+            profile?.credit_limit !== undefined
+          const parsedCustomLimit = hasCustomLimit
+            ? Number(profile.credit_limit)
+            : NaN
+          const limit =
+            hasCustomLimit && Number.isFinite(parsedCustomLimit)
+              ? Math.max(0, parsedCustomLimit)
+              : defaultDebtLimit
+
+          // القيمة 0 تعني منع الاقتراض نهائياً
+          if (limit <= 0) {
+            throw new PosError("POS_CREDIT_LIMIT_EXCEEDED")
+          }
+
+          const currentBalance = await getBalance(db, customerId)
+          if (Math.max(0, currentBalance) + credit > limit) {
             throw new PosError("POS_CREDIT_LIMIT_EXCEEDED")
           }
         }

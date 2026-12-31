@@ -2,6 +2,7 @@
 
 import { hasPermission } from "@/lib/actions/role/permission-checker"
 import { PERMISSIONS } from "@/lib/actions/role/types"
+import { getSettings } from "@/lib/actions/settings/queries/getSettings"
 import { createServerClient } from "@/lib/database/supabase/server"
 import type {
   GetPosCustomerLedgerResult,
@@ -9,6 +10,20 @@ import type {
   PosCreditLedgerEntry,
   PosCustomerSaleSummary,
 } from "../ledger-types"
+
+const FALLBACK_DEFAULT_DEBT_LIMIT = 1000
+
+function resolveDefaultDebtLimit(
+  settings: Awaited<ReturnType<typeof getSettings>>
+): number {
+  const raw =
+    settings.defaultMaxDebtLimit ?? settings["credit.default_max_debt_limit"]
+  const parsed = typeof raw === "number" ? raw : Number(raw)
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return parsed
+  }
+  return FALLBACK_DEFAULT_DEBT_LIMIT
+}
 
 export async function getPosCustomerLedger(
   profileId: string
@@ -45,6 +60,7 @@ export async function getPosCustomerLedger(
       { data: creditProfile },
       { data: salesRows, error: salesError },
       { data: ledgerRows, error: ledgerError },
+      settingsRes,
     ] = await Promise.all([
       supabase
         .from("pos_customer_credit_profiles")
@@ -67,11 +83,27 @@ export async function getPosCustomerLedger(
         .eq("profile_id", trimmedId)
         .order("created_at", { ascending: false })
         .limit(100),
+      getSettings().catch(() => null),
     ])
 
     if (salesError || ledgerError) {
       return { success: false, error: "DATABASE_ERROR" }
     }
+
+    const defaultCreditLimit = settingsRes
+      ? resolveDefaultDebtLimit(settingsRes)
+      : FALLBACK_DEFAULT_DEBT_LIMIT
+
+    const hasCustomLimit =
+      creditProfile?.credit_limit !== null &&
+      creditProfile?.credit_limit !== undefined
+    const parsedCustomLimit = hasCustomLimit
+      ? Number(creditProfile.credit_limit)
+      : NaN
+    const creditLimit =
+      hasCustomLimit && Number.isFinite(parsedCustomLimit)
+        ? Math.max(0, parsedCustomLimit)
+        : defaultCreditLimit
 
     const sales: PosCustomerSaleSummary[] = (salesRows ?? []).map((s) => ({
       id: s.id,
@@ -131,7 +163,7 @@ export async function getPosCustomerLedger(
       success: true,
       data: {
         profileId: trimmedId,
-        creditLimit: Number(creditProfile?.credit_limit ?? 0),
+        creditLimit,
         isCreditBlocked: Boolean(creditProfile?.is_credit_blocked),
         currentBalance: Math.max(0, runningBalance),
         sales,
@@ -249,4 +281,4 @@ export async function getPosDailySummary(
   } catch {
     return { success: false, error: "DATABASE_ERROR" }
   }
-}
+}
