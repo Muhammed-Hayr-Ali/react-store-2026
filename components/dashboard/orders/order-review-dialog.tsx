@@ -9,7 +9,6 @@
 
 import * as React from "react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { useReactToPrint } from "react-to-print"
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -48,10 +47,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  OrderThermalReceipt,
-  type ThermalPaperWidth,
-} from "./order-thermal-receipt"
+import type { ThermalPaperWidth } from "./order-thermal-receipt"
+import { printOrderReceipt } from "./order-receipt"
 import {
   AddressStep,
   DispatchStep,
@@ -161,12 +158,6 @@ function OrderReviewBody({
 
   const receipt = useReceiptUrl(order.payment_receipt_url ?? null, open)
 
-  const printRef = React.useRef<HTMLDivElement>(null)
-  const print = useReactToPrint({
-    contentRef: printRef,
-    documentTitle: `Receipt-${order.order_number}`,
-  })
-
   const dir = locale === "ar" ? "rtl" : "ltr"
   const NextArrow = dir === "rtl" ? ArrowLeftIcon : ArrowRightIcon
 
@@ -192,6 +183,15 @@ function OrderReviewBody({
   function handleOpenChange(nextOpen: boolean) {
     if (isUpdating) return
     onOpenChange(nextOpen)
+  }
+
+  function handlePrint() {
+    return printOrderReceipt(order, {
+      addressLine,
+      paymentMethod: t(`PAYMENT_${order.payment_method.toUpperCase()}`),
+      paymentStatus: t(`PAYMENT_STATUS_${paymentStatus.toUpperCase()}`),
+      paper: paperWidth,
+    })
   }
 
   function handleSelectStep(nextStep: StepId) {
@@ -368,14 +368,6 @@ function OrderReviewBody({
 
   return (
     <>
-      <div className="hidden">
-        <OrderThermalReceipt
-          ref={printRef}
-          order={{ ...order, status, payment_status: paymentStatus }}
-          paperWidth={paperWidth}
-        />
-      </div>
-
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           dir={dir}
@@ -535,7 +527,7 @@ function OrderReviewBody({
                   addressLine={addressLine}
                   paperWidth={paperWidth}
                   onPaperWidthChange={setPaperWidth}
-                  onPrint={() => print()}
+                  onPrint={handlePrint}
                   money={money}
                 />
               )}

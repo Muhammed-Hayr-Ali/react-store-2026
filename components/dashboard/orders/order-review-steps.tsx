@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl"
 import {
   ExternalLinkIcon,
   FileImageIcon,
+  Loader2Icon,
   MapPinIcon,
   PhoneIcon,
   PrinterIcon,
@@ -302,10 +303,20 @@ export function DispatchStep({
   addressLine: string
   paperWidth: ThermalPaperWidth
   onPaperWidthChange: (width: ThermalPaperWidth) => void
-  onPrint: () => void
+  onPrint: () => Promise<void>
   money: Money
 }) {
   const t = useTranslations("OrdersManagement")
+  const [printing, setPrinting] = React.useState(false)
+
+  const print = async () => {
+    setPrinting(true)
+    try {
+      await onPrint()
+    } finally {
+      setPrinting(false)
+    }
+  }
 
   return (
     <div className="divide-y text-xs">
@@ -317,25 +328,28 @@ export function DispatchStep({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusSelect
-            value={paperWidth}
-            options={["80mm", "58mm"] as const}
-            ariaLabel={t("PAPER_WIDTH_ARIA")}
-            className="w-28 shrink-0"
-            onChange={onPaperWidthChange}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onPrint}
-            className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
-          >
-            <PrinterIcon className="size-3.5 text-primary" />
-            {t("PRINT_THERMAL_RECEIPT_BUTTON")}
-          </Button>
-        </div>
+        <StatusSelect
+          value={paperWidth}
+          options={["80mm", "58mm"] as const}
+          ariaLabel={t("PAPER_WIDTH_ARIA")}
+          className="w-28 shrink-0"
+          onChange={onPaperWidthChange}
+        />
+
+        <Button
+          type="button"
+          onClick={print}
+          disabled={printing}
+          aria-busy={printing}
+          className="h-12 w-full gap-2 rounded-full text-[15px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-80"
+        >
+          {printing ? (
+            <Loader2Icon aria-hidden className="size-5 animate-spin" />
+          ) : (
+            <PrinterIcon aria-hidden className="size-5" />
+          )}
+          {t("PRINT_THERMAL_RECEIPT_BUTTON")}
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5">
