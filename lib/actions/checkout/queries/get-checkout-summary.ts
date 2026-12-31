@@ -114,7 +114,7 @@ export async function getCheckoutSummary(): Promise<
           defaultAddress,
           items: [],
           subtotal: 0,
-          shipping: calculateShipping(0),
+          shipping: await calculateShipping(0),
           total: 0,
           totalItemsCount: 0,
         },
@@ -203,7 +203,7 @@ export async function getCheckoutSummary(): Promise<
       })
     }
 
-    const shipping = calculateShipping(subtotal)
+    const shipping = await calculateShipping(subtotal)
     const shippingRecord = shipping as {
       isFreeShipping?: boolean
       deliveryFee?: number

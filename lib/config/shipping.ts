@@ -1,8 +1,13 @@
+"use server"
+
+import { getSettings } from "../actions/settings/queries/getSettings"
+
 /**
  * @file lib/config/shipping.ts
  * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
  */
 
+ 
 export const SHIPPING_CONFIG = {
   /** رسوم التوصيل الثابتة بالليرة السورية */
   FLAT_FEE: 150,
@@ -17,11 +22,45 @@ export interface ShippingCalculation {
   progressPercent: number
 }
 
-export function calculateShipping(subtotal: number): ShippingCalculation {
+function resolveNonNegativeNumber(value: unknown, fallback: number): number {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.max(0, value)
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed)) {
+      return Math.max(0, parsed)
+    }
+  }
+  return fallback
+}
+
+export async function calculateShipping(
+  subtotal: number
+): Promise<ShippingCalculation> {
   const safeSubtotal = Number.isFinite(subtotal)
     ? Math.max(0, Math.round(subtotal))
     : 0
-  const threshold = SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+
+  let threshold: number = SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+  let flatFee: number = SHIPPING_CONFIG.FLAT_FEE
+
+  try {
+    const settings = await getSettings()
+    threshold = resolveNonNegativeNumber(
+      settings.free_shipping_threshold ??
+        settings["shipping.free_shipping_threshold"],
+      SHIPPING_CONFIG.FREE_SHIPPING_THRESHOLD
+    )
+    flatFee = Math.round(
+      resolveNonNegativeNumber(
+        settings["shipping.shipping_fees"] ?? settings.shipping_fees,
+        SHIPPING_CONFIG.FLAT_FEE
+      )
+    )
+  } catch {
+    // fallback to SHIPPING_CONFIG
+  }
 
   if (threshold <= 0) {
     return {
@@ -49,7 +88,7 @@ export function calculateShipping(subtotal: number): ShippingCalculation {
   )
 
   return {
-    deliveryFee: isFreeShipping ? 0 : SHIPPING_CONFIG.FLAT_FEE,
+    deliveryFee: isFreeShipping ? 0 : flatFee,
     isFreeShipping,
     amountRemainingForFree,
     progressPercent,

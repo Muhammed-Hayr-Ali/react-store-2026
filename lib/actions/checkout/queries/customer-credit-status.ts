@@ -53,16 +53,15 @@ export async function getCustomerCreditStatus(
     //     ? Math.max(0, thresholdOverride)
     //     : Math.max(0, FREE_SHIPPING_CREDIT_THRESHOLD)
 
-
     const settings = await getSettings()
-const threshold =
-  thresholdOverride !== undefined
-    ? Math.max(0, thresholdOverride)
-    : Math.max(
-        0,
-        settings.minCreditBalanceForDefaultShipping ??
-          FREE_SHIPPING_CREDIT_THRESHOLD
-      )
+    const threshold =
+      thresholdOverride !== undefined
+        ? Math.max(0, thresholdOverride)
+        : Math.max(
+            0,
+            settings.minCreditBalanceForDefaultShipping ??
+              FREE_SHIPPING_CREDIT_THRESHOLD
+          )
 
     const supabase = await createServerClient()
 

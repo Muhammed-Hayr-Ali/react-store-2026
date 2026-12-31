@@ -191,7 +191,9 @@ export function CheckoutSection({
     : 0
 
   const availableCredit =
-    creditStatus?.status === "credit" ? Math.max(0, creditStatus.availableCredit) : 0
+    creditStatus?.status === "credit"
+      ? Math.max(0, creditStatus.availableCredit)
+      : 0
 
   const shippingProgressPercent = isFreeShipping
     ? 100
