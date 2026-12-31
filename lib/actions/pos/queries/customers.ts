@@ -43,14 +43,8 @@ export async function getPosCustomersForCredit(
     return {
       success: true,
       data: rows.map((row) => {
-        const rawLimit = Number(row.credit_limit)
-        const creditLimit = Number.isFinite(rawLimit)
-          ? Math.max(0, rawLimit)
-          : 0
+        const creditLimit = Number(row.credit_limit)
         const currentBalance = Number(row.balance)
-        const isCreditBlocked = Boolean(row.is_credit_blocked)
-        const canBorrow = creditLimit > 0 && !isCreditBlocked
-
         return {
           profileId: row.id,
           fullName:
@@ -63,12 +57,11 @@ export async function getPosCustomersForCredit(
           avatar: row.avatar ?? null,
           status: row.status,
           creditLimit,
-          isCreditBlocked,
+          isCreditBlocked: row.is_credit_blocked,
           currentBalance,
-          // الحد 0 أو الحظر يعني أن الاقتراض غير متاح
-          availableCredit: canBorrow
-            ? Math.max(0, creditLimit - Math.max(0, currentBalance))
-            : 0,
+          // الحد 0 يعني غير مقيّد
+          availableCredit:
+            creditLimit > 0 ? Math.max(0, creditLimit - currentBalance) : null,
         }
       }),
     }

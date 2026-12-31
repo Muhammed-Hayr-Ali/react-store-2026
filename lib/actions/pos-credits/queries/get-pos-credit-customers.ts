@@ -1,3 +1,6 @@
+// المسار: lib/actions/pos/pos-credits/queries/get-pos-credit-customers.ts
+// الوظيفة: جلب قائمة الزبائن ذوي الذمم أو السجل الائتماني مع السقف والرصيد المتاح وحالة التجاوز.
+
 "use server"
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -70,20 +73,13 @@ export async function getPosCreditCustomers(): Promise<
           profile.id
 
         const balanceDue = stats?.balance ?? 0
-        const rawLimit = Number(cp?.credit_limit ?? 0)
-        const creditLimit = Number.isFinite(rawLimit)
-          ? Math.max(0, rawLimit)
-          : 0
+        const creditLimit = Number(cp?.credit_limit ?? 0)
         const isCreditBlocked = Boolean(cp?.is_credit_blocked ?? false)
-
-        // 0 تعني أن الاقتراض غير متاح نهائياً حتى يتم تعديل السقف إلى قيمة موجبة
-        const canBorrow = creditLimit > 0 && !isCreditBlocked
-        const availableCredit = canBorrow
-          ? Math.max(0, creditLimit - Math.max(0, balanceDue))
-          : 0
-        const isOverLimit =
-          (creditLimit > 0 && balanceDue > creditLimit) ||
-          (creditLimit === 0 && balanceDue > 0)
+        const availableCredit = Math.max(
+          0,
+          creditLimit - Math.max(0, balanceDue)
+        )
+        const isOverLimit = creditLimit > 0 && balanceDue > creditLimit
 
         return {
           avatar: profile.avatar,
