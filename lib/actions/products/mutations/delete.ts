@@ -21,12 +21,23 @@ type DeleteProductResult =
   | { success: true; data: { id: string } }
   | { success: false; error: ProductActionError }
 
+function logDeleteError(
+  stage: string,
+  details: Record<string, unknown>
+): void {
+  console.error(`[deleteProduct:${stage}]`, details)
+}
+
 export async function deleteProduct(
   productId: string
 ): Promise<ApiResult<{ id: string }>> {
   try {
     const denied = await requirePermission(PERMISSIONS.MANAGE_PRODUCTS)
     if (denied) {
+      logDeleteError("permission_denied", {
+        productId,
+        error: denied.error,
+      })
       return {
         success: false,
         error: getProductActionError(denied.error),
@@ -36,12 +47,18 @@ export async function deleteProduct(
     const idValidation = productIdSchema.safeParse({ id: productId })
 
     if (!idValidation.success) {
+      const fieldErrors = getValidationDetails(idValidation.error)
+      logDeleteError("validation_error", {
+        productId,
+        fieldErrors,
+        issues: idValidation.error.issues,
+      })
       const failure: DeleteProductResult & {
         fieldErrors?: Record<string, string[]>
       } = {
         success: false,
         error: getProductActionError("VALIDATION_ERROR"),
-        fieldErrors: getValidationDetails(idValidation.error),
+        fieldErrors,
       }
       return failure as ApiResult<{ id: string }>
     }
@@ -56,10 +73,12 @@ export async function deleteProduct(
       .single()
 
     if (fetchError || !product) {
-      console.error("[deleteProduct] Product lookup failed", {
+      logDeleteError("lookup_failed", {
         productId: validProductId,
         code: fetchError?.code,
         message: fetchError?.message,
+        details: fetchError?.details,
+        hint: fetchError?.hint,
       })
       const failure: DeleteProductResult = {
         success: false,
@@ -74,10 +93,13 @@ export async function deleteProduct(
       .eq("id", validProductId)
 
     if (deleteError) {
-      console.error("[deleteProduct] Database delete failed", {
+      logDeleteError("database_delete_failed", {
         productId: validProductId,
+        slug: product.slug,
         code: deleteError.code,
         message: deleteError.message,
+        details: deleteError.details,
+        hint: deleteError.hint,
       })
       const failure: DeleteProductResult = {
         success: false,
@@ -94,7 +116,13 @@ export async function deleteProduct(
       data: { id: validProductId },
     }
   } catch (error) {
-    console.error("[deleteProduct] Unexpected error:", error)
+    logDeleteError("unexpected_error", {
+      productId,
+      name: error instanceof Error ? error.name : undefined,
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      raw: error,
+    })
     const failure: DeleteProductResult = {
       success: false,
       error: getProductActionError("UNEXPECTED_ERROR"),

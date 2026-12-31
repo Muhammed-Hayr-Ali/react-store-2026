@@ -52,8 +52,6 @@ const LOG_MESSAGE_LIMIT = 300
 const GROQ_CHAT_COMPLETIONS_URL =
   "https://api.groq.com/openai/v1/chat/completions"
 
-const ESTIMATED_MARKUPS = [1.2, 1.35, 1.5] as const
-
 interface ProductAssistantPrompts {
   system: string
   user: string
@@ -65,6 +63,7 @@ type ProductAssistantHistoryItem = {
 }
 
 type ProductAssistantStoreContext = {
+  storeRate: number
   categories: { id: string; name: string }[]
   brands: { id: string; name: string }[]
 }
@@ -90,7 +89,6 @@ const BRAND_CHANGE_PATTERN =
 const I18N_CLARIFY_KEYS: Record<string, ClarificationField> = {
   CLARIFY_COMPARE_AT_PRICE: "compare_at_price",
   CLARIFY_PRICE: "price",
-  SUGGEST_PRICE: "price",
   CLARIFY_STOCK: "stock_quantity",
   CLARIFY_CATEGORY_NUMBERED: "category",
   CLARIFY_CATEGORY_EMPTY: "category",
@@ -199,7 +197,8 @@ function buildProductAssistantPrompts(
   history: readonly ProductAssistantHistoryItem[],
   currentDraft: Partial<ProductAssistantDraft> | null | undefined,
   mode: "create" | "edit",
-  variantsLocked: boolean
+  variantsLocked: boolean,
+  storeRate: number
 ): ProductAssistantPrompts {
   const includeCategories = shouldIncludeCategories(message, currentDraft)
   const includeBrands = shouldIncludeBrands(message, currentDraft)
@@ -214,15 +213,14 @@ function buildProductAssistantPrompts(
     "Keys: name, slug, sku, barcode, image_url, pricing_currency, price, compare_at_price, pack_cost, units_per_pack, stock_quantity, track_inventory, low_stock_threshold, description, category_id, brand_id, new_category_name, new_category_parent_id, new_brand_name, is_featured, is_active, expiration_date, meta_title, meta_description, variants, cleared_fields, declined_fields, uncertain_fields, quick_replies, assistant_reply, intent ('ask'|'apply'|'reset'|'undo'), next_step ('continue'|'select_category').",
     "Variant keys: key, name, attributes, sku, barcode, image_url, pricing_currency, price, compare_at_price, pack_cost, units_per_pack, stock_quantity, track_inventory, low_stock_threshold, expiration_date, is_active, cleared_fields.",
     `Rules:
-- Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts.
+- store_rate=${storeRate}. Keep known values unless changed/cleared; put cleared field names in cleared_fields. Never invent facts.
 - OUTPUT SIZE: omit every key that is unknown or unchanged; always include assistant_reply and intent. If you return variants, list ALL of them, each with its key plus only changed fields.
 - INVENTORY TRACKING is off by default. Set track_inventory only when the user explicitly asks to enable or disable tracking; a quantity alone never enables it. Never suggest enabling it.
 - pricing_currency: use 'USD' or 'SYP' only when explicitly mentioned (e.g. دولار/USD -> 'USD', ليرة/SYP -> 'SYP'); otherwise keep existing or null.
-- PRICING: NEVER divide or convert prices using an exchange rate or store_rate. When suggesting or estimating a sale price from cost, compute it strictly from pack_cost and units_per_pack (unit_cost = pack_cost / units_per_pack) in the same pricing_currency; do not set price automatically unless the user explicitly provides or chooses it.
 - CATEGORY AUTO-INFERENCE: Always keep next_step='continue'. As soon as the product name is known and category_id is null, infer and select the best matching category from the numbered categories list (category_id = that item's NUMBER, an integer) based on the product name (preferring the most specific subcategory). Once category_id is set, do NOT ask about categories again unless the user explicitly asks to change it.
 - NUMBERED CATEGORY FALLBACK: ONLY if no category in the list reasonably matches the product name, leave category_id=null and include a numbered list of the categories (e.g., "1. ...\\n2. ...") in assistant_reply asking the user to reply with the category number. If the user replies with a number to that list, set category_id to that number.
 - Match brand strictly from the numbered brands list: brand_id = that item's NUMBER (or set new_brand_name if unmatched). category_id/brand_id already present in the draft are UUIDs: keep them unchanged unless changing.
-- Evaluate simple arithmetic expressions explicitly written by the user (e.g. "10/2"->5).
+- Evaluate math and store_rate expressions (e.g. "10/2"->5, "50 قسمة store_rate"->round(50/store_rate,2)).
 - In create mode, once name is known, draft one concise description (single 'description' field) and mention briefly that it can be edited; never overwrite existing description unless asked.
 - Propose slug, meta_title (<=70, product name ONLY without site/store name or '|'), meta_description (<=160) from known facts only.
 - Ask missing fields in order (name, price, stock_quantity only if track_inventory is true, category if still unresolved, brand), then optional image_url once (skip/no -> add 'image_url' to declined_fields), then optional hints.
@@ -329,7 +327,16 @@ async function fetchProductAssistantStoreContext(
   supabase: ProductAssistantSupabaseClient,
   locale: "ar" | "en"
 ): Promise<ApiResult<ProductAssistantStoreContext>> {
-  const [categoriesResult, brandsResult] = await Promise.all([
+  const [rateResult, categoriesResult, brandsResult] = await Promise.all([
+    supabase
+      .from("exchange_rates")
+      .select("store_rate")
+      .eq("city", "damascus")
+      .eq("currency_code", "USD")
+      .eq("unit", "new")
+      .order("fetched_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
     supabase
       .from("categories")
       .select("id,parent_id,name,name_ar")
@@ -345,6 +352,16 @@ async function fetchProductAssistantStoreContext(
       .limit(MAX_REFERENCE_ITEMS),
   ])
 
+  if (rateResult.error) {
+    console.error("[parseProductAssistantDraft] Exchange-rate lookup failed", {
+      code: rateResult.error.code,
+      message: rateResult.error.message,
+    })
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_EXCHANGE_RATE_ERROR"),
+    }
+  }
   if (categoriesResult.error) {
     console.error("[parseProductAssistantDraft] Category lookup failed", {
       code: categoriesResult.error.code,
@@ -363,6 +380,21 @@ async function fetchProductAssistantStoreContext(
     return {
       success: false,
       error: getProductAssistantErrorKey("GET_BRANDS_ERROR"),
+    }
+  }
+
+  const storeRate = rateResult.data?.store_rate
+  if (
+    typeof storeRate !== "number" ||
+    !Number.isFinite(storeRate) ||
+    storeRate <= 0
+  ) {
+    console.error(
+      "[parseProductAssistantDraft] No valid approved Damascus USD store rate"
+    )
+    return {
+      success: false,
+      error: getProductAssistantErrorKey("GET_EXCHANGE_RATE_ERROR"),
     }
   }
 
@@ -389,6 +421,7 @@ async function fetchProductAssistantStoreContext(
   return {
     success: true,
     data: {
+      storeRate,
       categories,
       brands: (brandsResult.data ?? []).map((brand) => ({
         id: brand.id,
@@ -519,57 +552,6 @@ function buildClarificationReply(
     case "variants":
       return encodeAssistantMessageKey("CLARIFY_VARIANTS")
   }
-}
-
-function estimateSalePriceFromPackCost(
-  packCost: number,
-  unitsPerPack: number,
-  currency: "SYP" | "USD",
-  markup: number
-): number | null {
-  if (!Number.isFinite(packCost) || packCost <= 0) return null
-  if (!Number.isFinite(unitsPerPack) || unitsPerPack <= 0) return null
-
-  const rawSuggested = (packCost / unitsPerPack) * markup
-  if (!Number.isFinite(rawSuggested) || rawSuggested <= 0) return null
-
-  if (currency === "USD") {
-    return Number(rawSuggested.toFixed(2))
-  }
-  return Math.round(rawSuggested)
-}
-
-/**
- * عند معرفة تكلفة الطرد وعدد القطع دون سعر بيع، يقترح أسعاراً تقديرية كردود سريعة.
- * لا يضبط السعر إلا باختيار المستخدم.
- */
-function applyPriceSuggestion(
-  draft: ProductAssistantDraft,
-  locale: "ar" | "en"
-): void {
-  const { pack_cost: packCost, units_per_pack: units } = draft
-  if (draft.price !== null || draft.variants?.length) return
-  if (!draft.name || packCost === null || units === null || units <= 0) return
-
-  const currency = draft.pricing_currency ?? "SYP"
-  const prices = ESTIMATED_MARKUPS.map((markup) =>
-    estimateSalePriceFromPackCost(packCost, units, currency, markup)
-  ).filter((price): price is number => price !== null)
-  if (prices.length === 0) return
-
-  const unitCost =
-    currency === "USD"
-      ? Number((packCost / units).toFixed(2))
-      : Math.round(packCost / units)
-
-  draft.assistant_reply = encodeAssistantMessageKey("SUGGEST_PRICE", {
-    cost: unitCost,
-    currency,
-  })
-  draft.quick_replies = [...new Set(prices)].map((price) =>
-    locale === "ar" ? `السعر ${price}` : `price ${price}`
-  )
-  draft.intent = "ask"
 }
 
 function createUnclearDraft(
@@ -868,7 +850,8 @@ export async function parseProductAssistantDraft(
     history,
     currentDraft,
     mode,
-    variantsLocked
+    variantsLocked,
+    storeContext.storeRate
   )
 
   const allowedCategoryIds = storeContext.categories.map(
@@ -977,6 +960,7 @@ export async function parseProductAssistantDraft(
       )
       if (found) {
         draft.category_id = found.id
+        // Drop the model's "pick a number" list now that one is selected.
         if (/(?:^|\n)\s*1[.)\-]\s+/.test(draft.assistant_reply)) {
           draft.assistant_reply = buildClarificationReply(
             getClarificationField(draft, []),
@@ -989,8 +973,6 @@ export async function parseProductAssistantDraft(
     if (mode === "create") {
       await ensureUniqueProductCodes(supabase, draft, currentDraft)
     }
-
-    applyPriceSuggestion(draft, locale)
 
     const explicitlyRequestedDescription =
       explicitlyRequestsDescription(normalizedMessage)
