@@ -3,7 +3,8 @@
  * @role Hybrid shipping fee calculation in raw SYP integers (matching database & checkout flow).
  */
 
-import { getSettings } from "@/lib/actions/settings"
+import { getSettings } from "../actions/settings/queries/getSettings"
+
 
 export const SHIPPING_CONFIG = {
   /** رسوم التوصيل الثابتة بالليرة السورية */
