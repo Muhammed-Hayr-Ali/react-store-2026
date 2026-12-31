@@ -40,32 +40,35 @@ const METHOD = { cash: "نقدي", credit: "آجل", mixed: "مختلط" }
 
 const num = (value: number) => Math.round(value).toLocaleString("en-US")
 
-/** شعار بسيط: سلة تسوق. */
+/** شعار Marketna: حرف M داخل دائرة سوداء يليه باقي الكلمة. */
 function drawLogo(ctx: CanvasRenderingContext2D, cx: number, top: number) {
+  const radius = 30
+  const gap = 5
+  const rest = "arketna"
+  const restFont = `600 40px ${FONT}`
+
   ctx.save()
-  ctx.translate(cx - 48, top)
+  ctx.direction = "ltr"
+  ctx.textBaseline = "alphabetic"
+  ctx.font = restFont
+  const restWidth = ctx.measureText(rest).width
+  const left = cx - (radius * 2 + gap + restWidth) / 2
+  const middle = top + radius
+
   ctx.fillStyle = "#000"
-  ctx.strokeStyle = "#000"
-  ctx.lineWidth = 7
-  ctx.lineCap = "round"
-
-  ctx.beginPath() // المقبض
-  ctx.moveTo(24, 38)
-  ctx.bezierCurveTo(28, -2, 68, -2, 72, 38)
-  ctx.stroke()
-
-  ctx.fillRect(2, 34, 92, 13) // حافة السلة
-
-  ctx.beginPath() // جسم السلة
-  ctx.moveTo(10, 50)
-  ctx.lineTo(86, 50)
-  ctx.lineTo(76, 90)
-  ctx.lineTo(20, 90)
-  ctx.closePath()
+  ctx.beginPath()
+  ctx.arc(left + radius, middle, radius, 0, Math.PI * 2)
   ctx.fill()
 
   ctx.fillStyle = "#fff"
-  for (const x of [28, 45, 62]) ctx.fillRect(x, 57, 6, 26)
+  ctx.font = `700 36px ${FONT}`
+  ctx.textAlign = "center"
+  ctx.fillText("M", left + radius, middle + 13)
+
+  ctx.fillStyle = "#000"
+  ctx.font = restFont
+  ctx.textAlign = "left"
+  ctx.fillText(rest, left + radius * 2 + gap, middle + 13)
   ctx.restore()
 }
 
@@ -87,8 +90,8 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
     value: string,
     x: number,
     align: CanvasTextAlign,
-    size = 24,
-    weight = 600,
+    size = 20,
+    weight = 500,
     direction: CanvasDirection = "rtl"
   ) => {
     ctx.fillStyle = "#000"
@@ -101,57 +104,56 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   const divider = (dashed = true) => {
     y += 8
     ctx.strokeStyle = "#000"
-    ctx.lineWidth = 2
-    ctx.setLineDash(dashed ? [8, 6] : [])
+    ctx.lineWidth = 1.5
+    ctx.setLineDash(dashed ? [5, 5] : [])
     ctx.beginPath()
     ctx.moveTo(LEFT, y)
     ctx.lineTo(RIGHT, y)
     ctx.stroke()
     ctx.setLineDash([])
-    y += 24
+    y += 20
   }
 
   /** سطر: العنوان يميناً والقيمة يساراً. */
-  const row = (label: string, value: string, size = 24, weight = 600) => {
+  const row = (label: string, value: string, size = 20, weight = 500) => {
     text(label, RIGHT, "right", size, weight)
     // القيم الرقمية (كالتاريخ) تُرسم من اليسار حتى لا ينعكس ترتيبها
     const direction = /[\u0600-\u06FF]/.test(value) ? "rtl" : "ltr"
     text(value, LEFT, "left", size, weight, direction)
-    y += size + 14
+    y += size + 11
   }
 
   drawLogo(ctx, WIDTH / 2, y)
-  y += 130
-  text(STORE.name, WIDTH / 2, "center", 40, 900)
-  y += 46
-  text(STORE.address, WIDTH / 2, "center", 24)
-  y += 34
-  text(STORE.phone, WIDTH / 2, "center", 26, 700, "ltr")
-  y += 24
+  y += 86
+  text(STORE.name, WIDTH / 2, "center", 28, 600)
+  y += 36
+  text(STORE.address, WIDTH / 2, "center", 20)
+  y += 30
+  text(STORE.phone, WIDTH / 2, "center", 20, 500, "ltr")
+  y += 18
   divider(false)
 
-  row("رقم الفاتورة", String(data.saleNumber), 22)
+  row("رقم الفاتورة", String(data.saleNumber))
   row(
     "التاريخ",
     data.date.toLocaleString("en-GB", {
       dateStyle: "short",
       timeStyle: "short",
-    }),
-    22
+    })
   )
-  row("طريقة الدفع", METHOD[data.paymentMethod], 22)
-  if (data.customerName) row("الزبون", data.customerName, 22)
+  row("طريقة الدفع", METHOD[data.paymentMethod])
+  if (data.customerName) row("الزبون", data.customerName)
   divider()
 
   for (const item of data.items) {
-    ctx.font = `700 26px ${FONT}`
+    ctx.font = `600 22px ${FONT}`
     for (const line of wrapText(ctx, item.name, RIGHT - LEFT, 2)) {
-      text(line, RIGHT, "right", 26, 700)
-      y += 34
+      text(line, RIGHT, "right", 22, 600)
+      y += 30
     }
-    text(`${item.quantity} × ${num(item.unitPrice)}`, RIGHT, "right", 22, 500, "ltr")
-    text(num(item.total), LEFT, "left", 26, 700, "ltr")
-    y += 42
+    text(`${item.quantity} × ${num(item.unitPrice)}`, RIGHT, "right", 20, 500, "ltr")
+    text(num(item.total), LEFT, "left", 22, 600, "ltr")
+    y += 36
   }
   divider()
 
@@ -161,7 +163,7 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
     row("الخصم", num(data.discount))
   }
   y += 8
-  row("الإجمالي (ل.س)", num(net), 38, 900)
+  row("الإجمالي (ل.س)", num(net), 30, 700)
 
   if (data.paymentMethod === "cash") {
     row("المستلم", num(data.received))
@@ -174,8 +176,8 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   }
 
   divider(false)
-  text("شكراً لزيارتكم", WIDTH / 2, "center", 28, 700)
-  y += 30
+  text("شكراً لزيارتكم", WIDTH / 2, "center", 22, 600)
+  y += 26
 
   const canvas = document.createElement("canvas")
   canvas.width = WIDTH
