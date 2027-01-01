@@ -1,6 +1,6 @@
 /**
  * @file lib/actions/purchase-orders/types.ts
- * @description Types for the standalone purchase order restock feature (catalog items, lines, dividers/suppliers, totals, and print payload).
+ * @description Types for the standalone purchase order restock feature (catalog items, lines, dividers/suppliers, optional notes, totals, and print payload).
  */
 import type { PricingCurrency } from "@/lib/actions/products/types"
 
@@ -47,6 +47,7 @@ export interface PurchaseOrderPrintPayload {
   title?: string
   createdAt?: Date
   includePrices?: boolean
+  notes?: string
   items: PurchaseOrderPrintItem[]
   totalSyp: number
   totalUsd: number

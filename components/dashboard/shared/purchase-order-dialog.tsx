@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with @dnd-kit drag-and-drop reordering, persistent localStorage draft, keyboard-navigable catalog search, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
  */
 "use client"
 
@@ -82,11 +82,13 @@ const DRAFT_STORAGE_EVENT = "po:draft-change"
 interface PurchaseOrderDraft {
   lines: PurchaseOrderLine[]
   includePrices: boolean
+  notes: string
 }
 
 const EMPTY_DRAFT: PurchaseOrderDraft = {
   lines: [],
   includePrices: true,
+  notes: "",
 }
 
 let cachedSuppliersRaw: string | null = null
@@ -232,7 +234,8 @@ function readDraftSnapshot(): PurchaseOrderDraft {
     const lines = sanitizeDraftLines(parsed?.lines)
     const includePrices =
       typeof parsed?.includePrices === "boolean" ? parsed.includePrices : true
-    cachedDraft = { lines, includePrices }
+    const notes = typeof parsed?.notes === "string" ? parsed.notes : ""
+    cachedDraft = { lines, includePrices, notes }
     return cachedDraft
   } catch {
     cachedDraft = EMPTY_DRAFT
@@ -243,7 +246,9 @@ function readDraftSnapshot(): PurchaseOrderDraft {
 function writeDraftStorage(draft: PurchaseOrderDraft | null): void {
   if (typeof window === "undefined") return
   try {
-    if (!draft || draft.lines.length === 0) {
+    const hasNotes = Boolean(draft?.notes?.trim())
+    const hasLines = Boolean(draft && draft.lines.length > 0)
+    if (!draft || (!hasLines && !hasNotes)) {
       window.localStorage.removeItem(DRAFT_STORAGE_KEY)
     } else {
       window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft))
@@ -438,6 +443,7 @@ export function PurchaseOrderDialog({
   )
   const lines = draft.lines
   const includePrices = draft.includePrices
+  const notes = draft.notes
 
   const [dividerText, setDividerText] = React.useState("")
   const savedSuppliers = React.useSyncExternalStore(
@@ -447,6 +453,7 @@ export function PurchaseOrderDialog({
   )
   const [printing, setPrinting] = React.useState(false)
 
+  const nameRef = React.useRef<HTMLInputElement>(null)
   const quantityRef = React.useRef<HTMLInputElement>(null)
   const resultItemRefs = React.useRef<(HTMLButtonElement | null)[]>([])
 
@@ -619,6 +626,7 @@ export function PurchaseOrderDialog({
     setName("")
     setPackCostInput("")
     setQuantityInput("")
+    window.requestAnimationFrame(() => nameRef.current?.focus())
   }
 
   const handleAddDivider = () => {
@@ -687,6 +695,13 @@ export function PurchaseOrderDialog({
     }))
   }
 
+  const handleNotesChange = (value: string) => {
+    updateDraft((prev) => ({
+      ...prev,
+      notes: value,
+    }))
+  }
+
   const totals = React.useMemo<PurchaseOrderTotals>(() => {
     let totalSyp = 0
     let totalUsd = 0
@@ -714,9 +729,11 @@ export function PurchaseOrderDialog({
     if (totals.itemCount === 0 || printing) return
     setPrinting(true)
     try {
+      const trimmedNotes = notes.trim()
       const payload = purchaseOrderPrintPayloadSchema.parse({
         title: t("PRINT_TITLE"),
         includePrices,
+        notes: trimmedNotes || undefined,
         items: lines.map((line) => ({
           kind: line.kind,
           productId: line.productId,
@@ -851,10 +868,17 @@ export function PurchaseOrderDialog({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_130px_92px_88px_auto]">
             <Input
+              ref={nameRef}
               value={name}
               onChange={(e) => {
                 setSelectedProductId(null)
                 setName(e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && name.trim()) {
+                  e.preventDefault()
+                  handleAddLine()
+                }
               }}
               placeholder={t("NAME_PLACEHOLDER")}
               className="h-9 text-xs"
@@ -1054,6 +1078,15 @@ export function PurchaseOrderDialog({
             </DndContext>
           </div>
 
+          <Input
+            value={notes}
+            onChange={(e) => handleNotesChange(e.target.value)}
+            placeholder={t("NOTES_PLACEHOLDER")}
+            maxLength={500}
+            className="h-9 text-xs"
+            autoComplete="off"
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
             {includePrices ? (
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold tabular-nums">
@@ -1080,7 +1113,7 @@ export function PurchaseOrderDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={lines.length === 0 || printing}
+                disabled={(lines.length === 0 && !notes.trim()) || printing}
                 onClick={handleClearDraft}
                 className="h-9 text-xs"
               >

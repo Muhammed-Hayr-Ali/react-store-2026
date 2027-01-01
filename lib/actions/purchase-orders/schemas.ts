@@ -1,6 +1,6 @@
 /**
  * @file lib/actions/purchase-orders/schemas.ts
- * @description Zod validation schemas for standalone purchase order lines, dividers, and print payloads.
+ * @description Zod validation schemas for standalone purchase order lines, dividers, optional notes, and print payloads.
  */
 import { z } from "zod"
 
@@ -31,6 +31,7 @@ export const purchaseOrderPrintPayloadSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   createdAt: z.date().optional(),
   includePrices: z.boolean().optional().default(true),
+  notes: z.string().trim().max(500).optional(),
   items: z.array(purchaseOrderLineInputSchema).min(1),
   totalSyp: z.number().finite().nonnegative(),
   totalUsd: z.number().finite().nonnegative(),

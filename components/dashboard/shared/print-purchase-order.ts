@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/print-purchase-order.ts
- * @description Standalone Canvas-based thermal print utility for purchase orders with supplier/divider rows, optional price hiding, and dual-currency totals.
+ * @description Standalone Canvas-based thermal print utility for purchase orders with check-box marks, inline quantity next to item name, supplier/divider rows, optional price hiding, optional bottom notes, and dual-currency totals.
  */
 import type {
   PurchaseOrderPrintItem,
@@ -69,7 +69,7 @@ function wrapLines(
 }
 
 function formatItemLabel(item: PurchaseOrderPrintItem): string {
-  return item.isCustom ? `${item.name} (جديد)` : item.name
+  return `${item.name} × ${item.quantity}`
 }
 
 function isDivider(item: PurchaseOrderPrintItem): boolean {
@@ -80,6 +80,7 @@ export function drawPurchaseOrder({
   title = "طلبية شراء",
   createdAt = new Date(),
   includePrices = true,
+  notes,
   items,
   totalSyp,
   totalUsd,
@@ -89,17 +90,31 @@ export function drawPurchaseOrder({
   mCtx.font = `700 22px ${FONT}`
 
   const tableW = WIDTH - PADDING * 2
-  const colQtyW = includePrices ? 78 : 112
-  const colTotalW = includePrices ? tableW - 286 - colQtyW : 0
-  const colItemW = tableW - colQtyW - colTotalW
+  const checkBoxSize = 22
+  const checkBoxGap = 10
+  const checkSlotW = checkBoxSize + checkBoxGap + 10
+  const colTotalW = includePrices ? 156 : 0
+  const colItemW = tableW - colTotalW
 
   const rowHeights = items.map((item) => {
     if (isDivider(item)) return 40
-    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 14, 2)
-    return Math.max(44, lines.length * 26 + 14)
+    const lines = wrapLines(
+      mCtx,
+      formatItemLabel(item),
+      colItemW - checkSlotW - 14,
+      2
+    )
+    return Math.max(46, lines.length * 26 + 16)
   })
 
   const productItemsCount = items.filter((item) => !isDivider(item)).length
+
+  const trimmedNotes = notes?.trim() ?? ""
+  mCtx.font = `600 20px ${FONT}`
+  const noteLines = trimmedNotes
+    ? wrapLines(mCtx, trimmedNotes, tableW - 20, 4)
+    : []
+  const notesH = noteLines.length > 0 ? 34 + noteLines.length * 26 + 14 : 0
 
   const headerH = 82
   const tableHeadH = 38
@@ -109,7 +124,8 @@ export function drawPurchaseOrder({
 
   const canvas = document.createElement("canvas")
   canvas.width = WIDTH
-  canvas.height = headerH + tableHeadH + rowsH + totalsH + bottomMargin
+  canvas.height =
+    headerH + tableHeadH + rowsH + totalsH + notesH + bottomMargin
 
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   ctx.fillStyle = "#fff"
@@ -140,20 +156,11 @@ export function drawPurchaseOrder({
 
   ctx.font = `800 20px ${FONT}`
   ctx.textAlign = "right"
-  ctx.fillText("الصنف", WIDTH - PADDING - 10, y + tableHeadH / 2)
+  ctx.fillText("الصنف / العدد", WIDTH - PADDING - 10, y + tableHeadH / 2)
 
   if (includePrices) {
-    ctx.textAlign = "center"
-    ctx.fillText(
-      "العدد",
-      PADDING + colTotalW + colQtyW / 2,
-      y + tableHeadH / 2
-    )
     ctx.textAlign = "left"
     ctx.fillText("الإجمالي", PADDING + 10, y + tableHeadH / 2)
-  } else {
-    ctx.textAlign = "left"
-    ctx.fillText("العدد", PADDING + 16, y + tableHeadH / 2)
   }
 
   y += tableHeadH
@@ -179,44 +186,51 @@ export function drawPurchaseOrder({
       return
     }
 
-    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 14, 2)
+    const textMaxW = colItemW - checkSlotW - 14
+    const lines = wrapLines(mCtx, formatItemLabel(item), textMaxW, 2)
     const lineTotal = item.packCost * item.quantity
 
     ctx.strokeStyle = "#000"
     ctx.lineWidth = 1
     ctx.strokeRect(PADDING, y, tableW, h)
 
+    if (includePrices) {
+      ctx.beginPath()
+      ctx.moveTo(PADDING + colTotalW, y)
+      ctx.lineTo(PADDING + colTotalW, y + h)
+      ctx.stroke()
+    }
+
+    const boxX = WIDTH - PADDING - 10 - checkBoxSize
+    const boxY = y + (h - checkBoxSize) / 2
+    ctx.strokeStyle = "#000"
+    ctx.lineWidth = 1.8
+    ctx.strokeRect(boxX, boxY, checkBoxSize, checkBoxSize)
+
+    const textRightX = boxX - checkBoxGap
     ctx.fillStyle = "#000"
-    ctx.font = `700 22px ${FONT}`
+    ctx.font = `700 21px ${FONT}`
     ctx.textAlign = "right"
     ctx.direction = "rtl"
-    lines.forEach((line, lIdx) => {
-      const textY = y + 16 + lIdx * 25
-      ctx.fillText(line, WIDTH - PADDING - 10, textY, colItemW - 14)
-    })
+
+    if (lines.length === 1) {
+      ctx.fillText(lines[0], textRightX, y + h / 2, textMaxW)
+    } else {
+      lines.forEach((line, lIdx) => {
+        const textY = y + 15 + lIdx * 24
+        ctx.fillText(line, textRightX, textY, textMaxW)
+      })
+    }
 
     if (includePrices) {
-      ctx.font = `800 22px ${FONT}`
-      ctx.textAlign = "center"
-      ctx.direction = "ltr"
-      ctx.fillText(
-        String(item.quantity),
-        PADDING + colTotalW + colQtyW / 2,
-        y + h / 2
-      )
-
       ctx.font = `700 20px ${FONT}`
       ctx.textAlign = "left"
+      ctx.direction = "ltr"
       ctx.fillText(
         formatMoney(lineTotal, item.currency),
         PADDING + 10,
         y + h / 2
       )
-    } else {
-      ctx.font = `800 22px ${FONT}`
-      ctx.textAlign = "left"
-      ctx.direction = "ltr"
-      ctx.fillText(String(item.quantity), PADDING + 16, y + h / 2)
     }
 
     y += h
@@ -241,6 +255,7 @@ export function drawPurchaseOrder({
     ctx.textAlign = "left"
     ctx.direction = "ltr"
     ctx.fillText(formatMoney(totalUsd, "USD"), PADDING, y + 16)
+    y += 40
   } else {
     const totalQty = items.reduce(
       (sum, item) => (isDivider(item) ? sum : sum + item.quantity),
@@ -252,6 +267,29 @@ export function drawPurchaseOrder({
     ctx.textAlign = "left"
     ctx.direction = "ltr"
     ctx.fillText(String(totalQty), PADDING, y + 16)
+    y += 30
+  }
+
+  if (noteLines.length > 0) {
+    y += 8
+    ctx.strokeStyle = "#000"
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(PADDING, y)
+    ctx.lineTo(WIDTH - PADDING, y)
+    ctx.stroke()
+
+    y += 18
+    ctx.direction = "rtl"
+    ctx.textAlign = "right"
+    ctx.font = `800 20px ${FONT}`
+    ctx.fillText("ملاحظة:", WIDTH - PADDING, y)
+
+    y += 24
+    ctx.font = `600 20px ${FONT}`
+    noteLines.forEach((line, idx) => {
+      ctx.fillText(line, WIDTH - PADDING, y + idx * 26, tableW - 10)
+    })
   }
 
   return canvas
