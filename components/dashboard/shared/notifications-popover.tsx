@@ -159,6 +159,11 @@ export function NotificationsPopover({
   const [isMarkingAll, setIsMarkingAll] = React.useState(false)
   const [isDeletingRead, setIsDeletingRead] = React.useState(false)
 
+  const tRef = React.useRef(t)
+  React.useEffect(() => {
+    tRef.current = t
+  }, [t])
+
   const readCount = React.useMemo(
     () => items.filter((n) => n.is_read).length,
     [items]
@@ -203,9 +208,11 @@ export function NotificationsPopover({
   React.useEffect(() => {
     if (!userId) return
 
+    let cancelled = false
     const supabase = createClient()
-    const channel = supabase
-      .channel(`notifications:${userId}`)
+    const channel = supabase.channel(`realtime:notifications:${userId}`)
+
+    channel
       .on(
         "postgres_changes",
         {
@@ -215,6 +222,7 @@ export function NotificationsPopover({
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
+          if (cancelled) return
           const incoming = payload.new as NotificationRow
           setItems((prev) => {
             if (prev.some((n) => n.id === incoming.id)) return prev
@@ -224,8 +232,9 @@ export function NotificationsPopover({
             setUnreadCount((prev) => prev + 1)
           }
 
-          const titleText = t.has(incoming.title_key as never)
-            ? t(
+          const translator = tRef.current
+          const titleText = translator.has(incoming.title_key as never)
+            ? translator(
                 incoming.title_key as never,
                 toTranslationValues(incoming.metadata) as never
               )
@@ -242,10 +251,15 @@ export function NotificationsPopover({
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
+          if (cancelled) return
           const updated = payload.new as NotificationRow
           setItems((prev) => {
             const next = prev.map((n) => (n.id === updated.id ? updated : n))
-            setUnreadCount(next.filter((n) => !n.is_read).length)
+            queueMicrotask(() => {
+              if (!cancelled) {
+                setUnreadCount(next.filter((n) => !n.is_read).length)
+              }
+            })
             return next
           })
         }
@@ -259,21 +273,32 @@ export function NotificationsPopover({
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
+          if (cancelled) return
           const deleted = payload.old as { id?: string }
           if (!deleted?.id) return
           setItems((prev) => {
             const next = prev.filter((n) => n.id !== deleted.id)
-            setUnreadCount(next.filter((n) => !n.is_read).length)
+            queueMicrotask(() => {
+              if (!cancelled) {
+                setUnreadCount(next.filter((n) => !n.is_read).length)
+              }
+            })
             return next
           })
         }
       )
-      .subscribe()
+      .subscribe((status, err) => {
+        if (cancelled) return
+        if (status === "CHANNEL_ERROR" && err) {
+          // تجاهل أخطاء القناة اللحظية المؤقتة حتى لا تكسر الواجهة
+        }
+      })
 
     return () => {
+      cancelled = true
       void supabase.removeChannel(channel)
     }
-  }, [userId, t])
+  }, [userId])
 
   const handleItemClick = async (notification: NotificationRow) => {
     const previousItems = items
@@ -347,7 +372,7 @@ export function NotificationsPopover({
 
   const bellLabel = unreadCount > 99 ? "99+" : unreadCount
 
-const triggerNode = children ?? (
+  const triggerNode = children ?? (
     <Button
       type="button"
       variant="ghost"
@@ -365,7 +390,6 @@ const triggerNode = children ?? (
     </Button>
   )
 
-  
   const notificationsList = isLoading ? (
     <div className="space-y-2 p-3">
       {[0, 1, 2].map((i) => (
@@ -429,30 +453,29 @@ const triggerNode = children ?? (
 
   const headerActions = (
     <div className="flex shrink-0 items-center gap-1">
-    
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("MARK_ALL_READ")}
-            disabled={unreadCount === 0 || isMarkingAll}
-            onClick={() => void handleMarkAllRead()}
-            className="size-7 cursor-pointer"
-          >
-            <CheckCheckIcon className="size-3.5" />
-          </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("MARK_ALL_READ")}
+        disabled={unreadCount === 0 || isMarkingAll}
+        onClick={() => void handleMarkAllRead()}
+        className="size-7 cursor-pointer"
+      >
+        <CheckCheckIcon className="size-3.5" />
+      </Button>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("DELETE_READ")}
-            disabled={readCount === 0 || isDeletingRead}
-            onClick={() => void handleDeleteRead()}
-            className="size-7 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2Icon className="size-3.5" />
-          </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("DELETE_READ")}
+        disabled={readCount === 0 || isDeletingRead}
+        onClick={() => void handleDeleteRead()}
+        className="size-7 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
+      >
+        <Trash2Icon className="size-3.5" />
+      </Button>
     </div>
   )
 

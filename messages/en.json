@@ -1,5 +1,5 @@
 {
-"ActionErrors": {
+  "ActionErrors": {
     "ACCOUNT_BANNED": "Account banned.",
     "ASSIGN_ROLE_ERROR": "Failed to assign role.",
     "CATEGORY_IMAGE_ALT_TOO_LONG_ERROR": "Category image alt text is too long.",
@@ -368,7 +368,6 @@
     "FETCH_POS_INVOICES_FAILED": "Failed to fetch POS invoices list.",
     "GENERIC_ERROR": "An unexpected error occurred. Please try again.",
     "NOT_FOUND": "Requested setting was not found.",
-
     "SHIFT_ALREADY_CLOSED": "This shift has already been closed."
   },
   "AuthErrors": {
@@ -2475,7 +2474,8 @@
     "PREVIOUS": "Previous",
     "NEXT": "Next",
     "PAGE_OF": "Page {page} of {totalPages}",
-    "RESULTS_COUNT": "{count, plural, =0 {No results} one {1 result} other {# results}}"
+    "RESULTS_COUNT": "{count, plural, =0 {No results} one {1 result} other {# results}}",
+    "resultsFor": "search Query"
   },
   "CategoriesIndex": {
     "PAGE_TITLE": "Shop by Category",
@@ -3734,7 +3734,6 @@
     "NEXT": "Next",
     "PAGE_NUMBER": "Page {page}"
   },
-
   "POS": {
     "META_TITLE": "Point of Sale",
     "PRINT_LABEL": "Print label",
@@ -3779,7 +3778,6 @@
     "SALE_COMPLETED": "Sale completed successfully",
     "newTotalDebtLabel": "New total debt",
     "paidAmountMustEndWith0Or5": "Paid amount must end in 0 or 5 only.",
-
     "shiftCloseTitle": "Close Cashier Shift",
     "shiftSalesCount": "Sales: {count}",
     "shiftNetSales": "Net sales: {amount}",
@@ -3802,7 +3800,6 @@
     "refreshShiftHistory": "Refresh",
     "loadingShiftHistory": "Loading...",
     "noShiftClosesYet": "No closed shifts yet.",
-
     "STOCK": {
       "OUT": "Out of stock",
       "AVAILABLE": "In stock",

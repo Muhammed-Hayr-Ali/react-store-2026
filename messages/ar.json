@@ -368,7 +368,6 @@
     "FETCH_POS_INVOICES_FAILED": "تعذّر جلب قائمة فواتير الكاشير.",
     "GENERIC_ERROR": "حدث خطأ غير متوقع. يرجى المحاولة مجدداً.",
     "NOT_FOUND": "الإعداد المطلوب غير موجود.",
-
     "SHIFT_ALREADY_CLOSED": "تم إغلاق وردية هذا اليوم مسبقاً."
   },
   "AuthErrors": {
@@ -2499,7 +2498,8 @@
     "PREVIOUS": "السابق",
     "NEXT": "التالي",
     "PAGE_OF": "صفحة {page} من {totalPages}",
-    "RESULTS_COUNT": "{count, plural, =0 {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}"
+    "RESULTS_COUNT": "{count, plural, =0 {لا نتائج} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}",
+    "resultsFor": "استعلام بحث"
   },
   "CategoriesIndex": {
     "PAGE_TITLE": "تسوّق حسب التصنيف",
@@ -3784,7 +3784,6 @@
     "SALE_COMPLETED": "تم إتمام عملية البيع بنجاح",
     "newTotalDebtLabel": "الدين الكلي الجديد",
     "paidAmountMustEndWith0Or5": "يجب أن ينتهي المبلغ المدفوع بـ 0 أو 5 فقط.",
-
     "shiftCloseTitle": "إغلاق وردية الكاشير",
     "shiftSalesCount": "عدد الفواتير: {count}",
     "shiftNetSales": "صافي المبيعات: {amount}",
@@ -3807,10 +3806,6 @@
     "refreshShiftHistory": "تحديث",
     "loadingShiftHistory": "جارٍ التحميل...",
     "noShiftClosesYet": "لا توجد ورديات مغلقة بعد.",
-
-
-
-    
     "STOCK": {
       "OUT": "نفدت الكمية",
       "AVAILABLE": "متوفر",

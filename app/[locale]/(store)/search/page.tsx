@@ -56,6 +56,7 @@ export async function generateMetadata({
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const params = await searchParams
   const searchQuery = readQuery(params.q)
+  const listingT = await getTranslations("ProductListing")
   const t = await getTranslations("Search")
 
   if (!searchQuery) {
@@ -87,7 +88,6 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     page: currentPage,
   })
 
-  const listingT = await getTranslations("ProductListing")
 
   return (
     <div className="space-y-6">
@@ -109,7 +109,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           totalPages={result.data.totalPages}
           basePath="/search"
           query={{ q: searchQuery }}
-          emptyTitle={t("noResultsTitle", { searchQuery })}
+          emptyTitle={t("noResultsTitle")}
           emptyDescription={t("noResultsDescription")}
         />
       ) : (

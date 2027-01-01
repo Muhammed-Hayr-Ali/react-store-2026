@@ -1,12 +1,11 @@
 "use client"
 
 /**
- * @file components/store/home/latest-products/product-card.tsx
- * @description Product card using shadcn/ui Button and Badge, edge-to-edge image top, unified currency/discount pricing, and QuickShopPicker for option & quantity selection across devices.
+- @file components/store/home/latest-products/product-card.tsx
+- @description Product card using shadcn/ui Button and Badge, edge-to-edge image top, unified currency/discount pricing, and QuickShopPicker for option & quantity selection across devices.
  */
 
 import * as React from "react"
-import Image from "next/image"
 import { Link, useRouter } from "@/i18n/navigation"
 import { useLocale, useTranslations } from "next-intl"
 import { ImageIcon } from "lucide-react"
@@ -134,7 +133,23 @@ export function ProductCard({ product }: ProductCardProps) {
   )
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring">
+    <article
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-2xs ring-1 ring-border/50 group-has-[h3_a:focus-visible]:ring-2 group-has-[h3_a:focus-visible]:ring-ring",
+        !inStock && "bg-muted/40 opacity-65 grayscale"
+      )}
+    >
+      {!inStock && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-background/25 p-2"
+        >
+          <span className="rounded-full bg-foreground/85 px-3 py-1 text-center text-xs font-semibold text-background shadow-sm backdrop-blur-xs sm:text-sm">
+            {t("OUT_OF_STOCK_BADGE")}
+          </span>
+        </div>
+      )}
+
       <div className="relative aspect-square overflow-hidden bg-muted/60">
         {showImage ? (
           <StorageImage
@@ -145,8 +160,7 @@ export function ProductCard({ product }: ProductCardProps) {
             sizes="(min-width: 1280px) 300px, (min-width: 768px) 25vw, 50vw"
             onError={() => setFailedImageUrl(imageUrl)}
             className={cn(
-              "object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none",
-              !inStock && "opacity-40 grayscale"
+              "object-contain object-center transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
             )}
           />
         ) : (
@@ -183,12 +197,6 @@ export function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col rounded-b-lg px-2.5 pt-1.5 pb-2.5">
-        {!inStock && (
-          <p className="mb-1 truncate text-[11px] leading-4 text-muted-foreground sm:text-xs">
-            {t("OUT_OF_STOCK_BADGE")}
-          </p>
-        )}
-
         <h3
           dir="auto"
           className={cn(

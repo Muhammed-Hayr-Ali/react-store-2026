@@ -29,11 +29,11 @@ export default async function Page({ params }: PageProps) {
   }
 
   const { locale } = await params
-  const t = await getTranslations({ locale, namespace: "BrandsManagement" })
   const errorT = await getTranslations({
     locale,
     namespace: "BrandsManagement.errors",
   })
+  const t = await getTranslations({ locale, namespace: "BrandsManagement" })
 
   const [pageDataResult, summaryResult] = await Promise.all([
     getBrandsPageData(),
