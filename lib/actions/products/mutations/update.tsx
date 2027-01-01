@@ -151,7 +151,9 @@ export async function updateProduct(
         .maybeSingle(),
       supabase
         .from("product_variants")
-        .select("id, sku, name, stock_quantity, low_stock_threshold, track_inventory")
+        .select(
+          "id, sku, name, stock_quantity, low_stock_threshold, track_inventory"
+        )
         .eq("product_id", id),
     ])
 
@@ -191,7 +193,9 @@ export async function updateProduct(
       .from("products")
       .update({
         ...productData,
-        pricing_currency: normalizePricingCurrency(productData.pricing_currency),
+        pricing_currency: normalizePricingCurrency(
+          productData.pricing_currency
+        ),
         sku: normalizeSku(productData.sku),
         barcode: productData.barcode?.trim() || null,
         compare_at_price: productData.compare_at_price ?? null,
@@ -253,7 +257,7 @@ export async function updateProduct(
     }> = []
 
     for (const [index, variant] of variants.entries()) {
-      const { id: _clientId, ...fields } = variant
+      const { ...fields } = variant
       const variantId = targetIds[index]
       const pricingCurrency = normalizePricingCurrency(fields.pricing_currency)
       const nextTrack = Boolean(fields.track_inventory)
@@ -330,7 +334,8 @@ export async function updateProduct(
 
       const nowLowStock = isLowStock(nextTrack, nextStock, nextThreshold)
       const stockDecreased =
-        prevVariant != null && nextStock < Number(prevVariant.stock_quantity ?? 0)
+        prevVariant != null &&
+        nextStock < Number(prevVariant.stock_quantity ?? 0)
 
       if (nowLowStock && (!wasLowStock || stockDecreased)) {
         const label = fields.name
