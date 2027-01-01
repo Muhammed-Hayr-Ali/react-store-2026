@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
  */
 "use client"
 
@@ -456,6 +456,19 @@ export function PurchaseOrderDialog({
   const nameRef = React.useRef<HTMLInputElement>(null)
   const quantityRef = React.useRef<HTMLInputElement>(null)
   const resultItemRefs = React.useRef<(HTMLButtonElement | null)[]>([])
+  const tableContainerRef = React.useRef<HTMLDivElement>(null)
+  const prevLinesLengthRef = React.useRef<number>(lines.length)
+
+  const scrollToBottom = React.useCallback((smooth = false) => {
+    const container = tableContainerRef.current
+    if (!container) return
+    window.requestAnimationFrame(() => {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      })
+    })
+  }, [])
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -487,6 +500,18 @@ export function PurchaseOrderDialog({
       cancelled = true
     }
   }, [open, loaded])
+
+  React.useEffect(() => {
+    if (!open) return
+    scrollToBottom(false)
+  }, [open, scrollToBottom])
+
+  React.useEffect(() => {
+    if (open && lines.length > prevLinesLengthRef.current) {
+      scrollToBottom(true)
+    }
+    prevLinesLengthRef.current = lines.length
+  }, [open, lines.length, scrollToBottom])
 
   const filteredCatalog = React.useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -1023,7 +1048,10 @@ export function PurchaseOrderDialog({
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
+          <div
+            ref={tableContainerRef}
+            className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border"
+          >
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
