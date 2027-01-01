@@ -15,7 +15,6 @@ import { LatestProductsSkeleton } from "@/components/store/latest-products/lates
 import { getTranslations } from "next-intl/server"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { APP_CONFIG } from "@/lib/config/app_config"
-import { APP_ROUTES } from "@/lib/config/app-routes"
 import PromoModal from "@/components/store/promo-modal/promo-modal"
 import FeaturedHeroSlider from "@/components/store/featured-hero-slider/featured-hero-slider"
 import { BrandCarouselSkeleton } from "@/components/store/shop-by-brands/brand-carousel-skeleton"

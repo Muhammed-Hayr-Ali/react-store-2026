@@ -267,6 +267,8 @@ export async function updateProduct(
       if (!variantId) {
         variantsToInsert.push({
           ...fields,
+          // ترتيب القائمة في النموذج هو ترتيب الحفظ
+          sort_order: index + 1,
           pricing_currency: pricingCurrency,
           sku: normalizeSku(fields.sku),
           product_id: id,
@@ -306,6 +308,7 @@ export async function updateProduct(
         .from("product_variants")
         .update({
           ...fields,
+          sort_order: index + 1,
           pricing_currency: pricingCurrency,
           sku: normalizeSku(fields.sku),
           image_url:

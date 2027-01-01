@@ -250,7 +250,7 @@ export function ProductGallery({
                     alt={activeAlt}
                     nativeImg
                     onError={() => markImageAsFailed(activeImage)}
-                    className="max-h-[75vh] max-w-full object-cover object-center transition-transform duration-500"
+                    className="max-h-[75vh] max-w-full object-contain object-center transition-transform duration-500"
                   />
                 ) : (
                   <div className="flex size-64 flex-col items-center justify-center text-muted-foreground">
@@ -307,7 +307,7 @@ export function ProductGallery({
                           className="size-full object-cover object-center"
                         />
                       ) : (
-                        <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
+                        <div className="flex size-full items-center object-contain justify-center bg-muted text-muted-foreground">
                           <ImageIcon className="size-4" />
                         </div>
                       )}
@@ -337,7 +337,7 @@ export function ProductGallery({
                 alt={activeAlt}
                 nativeImg
                 onError={() => markImageAsFailed(activeImage)}
-                className="size-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                className="size-full object-contain object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
               <button
                 type="button"

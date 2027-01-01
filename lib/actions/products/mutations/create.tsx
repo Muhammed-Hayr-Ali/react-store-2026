@@ -146,8 +146,10 @@ export async function createProduct(
     }
 
     if (variants.length > 0) {
-      const variantsToInsert = variants.map(({ ...variant }) => ({
+      const variantsToInsert = variants.map((variant, index) => ({
         ...variant,
+        // ترتيب القائمة في النموذج هو ترتيب الحفظ
+        sort_order: index + 1,
         pricing_currency: normalizePricingCurrency(variant.pricing_currency),
         sku: normalizeSku(variant.sku),
         product_id: newProduct.id,

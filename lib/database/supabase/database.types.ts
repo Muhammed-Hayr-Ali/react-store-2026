@@ -1112,7 +1112,7 @@ export type Database = {
           pricing_currency: string
           product_id: string
           sku: string | null
-          sort_order: number
+          sort_order: number | null
           stock_quantity: number
           track_inventory: boolean
           unit_cost: number | null
@@ -1134,7 +1134,7 @@ export type Database = {
           pricing_currency?: string
           product_id: string
           sku?: string | null
-          sort_order?: number
+          sort_order?: number | null
           stock_quantity?: number
           track_inventory?: boolean
           unit_cost?: never
@@ -1155,7 +1155,7 @@ export type Database = {
           pricing_currency?: string
           product_id?: string
           sku?: string | null
-          sort_order?: number
+          sort_order?: number | null
           stock_quantity?: number
           track_inventory?: boolean
           unit_cost?: never

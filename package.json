@@ -16,6 +16,9 @@
     "db:types": "node -e \"const fs=require('fs'),path=require('path'),{execSync}=require('child_process');const envFile=path.resolve('.env.local');if(fs.existsSync(envFile)){for(const line of fs.readFileSync(envFile,'utf8').split(/\\r?\\n/)){const m=line.match(/^\\s*([A-Z0-9_]+)\\s*=\\s*(.*)\\s*$/);if(m&&!process.env[m[1]])process.env[m[1]]=m[2].replace(/^['\\\"]|['\\\"]$/g,'');}}let projectId=process.env.SUPABASE_PROJECT_ID;if(!projectId&&process.env.NEXT_PUBLIC_SUPABASE_URL){const u=process.env.NEXT_PUBLIC_SUPABASE_URL.match(/https?:\\/\\/([a-z0-9-]+)\\.supabase\\.co/i);if(u)projectId=u[1];}if(!projectId){console.error('Missing SUPABASE_PROJECT_ID or valid NEXT_PUBLIC_SUPABASE_URL');process.exit(1);}const home=path.resolve('.supabase-home');fs.mkdirSync(home,{recursive:true});const env={...process.env,USERPROFILE:home};const out=execSync(\\`npx supabase gen types typescript --project-id \\${projectId} --schema public,graphql_public\\`,{env,encoding:'utf8'});const outPath=path.resolve('lib/database/supabase/database.types.ts');fs.mkdirSync(path.dirname(outPath),{recursive:true});fs.writeFileSync(outPath,out,'utf8');\""
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.4.0",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.1.0",

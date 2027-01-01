@@ -1,0 +1,319 @@
+/**
+ * @file components/dashboard/shared/print-purchase-order.ts
+ * @description Standalone Canvas-based thermal print utility for purchase orders with dual-currency (SYP/USD) totals and Web Serial / print dialog fallback.
+ */
+import type {
+  PurchaseOrderPrintItem,
+  PurchaseOrderPrintPayload,
+} from "@/lib/actions/purchase-orders/types"
+
+const WIDTH = 576
+const PADDING = 16
+const FONT = "system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif"
+const DOTS_PER_MM = 8
+const PRINT_ROOT_ID = "purchase-order-print-root"
+const MIN_CLOSE_DELAY_MS = 800
+const BYTES_PER_MS = 20
+
+interface BtSerialPort {
+  readonly writable: WritableStream<Uint8Array> | null
+  getInfo(): { bluetoothServiceClassId?: number | string }
+  open(options: { baudRate: number }): Promise<void>
+  close(): Promise<void>
+}
+
+interface BtSerial {
+  getPorts(): Promise<BtSerialPort[]>
+  requestPort(): Promise<BtSerialPort>
+}
+
+function formatMoney(amount: number, currency: "SYP" | "USD"): string {
+  if (currency === "USD") {
+    const dollars = amount / 100
+    return `${dollars.toLocaleString("en-US", {
+      minimumFractionDigits: dollars % 1 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    })} $`
+  }
+  return `${Math.round(amount).toLocaleString("en-US")} ل.س`
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 2
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [""]
+
+  const lines: string[] = []
+  let current = ""
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word
+    if (!current || ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate
+      continue
+    }
+    lines.push(current)
+    if (lines.length === maxLines) return lines
+    current = word
+  }
+
+  if (current && lines.length < maxLines) {
+    lines.push(current)
+  }
+
+  return lines
+}
+
+function formatItemLabel(item: PurchaseOrderPrintItem): string {
+  return item.isCustom ? `${item.name} (جديد)` : item.name
+}
+
+export function drawPurchaseOrder({
+  title = "طلبية شراء",
+  createdAt = new Date(),
+  items,
+  totalSyp,
+  totalUsd,
+}: PurchaseOrderPrintPayload): HTMLCanvasElement {
+  const measureCanvas = document.createElement("canvas")
+  const mCtx = measureCanvas.getContext("2d")!
+  mCtx.font = `700 22px ${FONT}`
+
+  const colItemW = 286
+  const colQtyW = 78
+  const colTotalW = WIDTH - PADDING * 2 - colItemW - colQtyW
+
+  const rowHeights = items.map((item) => {
+    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 12, 2)
+    return Math.max(44, lines.length * 26 + 14)
+  })
+
+  const headerH = 82
+  const tableHeadH = 38
+  const rowsH = rowHeights.reduce((sum, h) => sum + h, 0)
+  const totalsH = 92
+  const bottomMargin = 36
+
+  const canvas = document.createElement("canvas")
+  canvas.width = WIDTH
+  canvas.height = headerH + tableHeadH + rowsH + totalsH + bottomMargin
+
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!
+  ctx.fillStyle = "#fff"
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.fillStyle = "#000"
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  ctx.direction = "rtl"
+  ctx.font = `900 32px ${FONT}`
+  ctx.fillText(title, WIDTH / 2, 28)
+
+  const dateStr = createdAt.toLocaleString("ar-SY", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+  ctx.font = `600 18px ${FONT}`
+  ctx.fillText(`${dateStr}  •  الأصناف: ${items.length}`, WIDTH / 2, 62)
+
+  let y = headerH
+
+  ctx.strokeStyle = "#000"
+  ctx.lineWidth = 2
+  ctx.strokeRect(PADDING, y, WIDTH - PADDING * 2, tableHeadH)
+
+  ctx.font = `800 20px ${FONT}`
+  ctx.textAlign = "right"
+  ctx.fillText("الصنف", WIDTH - PADDING - 10, y + tableHeadH / 2)
+  ctx.textAlign = "center"
+  ctx.fillText("العدد", PADDING + colTotalW + colQtyW / 2, y + tableHeadH / 2)
+  ctx.textAlign = "left"
+  ctx.fillText("الإجمالي", PADDING + 10, y + tableHeadH / 2)
+
+  y += tableHeadH
+
+  items.forEach((item, idx) => {
+    const h = rowHeights[idx]
+    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 12, 2)
+    const lineTotal = item.packCost * item.quantity
+
+    ctx.strokeStyle = "#000"
+    ctx.lineWidth = 1
+    ctx.strokeRect(PADDING, y, WIDTH - PADDING * 2, h)
+
+    ctx.fillStyle = "#000"
+    ctx.font = `700 22px ${FONT}`
+    ctx.textAlign = "right"
+    ctx.direction = "rtl"
+    lines.forEach((line, lIdx) => {
+      const textY = y + 16 + lIdx * 25
+      ctx.fillText(line, WIDTH - PADDING - 10, textY, colItemW - 12)
+    })
+
+    ctx.font = `800 22px ${FONT}`
+    ctx.textAlign = "center"
+    ctx.direction = "ltr"
+    ctx.fillText(
+      String(item.quantity),
+      PADDING + colTotalW + colQtyW / 2,
+      y + h / 2
+    )
+
+    ctx.font = `700 20px ${FONT}`
+    ctx.textAlign = "left"
+    ctx.fillText(
+      formatMoney(lineTotal, item.currency),
+      PADDING + 10,
+      y + h / 2
+    )
+
+    y += h
+  })
+
+  y += 14
+  ctx.fillStyle = "#000"
+  ctx.font = `900 24px ${FONT}`
+  ctx.direction = "rtl"
+  ctx.textAlign = "right"
+  ctx.fillText("إجمالي الليرة:", WIDTH - PADDING, y + 16)
+  ctx.textAlign = "left"
+  ctx.direction = "ltr"
+  ctx.fillText(formatMoney(totalSyp, "SYP"), PADDING, y + 16)
+
+  y += 40
+  ctx.direction = "rtl"
+  ctx.textAlign = "right"
+  ctx.fillText("إجمالي الدولار:", WIDTH - PADDING, y + 16)
+  ctx.textAlign = "left"
+  ctx.direction = "ltr"
+  ctx.fillText(formatMoney(totalUsd, "USD"), PADDING, y + 16)
+
+  return canvas
+}
+
+function toEscPos(canvas: HTMLCanvasElement): Uint8Array {
+  const { width, height } = canvas
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height)
+  const rowBytes = Math.ceil(width / 8)
+  const bytes: number[] = [0x1b, 0x40]
+
+  for (let top = 0; top < height; top += 128) {
+    const rows = Math.min(128, height - top)
+    bytes.push(0x1d, 0x76, 0x30, 0x00)
+    bytes.push(rowBytes & 0xff, rowBytes >> 8, rows & 0xff, rows >> 8)
+
+    for (let y = top; y < top + rows; y += 1) {
+      for (let xByte = 0; xByte < rowBytes; xByte += 1) {
+        let value = 0
+        for (let bit = 0; bit < 8; bit += 1) {
+          const x = xByte * 8 + bit
+          if (x < width && data[(y * width + x) * 4] < 165) {
+            value |= 0x80 >> bit
+          }
+        }
+        bytes.push(value)
+      }
+    }
+  }
+
+  bytes.push(0x1b, 0x64, 0x03)
+  return Uint8Array.from(bytes)
+}
+
+function removePrintRoot(): void {
+  document.getElementById(PRINT_ROOT_ID)?.remove()
+}
+
+function printWithDialog(canvas: HTMLCanvasElement): void {
+  const widthMm = canvas.width / DOTS_PER_MM
+  const heightMm = Math.ceil(canvas.height / DOTS_PER_MM)
+
+  removePrintRoot()
+
+  const root = document.createElement("div")
+  root.id = PRINT_ROOT_ID
+
+  const style = document.createElement("style")
+  style.textContent = `
+    @media screen { #${PRINT_ROOT_ID} { display: none; } }
+    @media print {
+      @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+      html, body { width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body > :not(#${PRINT_ROOT_ID}) { display: none !important; }
+      #${PRINT_ROOT_ID} canvas { display: block; width: 100%; height: auto; }
+    }
+  `
+
+  root.append(style, canvas)
+  document.body.appendChild(root)
+
+  window.addEventListener("pointerdown", removePrintRoot, {
+    capture: true,
+    once: true,
+  })
+  window.print()
+}
+
+function getSerial(): BtSerial | undefined {
+  return (navigator as Navigator & { serial?: BtSerial }).serial
+}
+
+async function sendToPrinter(
+  port: BtSerialPort,
+  bytes: Uint8Array
+): Promise<void> {
+  await port.open({ baudRate: 9600 })
+  try {
+    const writer = port.writable!.getWriter()
+    try {
+      await writer.write(bytes)
+      await writer.close()
+    } finally {
+      writer.releaseLock()
+    }
+    await new Promise((resolve) =>
+      window.setTimeout(
+        resolve,
+        MIN_CLOSE_DELAY_MS + bytes.length / BYTES_PER_MS
+      )
+    )
+  } finally {
+    await port.close()
+  }
+}
+
+let queue: Promise<void> = Promise.resolve()
+
+export function printPurchaseOrder(
+  payload: PurchaseOrderPrintPayload
+): Promise<void> {
+  const canvas = drawPurchaseOrder(payload)
+  queue = queue
+    .then(async () => {
+      const serial = getSerial()
+      if (!serial) {
+        printWithDialog(canvas)
+        return
+      }
+      try {
+        const ports = await serial.getPorts()
+        const port =
+          ports.find((p) => p.getInfo().bluetoothServiceClassId !== undefined) ??
+          (await serial.requestPort())
+        await sendToPrinter(port, toEscPos(canvas))
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "NotFoundError") return
+        printWithDialog(canvas)
+      }
+    })
+    .catch(console.error)
+
+  return queue
+}

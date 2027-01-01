@@ -51,7 +51,24 @@ import {
   ChevronsUpDownIcon,
   Check,
   PrinterIcon,
+  GripVerticalIcon,
 } from "lucide-react"
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 
 import {
   Accordion,
@@ -578,7 +595,9 @@ function buildInitialVariants(
 
   const sortedVariants = [...rawVariants].sort(
     (a: ProductVariantRecord, b: ProductVariantRecord) =>
-      (a.sort_order ?? 0) - (b.sort_order ?? 0)
+      // غير المرتّب (NULL) يأتي في النهاية، كما في فهرس قاعدة البيانات
+      (a.sort_order ?? Number.MAX_SAFE_INTEGER) -
+      (b.sort_order ?? Number.MAX_SAFE_INTEGER)
   )
 
   return sortedVariants.map((v: ProductVariantRecord, idx: number) => ({
@@ -875,10 +894,40 @@ const handlePrintLabel = async () => {
     remove: removeVariant,
     insert: insertVariant,
     replace: replaceVariants,
+    move: moveVariant,
   } = useFieldArray({
     control,
     name: "variants",
   })
+
+  const variantSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  )
+
+  // الرقم الافتراضي يبقى مع الخيار أثناء السحب، بخلاف ترتيبه الحالي
+  const defaultNumbersRef = React.useRef(new Map<string, number>())
+  const restoredNumberRef = React.useRef<number | null>(null)
+  const getDefaultNumber = (fieldId: string) => {
+    const numbers = defaultNumbersRef.current
+    let number = numbers.get(fieldId)
+    if (number === undefined) {
+      // التراجع عن الحذف يعيد للخيار رقمه السابق
+      number = restoredNumberRef.current ?? Math.max(0, ...numbers.values()) + 1
+      restoredNumberRef.current = null
+      numbers.set(fieldId, number)
+    }
+    return number
+  }
+
+  const handleVariantDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const from = variantFields.findIndex((field) => field.id === active.id)
+    const to = variantFields.findIndex((field) => field.id === over.id)
+    if (from !== -1 && to !== -1) moveVariant(from, to)
+  }
 
   const descriptionValue = useWatch({ control, name: "description" }) || ""
   const currentProductName = useWatch({ control, name: "name" }) || ""
@@ -1137,6 +1186,7 @@ const handlePrintLabel = async () => {
 
   const handleRemoveVariant = (index: number) => {
     const removed = getValues(`variants.${index}`)
+    const removedNumber = getDefaultNumber(variantFields[index].id)
     removeVariant(index)
 
     if (!removed) return
@@ -1145,6 +1195,7 @@ const handlePrintLabel = async () => {
       action: {
         label: t("UNDO"),
         onClick: () => {
+          restoredNumberRef.current = removedNumber
           insertVariant(index, removed)
         },
       },
@@ -1371,6 +1422,8 @@ const handlePrintLabel = async () => {
         return match?.id
       }
 
+      // قائمة جديدة من المساعد: يبدأ الترقيم من 1
+      defaultNumbersRef.current.clear()
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
           const vPrice = Math.round(variant.price ?? productPriceValue ?? 0)
@@ -2779,21 +2832,32 @@ const handlePrintLabel = async () => {
               </div>
 
               {variantFields.length > 0 ? (
-                <div className="space-y-4">
-                  {[...variantFields]
-                    .map((field, index) => ({ field, index }))
-                    .reverse()
-                    .map(({ field, index }) => (
-                      <VariantCard
-                        key={field.id}
-                        index={index}
-                        control={control}
-                        setValue={setValue}
-                        trigger={trigger}
-                        onRemove={() => handleRemoveVariant(index)}
-                      />
-                    ))}
-                </div>
+                <DndContext
+                  id="product-variants"
+                  sensors={variantSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleVariantDragEnd}
+                >
+                  <SortableContext
+                    items={variantFields.map((field) => field.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-4">
+                      {variantFields.map((field, index) => (
+                        <VariantCard
+                          key={field.id}
+                          sortableId={field.id}
+                          index={index}
+                          defaultNumber={getDefaultNumber(field.id)}
+                          control={control}
+                          setValue={setValue}
+                          trigger={trigger}
+                          onRemove={() => handleRemoveVariant(index)}
+                        />
+                      ))}
+                    </div>
+                  </SortableContext>
+                </DndContext>
               ) : (
                 <p className="rounded-lg border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
                   {t("VARIANTS_DESCRIPTION")}
@@ -3105,7 +3169,9 @@ const handlePrintLabel = async () => {
 }
 
 interface VariantCardProps {
+  sortableId: string
   index: number
+  defaultNumber: number
   control: Control<FormInputValues, unknown, FormOutputValues>
   setValue: UseFormSetValue<FormInputValues>
   trigger: UseFormTrigger<FormInputValues>
@@ -3113,7 +3179,9 @@ interface VariantCardProps {
 }
 
 function VariantCard({
+  sortableId,
   index,
+  defaultNumber,
   control,
   setValue,
   trigger,
@@ -3128,6 +3196,17 @@ function VariantCard({
   >(null)
   const [variantScannerOpen, setVariantScannerOpen] = React.useState(false)
   const [moreValue, setMoreValue] = React.useState("")
+  const {
+    attributes: dragAttributes,
+    listeners: dragListeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+    isSorting,
+    newIndex,
+  } = useSortable({ id: sortableId })
   // نفتح الأكورديون إن كان فيه خطأ حتى لا يبقى مخفياً
   const { errors: formErrors } = useFormState({ control, name: "variants" })
   const variantErrors = formErrors.variants?.[index]
@@ -3143,6 +3222,12 @@ function VariantCard({
       "units_per_pack",
     ] as const
   ).some((key) => Boolean(variantErrors?.[key]))
+
+  // أثناء السحب نعرض الموضع الذي سيصل إليه الخيار عند الإفلات
+  const position = (isSorting ? newIndex : index) + 1
+  const orderLabel = locale.startsWith("ar")
+    ? "الترتيب الحالي"
+    : "Current position"
 
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
@@ -3203,15 +3288,59 @@ function VariantCard({
   }
 
   return (
-    <div className="relative rounded-lg border border-border bg-muted/10 p-4 transition-all hover:border-muted-foreground/30">
+    <div
+      ref={setNodeRef}
+      // حركة عمودية فقط، وبدون تمديد البطاقات ذات الارتفاعات المختلفة
+      style={{
+        transform: CSS.Translate.toString(
+          transform ? { ...transform, x: 0 } : null
+        ),
+        transition,
+      }}
+      className={cn(
+        "relative rounded-lg border border-border bg-muted/10 p-4 transition-colors hover:border-muted-foreground/30",
+        isDragging && "z-20 border-primary/50 bg-card shadow-lg"
+      )}
+    >
       <div className="mb-3 flex items-center justify-between border-b border-border/60 pb-2">
         <div className="flex items-center gap-2">
-          <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-            {index + 1}
+          <Button
+            ref={setActivatorNodeRef}
+            type="button"
+            variant="ghost"
+            size="icon"
+            {...dragAttributes}
+            {...dragListeners}
+            title={
+              locale.startsWith("ar") ? "اسحب لإعادة الترتيب" : "Drag to reorder"
+            }
+            aria-label={
+              locale.startsWith("ar") ? "اسحب لإعادة الترتيب" : "Drag to reorder"
+            }
+            className="size-7 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+          >
+            <GripVerticalIcon className="size-4" />
+          </Button>
+          <span
+            title={orderLabel}
+            aria-label={`${orderLabel}: ${position}`}
+            className={cn(
+              "flex size-5 items-center justify-center rounded-full text-[11px] font-bold",
+              position === defaultNumber
+                ? "bg-primary/10 text-primary"
+                : "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+            )}
+          >
+            {position}
           </span>
           <span className="text-xs font-semibold">
-            {variantName || t("VARIANT_NUMBER", { number: index + 1 })}
+            {variantName || t("VARIANT_NUMBER", { number: defaultNumber })}
           </span>
+          {variantName && (
+            <bdi className="text-[11px] text-muted-foreground">
+              #{defaultNumber}
+            </bdi>
+          )}
         </div>
 
         <Button
@@ -3798,8 +3927,8 @@ function VariantCard({
         onOpenChange={setVariantScannerOpen}
         title={
           locale.startsWith("ar")
-            ? `مسح باركود الخيار #${index + 1}`
-            : `Scan Variant #${index + 1} Barcode`
+            ? `مسح باركود الخيار #${defaultNumber}`
+            : `Scan Variant #${defaultNumber} Barcode`
         }
         onDetected={(code) => {
           setValue(`variants.${index}.barcode`, code, {

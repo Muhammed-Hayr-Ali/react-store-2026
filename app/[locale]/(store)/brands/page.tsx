@@ -4,8 +4,6 @@
  * @inputs None (no props).
  * @outputs Rendered JSX.
  */
-
-import type { Metadata } from "next"
 import { getLocale, getTranslations } from "next-intl/server"
 
 import { APP_CONFIG } from "@/lib/config/app_config"
