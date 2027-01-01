@@ -1,12 +1,13 @@
 "use client"
 
 import type { RefObject } from "react"
-import { ScanBarcodeIcon, X } from "lucide-react"
+import { Home, ScanBarcodeIcon, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { Input } from "@/components/ui/input"
 
 import { Button } from "@/components/ui/button"
+import { useRouter } from "next/navigation"
 
 interface MobileSearchBarProps {
   inputRef: RefObject<HTMLInputElement | null>
@@ -26,6 +27,11 @@ export function MobileSearchBar({
   onSubmit,
 }: MobileSearchBarProps) {
   const t = useTranslations("POS")
+  const router = useRouter()
+
+  const handleHomeClick = () => {
+    router.push("/")
+  }
 
   return (
     <form
@@ -37,25 +43,40 @@ export function MobileSearchBar({
       }}
     >
       <div className="relative min-w-0 flex-1">
-        <div className="absolute inset-y-0 inset-s-1.5 z-10 flex items-center">
+        <div className="absolute inset-y-0 inset-s-1.5 z-10 flex items-center gap-1.5">
           <Button
             type="button"
             size="icon"
             aria-pressed={scannerOpen}
-            aria-label={scannerOpen ? t("STOP_CAMERA") : t("OPEN_CAMERA")}
+            aria-label={t("OPEN_CAMERA")}
             onClick={onToggleScanner}
             className="size-11 rounded-full"
           >
             <ScanBarcodeIcon aria-hidden />
           </Button>
+          <Button
+            type="button"
+            size="icon"
+            onClick={handleHomeClick}
+            aria-label={t("HOME")}
+            className="size-11 rounded-full"
+          >
+            <Home aria-hidden className="size-4" />
+          </Button>
         </div>
 
         <Input
           ref={inputRef}
-          type="text"
+          name="q"
+          type="search"
           enterKeyHint="search"
           autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
           spellCheck={false}
+          data-lpignore="true"
+          data-form-type="other"
+
           value={value}
           aria-label={t("SEARCH_LABEL")}
           placeholder={t("SEARCH_PLACEHOLDER")}

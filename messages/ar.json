@@ -3874,10 +3874,11 @@
       "CURRENCY": "العملة",
       "UNITS_PER_PACK": "عدد الوحدات في الطرد",
       "PACK_COST": "تكلفة الطرد",
-      "ESTIMATED_UNIT_COST": "تكلفة القطعة التقديرية: {cost} {currency}",
+      "ESTIMATED_UNIT_COST": "تكلفة القطعة: {cost} {currency}",
       "CATEGORY": "التصنيف",
       "BRAND": "العلامة التجارية",
       "SEARCH_CATEGORY": "ابحث عن تصنيف...",
+
       "SEARCH_BRAND": "ابحث عن علامة تجارية...",
       "NO_RESULTS": "لا توجد نتائج مطابقة",
       "STOCK": "الكمية المتوفرة",
@@ -3888,6 +3889,12 @@
       "SAVING": "جاي الحفظ...",
       "CREATED": "تمت إضافة المنتج بنجاح",
       "EDIT_TITLE": "تعديل المنتج",
+
+      "UNIT_COST_LABEL": "التكلفة:",
+      "PROFIT_LABEL": "الربح:",
+      "LOSS_LABEL": "الخسارة:",
+      "MARGIN_LABEL": "النسبة:",
+
       "ERRORS": {
         "LOAD_FAILED": "تعذر تحميل بيانات المنتج",
         "UPDATE_FAILED": "تعذر حفظ التعديلات",

@@ -3881,6 +3881,12 @@
       "SAVING": "Saving...",
       "CREATED": "Product added successfully",
       "EDIT_TITLE": "Edit product",
+
+      "UNIT_COST_LABEL": "Cost:",
+      "PROFIT_LABEL": "Profit:",
+      "LOSS_LABEL": "Loss:",
+      "MARGIN_LABEL": "Margin:",
+
       "ERRORS": {
         "LOAD_FAILED": "Failed to load product details",
         "UPDATE_FAILED": "Failed to save changes",

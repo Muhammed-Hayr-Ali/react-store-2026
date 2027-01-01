@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   useTransition,
-  type FormEvent,
 } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
@@ -57,14 +56,17 @@ const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
   { value: "USD", label: "USD" },
 ]
 
+// إزالة name/role="form" مع autoComplete="nope" لمنع متصفح الجوال من تصنيف الحقول كبطاقة دفع
 const NO_AUTOFILL_PROPS = {
-  autoComplete: "off",
+  autoComplete: "nope",
   autoCorrect: "off",
+  autoCapitalize: "off",
   spellCheck: false,
   "data-1p-ignore": "true",
   "data-lpignore": "true",
   "data-bwignore": "true",
   "data-form-type": "other",
+  "aria-autocomplete": "none" as const,
 } as const
 
 function toSlug(name: string, barcode: string | null): string {
@@ -106,7 +108,10 @@ function formatOneDecimal(value: number): string {
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
 }
 
-function formatUnitCostOneDecimal(packCost: number, unitsPerPack: number): string {
+function formatUnitCostOneDecimal(
+  packCost: number,
+  unitsPerPack: number
+): string {
   return formatOneDecimal(packCost / unitsPerPack)
 }
 
@@ -178,8 +183,20 @@ export function QuickAddProductSheet({
         })()
       : null
 
-  const moneyStep = currency === "USD" ? "0.01" : "1"
   const moneyInputMode = currency === "USD" ? "decimal" : "numeric"
+
+  const sanitizeDecimalInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^0-9.]/g, "")
+    const firstDot = cleaned.indexOf(".")
+    if (firstDot === -1) return cleaned
+    return (
+      cleaned.slice(0, firstDot + 1) +
+      cleaned.slice(firstDot + 1).replace(/\./g, "")
+    )
+  }
+
+  const sanitizeIntegerInput = (raw: string): string =>
+    raw.replace(/[^0-9]/g, "")
 
   useEffect(() => {
     if (!open) return
@@ -242,9 +259,8 @@ export function QuickAddProductSheet({
     }
   }, [open, editProductId, t])
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (loading) return
+  const submitForm = () => {
+    if (loading || pending) return
     setError(null)
 
     const trimmedName = name.trim()
@@ -376,10 +392,16 @@ export function QuickAddProductSheet({
           </BottomSheetTitle>
         </BottomSheetHeader>
         <BottomSheetBody className="overflow-y-auto overscroll-contain px-4 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <form
-            onSubmit={handleSubmit}
-            autoComplete="off"
-            data-form-type="other"
+          <div
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                (event.target as HTMLElement)?.tagName !== "TEXTAREA"
+              ) {
+                event.preventDefault()
+                submitForm()
+              }
+            }}
             className="space-y-3.5"
           >
             {error && (
@@ -406,7 +428,6 @@ export function QuickAddProductSheet({
               <Input
                 ref={nameInputRef}
                 id="qa-name"
-                name="qa_product_name"
                 type="text"
                 autoComplete="off"
                 autoCorrect="on"
@@ -423,133 +444,157 @@ export function QuickAddProductSheet({
 
             {!hidePrices && (
               <>
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
-                <Select
-                  value={currency}
-                  onValueChange={(value) =>
-                    setCurrency(value === "USD" ? "USD" : "SYP")
-                  }
-                >
-                  <SelectTrigger
-                    id="qa-currency"
-                    className="h-11 w-full rounded-xl px-3 font-normal"
+                <div className="space-y-1.5">
+                  <Label htmlFor="qa-currency">{t("QUICK_ADD.CURRENCY")}</Label>
+                  <Select
+                    value={currency}
+                    onValueChange={(value) =>
+                      setCurrency(value === "USD" ? "USD" : "SYP")
+                    }
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent dir={dir} className="z-80">
-                    {CURRENCY_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qa-pack-cost">{t("QUICK_ADD.PACK_COST")}</Label>
-                  <Input
-                    id="qa-pack-cost"
-                    name="qa_pack_cost"
-                    type="number"
-                    min={0}
-                    step={moneyStep}
-                    inputMode={moneyInputMode}
-                    value={packCost}
-                    onChange={(e) => setPackCost(e.target.value)}
-                    dir="ltr"
-                    {...NO_AUTOFILL_PROPS}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="qa-units">
-                    {t("QUICK_ADD.UNITS_PER_PACK")}
-                  </Label>
-                  <Input
-                    id="qa-units"
-                    name="qa_units_per_pack"
-                    type="number"
-                    min={1}
-                    step="1"
-                    inputMode="numeric"
-                    value={unitsPerPack}
-                    onChange={(e) => setUnitsPerPack(e.target.value)}
-                    dir="ltr"
-                    {...NO_AUTOFILL_PROPS}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1.5">
-                  <Label htmlFor="qa-price">{t("QUICK_ADD.PRICE")}</Label>
-                  <Input
-                    id="qa-price"
-                    name="qa_sell_price"
-                    type="number"
-                    min={0}
-                    step={moneyStep}
-                    inputMode={moneyInputMode}
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    required
-                    dir="ltr"
-                    {...NO_AUTOFILL_PROPS}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="qa-compare-at">
-                    {t("QUICK_ADD.COMPARE_AT_PRICE")}
-                  </Label>
-                  <Input
-                    id="qa-compare-at"
-                    name="qa_compare_price"
-                    type="number"
-                    min={0}
-                    step={moneyStep}
-                    inputMode={moneyInputMode}
-                    value={compareAtPrice}
-                    onChange={(e) => setCompareAtPrice(e.target.value)}
-                    dir="ltr"
-                    {...NO_AUTOFILL_PROPS}
-                  />
-                </div>
-              </div>
-
-              {estimatedUnitCost !== null && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums">
-                  <span>
-                    {t("QUICK_ADD.ESTIMATED_UNIT_COST", {
-                      cost: estimatedUnitCost,
-                      currency,
-                    })}
-                  </span>
-                  {profitSummary && (
-                    <span
-                      className={cn(
-                        "font-medium",
-                        profitSummary.isLoss
-                          ? "text-destructive"
-                          : "text-emerald-600 dark:text-emerald-400"
-                      )}
+                    <SelectTrigger
+                      id="qa-currency"
+                      className="h-11 w-full rounded-xl px-3 font-normal"
                     >
-                      {profitSummary.formattedAmount} {currency}
-                      {profitSummary.formattedPercent
-                        ? ` (${profitSummary.formattedPercent})`
-                        : ""}
-                    </span>
-                  )}
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent dir={dir} className="z-80">
+                      {CURRENCY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-              )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qa-field-a">
+                      {t("QUICK_ADD.PACK_COST")}
+                    </Label>
+                    <Input
+                      id="qa-field-a"
+                      type="text"
+                      inputMode={moneyInputMode}
+                      value={packCost}
+                      onChange={(e) =>
+                        setPackCost(sanitizeDecimalInput(e.target.value))
+                      }
+                      dir="ltr"
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qa-field-b">
+                      {t("QUICK_ADD.UNITS_PER_PACK")}
+                    </Label>
+                    <Input
+                      id="qa-field-b"
+                      type="text"
+                      inputMode="numeric"
+                      value={unitsPerPack}
+                      onChange={(e) =>
+                        setUnitsPerPack(sanitizeIntegerInput(e.target.value))
+                      }
+                      dir="ltr"
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qa-field-c">{t("QUICK_ADD.PRICE")}</Label>
+                    <Input
+                      id="qa-field-c"
+                      type="text"
+                      inputMode={moneyInputMode}
+                      value={price}
+                      onChange={(e) =>
+                        setPrice(sanitizeDecimalInput(e.target.value))
+                      }
+                      required
+                      dir="ltr"
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="qa-field-d">
+                      {t("QUICK_ADD.COMPARE_AT_PRICE")}
+                    </Label>
+                    <Input
+                      id="qa-field-d"
+                      type="text"
+                      inputMode={moneyInputMode}
+                      value={compareAtPrice}
+                      onChange={(e) =>
+                        setCompareAtPrice(sanitizeDecimalInput(e.target.value))
+                      }
+                      dir="ltr"
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
+                </div>
+
+                {estimatedUnitCost !== null && (
+                  <div className="grid grid-cols-3 gap-2 py-1 text-xs tabular-nums">
+                    <span className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full bg-blue-500/10 px-2 py-2 text-center font-semibold text-blue-700 dark:text-blue-400">
+                      <span>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
+                      <bdi dir="ltr">
+                        {estimatedUnitCost} {currency}
+                      </bdi>
+                    </span>
+
+                    {profitSummary && (
+                      <>
+                        <span
+                          className={cn(
+                            "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold",
+                            profitSummary.isLoss
+                              ? "bg-destructive/10 text-destructive"
+                              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          )}
+                        >
+                          <span>
+                            {t(
+                              profitSummary.isLoss
+                                ? "QUICK_ADD.LOSS_LABEL"
+                                : "QUICK_ADD.PROFIT_LABEL"
+                            )}
+                          </span>
+                          <bdi dir="ltr">
+                            {profitSummary.formattedAmount} {currency}
+                          </bdi>
+                        </span>
+
+                        {profitSummary.formattedPercent && (
+                          <span
+                            className={cn(
+                              "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold",
+                              profitSummary.isLoss
+                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                                : "bg-violet-500/10 text-violet-700 dark:text-violet-400"
+                            )}
+                          >
+                            <span>{t("QUICK_ADD.MARGIN_LABEL")}</span>
+                            <bdi dir="ltr">
+                              {profitSummary.formattedPercent}
+                            </bdi>
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </>
             )}
 
             <div className="flex gap-2 pt-2">
               <Button
-                type="submit"
+                type="button"
+                onClick={submitForm}
                 disabled={pending || loading}
                 className="h-12 flex-[1.6] rounded-full font-semibold"
               >
@@ -565,7 +610,7 @@ export function QuickAddProductSheet({
                 {t("CLOSE")}
               </Button>
             </div>
-          </form>
+          </div>
         </BottomSheetBody>
       </BottomSheetContent>
     </BottomSheet>
