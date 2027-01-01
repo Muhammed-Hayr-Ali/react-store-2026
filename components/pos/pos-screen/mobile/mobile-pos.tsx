@@ -34,7 +34,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { playErrorBeep } from "../shared/beep"
+import { playErrorBeep, playScanBeep } from "../shared/beep"
 import { cartActions, useCheckout, useMoney } from "../shared/hooks"
 import {
   barcodeKey,
@@ -68,6 +68,12 @@ import { MobileVariantPicker } from "./variant-picker"
 
 const UNDO_MS = 5000
 const SALE_RESULT_MS = 1500
+/** مهلة بعد آخر حرف قبل إضافة باركود مطابق. */
+const BARCODE_FOUND_MS = 400
+/** مهلة أطول قبل الحكم بأن الباركود غير موجود، لمن يكتبه يدوياً. */
+const BARCODE_MISSING_MS = 1200
+/** أطوال EAN/UPC: ما دونها يُعد بحثاً عادياً. */
+const BARCODE_PATTERN = /^\d{8,14}$/
 const LONG_PRESS_MS = 500
 const POS_BACK_GUARD_KEY = "__pos_back_guard__"
 const POS_SCANNER_COOKIE = "marketna_pos_scanner"
@@ -440,6 +446,49 @@ export function MobilePos({ pos }: { pos: PosController }) {
     setQuickAddState({ open: true, barcode: code.trim() })
   }
 
+  /** آخر رمز عولج، حتى لا يتكرر تلقائياً قبل أن يكتب المستخدم شيئاً جديداً */
+  const handledCodeRef = useRef("")
+
+  const isBarcode = (code: string) =>
+    code.length >= 4 &&
+    (BARCODE_PATTERN.test(code) ||
+      Boolean(findByBarcode(catalog.products, code)) ||
+      catalog.inactive.some((p) => barcodeKey(p.barcode) === barcodeKey(code)))
+
+  /** نفس مسار الكاميرا: صوت القراءة ثم onScanDetected. */
+  const scanFromSearch = (code: string) => {
+    handledCodeRef.current = code
+    playScanBeep()
+    setQuery("")
+    onScanDetected(code)
+  }
+
+  const scanFromSearchRef = useRef(scanFromSearch)
+  useEffect(() => {
+    scanFromSearchRef.current = scanFromSearch
+  })
+
+  // كتابة الباركود أو لصقه دون ضغط زر الإدخال
+  useEffect(() => {
+    const code = normalizeText(query)
+    if (effectiveScannerOpen || code.length < 4) return
+    if (code === handledCodeRef.current) return
+
+    const known =
+      Boolean(findByBarcode(catalog.products, code)) ||
+      catalog.inactive.some((p) => barcodeKey(p.barcode) === barcodeKey(code))
+    if (!known && !BARCODE_PATTERN.test(code)) return
+
+    const timer = window.setTimeout(
+      () => {
+        // ربما عولج بزر الإدخال أثناء المهلة
+        if (handledCodeRef.current !== code) scanFromSearchRef.current(code)
+      },
+      known ? BARCODE_FOUND_MS : BARCODE_MISSING_MS
+    )
+    return () => window.clearTimeout(timer)
+  }, [query, effectiveScannerOpen, catalog.products, catalog.inactive])
+
   const handleConfirmCheckout = async (
     state: CheckoutPaymentState,
     options: CheckoutOptions
@@ -565,8 +614,17 @@ export function MobilePos({ pos }: { pos: PosController }) {
               value={query}
               scannerOpen={false}
               onToggleScanner={onToggleScanner}
-              onChange={setQuery}
-              onSubmit={submitSearch}
+              onChange={(value) => {
+                handledCodeRef.current = ""
+                setQuery(value)
+              }}
+              onSubmit={() => {
+                const code = normalizeText(query)
+                if (!isBarcode(code)) return submitSearch()
+                scanFromSearch(code)
+                // إن لم يوجد يبقى الرمز محدداً ليستبدله المسح التالي
+                window.requestAnimationFrame(() => searchRef.current?.select())
+              }}
             />
           )}
         </header>
