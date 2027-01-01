@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with consistent table column alignment when prices are hidden, quantity next to product name in the input bar, auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with unified search/product-name input, inline notes beside supplier divider controls, dropdown supplier history preserving the last saved entry, quantity next to product name in the input bar, restored table columns, auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft, and thermal printing.
  */
 "use client"
 
@@ -31,7 +31,6 @@ import {
   PlusIcon,
   PrinterIcon,
   Trash2Icon,
-  XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -72,7 +71,7 @@ import { printPurchaseOrder } from "./print-purchase-order"
 
 const SUPPLIERS_COOKIE_KEY = "po_recent_suppliers_v1"
 const SUPPLIERS_COOKIE_EVENT = "po:suppliers-cookie-change"
-const MAX_SAVED_SUPPLIERS = 8
+const MAX_SAVED_SUPPLIERS = 12
 const SUPPLIERS_COOKIE_MAX_AGE = 315_360_000 // 10 years
 const EMPTY_SUPPLIERS: string[] = []
 
@@ -140,12 +139,13 @@ function readSuppliersCookieSnapshot(): string[] {
 function writeSuppliersCookie(names: string[]): void {
   if (typeof document === "undefined") return
   try {
-    if (names.length === 0) {
+    const cleaned = Array.from(
+      new Set(names.map((n) => n.trim()).filter(Boolean))
+    ).slice(0, MAX_SAVED_SUPPLIERS)
+
+    if (cleaned.length === 0) {
       document.cookie = `${SUPPLIERS_COOKIE_KEY}=; path=/; max-age=0; SameSite=Lax`
     } else {
-      const cleaned = Array.from(
-        new Set(names.map((n) => n.trim()).filter(Boolean))
-      ).slice(0, MAX_SAVED_SUPPLIERS)
       const encoded = encodeURIComponent(JSON.stringify(cleaned))
       document.cookie = `${SUPPLIERS_COOKIE_KEY}=${encoded}; path=/; max-age=${SUPPLIERS_COOKIE_MAX_AGE}; SameSite=Lax`
     }
@@ -428,12 +428,12 @@ export function PurchaseOrderDialog({
   const [catalog, setCatalog] = React.useState<PurchaseOrderCatalogItem[]>([])
   const [loaded, setLoaded] = React.useState(false)
 
-  const [search, setSearch] = React.useState("")
+  const [itemInput, setItemInput] = React.useState("")
+  const [searchOpen, setSearchOpen] = React.useState(false)
   const [activeResultIndex, setActiveResultIndex] = React.useState(-1)
   const [selectedProductId, setSelectedProductId] = React.useState<string | null>(
     null
   )
-  const [name, setName] = React.useState("")
   const [packCostInput, setPackCostInput] = React.useState("")
   const [currency, setCurrency] = React.useState<PricingCurrency>("SYP")
   const [quantityInput, setQuantityInput] = React.useState("")
@@ -455,7 +455,7 @@ export function PurchaseOrderDialog({
   )
   const [printing, setPrinting] = React.useState(false)
 
-  const nameRef = React.useRef<HTMLInputElement>(null)
+  const itemInputRef = React.useRef<HTMLInputElement>(null)
   const quantityRef = React.useRef<HTMLInputElement>(null)
   const resultItemRefs = React.useRef<(HTMLButtonElement | null)[]>([])
   const tableContainerRef = React.useRef<HTMLDivElement>(null)
@@ -516,7 +516,8 @@ export function PurchaseOrderDialog({
   }, [open, lines.length, scrollToBottom])
 
   const filteredCatalog = React.useMemo(() => {
-    const q = search.trim().toLowerCase()
+    if (!searchOpen) return []
+    const q = itemInput.trim().toLowerCase()
     if (!q) return []
     return catalog
       .filter(
@@ -526,7 +527,7 @@ export function PurchaseOrderDialog({
           item.sku?.toLowerCase().includes(q)
       )
       .slice(0, 8)
-  }, [catalog, search])
+  }, [catalog, itemInput, searchOpen])
 
   React.useEffect(() => {
     if (activeResultIndex < 0) return
@@ -546,19 +547,9 @@ export function PurchaseOrderDialog({
     writeSuppliersCookie(next)
   }, [])
 
-  const removeSavedSupplier = React.useCallback((supplierName: string) => {
-    const prev = readSuppliersCookieSnapshot()
-    const next = prev.filter((item) => item !== supplierName)
-    writeSuppliersCookie(next)
-  }, [])
-
-  const clearSavedSuppliers = React.useCallback(() => {
-    writeSuppliersCookie([])
-  }, [])
-
   const handleSelectItem = React.useCallback((item: PurchaseOrderCatalogItem) => {
     setSelectedProductId(item.id)
-    setName(item.name)
+    setItemInput(item.name)
     setCurrency(item.pricing_currency)
     if (item.pack_cost !== null && item.pack_cost > 0) {
       setPackCostInput(
@@ -569,43 +560,13 @@ export function PurchaseOrderDialog({
     } else {
       setPackCostInput("")
     }
-    setSearch("")
+    setSearchOpen(false)
     setActiveResultIndex(-1)
     window.requestAnimationFrame(() => quantityRef.current?.focus())
   }, [])
 
-  const handleSearchKeyDown = React.useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (filteredCatalog.length === 0) return
-
-      if (e.key === "ArrowDown") {
-        e.preventDefault()
-        setActiveResultIndex((prev) =>
-          prev < filteredCatalog.length - 1 ? prev + 1 : 0
-        )
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault()
-        setActiveResultIndex((prev) =>
-          prev > 0 ? prev - 1 : filteredCatalog.length - 1
-        )
-      } else if (e.key === "Enter") {
-        e.preventDefault()
-        const target =
-          filteredCatalog[activeResultIndex >= 0 ? activeResultIndex : 0]
-        if (target) {
-          handleSelectItem(target)
-        }
-      } else if (e.key === "Escape") {
-        e.preventDefault()
-        setSearch("")
-        setActiveResultIndex(-1)
-      }
-    },
-    [activeResultIndex, filteredCatalog, handleSelectItem]
-  )
-
-  const handleAddLine = () => {
-    const trimmedName = name.trim()
+  const handleAddLine = React.useCallback(() => {
+    const trimmedName = itemInput.trim()
     if (!trimmedName) return
 
     const qty = Math.max(1, Number.parseInt(quantityInput.trim() || "1", 10) || 1)
@@ -650,11 +611,67 @@ export function PurchaseOrderDialog({
     })
 
     setSelectedProductId(null)
-    setName("")
+    setItemInput("")
+    setSearchOpen(false)
+    setActiveResultIndex(-1)
     setPackCostInput("")
     setQuantityInput("")
-    window.requestAnimationFrame(() => nameRef.current?.focus())
-  }
+    window.requestAnimationFrame(() => itemInputRef.current?.focus())
+  }, [
+    currency,
+    itemInput,
+    packCostInput,
+    quantityInput,
+    selectedProductId,
+    updateDraft,
+  ])
+
+  const handleItemKeyDown = React.useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (filteredCatalog.length > 0) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault()
+          setActiveResultIndex((prev) =>
+            prev < filteredCatalog.length - 1 ? prev + 1 : 0
+          )
+          return
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault()
+          setActiveResultIndex((prev) =>
+            prev > 0 ? prev - 1 : filteredCatalog.length - 1
+          )
+          return
+        }
+        if (e.key === "Enter" && activeResultIndex >= 0) {
+          e.preventDefault()
+          const target = filteredCatalog[activeResultIndex]
+          if (target) {
+            handleSelectItem(target)
+          }
+          return
+        }
+        if (e.key === "Escape") {
+          e.preventDefault()
+          setSearchOpen(false)
+          setActiveResultIndex(-1)
+          return
+        }
+      }
+
+      if (e.key === "Enter" && itemInput.trim()) {
+        e.preventDefault()
+        handleAddLine()
+      }
+    },
+    [
+      activeResultIndex,
+      filteredCatalog,
+      handleAddLine,
+      handleSelectItem,
+      itemInput,
+    ]
+  )
 
   const handleAddDivider = () => {
     const trimmed = dividerText.trim()
@@ -784,7 +801,7 @@ export function PurchaseOrderDialog({
   const handleDialogOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
     if (!nextOpen) {
-      setSearch("")
+      setSearchOpen(false)
       setActiveResultIndex(-1)
     }
   }
@@ -829,88 +846,79 @@ export function PurchaseOrderDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="relative">
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setActiveResultIndex(-1)
-              }}
-              onKeyDown={handleSearchKeyDown}
-              placeholder={t("SEARCH_PLACEHOLDER")}
-              role="combobox"
-              aria-expanded={filteredCatalog.length > 0}
-              aria-controls="po-catalog-results"
-              aria-activedescendant={
-                activeResultIndex >= 0
-                  ? `po-catalog-option-${activeResultIndex}`
-                  : undefined
-              }
-              className="h-9 text-xs"
-              autoComplete="off"
-            />
-            {filteredCatalog.length > 0 && (
-              <div
-                id="po-catalog-results"
-                role="listbox"
-                className="absolute inset-x-0 top-10 z-30 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-md"
-              >
-                {filteredCatalog.map((item, idx) => {
-                  const isActive = idx === activeResultIndex
-                  return (
-                    <button
-                      key={item.id}
-                      id={`po-catalog-option-${idx}`}
-                      ref={(el) => {
-                        resultItemRefs.current[idx] = el
-                      }}
-                      type="button"
-                      role="option"
-                      aria-selected={isActive}
-                      onMouseEnter={() => setActiveResultIndex(idx)}
-                      onClick={() => handleSelectItem(item)}
-                      className={cn(
-                        "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-xs transition-colors",
-                        isActive ? "bg-muted text-foreground" : "hover:bg-muted"
-                      )}
-                    >
-                      <span className="truncate font-medium">{item.name}</span>
-                      {includePrices && (
-                        <span className="shrink-0 text-muted-foreground tabular-nums">
-                          {item.pack_cost !== null
-                            ? formatStored(
-                                item.pack_cost,
-                                item.pricing_currency,
-                                t("SYP_SUFFIX")
-                              )
-                            : "—"}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_88px_130px_92px_auto]">
-            <Input
-              ref={nameRef}
-              value={name}
-              onChange={(e) => {
-                setSelectedProductId(null)
-                setName(e.target.value)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && name.trim()) {
-                  e.preventDefault()
-                  handleAddLine()
+            <div className="relative">
+              <Input
+                ref={itemInputRef}
+                value={itemInput}
+                onFocus={() => {
+                  if (itemInput.trim()) setSearchOpen(true)
+                }}
+                onChange={(e) => {
+                  setSelectedProductId(null)
+                  setItemInput(e.target.value)
+                  setSearchOpen(e.target.value.trim().length > 0)
+                  setActiveResultIndex(-1)
+                }}
+                onKeyDown={handleItemKeyDown}
+                placeholder={t("SEARCH_PLACEHOLDER")}
+                role="combobox"
+                aria-expanded={filteredCatalog.length > 0}
+                aria-controls="po-catalog-results"
+                aria-activedescendant={
+                  activeResultIndex >= 0
+                    ? `po-catalog-option-${activeResultIndex}`
+                    : undefined
                 }
-              }}
-              placeholder={t("NAME_PLACEHOLDER")}
-              className="h-9 text-xs"
-              autoComplete="off"
-            />
+                className="h-9 text-xs"
+                autoComplete="off"
+              />
+              {filteredCatalog.length > 0 && (
+                <div
+                  id="po-catalog-results"
+                  role="listbox"
+                  className="absolute inset-x-0 top-10 z-30 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-md"
+                >
+                  {filteredCatalog.map((item, idx) => {
+                    const isActive = idx === activeResultIndex
+                    return (
+                      <button
+                        key={item.id}
+                        id={`po-catalog-option-${idx}`}
+                        ref={(el) => {
+                          resultItemRefs.current[idx] = el
+                        }}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onMouseEnter={() => setActiveResultIndex(idx)}
+                        onClick={() => handleSelectItem(item)}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2 text-start text-xs transition-colors",
+                          isActive
+                            ? "bg-muted text-foreground"
+                            : "hover:bg-muted"
+                        )}
+                      >
+                        <span className="truncate font-medium">{item.name}</span>
+                        {includePrices && (
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                            {item.pack_cost !== null
+                              ? formatStored(
+                                  item.pack_cost,
+                                  item.pricing_currency,
+                                  t("SYP_SUFFIX")
+                                )
+                              : "—"}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
             <Input
               ref={quantityRef}
               type="text"
@@ -928,6 +936,7 @@ export function PurchaseOrderDialog({
                 }
               }}
             />
+
             <Input
               type="text"
               inputMode="decimal"
@@ -939,6 +948,7 @@ export function PurchaseOrderDialog({
               dir="ltr"
               autoComplete="off"
             />
+
             <Select
               value={currency}
               disabled={!includePrices}
@@ -952,10 +962,11 @@ export function PurchaseOrderDialog({
                 <SelectItem value="USD">USD</SelectItem>
               </SelectContent>
             </Select>
+
             <Button
               type="button"
               onClick={handleAddLine}
-              disabled={!name.trim()}
+              disabled={!itemInput.trim()}
               className="h-9 gap-1 px-4 text-xs"
             >
               <PlusIcon className="size-3.5" />
@@ -963,91 +974,75 @@ export function PurchaseOrderDialog({
             </Button>
           </div>
 
-          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-60 flex-1 items-center gap-2">
-                <Input
-                  list="po-saved-suppliers"
-                  value={dividerText}
-                  onChange={(e) => setDividerText(e.target.value)}
-                  placeholder={t("DIVIDER_PLACEHOLDER")}
-                  className="h-8 text-xs"
-                  autoComplete="off"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      handleAddDivider()
-                    }
+          <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs lg:grid-cols-[1.15fr_0.85fr_auto]">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Input
+                value={dividerText}
+                onChange={(e) => setDividerText(e.target.value)}
+                placeholder={t("DIVIDER_PLACEHOLDER")}
+                className="h-8 min-w-0 flex-1 text-xs"
+                autoComplete="off"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    handleAddDivider()
+                  }
+                }}
+              />
+              {savedSuppliers.length > 0 && (
+                <Select
+                  value=""
+                  onValueChange={(supplier) => {
+                    if (supplier) setDividerText(supplier)
                   }}
-                />
-                <datalist id="po-saved-suppliers">
-                  {savedSuppliers.map((supplier) => (
-                    <option key={supplier} value={supplier} />
-                  ))}
-                </datalist>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleAddDivider}
-                  className="h-8 shrink-0 gap-1 text-xs"
                 >
-                  <MinusIcon className="size-3.5" />
-                  {t("INSERT_DIVIDER")}
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <label className="flex cursor-pointer items-center gap-1.5 font-medium">
-                  <EyeOffIcon className="size-3.5 text-muted-foreground" />
-                  <span>{t("HIDE_PRICES_ON_INVOICE")}</span>
-                </label>
-                <Switch
-                  checked={!includePrices}
-                  onCheckedChange={handleToggleIncludePrices}
-                  aria-label={t("HIDE_PRICES_ON_INVOICE")}
-                />
-              </div>
+                  <SelectTrigger
+                    aria-label={t("DIVIDER_PLACEHOLDER")}
+                    className="h-8 w-36 shrink-0 text-xs"
+                  >
+                    <SelectValue placeholder={t("DIVIDER_DEFAULT")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {savedSuppliers.map((supplier) => (
+                      <SelectItem key={supplier} value={supplier}>
+                        {supplier}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleAddDivider}
+                className="h-8 shrink-0 gap-1 text-xs"
+              >
+                <MinusIcon className="size-3.5" />
+                {t("INSERT_DIVIDER")}
+              </Button>
             </div>
 
-            {savedSuppliers.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {savedSuppliers.map((supplier) => (
-                  <div
-                    key={supplier}
-                    className="inline-flex items-center rounded-md border border-border/70 bg-background text-[11px]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setDividerText(supplier)}
-                      className="cursor-pointer px-2 py-0.5 font-medium hover:text-primary"
-                    >
-                      {supplier}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeSavedSupplier(supplier)}
-                      aria-label={t("REMOVE_LINE")}
-                      className="cursor-pointer pe-1.5 text-muted-foreground hover:text-destructive"
-                    >
-                      <XIcon className="size-3" />
-                    </button>
-                  </div>
-                ))}
+            <Input
+              value={notes}
+              onChange={(e) => handleNotesChange(e.target.value)}
+              placeholder={t("NOTES_PLACEHOLDER")}
+              maxLength={500}
+              className="h-8 text-xs"
+              autoComplete="off"
+            />
 
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={clearSavedSuppliers}
-                  aria-label={t("CLEAR")}
-                  title={t("CLEAR")}
-                  className="size-6 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2Icon className="size-3.5" />
-                </Button>
-              </div>
-            )}
+            <div className="flex items-center justify-end gap-2 px-1">
+              <label className="flex cursor-pointer items-center gap-1.5 font-medium whitespace-nowrap">
+                <EyeOffIcon className="size-3.5 text-muted-foreground" />
+                <span>{t("HIDE_PRICES_ON_INVOICE")}</span>
+              </label>
+              <Switch
+                checked={!includePrices}
+                onCheckedChange={handleToggleIncludePrices}
+                aria-label={t("HIDE_PRICES_ON_INVOICE")}
+              />
+            </div>
           </div>
 
           <div
@@ -1107,15 +1102,6 @@ export function PurchaseOrderDialog({
               </table>
             </DndContext>
           </div>
-
-          <Input
-            value={notes}
-            onChange={(e) => handleNotesChange(e.target.value)}
-            placeholder={t("NOTES_PLACEHOLDER")}
-            maxLength={500}
-            className="h-9 text-xs"
-            autoComplete="off"
-          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
             {includePrices ? (
