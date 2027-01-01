@@ -8,6 +8,7 @@ import {
 } from "react"
 import { useRouter } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
+import { ArrowLeftRightIcon } from "lucide-react"
 
 import {
   BottomSheet,
@@ -89,7 +90,7 @@ function toStoredMoney(
   currency: PricingCurrency,
   emptyValue: number | null
 ): number | null {
-  const trimmed = raw.trim()
+  const trimmed = raw.trim().replace(",", ".")
   if (trimmed === "") return emptyValue
   const parsed = Number(trimmed)
   if (!Number.isFinite(parsed) || parsed < 0) return emptyValue
@@ -104,19 +105,38 @@ function fromStoredMoney(
   currency: PricingCurrency
 ): string {
   if (value === null) return ""
-  return String(currency === "USD" ? value / 100 : value)
+  if (currency === "USD") {
+    return String(Number((value / 100).toFixed(2)))
+  }
+  return String(Math.round(value))
 }
 
-function formatOneDecimal(value: number): string {
-  const fixed = value.toFixed(1)
-  return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed
+function formatMoneyMetric(value: number, currency: PricingCurrency): string {
+  const digits = currency === "USD" ? 2 : 1
+  const formatted = Number(value.toFixed(digits)).toLocaleString("en-US", {
+    minimumFractionDigits: digits > 0 && value % 1 !== 0 ? Math.min(2, digits) : 0,
+    maximumFractionDigits: digits,
+  })
+  return formatted
 }
 
-function formatUnitCostOneDecimal(
-  packCost: number,
-  unitsPerPack: number
-): string {
-  return formatOneDecimal(packCost / unitsPerPack)
+function sanitizeMoneyInput(raw: string, currency: PricingCurrency): string {
+  const normalized = raw.replace(",", ".").replace(/[^0-9.]/g, "")
+  const firstDot = normalized.indexOf(".")
+  if (firstDot === -1) return normalized
+
+  const integerPart = normalized.slice(0, firstDot)
+  const decimalsRaw = normalized.slice(firstDot + 1).replace(/\./g, "")
+
+  if (currency === "SYP") {
+    return integerPart
+  }
+
+  return `${integerPart}.${decimalsRaw.slice(0, 2)}`
+}
+
+function sanitizeIntegerInput(raw: string): string {
+  return raw.replace(/[^0-9]/g, "")
 }
 
 export function QuickAddProductSheet({
@@ -128,9 +148,11 @@ export function QuickAddProductSheet({
   onUpdated,
 }: QuickAddProductSheetProps) {
   const t = useTranslations("POS")
-  const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
+  const locale = useLocale()
+  const dir = locale.startsWith("ar") ? "rtl" : "ltr"
+  const isRtl = locale.startsWith("ar")
   const router = useRouter()
-  const { toSypPrice } = useCurrency()
+  const { toSypPrice, hasValidRate, storeRate } = useCurrency()
   const [pending, startTransition] = useTransition()
 
   const isEdit = editProductId !== null
@@ -162,12 +184,31 @@ export function QuickAddProductSheet({
 
   const unitCostExact = hasValidPackCost ? parsedPackCost / parsedUnits : null
   const estimatedUnitCost = hasValidPackCost
-    ? formatUnitCostOneDecimal(parsedPackCost, parsedUnits)
+    ? formatMoneyMetric(parsedPackCost / parsedUnits, currency)
     : null
 
   const parsedPrice = Number.parseFloat(price)
   const hasValidPrice =
     price.trim() !== "" && Number.isFinite(parsedPrice) && parsedPrice >= 0
+
+  const parsedCompareAt = Number.parseFloat(compareAtPrice)
+  const hasValidCompareAt =
+    compareAtPrice.trim() !== "" &&
+    Number.isFinite(parsedCompareAt) &&
+    parsedCompareAt >= 0
+
+  const convertedSypPrice =
+    currency === "USD" && hasValidPrice
+      ? toSypPrice({ price: parsedPrice * 100, pricingCurrency: "USD" })
+      : null
+
+  const convertedSypCompareAt =
+    currency === "USD" && hasValidCompareAt
+      ? toSypPrice({
+          price: parsedCompareAt * 100,
+          pricingCurrency: "USD",
+        })
+      : null
 
   const profitSummary =
     unitCostExact !== null && hasValidPrice
@@ -177,10 +218,10 @@ export function QuickAddProductSheet({
             unitCostExact > 0 ? (amount / unitCostExact) * 100 : null
           return {
             amount,
-            formattedAmount: `${amount > 0 ? "+" : ""}${formatOneDecimal(amount)}`,
+            formattedAmount: `${amount > 0 ? "+" : ""}${formatMoneyMetric(amount, currency)}`,
             formattedPercent:
               percent !== null
-                ? `${percent > 0 ? "+" : ""}${formatOneDecimal(percent)}%`
+                ? `${percent > 0 ? "+" : ""}${Number(percent.toFixed(1))}%`
                 : null,
             isLoss: amount < 0,
           }
@@ -188,19 +229,15 @@ export function QuickAddProductSheet({
       : null
 
   const moneyInputMode = currency === "USD" ? "decimal" : "numeric"
+  const sypSymbol = isRtl ? "ل.س" : "SYP"
 
-  const sanitizeDecimalInput = (raw: string): string => {
-    const cleaned = raw.replace(/[^0-9.]/g, "")
-    const firstDot = cleaned.indexOf(".")
-    if (firstDot === -1) return cleaned
-    return (
-      cleaned.slice(0, firstDot + 1) +
-      cleaned.slice(firstDot + 1).replace(/\./g, "")
-    )
+  const handleCurrencyChange = (nextCurrency: PricingCurrency) => {
+    if (nextCurrency === currency) return
+    setCurrency(nextCurrency)
+    setPrice((prev) => sanitizeMoneyInput(prev, nextCurrency))
+    setCompareAtPrice((prev) => sanitizeMoneyInput(prev, nextCurrency))
+    setPackCost((prev) => sanitizeMoneyInput(prev, nextCurrency))
   }
-
-  const sanitizeIntegerInput = (raw: string): string =>
-    raw.replace(/[^0-9]/g, "")
 
   useEffect(() => {
     if (!open) return
@@ -453,7 +490,7 @@ export function QuickAddProductSheet({
                   <Select
                     value={currency}
                     onValueChange={(value) =>
-                      setCurrency(value === "USD" ? "USD" : "SYP")
+                      handleCurrencyChange(value === "USD" ? "USD" : "SYP")
                     }
                   >
                     <SelectTrigger
@@ -475,15 +512,21 @@ export function QuickAddProductSheet({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5">
                     <Label htmlFor="qa-field-a">
-                      {t("QUICK_ADD.PACK_COST")}
+                      {t("QUICK_ADD.PACK_COST")} ({currency})
                     </Label>
                     <Input
                       id="qa-field-a"
                       inputMode={moneyInputMode}
                       value={packCost}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
-                        setPackCost(sanitizeDecimalInput(e.target.value))
+                        setPackCost(sanitizeMoneyInput(e.target.value, currency))
                       }
+                      onBlur={() => {
+                        if (packCost.endsWith(".")) {
+                          setPackCost(packCost.slice(0, -1))
+                        }
+                      }}
                       dir="ltr"
                       {...NO_AUTOFILL_PROPS}
                     />
@@ -496,6 +539,7 @@ export function QuickAddProductSheet({
                       id="qa-field-b"
                       inputMode="numeric"
                       value={unitsPerPack}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         setUnitsPerPack(sanitizeIntegerInput(e.target.value))
                       }
@@ -507,14 +551,22 @@ export function QuickAddProductSheet({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1.5">
-                    <Label htmlFor="qa-field-c">{t("QUICK_ADD.PRICE")}</Label>
+                    <Label htmlFor="qa-field-c">
+                      {t("QUICK_ADD.PRICE")} ({currency})
+                    </Label>
                     <Input
                       id="qa-field-c"
                       inputMode={moneyInputMode}
                       value={price}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
-                        setPrice(sanitizeDecimalInput(e.target.value))
+                        setPrice(sanitizeMoneyInput(e.target.value, currency))
                       }
+                      onBlur={() => {
+                        if (price.endsWith(".")) {
+                          setPrice(price.slice(0, -1))
+                        }
+                      }}
                       required
                       dir="ltr"
                       {...NO_AUTOFILL_PROPS}
@@ -523,68 +575,136 @@ export function QuickAddProductSheet({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="qa-field-d">
-                      {t("QUICK_ADD.COMPARE_AT_PRICE")}
+                      {t("QUICK_ADD.COMPARE_AT_PRICE")} ({currency})
                     </Label>
                     <Input
                       id="qa-field-d"
                       inputMode={moneyInputMode}
                       value={compareAtPrice}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
-                        setCompareAtPrice(sanitizeDecimalInput(e.target.value))
+                        setCompareAtPrice(
+                          sanitizeMoneyInput(e.target.value, currency)
+                        )
                       }
+                      onBlur={() => {
+                        if (compareAtPrice.endsWith(".")) {
+                          setCompareAtPrice(compareAtPrice.slice(0, -1))
+                        }
+                      }}
                       dir="ltr"
                       {...NO_AUTOFILL_PROPS}
                     />
                   </div>
                 </div>
 
-                {estimatedUnitCost !== null && (
-                  <div className="grid grid-cols-3 gap-2 py-1 text-xs tabular-nums">
-                    <span className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full bg-blue-500/10 px-2 py-2 text-center font-semibold text-blue-700 dark:text-blue-400">
-                      <span>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
-                      <bdi dir="ltr">
-                        {estimatedUnitCost} {currency}
-                      </bdi>
-                    </span>
-
-                    {profitSummary && (
-                      <>
-                        <span
-                          className={cn(
-                            "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold",
-                            profitSummary.isLoss
-                              ? "bg-destructive/10 text-destructive"
-                              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                {(currency === "USD" || estimatedUnitCost !== null) && (
+                  <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/30">
+                    {currency === "USD" && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/60 px-3.5 py-2 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <ArrowLeftRightIcon className="size-3.5 text-primary" />
+                          <span className="text-muted-foreground">
+                            {t("QUICK_ADD.PRICE")} ({sypSymbol}):
+                          </span>
+                          {hasValidPrice && Number.isFinite(convertedSypPrice) ? (
+                            <bdi
+                              dir="ltr"
+                              className="font-semibold text-foreground tabular-nums"
+                            >
+                              {Math.round(convertedSypPrice!).toLocaleString(
+                                "en-US"
+                              )}{" "}
+                              {sypSymbol}
+                            </bdi>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
                           )}
-                        >
-                          <span>
+                          {hasValidCompareAt &&
+                            Number.isFinite(convertedSypCompareAt) &&
+                            convertedSypCompareAt! >
+                              (convertedSypPrice ?? 0) && (
+                              <del
+                                dir="ltr"
+                                className="text-[11px] text-muted-foreground tabular-nums"
+                              >
+                                {Math.round(
+                                  convertedSypCompareAt!
+                                ).toLocaleString("en-US")}{" "}
+                                {sypSymbol}
+                              </del>
+                            )}
+                        </div>
+
+                        {hasValidRate && (
+                          <span
+                            dir="ltr"
+                            className="font-mono text-[10px] text-muted-foreground tabular-nums"
+                          >
+                            1 USD = {storeRate.toLocaleString("en-US")} SYP
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {estimatedUnitCost !== null && (
+                      <div className="grid grid-cols-3 divide-x divide-border/60 text-xs tabular-nums rtl:divide-x-reverse">
+                        <div className="flex flex-col gap-0.5 px-3 py-2">
+                          <span className="text-[10px] font-medium text-muted-foreground">
+                            {t("QUICK_ADD.UNIT_COST_LABEL")}
+                          </span>
+                          <bdi
+                            dir="ltr"
+                            className="font-semibold text-foreground"
+                          >
+                            {estimatedUnitCost} {currency}
+                          </bdi>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 px-3 py-2">
+                          <span className="text-[10px] font-medium text-muted-foreground">
                             {t(
-                              profitSummary.isLoss
+                              profitSummary?.isLoss
                                 ? "QUICK_ADD.LOSS_LABEL"
                                 : "QUICK_ADD.PROFIT_LABEL"
                             )}
                           </span>
-                          <bdi dir="ltr">
-                            {profitSummary.formattedAmount} {currency}
-                          </bdi>
-                        </span>
-
-                        {profitSummary.formattedPercent && (
-                          <span
+                          <bdi
+                            dir="ltr"
                             className={cn(
-                              "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold",
-                              profitSummary.isLoss
-                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                                : "bg-violet-500/10 text-violet-700 dark:text-violet-400"
+                              "font-semibold",
+                              !profitSummary
+                                ? "text-muted-foreground"
+                                : profitSummary.isLoss
+                                  ? "text-destructive"
+                                  : "text-emerald-700 dark:text-emerald-400"
                             )}
                           >
-                            <span>{t("QUICK_ADD.MARGIN_LABEL")}</span>
-                            <bdi dir="ltr">
-                              {profitSummary.formattedPercent}
-                            </bdi>
+                            {profitSummary
+                              ? `${profitSummary.formattedAmount} ${currency}`
+                              : "—"}
+                          </bdi>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 px-3 py-2">
+                          <span className="text-[10px] font-medium text-muted-foreground">
+                            {t("QUICK_ADD.MARGIN_LABEL")}
                           </span>
-                        )}
-                      </>
+                          <bdi
+                            dir="ltr"
+                            className={cn(
+                              "font-semibold",
+                              !profitSummary?.formattedPercent
+                                ? "text-muted-foreground"
+                                : profitSummary.isLoss
+                                  ? "text-amber-700 dark:text-amber-400"
+                                  : "text-violet-700 dark:text-violet-400"
+                            )}
+                          >
+                            {profitSummary?.formattedPercent ?? "—"}
+                          </bdi>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}

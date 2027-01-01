@@ -2,14 +2,31 @@
 
 /**
  * @file components/dashboard/product/products-table.tsx
- * @role Client data table for managing store products, inventory stock, pricing currency, pack cost metadata, and expiration alerts.
+ * @role Client data table for managing store products, inventory stock, pricing currency, pack cost metadata, expiration alerts, and @dnd-kit column reordering.
  */
 
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { differenceInCalendarDays, parseISO } from "date-fns"
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import {
   ColumnDef,
   flexRender,
@@ -20,6 +37,8 @@ import {
   useReactTable,
   type Column,
   type ColumnFiltersState,
+  type ColumnOrderState,
+  type Header,
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table"
@@ -32,6 +51,7 @@ import {
   CircleCheckIcon,
   CoinsIcon,
   DollarSignIcon,
+  GripVerticalIcon,
   InfinityIcon,
   MoreHorizontalIcon,
   Columns3Icon,
@@ -99,10 +119,10 @@ const MOBILE_HIDDEN_COLUMNS = [
   "brand_name",
   "pack_cost",
   "pricing_currency",
-  // "is_active",
+  "created_at",
 ]
 
-const VALID_COLUMN_IDS = new Set([
+const DEFAULT_COLUMN_ORDER = [
   "name",
   "category_name",
   "brand_name",
@@ -111,7 +131,23 @@ const VALID_COLUMN_IDS = new Set([
   "pack_cost",
   "pricing_currency",
   "is_active",
+  "created_at",
+  "actions",
+] as const
+
+const MOVABLE_COLUMN_IDS = new Set([
+  "name",
+  "category_name",
+  "brand_name",
+  "nearest_expiration_date",
+  "total_stock",
+  "pack_cost",
+  "pricing_currency",
+  "is_active",
+  "created_at",
 ])
+
+const VALID_COLUMN_IDS = new Set<string>(DEFAULT_COLUMN_ORDER)
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const
 const TABLE_PREFS_STORAGE_KEY = "products_table_prefs_v1"
@@ -120,6 +156,7 @@ interface PersistedTablePrefs {
   sorting?: SortingState
   pageSize?: number
   columnVisibility?: VisibilityState
+  columnOrder?: ColumnOrderState
 }
 
 interface SavedScrollPosition {
@@ -143,6 +180,23 @@ function buildColumnVisibility(isMobileView: boolean): VisibilityState {
   return visibility
 }
 
+function normalizeColumnOrder(rawOrder: unknown): ColumnOrderState {
+  const base = Array.isArray(rawOrder)
+    ? rawOrder.filter(
+        (id): id is string =>
+          typeof id === "string" && MOVABLE_COLUMN_IDS.has(id)
+      )
+    : []
+
+  const deduped = Array.from(new Set(base))
+  for (const id of DEFAULT_COLUMN_ORDER) {
+    if (id !== "actions" && !deduped.includes(id)) {
+      deduped.push(id)
+    }
+  }
+  return [...deduped, "actions"]
+}
+
 function readTablePrefsStorage(): PersistedTablePrefs | null {
   if (typeof window === "undefined") return null
   try {
@@ -162,6 +216,7 @@ function readTablePrefsStorage(): PersistedTablePrefs | null {
         if (
           typeof row.id === "string" &&
           VALID_COLUMN_IDS.has(row.id) &&
+          row.id !== "actions" &&
           typeof row.desc === "boolean"
         ) {
           validSorting.push({ id: row.id, desc: row.desc })
@@ -189,6 +244,10 @@ function readTablePrefsStorage(): PersistedTablePrefs | null {
         }
       }
       prefs.columnVisibility = validVisibility
+    }
+
+    if (Array.isArray(parsed.columnOrder)) {
+      prefs.columnOrder = normalizeColumnOrder(parsed.columnOrder)
     }
 
     return prefs
@@ -233,6 +292,63 @@ function SortableHeader({
   )
 }
 
+function DraggableTableHead({
+  header,
+  dragHandleLabel,
+}: {
+  header: Header<AdminProductSummary, unknown>
+  dragHandleLabel: string
+}) {
+  const isActions = header.column.id === "actions"
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: header.column.id,
+    disabled: isActions,
+  })
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
+  return (
+    <TableHead
+      ref={setNodeRef}
+      style={style}
+      colSpan={header.colSpan}
+      className={cn(
+        "text-xs font-medium text-muted-foreground",
+        isDragging && "relative z-20 bg-muted/95 shadow-md"
+      )}
+    >
+      {header.isPlaceholder ? null : (
+        <div className="flex items-center gap-1">
+          {!isActions && (
+            <button
+              type="button"
+              {...attributes}
+              {...listeners}
+              aria-label={dragHandleLabel}
+              className="cursor-grab touch-none rounded p-0.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing"
+            >
+              <GripVerticalIcon className="size-3.5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            {flexRender(header.column.columnDef.header, header.getContext())}
+          </div>
+        </div>
+      )}
+    </TableHead>
+  )
+}
+
 interface ProductsTableProps {
   data: AdminProductSummary[]
   initialIsMobile?: boolean
@@ -243,6 +359,8 @@ export function ProductsTable({
   initialIsMobile = false,
 }: ProductsTableProps) {
   const t = useTranslations("ProductsManagement")
+  const locale = useLocale()
+  const format = useFormatter()
   const translateActionError = useActionErrorTranslator()
   const isMobile = useIsMobile()
   const router = useRouter()
@@ -255,11 +373,21 @@ export function ProductsTable({
     "all" | "active" | "low-stock"
   >("all")
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [isPrefsReady, setIsPrefsReady] = React.useState(false)
 
   const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
   const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
   const hasHydratedPrefsRef = React.useRef(false)
   const prevIsMobileRef = React.useRef(initialIsMobile)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  )
 
   const captureScrollPosition = React.useCallback(() => {
     const container = tableScrollRef.current
@@ -336,6 +464,10 @@ export function ProductsTable({
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => buildColumnVisibility(initialIsMobile))
 
+  const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>(() => [
+    ...DEFAULT_COLUMN_ORDER,
+  ])
+
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     []
   )
@@ -345,7 +477,6 @@ export function ProductsTable({
     pageSize: initialIsMobile ? 20 : 10,
   })
 
-  // قراءة التفضيلات المحفوظة في localStorage بعد التثبيت لتجنب عدم تطابق Hydration
   React.useEffect(() => {
     const saved = readTablePrefsStorage()
     if (saved) {
@@ -358,6 +489,9 @@ export function ProductsTable({
           ...saved.columnVisibility,
         }))
       }
+      if (saved.columnOrder) {
+        setColumnOrder(normalizeColumnOrder(saved.columnOrder))
+      }
       if (saved.pageSize) {
         setPagination((prev) => ({
           ...prev,
@@ -367,19 +501,19 @@ export function ProductsTable({
       }
     }
     hasHydratedPrefsRef.current = true
+    setIsPrefsReady(true)
   }, [])
 
-  // حفظ التفضيلات في localStorage عند تغيّر الترتيب أو الأعمدة أو حجم الصفحة
   React.useEffect(() => {
     if (!hasHydratedPrefsRef.current) return
     writeTablePrefsStorage({
       sorting,
       pageSize: pagination.pageSize,
       columnVisibility,
+      columnOrder: normalizeColumnOrder(columnOrder),
     })
-  }, [sorting, pagination.pageSize, columnVisibility])
+  }, [sorting, pagination.pageSize, columnVisibility, columnOrder])
 
-  // تطبيق افتراضيات الجوال فقط عند تغيّر حالة isMobile فعلياً بعد التحميل
   React.useEffect(() => {
     if (prevIsMobileRef.current === isMobile) return
     prevIsMobileRef.current = isMobile
@@ -435,7 +569,7 @@ export function ProductsTable({
                     alt={product.name}
                     fill
                     sizes="28px"
-                    className="size-full object-cover"
+                    className="size-full object-contain"
                   />
                 ) : (
                   <PackageIcon className="size-3.5 text-primary" />
@@ -584,7 +718,7 @@ export function ProductsTable({
 
           return (
             <div className="flex items-center gap-1.5 text-xs font-normal tabular-nums">
-              <span>{String(packCost)}</span>
+              <span>{String(packCost/100)}</span>
               <span className="font-mono text-[10px] text-muted-foreground">
                 {currency}
               </span>
@@ -659,6 +793,40 @@ export function ProductsTable({
                 {isActive ? t("STATUS_ACTIVE") : t("STATUS_INACTIVE")}
               </span>
             </Badge>
+          )
+        },
+      },
+      {
+        id: "created_at",
+        accessorFn: (row) => {
+          const record = row as AdminProductSummary & {
+            created_at?: string | null
+          }
+          return record.created_at ? new Date(record.created_at).getTime() : 0
+        },
+        enableHiding: true,
+        header: ({ column }) => (
+          <SortableHeader column={column} label={t("COLUMN_CREATED_AT")} />
+        ),
+        cell: ({ row }) => {
+          const record = row.original as AdminProductSummary & {
+            created_at?: string | null
+          }
+          if (!record.created_at) {
+            return <span className="text-xs text-muted-foreground">—</span>
+          }
+          const parsed = new Date(record.created_at)
+          if (Number.isNaN(parsed.getTime())) {
+            return <span className="text-xs text-muted-foreground">—</span>
+          }
+          return (
+            <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+              {format.dateTime(parsed, {
+                dateStyle: "short",
+                timeStyle: "short",
+                numberingSystem: "latn",
+              })}
+            </span>
           )
         },
       },
@@ -771,7 +939,7 @@ export function ProductsTable({
         ),
       },
     ],
-    [t, translateActionError, router, captureScrollPosition]
+    [t, locale, format, translateActionError, router, captureScrollPosition]
   )
 
   const table = useReactTable({
@@ -781,6 +949,7 @@ export function ProductsTable({
     state: {
       sorting,
       columnVisibility,
+      columnOrder,
       columnFilters,
       pagination,
     },
@@ -788,12 +957,38 @@ export function ProductsTable({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
+    onColumnOrderChange: setColumnOrder,
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   })
+
+  const handleColumnDragEnd = React.useCallback((event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+
+    const activeId = String(active.id)
+    const overId = String(over.id)
+    if (!MOVABLE_COLUMN_IDS.has(activeId) || !MOVABLE_COLUMN_IDS.has(overId)) {
+      return
+    }
+
+    setColumnOrder((prev) => {
+      const normalized = normalizeColumnOrder(prev)
+      const movable = normalized.filter((id) => id !== "actions")
+      const oldIndex = movable.indexOf(activeId)
+      const newIndex = movable.indexOf(overId)
+      if (oldIndex === -1 || newIndex === -1) return normalized
+      return [...arrayMove(movable, oldIndex, newIndex), "actions"]
+    })
+  }, [])
+
+  const sortableColumnIds = React.useMemo(
+    () => normalizeColumnOrder(columnOrder).filter((id) => id !== "actions"),
+    [columnOrder]
+  )
 
   const pageCount = table.getPageCount()
   React.useEffect(() => {
@@ -811,6 +1006,7 @@ export function ProductsTable({
     pack_cost: t("COLUMN_PACK_COST"),
     pricing_currency: t("COLUMN_PRICING_CURRENCY"),
     is_active: t("COLUMN_STATUS"),
+    created_at: t("COLUMN_CREATED_AT"),
   }
 
   return (
@@ -1034,73 +1230,94 @@ export function ProductsTable({
         </div>
       </div>
 
-      <div
-        className={cn(
-          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
-          isRefreshing && "opacity-70"
-        )}
-      >
-        <div
-          ref={tableScrollRef}
-          className="overflow-x-auto [overflow-anchor:none]"
-        >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      colSpan={header.colSpan}
-                      className="text-xs font-medium text-muted-foreground"
-                    >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    onClick={() =>
-                      router.push(
-                        `/dashboard/products/${row.original.slug}/edit`
-                      )
-                    }
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
-                  >
-                    {t("NO_PRODUCTS_FOUND")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+      {!isPrefsReady ? (
+        <div className="w-full overflow-hidden rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="space-y-3">
+            <div className="h-8 w-full animate-pulse rounded-md bg-muted/60" />
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-10 w-full animate-pulse rounded-md bg-muted/40"
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div
+          className={cn(
+            "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+            isRefreshing && "opacity-70"
+          )}
+        >
+          <div
+            ref={tableScrollRef}
+            className="overflow-x-auto [overflow-anchor:none]"
+          >
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleColumnDragEnd}
+            >
+              <Table className="w-full">
+                <TableHeader className="bg-muted/40">
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <TableRow key={headerGroup.id}>
+                      <SortableContext
+                        items={sortableColumnIds}
+                        strategy={horizontalListSortingStrategy}
+                      >
+                        {headerGroup.headers.map((header) => (
+                          <DraggableTableHead
+                            key={header.id}
+                            header={header}
+                            dragHandleLabel={
+                              columnLabelsMap[header.column.id] ||
+                              header.column.id
+                            }
+                          />
+                        ))}
+                      </SortableContext>
+                    </TableRow>
+                  ))}
+                </TableHeader>
+                <TableBody>
+                  {table.getRowModel().rows?.length ? (
+                    table.getRowModel().rows.map((row) => (
+                      <TableRow
+                        key={row.id}
+                        onClick={() =>
+                          router.push(
+                            `/dashboard/products/${row.original.slug}/edit`
+                          )
+                        }
+                        className="cursor-pointer transition-colors hover:bg-muted/20"
+                      >
+                        {row.getVisibleCells().map((cell) => (
+                          <TableCell key={cell.id} className="py-2.5">
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext()
+                            )}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell
+                        colSpan={columns.length}
+                        className="h-28 text-center text-xs text-muted-foreground"
+                      >
+                        {t("NO_PRODUCTS_FOUND")}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </DndContext>
+          </div>
+        </div>
+      )}
 
       <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">

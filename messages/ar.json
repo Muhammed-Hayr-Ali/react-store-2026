@@ -962,7 +962,6 @@
     "META_TITLE": "لوحة التحكم — نظرة عامة",
     "META_DESCRIPTION": "ملخص المبيعات والطلبات وحالة المخزون ونشاط الحساب.",
     "ADMIN_OVERVIEW_TITLE": "نظرة عامة على المتجر",
-
     "POS_TODAY_SALES_TITLE": "مبيعات الكاشير اليوم",
     "POS_TODAY_SALES_COUNT": "عدد الفواتير: {count}",
     "POS_TODAY_CASH_COLLECTED": "النقد المحصّل",
@@ -975,7 +974,6 @@
     "POS_SHIFT_CLOSED_TODAY": "مغلقة اليوم",
     "POS_SHIFT_OPEN_TODAY": "مفتوحة (لم تُغلق بعد)",
     "POS_LAST_SHIFT_DIFF": "آخر إغلاق ({date}): فرق {diff}",
-
     "ADMIN_OVERVIEW_DESC": "ملخص المبيعات المؤكدة والطلبات وحالة المخزون.",
     "MANAGE_ORDERS_CTA": "إدارة الطلبات",
     "ORDERS_CARD_TITLE": "الطلبات",
@@ -1559,7 +1557,9 @@
     "MARGIN_LABEL": "النسبة:",
     "MORE_VARIANT_OPTIONS": "خيارات إضافية",
     "PRINT_LABEL": "طباعة بطاقة المنتج",
-    "PRINT_LABEL_ERROR": "تعذرت طباعة بطاقة المنتج"
+    "PRINT_LABEL_ERROR": "تعذرت طباعة بطاقة المنتج",
+    "SCAN_PROUDCT_BARCODE": "مسح باركود المنتج",
+    "BARCODE_SCANNED_SUCCESS": "`تم التقاط الباركود: ${code}"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",
@@ -1684,7 +1684,8 @@
     "STATUS_LOCAL": "محلي",
     "COLUMN_PRICING_CURRENCY": "العملة",
     "CURRENCY_SYP": "SYP",
-    "CURRENCY_USD": "USD"
+    "CURRENCY_USD": "USD",
+    "COLUMN_CREATED_AT": "تاريخ الإنشاء"
   },
   "ResetPassword": {
     "TITLE": "إعادة تعيين كلمة المرور",

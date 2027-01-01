@@ -958,7 +958,6 @@
     "META_DESCRIPTION": "Summary of sales, orders, inventory status, and account activity.",
     "ADMIN_OVERVIEW_TITLE": "Store Overview",
     "ADMIN_OVERVIEW_DESC": "Summary of confirmed sales, orders, and inventory status.",
-
     "POS_TODAY_SALES_TITLE": "Today's POS sales",
     "POS_TODAY_SALES_COUNT": "Invoices: {count}",
     "POS_TODAY_CASH_COLLECTED": "Cash collected",
@@ -971,7 +970,6 @@
     "POS_SHIFT_CLOSED_TODAY": "Closed today",
     "POS_SHIFT_OPEN_TODAY": "Open (not closed yet)",
     "POS_LAST_SHIFT_DIFF": "Last close ({date}): diff {diff}",
-
     "MANAGE_ORDERS_CTA": "Manage Orders",
     "ORDERS_CARD_TITLE": "Orders",
     "ALL_RECORDED_ORDERS_HINT": "All recorded orders",
@@ -1554,7 +1552,9 @@
     "MARGIN_LABEL": "Margin:",
     "MORE_VARIANT_OPTIONS": "More options",
     "PRINT_LABEL": "Print product label",
-    "PRINT_LABEL_ERROR": "Failed to print product label"
+    "PRINT_LABEL_ERROR": "Failed to print product label",
+    "SCAN_PROUDCT_BARCODE": "Scan Product Barcode",
+    "BARCODE_SCANNED_SUCCESS": "Barcode scanned: ${code}"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
@@ -1678,7 +1678,8 @@
     "STATUS_LOCAL": "Local",
     "COLUMN_PRICING_CURRENCY": "Currency",
     "CURRENCY_SYP": "SYP",
-    "CURRENCY_USD": "USD"
+    "CURRENCY_USD": "USD",
+    "COLUMN_CREATED_AT": "created at"
   },
   "ResetPassword": {
     "TITLE": "Reset Password",

@@ -64,6 +64,7 @@ export async function getAdminProductsList(): Promise<
         pack_cost,
         units_per_pack,
         default_image_url,
+        created_at,
         category:categories!products_category_id_fkey (
           name,
           name_ar
@@ -194,7 +195,8 @@ export async function getAdminProductsList(): Promise<
       max_price: prices.length > 0 ? Math.max(...prices) : 0,
       pack_cost: parsedPackCost,
       units_per_pack: parsedUnitsPerPack,
-      default_image_url: prod.default_image_url
+      default_image_url: prod.default_image_url,
+      created_at: prod.created_at,
     }
   })
 
