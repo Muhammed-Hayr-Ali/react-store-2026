@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with quantity next to product name in the input bar, quantity column restored in the table, auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with consistent table column alignment when prices are hidden, quantity next to product name in the input bar, auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
  */
 "use client"
 
@@ -349,7 +349,7 @@ function SortableOrderRow({
               type="button"
               onClick={() => onRemove(row.id)}
               aria-label={removeLabel}
-              className="cursor-pointer text-muted-foreground hover:text-destructive"
+              className="shrink-0 cursor-pointer text-muted-foreground hover:text-destructive"
             >
               <Trash2Icon className="size-3.5" />
             </button>
@@ -379,32 +379,34 @@ function SortableOrderRow({
           )}
         </div>
       </td>
-      <td className="px-3 py-2 text-center tabular-nums">
-        <div className="inline-flex items-center justify-center gap-1.5">
+      <td className="w-28 px-3 py-2 text-end tabular-nums">
+        {includePrices ? (
           <span>{row.quantity}</span>
-          {!includePrices && (
+        ) : (
+          <div className="flex items-center justify-end gap-2">
+            <span>{row.quantity}</span>
             <button
               type="button"
               onClick={() => onRemove(row.id)}
               aria-label={removeLabel}
-              className="cursor-pointer text-muted-foreground hover:text-destructive"
+              className="shrink-0 cursor-pointer text-muted-foreground hover:text-destructive"
             >
               <Trash2Icon className="size-3.5" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </td>
       {includePrices && (
-        <td className="px-3 py-2 text-end tabular-nums">
-          <div className="inline-flex items-center justify-end gap-2">
-            <span>
+        <td className="w-36 px-3 py-2 text-end tabular-nums">
+          <div className="flex items-center justify-end gap-2">
+            <span className="truncate">
               {formatStored(row.packCost * row.quantity, row.currency, sypSuffix)}
             </span>
             <button
               type="button"
               onClick={() => onRemove(row.id)}
               aria-label={removeLabel}
-              className="cursor-pointer text-muted-foreground hover:text-destructive"
+              className="shrink-0 cursor-pointer text-muted-foreground hover:text-destructive"
             >
               <Trash2Icon className="size-3.5" />
             </button>
@@ -1057,17 +1059,17 @@ export function PurchaseOrderDialog({
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
-              <table className="w-full border-collapse text-xs">
+              <table className="w-full table-fixed border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-muted/85 text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-start font-semibold">
                       {t("COL_ITEM")}
                     </th>
-                    <th className="px-3 py-2 text-center font-semibold">
+                    <th className="w-28 px-3 py-2 text-end font-semibold">
                       {t("COL_QTY")}
                     </th>
                     {includePrices && (
-                      <th className="px-3 py-2 text-end font-semibold">
+                      <th className="w-36 px-3 py-2 text-end font-semibold">
                         {t("COL_TOTAL")}
                       </th>
                     )}
