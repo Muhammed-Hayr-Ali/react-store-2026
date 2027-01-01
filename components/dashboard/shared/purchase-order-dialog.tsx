@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with inline quantity next to item name, auto-scroll to latest added item, @dnd-kit drag-and-drop reordering, persistent localStorage draft and footer notes, keyboard-navigable catalog search, instant Enter-to-add on product name, cookie-backed supplier history, dividers, price hiding, and thermal printing.
  */
 "use client"
 
@@ -335,7 +335,7 @@ function SortableOrderRow({
         )}
       >
         <td
-          colSpan={includePrices ? 3 : 2}
+          colSpan={includePrices ? 2 : 1}
           className="px-3 py-2 font-semibold text-foreground"
         >
           <div className="flex items-center justify-between gap-3">
@@ -369,19 +369,22 @@ function SortableOrderRow({
       )}
     >
       <td className="px-3 py-2 font-medium">
-        <div className="flex items-center gap-1.5">
-          {dragHandle}
-          <span>{row.name}</span>
-          {row.isCustom && (
-            <span className="ms-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
-              {customBadgeLabel}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {dragHandle}
+            <span className="truncate">{row.name}</span>
+            <span
+              className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-foreground tabular-nums"
+              dir="ltr"
+            >
+              × {row.quantity}
             </span>
-          )}
-        </div>
-      </td>
-      <td className="px-3 py-2 text-center tabular-nums">
-        <div className="inline-flex items-center justify-center gap-1.5">
-          <span>{row.quantity}</span>
+            {row.isCustom && (
+              <span className="ms-0.5 shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+                {customBadgeLabel}
+              </span>
+            )}
+          </div>
           {!includePrices && (
             <button
               type="button"
@@ -1063,9 +1066,6 @@ export function PurchaseOrderDialog({
                     <th className="px-3 py-2 text-start font-semibold">
                       {t("COL_ITEM")}
                     </th>
-                    <th className="px-3 py-2 text-center font-semibold">
-                      {t("COL_QTY")}
-                    </th>
                     {includePrices && (
                       <th className="px-3 py-2 text-end font-semibold">
                         {t("COL_TOTAL")}
@@ -1077,7 +1077,7 @@ export function PurchaseOrderDialog({
                   {lines.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={includePrices ? 3 : 2}
+                        colSpan={includePrices ? 2 : 1}
                         className="px-3 py-10 text-center text-muted-foreground"
                       >
                         {t("EMPTY_LINES")}

@@ -1532,13 +1532,11 @@
     "NO_RESULTS": "No matching results",
     "UNIT_COST": "Unit cost",
     "PRICE_BELOW_UNIT_COST": "Price cannot be lower than unit cost",
-
     "UNIT_COST_LABEL": "Cost:",
     "PROFIT_LABEL": "Profit:",
     "LOSS_LABEL": "Loss:",
     "MARGIN_LABEL": "Margin:",
     "MORE_VARIANT_OPTIONS": "More options",
-
     "PRINT_LABEL": "Print product label",
     "PRINT_LABEL_ERROR": "Failed to print product label"
   },
@@ -3890,12 +3888,10 @@
       "SAVING": "Saving...",
       "CREATED": "Product added successfully",
       "EDIT_TITLE": "Edit product",
-
       "UNIT_COST_LABEL": "Cost:",
       "PROFIT_LABEL": "Profit:",
       "LOSS_LABEL": "Loss:",
       "MARGIN_LABEL": "Margin:",
-
       "ERRORS": {
         "LOAD_FAILED": "Failed to load product details",
         "UPDATE_FAILED": "Failed to save changes",
@@ -4169,7 +4165,6 @@
     "ROWS_PER_PAGE": "Rows per page",
     "PAGE_COUNTER": "Page {page} of {total}"
   },
-
   "PurchaseOrder": {
     "TITLE": "Create Purchase Order",
     "DESCRIPTION": "Create a purchase order for thermal printing",
@@ -4195,6 +4190,7 @@
     "PRINT_ERROR": "Failed to print purchase order",
     "DIVIDER_PLACEHOLDER": "Supplier name or divider text (optional)",
     "INSERT_DIVIDER": "Insert divider",
-    "DIVIDER_DEFAULT": "Divider"
+    "DIVIDER_DEFAULT": "Divider",
+    "NOTES_PLACEHOLDER": "Notes"
   }
 }

@@ -1538,14 +1538,11 @@
     "NO_RESULTS": "لا توجد نتائج مطابقة",
     "UNIT_COST": "تكلفة القطعة",
     "PRICE_BELOW_UNIT_COST": "السعر لا يمكن أن يكون أقل من تكلفة القطعة",
-
     "UNIT_COST_LABEL": "التكلفة:",
     "PROFIT_LABEL": "الربح:",
     "LOSS_LABEL": "الخسارة:",
     "MARGIN_LABEL": "النسبة:",
-
     "MORE_VARIANT_OPTIONS": "خيارات إضافية",
-
     "PRINT_LABEL": "طباعة بطاقة المنتج",
     "PRINT_LABEL_ERROR": "تعذرت طباعة بطاقة المنتج"
   },
@@ -3888,7 +3885,6 @@
       "CATEGORY": "التصنيف",
       "BRAND": "العلامة التجارية",
       "SEARCH_CATEGORY": "ابحث عن تصنيف...",
-
       "SEARCH_BRAND": "ابحث عن علامة تجارية...",
       "NO_RESULTS": "لا توجد نتائج مطابقة",
       "STOCK": "الكمية المتوفرة",
@@ -3899,12 +3895,10 @@
       "SAVING": "جاي الحفظ...",
       "CREATED": "تمت إضافة المنتج بنجاح",
       "EDIT_TITLE": "تعديل المنتج",
-
       "UNIT_COST_LABEL": "التكلفة:",
       "PROFIT_LABEL": "الربح:",
       "LOSS_LABEL": "الخسارة:",
       "MARGIN_LABEL": "النسبة:",
-
       "ERRORS": {
         "LOAD_FAILED": "تعذر تحميل بيانات المنتج",
         "UPDATE_FAILED": "تعذر حفظ التعديلات",
@@ -4178,7 +4172,6 @@
     "ROWS_PER_PAGE": "عدد الصفوف",
     "PAGE_COUNTER": "صفحة {page} من {total}"
   },
-
   "PurchaseOrder": {
     "TITLE": "إنشاء طلبية",
     "DESCRIPTION": "إنشاء طلبية للطباعة الحرارية",
@@ -4204,6 +4197,7 @@
     "PRINT_ERROR": "تعذرت طباعة الطلبية",
     "DIVIDER_PLACEHOLDER": "اسم المورد أو نص فاصل (اختياري)",
     "INSERT_DIVIDER": "إدراج فاصل",
-    "DIVIDER_DEFAULT": "فاصل"
+    "DIVIDER_DEFAULT": "فاصل",
+    "NOTES_PLACEHOLDER": "ملاحظات"
   }
 }
