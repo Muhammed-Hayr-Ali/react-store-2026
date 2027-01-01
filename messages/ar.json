@@ -1544,7 +1544,10 @@
     "LOSS_LABEL": "الخسارة:",
     "MARGIN_LABEL": "النسبة:",
 
-    "MORE_VARIANT_OPTIONS": "خيارات إضافية"
+    "MORE_VARIANT_OPTIONS": "خيارات إضافية",
+
+    "PRINT_LABEL": "طباعة بطاقة المنتج",
+    "PRINT_LABEL_ERROR": "تعذرت طباعة بطاقة المنتج"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",

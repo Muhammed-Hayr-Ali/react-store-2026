@@ -1537,8 +1537,10 @@
     "PROFIT_LABEL": "Profit:",
     "LOSS_LABEL": "Loss:",
     "MARGIN_LABEL": "Margin:",
-    "MORE_VARIANT_OPTIONS": "More options"
+    "MORE_VARIANT_OPTIONS": "More options",
 
+    "PRINT_LABEL": "Print product label",
+    "PRINT_LABEL_ERROR": "Failed to print product label"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
