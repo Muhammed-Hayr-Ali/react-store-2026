@@ -4177,5 +4177,33 @@
     "DELETE_SUCCESS": "تم حذف الإعداد بنجاح.",
     "ROWS_PER_PAGE": "عدد الصفوف",
     "PAGE_COUNTER": "صفحة {page} من {total}"
+  },
+
+  "PurchaseOrder": {
+    "TITLE": "إنشاء طلبية",
+    "DESCRIPTION": "إنشاء طلبية للطباعة الحرارية",
+    "PRINT_TITLE": "طلبية شراء",
+    "SEARCH_PLACEHOLDER": "ابحث عن منتج بالاسم أو الباركود أو SKU...",
+    "NAME_PLACEHOLDER": "اسم المنتج أو منتج جديد",
+    "PACK_COST_PLACEHOLDER": "سعر الطرد",
+    "QTY_PLACEHOLDER": "العدد",
+    "ADD": "إضافة",
+    "HIDE_PRICES_ON_INVOICE": "إزالة السعر والمجموع من الفاتورة",
+    "COL_ITEM": "الصنف",
+    "COL_QTY": "العدد",
+    "COL_TOTAL": "الإجمالي",
+    "EMPTY_LINES": "لم تُضف أي أصناف بعد",
+    "CUSTOM_BADGE": "جديد",
+    "REMOVE_LINE": "حذف السطر",
+    "TOTAL_SYP": "إجمالي الليرة",
+    "TOTAL_USD": "إجمالي الدولار",
+    "ITEMS_SUMMARY": "الأصناف: {items} • إجمالي العدد: {qty}",
+    "SYP_SUFFIX": "ل.س",
+    "CLEAR": "تفريغ",
+    "PRINT": "طباعة الطلبية",
+    "PRINT_ERROR": "تعذرت طباعة الطلبية",
+    "DIVIDER_PLACEHOLDER": "اسم المورد أو نص فاصل (اختياري)",
+    "INSERT_DIVIDER": "إدراج فاصل",
+    "DIVIDER_DEFAULT": "فاصل"
   }
 }

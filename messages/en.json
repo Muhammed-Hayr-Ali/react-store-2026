@@ -4168,5 +4168,33 @@
     "DELETE_SUCCESS": "Setting deleted successfully.",
     "ROWS_PER_PAGE": "Rows per page",
     "PAGE_COUNTER": "Page {page} of {total}"
+  },
+
+  "PurchaseOrder": {
+    "TITLE": "Create Purchase Order",
+    "DESCRIPTION": "Create a purchase order for thermal printing",
+    "PRINT_TITLE": "Purchase Order",
+    "SEARCH_PLACEHOLDER": "Search product by name, barcode, or SKU...",
+    "NAME_PLACEHOLDER": "Product or custom item name",
+    "PACK_COST_PLACEHOLDER": "Pack cost",
+    "QTY_PLACEHOLDER": "Qty",
+    "ADD": "Add",
+    "HIDE_PRICES_ON_INVOICE": "Hide prices and totals on invoice",
+    "COL_ITEM": "Item",
+    "COL_QTY": "Qty",
+    "COL_TOTAL": "Total",
+    "EMPTY_LINES": "No items added yet",
+    "CUSTOM_BADGE": "New",
+    "REMOVE_LINE": "Remove row",
+    "TOTAL_SYP": "SYP Total",
+    "TOTAL_USD": "USD Total",
+    "ITEMS_SUMMARY": "Items: {items} • Total qty: {qty}",
+    "SYP_SUFFIX": "SYP",
+    "CLEAR": "Clear",
+    "PRINT": "Print Order",
+    "PRINT_ERROR": "Failed to print purchase order",
+    "DIVIDER_PLACEHOLDER": "Supplier name or divider text (optional)",
+    "INSERT_DIVIDER": "Insert divider",
+    "DIVIDER_DEFAULT": "Divider"
   }
 }

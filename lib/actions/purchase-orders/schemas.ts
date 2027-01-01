@@ -1,12 +1,15 @@
 /**
  * @file lib/actions/purchase-orders/schemas.ts
- * @description Zod validation schemas for standalone purchase order draft lines and print payloads.
+ * @description Zod validation schemas for standalone purchase order lines, dividers, and print payloads.
  */
 import { z } from "zod"
 
 export const purchaseOrderCurrencySchema = z.enum(["SYP", "USD"])
 
+export const purchaseOrderLineKindSchema = z.enum(["item", "divider"])
+
 export const purchaseOrderLineInputSchema = z.object({
+  kind: purchaseOrderLineKindSchema.optional().default("item"),
   productId: z.string().uuid().nullable().optional().default(null),
   name: z
     .string()
@@ -20,13 +23,14 @@ export const purchaseOrderLineInputSchema = z.object({
     .max(Number.MAX_SAFE_INTEGER)
     .default(0),
   currency: purchaseOrderCurrencySchema.default("SYP"),
-  quantity: z.number().int().min(1).max(1_000_000).default(1),
+  quantity: z.number().int().min(0).max(1_000_000).default(1),
   isCustom: z.boolean().default(false),
 })
 
 export const purchaseOrderPrintPayloadSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   createdAt: z.date().optional(),
+  includePrices: z.boolean().optional().default(true),
   items: z.array(purchaseOrderLineInputSchema).min(1),
   totalSyp: z.number().finite().nonnegative(),
   totalUsd: z.number().finite().nonnegative(),

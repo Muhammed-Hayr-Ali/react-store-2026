@@ -1,4 +1,9 @@
+/**
+ * @file app/[locale]/dashboard/layout.tsx
+ * @description Dashboard layout with localized sidebar, top utility toolbar (notifications, quick note, calendar, calculator, purchase order), and auth/permission guards.
+ */
 import { getLocale } from "next-intl/server"
+import { notFound, redirect } from "next/navigation"
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import {
@@ -7,17 +12,19 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
-import { CalculatorDialog } from "@/components/dashboard/shared/calculator"
-import { CalendarPopover } from "@/components/dashboard/shared/calendar"
-import { NotificationsPopover } from "@/components/dashboard/shared/notifications-popover"
-import { QuickNotePopover } from "@/components/dashboard/shared/quick-note"
-import { getCurrentUser } from "@/lib/actions/users"
-import { getNotifications } from "@/lib/actions/notifications"
-import { notFound, redirect } from "next/navigation"
-import { APP_ROUTES } from "@/lib/config/app-routes"
-import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import {
+  CalculatorDialog,
+  CalendarPopover,
+  NotificationsPopover,
+  PurchaseOrderDialog,
+  QuickNotePopover,
+} from "@/components/dashboard/shared"
 import { NavUser } from "@/components/dashboard/nav-user"
 import { MobileMenuTrigger } from "@/components/dashboard/mobile-menu-trigger"
+import { getCurrentUser } from "@/lib/actions/users"
+import { getNotifications } from "@/lib/actions/notifications"
+import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
+import { APP_ROUTES } from "@/lib/config/app-routes"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -25,6 +32,7 @@ interface DashboardLayoutProps {
   showCalendar?: boolean
   showQuickNote?: boolean
   showNotifications?: boolean
+  showPurchaseOrder?: boolean
 }
 
 export default async function DashboardLayout({
@@ -33,6 +41,7 @@ export default async function DashboardLayout({
   showCalendar = true,
   showQuickNote = true,
   showNotifications = true,
+  showPurchaseOrder = true,
 }: Readonly<DashboardLayoutProps>) {
   const locale = await getLocale()
   const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
@@ -78,7 +87,11 @@ export default async function DashboardLayout({
     : 0
 
   const hasUtilityActions =
-    showNotifications || showQuickNote || showCalendar || showCalculator
+    showNotifications ||
+    showQuickNote ||
+    showCalendar ||
+    showCalculator ||
+    showPurchaseOrder
 
   return (
     <SidebarProvider>
@@ -100,55 +113,67 @@ export default async function DashboardLayout({
           </div>
 
           <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-            <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-              {hasUtilityActions && (
-                <div className="flex items-center gap-1">
-                  {showNotifications && (
-                    <NotificationsPopover
-                      userId={currentUser.id}
-                      initialItems={initialNotifications}
-                      initialUnreadCount={initialUnreadNotifications}
-                    />
-                  )}
-                  {showQuickNote && (
-                    <div className="hidden md:flex md:items-center">
-                      {showNotifications && (
-                        <span
-                          aria-hidden
-                          className="mx-1 h-4 w-px bg-border/60"
-                        />
-                      )}
-                      <QuickNotePopover />
-                    </div>
-                  )}
-                  {showCalendar && (
-                    <div className="hidden md:flex md:items-center">
-                      {(showNotifications || showQuickNote) && (
-                        <span
-                          aria-hidden
-                          className="mx-1 h-4 w-px bg-border/60"
-                        />
-                      )}
-                      <CalendarPopover />
-                    </div>
-                  )}
-                  {showCalculator && (
-                    <div className="hidden md:flex md:items-center">
-                      {(showNotifications || showQuickNote || showCalendar) && (
-                        <span
-                          aria-hidden
-                          className="mx-1 h-4 w-px bg-border/60"
-                        />
-                      )}
-                      <CalculatorDialog />
-                    </div>
-                  )}
-                </div>
-              )}
+            {hasUtilityActions && (
+              <div className="flex items-center gap-1">
+                {showNotifications && (
+                  <NotificationsPopover
+                    userId={currentUser.id}
+                    initialItems={initialNotifications}
+                    initialUnreadCount={initialUnreadNotifications}
+                  />
+                )}
+                {showQuickNote && (
+                  <div className="hidden md:flex md:items-center">
+                    {showNotifications && (
+                      <span
+                        aria-hidden
+                        className="mx-1 h-4 w-px bg-border/60"
+                      />
+                    )}
+                    <QuickNotePopover />
+                  </div>
+                )}
+                {showCalendar && (
+                  <div className="hidden md:flex md:items-center">
+                    {(showNotifications || showQuickNote) && (
+                      <span
+                        aria-hidden
+                        className="mx-1 h-4 w-px bg-border/60"
+                      />
+                    )}
+                    <CalendarPopover />
+                  </div>
+                )}
+                {showCalculator && (
+                  <div className="hidden md:flex md:items-center">
+                    {(showNotifications || showQuickNote || showCalendar) && (
+                      <span
+                        aria-hidden
+                        className="mx-1 h-4 w-px bg-border/60"
+                      />
+                    )}
+                    <CalculatorDialog />
+                  </div>
+                )}
+                {showPurchaseOrder && (
+                  <div className="hidden md:flex md:items-center">
+                    {(showNotifications ||
+                      showQuickNote ||
+                      showCalendar ||
+                      showCalculator) && (
+                      <span
+                        aria-hidden
+                        className="mx-1 h-4 w-px bg-border/60"
+                      />
+                    )}
+                    <PurchaseOrderDialog />
+                  </div>
+                )}
+              </div>
+            )}
 
-              <div aria-hidden className="h-4 w-px shrink-0 bg-border/60" />
-              <NavUser />
-            </div>
+            <div aria-hidden className="h-4 w-px shrink-0 bg-border/60" />
+            <NavUser />
           </div>
         </header>
 

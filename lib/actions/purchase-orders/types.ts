@@ -1,7 +1,6 @@
-
 /**
  * @file lib/actions/purchase-orders/types.ts
- * @description Types for the standalone purchase order restock feature (catalog items, local lines, totals, and print payload).
+ * @description Types for the standalone purchase order restock feature (catalog items, lines, dividers/suppliers, totals, and print payload).
  */
 import type { PricingCurrency } from "@/lib/actions/products/types"
 
@@ -14,8 +13,11 @@ export interface PurchaseOrderCatalogItem {
   sku: string | null
 }
 
+export type PurchaseOrderLineKind = "item" | "divider"
+
 export interface PurchaseOrderLine {
   id: string
+  kind: PurchaseOrderLineKind
   productId: string | null
   name: string
   packCost: number // Stored in cents for USD, integer units for SYP
@@ -32,6 +34,8 @@ export interface PurchaseOrderTotals {
 }
 
 export interface PurchaseOrderPrintItem {
+  kind?: PurchaseOrderLineKind
+  productId?: string | null
   name: string
   quantity: number
   packCost: number
@@ -42,6 +46,7 @@ export interface PurchaseOrderPrintItem {
 export interface PurchaseOrderPrintPayload {
   title?: string
   createdAt?: Date
+  includePrices?: boolean
   items: PurchaseOrderPrintItem[]
   totalSyp: number
   totalUsd: number

@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/print-purchase-order.ts
- * @description Standalone Canvas-based thermal print utility for purchase orders with dual-currency (SYP/USD) totals and Web Serial / print dialog fallback.
+ * @description Standalone Canvas-based thermal print utility for purchase orders with supplier/divider rows, optional price hiding, and dual-currency totals.
  */
 import type {
   PurchaseOrderPrintItem,
@@ -72,9 +72,14 @@ function formatItemLabel(item: PurchaseOrderPrintItem): string {
   return item.isCustom ? `${item.name} (جديد)` : item.name
 }
 
+function isDivider(item: PurchaseOrderPrintItem): boolean {
+  return item.kind === "divider"
+}
+
 export function drawPurchaseOrder({
   title = "طلبية شراء",
   createdAt = new Date(),
+  includePrices = true,
   items,
   totalSyp,
   totalUsd,
@@ -83,19 +88,23 @@ export function drawPurchaseOrder({
   const mCtx = measureCanvas.getContext("2d")!
   mCtx.font = `700 22px ${FONT}`
 
-  const colItemW = 286
-  const colQtyW = 78
-  const colTotalW = WIDTH - PADDING * 2 - colItemW - colQtyW
+  const tableW = WIDTH - PADDING * 2
+  const colQtyW = includePrices ? 78 : 112
+  const colTotalW = includePrices ? tableW - 286 - colQtyW : 0
+  const colItemW = tableW - colQtyW - colTotalW
 
   const rowHeights = items.map((item) => {
-    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 12, 2)
+    if (isDivider(item)) return 40
+    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 14, 2)
     return Math.max(44, lines.length * 26 + 14)
   })
+
+  const productItemsCount = items.filter((item) => !isDivider(item)).length
 
   const headerH = 82
   const tableHeadH = 38
   const rowsH = rowHeights.reduce((sum, h) => sum + h, 0)
-  const totalsH = 92
+  const totalsH = includePrices ? 92 : 44
   const bottomMargin = 36
 
   const canvas = document.createElement("canvas")
@@ -121,32 +130,61 @@ export function drawPurchaseOrder({
     minute: "2-digit",
   })
   ctx.font = `600 18px ${FONT}`
-  ctx.fillText(`${dateStr}  •  الأصناف: ${items.length}`, WIDTH / 2, 62)
+  ctx.fillText(`${dateStr}  •  الأصناف: ${productItemsCount}`, WIDTH / 2, 62)
 
   let y = headerH
 
   ctx.strokeStyle = "#000"
   ctx.lineWidth = 2
-  ctx.strokeRect(PADDING, y, WIDTH - PADDING * 2, tableHeadH)
+  ctx.strokeRect(PADDING, y, tableW, tableHeadH)
 
   ctx.font = `800 20px ${FONT}`
   ctx.textAlign = "right"
   ctx.fillText("الصنف", WIDTH - PADDING - 10, y + tableHeadH / 2)
-  ctx.textAlign = "center"
-  ctx.fillText("العدد", PADDING + colTotalW + colQtyW / 2, y + tableHeadH / 2)
-  ctx.textAlign = "left"
-  ctx.fillText("الإجمالي", PADDING + 10, y + tableHeadH / 2)
+
+  if (includePrices) {
+    ctx.textAlign = "center"
+    ctx.fillText(
+      "العدد",
+      PADDING + colTotalW + colQtyW / 2,
+      y + tableHeadH / 2
+    )
+    ctx.textAlign = "left"
+    ctx.fillText("الإجمالي", PADDING + 10, y + tableHeadH / 2)
+  } else {
+    ctx.textAlign = "left"
+    ctx.fillText("العدد", PADDING + 16, y + tableHeadH / 2)
+  }
 
   y += tableHeadH
 
   items.forEach((item, idx) => {
     const h = rowHeights[idx]
-    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 12, 2)
+
+    if (isDivider(item)) {
+      ctx.fillStyle = "#f2f2f2"
+      ctx.fillRect(PADDING, y, tableW, h)
+      ctx.strokeStyle = "#000"
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(PADDING, y, tableW, h)
+
+      ctx.fillStyle = "#000"
+      ctx.font = `800 20px ${FONT}`
+      ctx.textAlign = "center"
+      ctx.direction = "rtl"
+      const label = item.name.trim() ? `— ${item.name.trim()} —` : "──────────"
+      ctx.fillText(label, WIDTH / 2, y + h / 2, tableW - 20)
+
+      y += h
+      return
+    }
+
+    const lines = wrapLines(mCtx, formatItemLabel(item), colItemW - 14, 2)
     const lineTotal = item.packCost * item.quantity
 
     ctx.strokeStyle = "#000"
     ctx.lineWidth = 1
-    ctx.strokeRect(PADDING, y, WIDTH - PADDING * 2, h)
+    ctx.strokeRect(PADDING, y, tableW, h)
 
     ctx.fillStyle = "#000"
     ctx.font = `700 22px ${FONT}`
@@ -154,25 +192,32 @@ export function drawPurchaseOrder({
     ctx.direction = "rtl"
     lines.forEach((line, lIdx) => {
       const textY = y + 16 + lIdx * 25
-      ctx.fillText(line, WIDTH - PADDING - 10, textY, colItemW - 12)
+      ctx.fillText(line, WIDTH - PADDING - 10, textY, colItemW - 14)
     })
 
-    ctx.font = `800 22px ${FONT}`
-    ctx.textAlign = "center"
-    ctx.direction = "ltr"
-    ctx.fillText(
-      String(item.quantity),
-      PADDING + colTotalW + colQtyW / 2,
-      y + h / 2
-    )
+    if (includePrices) {
+      ctx.font = `800 22px ${FONT}`
+      ctx.textAlign = "center"
+      ctx.direction = "ltr"
+      ctx.fillText(
+        String(item.quantity),
+        PADDING + colTotalW + colQtyW / 2,
+        y + h / 2
+      )
 
-    ctx.font = `700 20px ${FONT}`
-    ctx.textAlign = "left"
-    ctx.fillText(
-      formatMoney(lineTotal, item.currency),
-      PADDING + 10,
-      y + h / 2
-    )
+      ctx.font = `700 20px ${FONT}`
+      ctx.textAlign = "left"
+      ctx.fillText(
+        formatMoney(lineTotal, item.currency),
+        PADDING + 10,
+        y + h / 2
+      )
+    } else {
+      ctx.font = `800 22px ${FONT}`
+      ctx.textAlign = "left"
+      ctx.direction = "ltr"
+      ctx.fillText(String(item.quantity), PADDING + 16, y + h / 2)
+    }
 
     y += h
   })
@@ -180,20 +225,34 @@ export function drawPurchaseOrder({
   y += 14
   ctx.fillStyle = "#000"
   ctx.font = `900 24px ${FONT}`
-  ctx.direction = "rtl"
-  ctx.textAlign = "right"
-  ctx.fillText("إجمالي الليرة:", WIDTH - PADDING, y + 16)
-  ctx.textAlign = "left"
-  ctx.direction = "ltr"
-  ctx.fillText(formatMoney(totalSyp, "SYP"), PADDING, y + 16)
 
-  y += 40
-  ctx.direction = "rtl"
-  ctx.textAlign = "right"
-  ctx.fillText("إجمالي الدولار:", WIDTH - PADDING, y + 16)
-  ctx.textAlign = "left"
-  ctx.direction = "ltr"
-  ctx.fillText(formatMoney(totalUsd, "USD"), PADDING, y + 16)
+  if (includePrices) {
+    ctx.direction = "rtl"
+    ctx.textAlign = "right"
+    ctx.fillText("إجمالي الليرة:", WIDTH - PADDING, y + 16)
+    ctx.textAlign = "left"
+    ctx.direction = "ltr"
+    ctx.fillText(formatMoney(totalSyp, "SYP"), PADDING, y + 16)
+
+    y += 40
+    ctx.direction = "rtl"
+    ctx.textAlign = "right"
+    ctx.fillText("إجمالي الدولار:", WIDTH - PADDING, y + 16)
+    ctx.textAlign = "left"
+    ctx.direction = "ltr"
+    ctx.fillText(formatMoney(totalUsd, "USD"), PADDING, y + 16)
+  } else {
+    const totalQty = items.reduce(
+      (sum, item) => (isDivider(item) ? sum : sum + item.quantity),
+      0
+    )
+    ctx.direction = "rtl"
+    ctx.textAlign = "right"
+    ctx.fillText("مجموع العدد:", WIDTH - PADDING, y + 16)
+    ctx.textAlign = "left"
+    ctx.direction = "ltr"
+    ctx.fillText(String(totalQty), PADDING, y + 16)
+  }
 
   return canvas
 }
