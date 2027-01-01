@@ -1537,7 +1537,14 @@
     "SEARCH_ATTRIBUTE": "ابحث عن خاصية...",
     "NO_RESULTS": "لا توجد نتائج مطابقة",
     "UNIT_COST": "تكلفة القطعة",
-    "PRICE_BELOW_UNIT_COST": "السعر لا يمكن أن يكون أقل من تكلفة القطعة"
+    "PRICE_BELOW_UNIT_COST": "السعر لا يمكن أن يكون أقل من تكلفة القطعة",
+
+    "UNIT_COST_LABEL": "التكلفة:",
+    "PROFIT_LABEL": "الربح:",
+    "LOSS_LABEL": "الخسارة:",
+    "MARGIN_LABEL": "النسبة:",
+
+    "MORE_VARIANT_OPTIONS": "خيارات إضافية"
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "تقييمات العملاء",

@@ -16,6 +16,7 @@ import {
   useFieldArray,
   Control,
   useWatch,
+  useFormState,
   UseFormSetValue,
   UseFormTrigger,
   FieldError as RHFFieldError,
@@ -51,6 +52,12 @@ import {
   Check,
 } from "lucide-react"
 
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Input } from "@/components/ui/input"
@@ -76,13 +83,6 @@ import {
 } from "@/components/ui/field"
 import { InputGroup, InputGroupTextarea } from "@/components/ui/input-group"
 import { Switch } from "@/components/ui/switch"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -112,7 +112,6 @@ import {
 } from "@/lib/actions/products/assistant/draft-helpers"
 import { PRODUCT_ASSISTANT_VARIANTS_MAX } from "@/lib/actions/products/assistant/schemas"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
-import { formatOrderAmount } from "@/lib/utils/format-order-amount"
 
 import { Category } from "@/lib/actions/categories"
 import type { BrandRecord } from "@/lib/actions/brands/types"
@@ -124,7 +123,6 @@ import { DeleteBrandDialog } from "@/components/dashboard/brands/delete-brand-di
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
 import { BucketImagePicker } from "@/components/shared/bucket-image-picker"
 import { StorageImage } from "@/components/shared/storage-image"
-
 
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 import {
@@ -338,6 +336,142 @@ function flattenCategoryTree(categories: Category[]): CategoryTreeRow[] {
   return rows
 }
 
+/** اختيار عملة التسعير: زر صغير في رأس القسم. */
+function CurrencyPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: PricingCurrency
+  onChange: (value: PricingCurrency) => void
+  disabled?: boolean
+}) {
+  const t = useTranslations("ProductForm")
+  const [open, setOpen] = React.useState(false)
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          aria-label={t("PRICING_CURRENCY")}
+          className="h-8 shrink-0 cursor-pointer gap-1.5 px-2.5 text-xs"
+        >
+          {value}
+          <ChevronsUpDownIcon className="size-3.5 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-40 gap-0 p-1">
+        {(["SYP", "USD"] as const).map((currency) => (
+          <Button
+            key={currency}
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={value === currency}
+            onClick={() => {
+              onChange(currency)
+              setOpen(false)
+            }}
+            className={cn(
+              "h-8 w-full cursor-pointer justify-start text-xs",
+              value === currency && "bg-muted font-semibold"
+            )}
+          >
+            {t(`CURRENCY_${currency}`)}
+          </Button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** تكلفة القطعة ومقدار الربح ونسبته، بنفس شكل الإضافة السريعة في نقطة البيع. */
+function PricingSummary({
+  price,
+  packCost,
+  unitsPerPack,
+  currency,
+}: {
+  price: number
+  packCost: unknown
+  unitsPerPack: unknown
+  currency: PricingCurrency
+}) {
+  const t = useTranslations("POS")
+  if (packCost === null || packCost === undefined || packCost === "")
+    return null
+
+  const cost = Number(packCost)
+  if (!Number.isFinite(cost) || cost < 0) return null
+
+  // القيم المخزنة بالدولار تكون بالسنت
+  const scale = currency === "USD" ? 100 : 1
+  const unitCost = cost / scale / Math.max(1, Number(unitsPerPack) || 1)
+  const profit = price / scale - unitCost
+  const percent = unitCost > 0 ? (profit / unitCost) * 100 : null
+  const isLoss = profit < 0
+  const format = (value: number, digits = currency === "USD" ? 2 : 1) =>
+    String(Number(value.toFixed(digits)))
+  const sign = (value: number) => (value > 0 ? "+" : "")
+  const chip =
+    "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold"
+
+  return (
+    <div className="col-span-2 grid grid-cols-3 gap-2 py-1 text-xs tabular-nums">
+      <span
+        className={cn(chip, "bg-blue-500/10 text-blue-700 dark:text-blue-400")}
+      >
+        <span>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
+        <bdi dir="ltr">
+          {format(unitCost)} {currency}
+        </bdi>
+      </span>
+
+      {price > 0 && (
+        <>
+          <span
+            className={cn(
+              chip,
+              isLoss
+                ? "bg-destructive/10 text-destructive"
+                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+            )}
+          >
+            <span>
+              {t(isLoss ? "QUICK_ADD.LOSS_LABEL" : "QUICK_ADD.PROFIT_LABEL")}
+            </span>
+            <bdi dir="ltr">
+              {sign(profit)}
+              {format(profit)} {currency}
+            </bdi>
+          </span>
+
+          {percent !== null && (
+            <span
+              className={cn(
+                chip,
+                isLoss
+                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                  : "bg-violet-500/10 text-violet-700 dark:text-violet-400"
+              )}
+            >
+              <span>{t("QUICK_ADD.MARGIN_LABEL")}</span>
+              <bdi dir="ltr">
+                {sign(percent)}
+                {format(percent, 1)}%
+              </bdi>
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 function ProductFieldError({ error }: { error?: RHFFieldError }) {
   const t = useTranslations("ProductForm")
 
@@ -514,9 +648,7 @@ export default function ProductForm({
 
   const isEditing = Boolean(product)
   const productRecord = product as
-    | (ProductWithRelations & { pricing_currency?: unknown })
-    | null
-    | undefined
+    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
 
   const [categoryOpen, setCategoryOpen] = React.useState(false)
   const [brandOpen, setBrandOpen] = React.useState(false)
@@ -2019,53 +2151,112 @@ export default function ProductForm({
 
             {/* 4. Pricing & Packaging Cost */}
             <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-              <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <DollarSignIcon className="size-4 text-primary" />
-                <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
-                    {t("PRICING")}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {t("PRICING_DESCRIPTION")}
-                  </p>
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <DollarSignIcon className="size-4 text-primary" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-card-foreground">
+                      {t("PRICING")}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {t("PRICING_DESCRIPTION")}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Controller
                   name="pricing_currency"
+                  control={control}
+                  render={({ field }) => (
+                    <CurrencyPicker
+                      value={normalizePricingCurrency(field.value)}
+                      onChange={field.onChange}
+                      disabled={isBusy}
+                    />
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <Controller
+                  name="pack_cost"
                   control={control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
                       <FieldLabel
-                        htmlFor="product-pricing-currency"
+                        htmlFor="product-pack-cost"
                         className="text-xs"
                       >
-                        {t("PRICING_CURRENCY")}{" "}
-                        <span className="text-destructive">*</span>
+                        {t("PACK_COST")} ({productPricingCurrency})
                       </FieldLabel>
-                      <Select
-                        value={normalizePricingCurrency(field.value)}
-                        onValueChange={(val) =>
-                          field.onChange(normalizePricingCurrency(val))
-                        }
+                      <Input
+                        id="product-pack-cost"
+                        type="number"
+                        min="0"
+                        step={productMoneyInputProps.step}
+                        inputMode={productMoneyInputProps.inputMode}
+                        placeholder={t("OPTIONAL")}
+                        className="h-8 text-xs tabular-nums"
+                        value={formatStoredMoneyForInput(
+                          field.value,
+                          productPricingCurrency
+                        )}
+                        onChange={(e) => {
+                          const next = parseMoneyInputToStored(
+                            e.target.value,
+                            productPricingCurrency,
+                            null
+                          )
+                          field.onChange(next)
+                          syncPackFollowers("pack_cost", next)
+                        }}
+                        onFocus={(e) => {
+                          capturePackFollowers("pack_cost")
+                          e.target.select()
+                        }}
+                        onWheel={(e) => e.currentTarget.blur()}
+                      />
+                      {fieldState.invalid && (
+                        <ProductFieldError error={fieldState.error} />
+                      )}
+                    </Field>
+                  )}
+                />
+
+                <Controller
+                  name="units_per_pack"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid}>
+                      <FieldLabel
+                        htmlFor="product-units-per-pack"
+                        className="text-xs"
                       >
-                        <SelectTrigger
-                          id="product-pricing-currency"
-                          aria-invalid={fieldState.invalid}
-                          className="h-8 text-xs"
-                        >
-                          <SelectValue placeholder={t("PRICING_CURRENCY")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="SYP" className="text-xs">
-                            {t("CURRENCY_SYP")}
-                          </SelectItem>
-                          <SelectItem value="USD" className="text-xs">
-                            {t("CURRENCY_USD")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                        {t("UNITS_PER_PACK")}
+                      </FieldLabel>
+                      <Input
+                        id="product-units-per-pack"
+                        type="number"
+                        step="1"
+                        min="1"
+                        inputMode="numeric"
+                        className="h-8 text-xs tabular-nums"
+                        value={
+                          field.value === null || field.value === undefined
+                            ? ""
+                            : String(field.value)
+                        }
+                        onChange={(e) => {
+                          const next = parseIntegerFieldValue(e.target.value, 1)
+                          field.onChange(next)
+                          syncPackFollowers("units_per_pack", next)
+                        }}
+                        onFocus={(e) => {
+                          capturePackFollowers("units_per_pack")
+                          e.target.select()
+                        }}
+                        onWheel={(e) => e.currentTarget.blur()}
+                      />
                       {fieldState.invalid && (
                         <ProductFieldError error={fieldState.error} />
                       )}
@@ -2161,124 +2352,13 @@ export default function ProductForm({
                   )}
                 />
 
-                <Controller
-                  name="pack_cost"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel
-                        htmlFor="product-pack-cost"
-                        className="text-xs"
-                      >
-                        {t("PACK_COST")} ({productPricingCurrency})
-                      </FieldLabel>
-                      <Input
-                        id="product-pack-cost"
-                        type="number"
-                        min="0"
-                        step={productMoneyInputProps.step}
-                        inputMode={productMoneyInputProps.inputMode}
-                        placeholder={t("OPTIONAL")}
-                        className="h-8 text-xs tabular-nums"
-                        value={formatStoredMoneyForInput(
-                          field.value,
-                          productPricingCurrency
-                        )}
-                        onChange={(e) => {
-                          const next = parseMoneyInputToStored(
-                            e.target.value,
-                            productPricingCurrency,
-                            null
-                          )
-                          field.onChange(next)
-                          syncPackFollowers("pack_cost", next)
-                        }}
-                        onFocus={(e) => {
-                          capturePackFollowers("pack_cost")
-                          e.target.select()
-                        }}
-                        onWheel={(e) => e.currentTarget.blur()}
-                      />
-                      {fieldState.invalid && (
-                        <ProductFieldError error={fieldState.error} />
-                      )}
-                    </Field>
-                  )}
+                <PricingSummary
+                  price={productPrice}
+                  packCost={productPackCost}
+                  unitsPerPack={productUnitsPerPack}
+                  currency={productPricingCurrency}
                 />
-
-                <Controller
-                  name="units_per_pack"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel
-                        htmlFor="product-units-per-pack"
-                        className="text-xs"
-                      >
-                        {t("UNITS_PER_PACK")}
-                      </FieldLabel>
-                      <Input
-                        id="product-units-per-pack"
-                        type="number"
-                        step="1"
-                        min="1"
-                        inputMode="numeric"
-                        className="h-8 text-xs tabular-nums"
-                        value={
-                          field.value === null || field.value === undefined
-                            ? ""
-                            : String(field.value)
-                        }
-                        onChange={(e) => {
-                          const next = parseIntegerFieldValue(e.target.value, 1)
-                          field.onChange(next)
-                          syncPackFollowers("units_per_pack", next)
-                        }}
-                        onFocus={(e) => {
-                          capturePackFollowers("units_per_pack")
-                          e.target.select()
-                        }}
-                        onWheel={(e) => e.currentTarget.blur()}
-                      />
-                      {fieldState.invalid && (
-                        <ProductFieldError error={fieldState.error} />
-                      )}
-                    </Field>
-                  )}
-                />
-
-                <Field>
-                  <FieldLabel htmlFor="product-unit-cost" className="text-xs">
-                    {t("UNIT_COST")} ({productPricingCurrency})
-                  </FieldLabel>
-                  <Input
-                    id="product-unit-cost"
-                    type="text"
-                    readOnly
-                    tabIndex={-1}
-                    aria-readonly="true"
-                    value={formatStoredMoneyForInput(
-                      productUnitCostStored,
-                      productPricingCurrency
-                    )}
-                    placeholder="—"
-                    className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
-                  />
-                </Field>
               </div>
-
-              {isEditing && product?.unit_cost != null && (
-                <p className="mt-3 text-[11px] text-muted-foreground tabular-nums">
-                  {t("UNIT_COST_READONLY")}:{" "}
-                  <bdi>
-                    {formatOrderAmount(
-                      Number(product.unit_cost),
-                      productPricingCurrency,
-                      locale
-                    )}
-                  </bdi>
-                </p>
-              )}
             </div>
 
             {/* 5. Inventory & Codes */}
@@ -2318,7 +2398,7 @@ export default function ProductForm({
                             className="pe-9 font-mono text-xs"
                             dir="ltr"
                           />
-                          <div className="pointer-events-none absolute inset-y-0 end-1 flex items-center">
+                          <div className="pointer-events-none absolute inset-y-0 inset-e-1 flex items-center">
                             <Button
                               type="button"
                               variant="ghost"
@@ -2950,6 +3030,22 @@ function VariantCard({
     string | null
   >(null)
   const [variantScannerOpen, setVariantScannerOpen] = React.useState(false)
+  const [moreValue, setMoreValue] = React.useState("")
+  // نفتح الأكورديون إن كان فيه خطأ حتى لا يبقى مخفياً
+  const { errors: formErrors } = useFormState({ control, name: "variants" })
+  const variantErrors = formErrors.variants?.[index]
+  const hasHiddenError = (
+    [
+      "name",
+      "barcode",
+      "sku",
+      "pricing_currency",
+      "price",
+      "compare_at_price",
+      "pack_cost",
+      "units_per_pack",
+    ] as const
+  ).some((key) => Boolean(variantErrors?.[key]))
 
   const expirationMinDate = startOfToday()
   const expirationMaxDate = addYears(expirationMinDate, 10)
@@ -3033,7 +3129,20 @@ function VariantCard({
         </Button>
       </div>
 
-      <div className="mb-3 flex flex-col gap-3 rounded-md border border-border/70 bg-background/60 p-3 sm:flex-row">
+      <div className="mb-3">
+        <Controller
+          name={`variants.${index}.attributes`}
+          control={control}
+          render={({ field }) => (
+            <VariantAttributesManager
+              attributes={field.value ?? {}}
+              suggestedKeys={usedAttributeKeys}
+              onChange={field.onChange}
+            />
+          )}
+        />
+      </div>
+      <div className="flex flex-col gap-3 rounded-md border border-border/70 bg-background/60 p-3 sm:flex-row">
         <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
           <AspectRatio
             ratio={1 / 1}
@@ -3087,119 +3196,505 @@ function VariantCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Controller
-          name={`variants.${index}.name`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("VARIANT_NAME_OPTIONAL")}
-              </FieldLabel>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                placeholder={t("VARIANT_NAME_PLACEHOLDER")}
-                className="h-8 text-xs"
+      <Accordion
+        type="single"
+        collapsible
+        value={hasHiddenError ? "more" : moreValue}
+        onValueChange={setMoreValue}
+        className="mt-3"
+      >
+        <AccordionItem value="more" className="">
+          <AccordionTrigger className="cursor-pointer py-2.5 text-xs font-semibold">
+            {t("MORE_VARIANT_OPTIONS")}
+          </AccordionTrigger>
+          <AccordionContent className="overflow-visible px-0.5 pt-1 pb-3 data-[state=closed]:overflow-hidden">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Controller
+                name={`variants.${index}.name`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("VARIANT_NAME_OPTIONAL")}
+                    </FieldLabel>
+                    <Input
+                      {...field}
+                      value={field.value ?? ""}
+                      placeholder={t("VARIANT_NAME_PLACEHOLDER")}
+                      className="h-8 text-xs"
+                    />
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
               />
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
 
-        <Controller
-          name={`variants.${index}.barcode`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("BARCODE")} ({t("OPTIONAL")})
-              </FieldLabel>
-              <div className="relative" dir="ltr">
-                <Input
-                  {...field}
-                  value={field.value ?? ""}
-                  placeholder="6210000000000"
-                  className="h-8 pe-8 font-mono text-xs"
-                  dir="ltr"
-                />
-                <div className="pointer-events-none absolute inset-y-0 end-0.5 flex items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setVariantScannerOpen(true)}
-                    title={
-                      locale.startsWith("ar")
-                        ? "مسح الباركود بالكاميرا"
-                        : "Scan barcode"
-                    }
-                    aria-label={
-                      locale.startsWith("ar")
-                        ? "مسح الباركود بالكاميرا"
-                        : "Scan barcode"
-                    }
-                    className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
-                  >
-                    <ScanBarcodeIcon className="size-3.5" />
-                  </Button>
-                </div>
-              </div>
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
+              <Controller
+                name={`variants.${index}.barcode`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("BARCODE")} ({t("OPTIONAL")})
+                    </FieldLabel>
+                    <div className="relative" dir="ltr">
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        placeholder="6210000000000"
+                        className="h-8 pe-8 font-mono text-xs"
+                        dir="ltr"
+                      />
+                      <div className="pointer-events-none absolute inset-y-0 inset-e-0.5 flex items-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setVariantScannerOpen(true)}
+                          title={
+                            locale.startsWith("ar")
+                              ? "مسح الباركود بالكاميرا"
+                              : "Scan barcode"
+                          }
+                          aria-label={
+                            locale.startsWith("ar")
+                              ? "مسح الباركود بالكاميرا"
+                              : "Scan barcode"
+                          }
+                          className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                        >
+                          <ScanBarcodeIcon className="size-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
 
-        <Controller
-          name={`variants.${index}.sku`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("SKU_CODE")} ({t("OPTIONAL")})
-              </FieldLabel>
-              <div className="relative">
-                <Input
-                  {...field}
-                  value={field.value ?? ""}
-                  placeholder={t("SKU_PLACEHOLDER")}
-                  className="h-8 pr-8 text-xs"
-                  dir="ltr"
-                  onChange={(e) => {
-                    const input = e.target
-                    const caret = input.selectionStart
-                    const sku = input.value.replace(/\s/g, "-").toUpperCase()
-                    field.onChange(sku)
-                    window.requestAnimationFrame(() =>
-                      input.setSelectionRange(caret, caret)
-                    )
-                  }}
+              <Controller
+                name={`variants.${index}.sku`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("SKU_CODE")} ({t("OPTIONAL")})
+                    </FieldLabel>
+                    <div className="relative">
+                      <Input
+                        {...field}
+                        value={field.value ?? ""}
+                        placeholder={t("SKU_PLACEHOLDER")}
+                        className="h-8 pr-8 text-xs"
+                        dir="ltr"
+                        onChange={(e) => {
+                          const input = e.target
+                          const caret = input.selectionStart
+                          const sku = input.value
+                            .replace(/\s/g, "-")
+                            .toUpperCase()
+                          field.onChange(sku)
+                          window.requestAnimationFrame(() =>
+                            input.setSelectionRange(caret, caret)
+                          )
+                        }}
+                      />
+                      <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={handleGenerateSku}
+                          title={t("GENERATE_SKU")}
+                          aria-label={t("GENERATE_SKU")}
+                          className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                        >
+                          <Wand2Icon className="size-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
+            </div>
+
+            <div className="mt-4 mb-3 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+              <h3 className="text-xs font-semibold">{t("PRICING")}</h3>
+              <Controller
+                name={`variants.${index}.pricing_currency`}
+                control={control}
+                render={({ field }) => (
+                  <CurrencyPicker
+                    value={normalizePricingCurrency(field.value)}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Controller
+                name={`variants.${index}.pack_cost`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("PACK_COST")} ({variantCurrency})
+                    </FieldLabel>
+                    <Input
+                      type="number"
+                      min="0"
+                      step={variantMoneyInputProps.step}
+                      inputMode={variantMoneyInputProps.inputMode}
+                      placeholder={t("OPTIONAL")}
+                      className="h-8 text-xs tabular-nums"
+                      value={formatStoredMoneyForInput(
+                        field.value,
+                        variantCurrency
+                      )}
+                      onChange={(e) =>
+                        field.onChange(
+                          parseMoneyInputToStored(
+                            e.target.value,
+                            variantCurrency,
+                            null
+                          )
+                        )
+                      }
+                      onFocus={(e) => e.target.select()}
+                      onWheel={(e) => e.currentTarget.blur()}
+                    />
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name={`variants.${index}.units_per_pack`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("UNITS_PER_PACK")}
+                    </FieldLabel>
+                    <Input
+                      type="number"
+                      step="1"
+                      min="1"
+                      inputMode="numeric"
+                      className="h-8 text-xs tabular-nums"
+                      value={
+                        field.value === null || field.value === undefined
+                          ? ""
+                          : String(field.value)
+                      }
+                      onChange={(e) =>
+                        field.onChange(
+                          parseIntegerFieldValue(e.target.value, 1)
+                        )
+                      }
+                      onFocus={(e) => e.target.select()}
+                      onWheel={(e) => e.currentTarget.blur()}
+                    />
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name={`variants.${index}.price`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("PRICE")} ({variantCurrency}){" "}
+                      <span className="text-destructive">*</span>
+                    </FieldLabel>
+                    <Input
+                      type="number"
+                      min="0"
+                      step={variantMoneyInputProps.step}
+                      inputMode={variantMoneyInputProps.inputMode}
+                      aria-invalid={fieldState.invalid}
+                      className="h-8 text-xs tabular-nums"
+                      value={formatStoredMoneyForInput(
+                        field.value,
+                        variantCurrency
+                      )}
+                      onChange={(e) => {
+                        field.onChange(
+                          parseMoneyInputToStored(
+                            e.target.value,
+                            variantCurrency,
+                            0
+                          )
+                        )
+                        void trigger(`variants.${index}.compare_at_price`)
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onWheel={(e) => e.currentTarget.blur()}
+                    />
+                    {isVariantPriceBelowCost && (
+                      <p className="text-[11px] text-amber-600 dark:text-amber-500">
+                        {t("PRICE_BELOW_UNIT_COST")}
+                      </p>
+                    )}
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name={`variants.${index}.compare_at_price`}
+                control={control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel className="text-xs">
+                      {t("COMPARE_AT_PRICE")} ({variantCurrency})
+                    </FieldLabel>
+                    <Input
+                      type="number"
+                      min="0"
+                      step={variantMoneyInputProps.step}
+                      inputMode={variantMoneyInputProps.inputMode}
+                      placeholder={t("OPTIONAL")}
+                      className="h-8 text-xs tabular-nums"
+                      value={formatStoredMoneyForInput(
+                        field.value,
+                        variantCurrency
+                      )}
+                      onChange={(e) =>
+                        field.onChange(
+                          parseMoneyInputToStored(
+                            e.target.value,
+                            variantCurrency,
+                            null
+                          )
+                        )
+                      }
+                      onFocus={(e) => e.target.select()}
+                      onWheel={(e) => e.currentTarget.blur()}
+                    />
+                    {fieldState.invalid && (
+                      <ProductFieldError error={fieldState.error} />
+                    )}
+                  </Field>
+                )}
+              />
+              <div className="sm:col-span-2">
+                <PricingSummary
+                  price={variantPrice}
+                  packCost={variantPackCost}
+                  unitsPerPack={variantUnitsPerPack}
+                  currency={variantCurrency}
                 />
-                <div className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleGenerateSku}
-                    title={t("GENERATE_SKU")}
-                    aria-label={t("GENERATE_SKU")}
-                    className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
-                  >
-                    <Wand2Icon className="size-3.5" />
-                  </Button>
-                </div>
               </div>
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
+            </div>
+
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Controller
+                  name={`variants.${index}.track_inventory`}
+                  control={control}
+                  render={({ field }) => (
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                      {t("TRACK_INVENTORY")}
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={(checked) => {
+                          field.onChange(checked)
+                          if (!checked) {
+                            setValue(
+                              `variants.${index}.low_stock_threshold`,
+                              0,
+                              { shouldDirty: true }
+                            )
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
+                />
+
+                <Controller
+                  name={`variants.${index}.is_active`}
+                  control={control}
+                  render={({ field }) => (
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                      {t("VARIANT_ACTIVE")}
+                      <Switch
+                        checked={Boolean(field.value)}
+                        onCheckedChange={field.onChange}
+                      />
+                    </label>
+                  )}
+                />
+              </div>
+
+              {tracksInventory && (
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-background/60 p-3 sm:grid-cols-3">
+                  <Controller
+                    name={`variants.${index}.stock_quantity`}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("STOCK_QUANTITY")}{" "}
+                          <span className="text-destructive">*</span>
+                        </FieldLabel>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          inputMode="numeric"
+                          className="h-8 text-xs tabular-nums"
+                          value={
+                            field.value === null || field.value === undefined
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) =>
+                            field.onChange(
+                              parseIntegerFieldValue(e.target.value, 0)
+                            )
+                          }
+                          onFocus={(e) => e.target.select()}
+                          onWheel={(e) => e.currentTarget.blur()}
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  <Controller
+                    name={`variants.${index}.low_stock_threshold`}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("LOW_STOCK_THRESHOLD")}
+                        </FieldLabel>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          inputMode="numeric"
+                          className="h-8 text-xs tabular-nums"
+                          value={
+                            field.value === null || field.value === undefined
+                              ? ""
+                              : String(field.value)
+                          }
+                          onChange={(e) =>
+                            field.onChange(
+                              parseIntegerFieldValue(e.target.value, 0)
+                            )
+                          }
+                          onFocus={(e) => e.target.select()}
+                          onWheel={(e) => e.currentTarget.blur()}
+                        />
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+
+                  <Controller
+                    name={`variants.${index}.expiration_date`}
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel className="text-xs">
+                          {t("EXPIRATION_DATE")}
+                        </FieldLabel>
+                        <Popover
+                          open={isExpirationPickerOpen}
+                          onOpenChange={setIsExpirationPickerOpen}
+                        >
+                          <div className="relative">
+                            <PopoverTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                aria-invalid={fieldState.invalid}
+                                className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                                  field.value ? "pe-8" : "text-muted-foreground"
+                                }`}
+                              >
+                                <CalendarIcon className="size-3.5 shrink-0" />
+                                {field.value
+                                  ? format(parseISO(field.value), "d/M/yyyy")
+                                  : t("OPTIONAL")}
+                              </Button>
+                            </PopoverTrigger>
+                            {field.value && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={t("CLEAR_DATE")}
+                                className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  field.onChange("")
+                                  setIsExpirationPickerOpen(false)
+                                }}
+                              >
+                                <XIcon className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                          <PopoverContent align="start" className="w-auto p-0">
+                            <Calendar
+                              mode="single"
+                              defaultMonth={
+                                field.value ? parseISO(field.value) : undefined
+                              }
+                              captionLayout="dropdown"
+                              startMonth={expirationMinDate}
+                              endMonth={expirationMaxDate}
+                              disabled={[
+                                { before: expirationMinDate },
+                                { after: expirationMaxDate },
+                              ]}
+                              selected={
+                                field.value ? parseISO(field.value) : undefined
+                              }
+                              onSelect={(date) => {
+                                field.onChange(
+                                  date ? format(date, "yyyy-MM-dd") : ""
+                                )
+                                setIsExpirationPickerOpen(false)
+                              }}
+                              locale={locale === "ar" ? arabicDateLocale : enUS}
+                              dir={locale === "ar" ? "rtl" : "ltr"}
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        {fieldState.invalid && (
+                          <ProductFieldError error={fieldState.error} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
               )}
-            </Field>
-          )}
-        />
-      </div>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
 
       <BarcodeScannerDialog
         open={variantScannerOpen}
@@ -3221,399 +3716,6 @@ function VariantCard({
           )
         }}
       />
-
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Controller
-          name={`variants.${index}.pricing_currency`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("PRICING_CURRENCY")}
-              </FieldLabel>
-              <Select
-                value={normalizePricingCurrency(field.value)}
-                onValueChange={(val) =>
-                  field.onChange(normalizePricingCurrency(val))
-                }
-              >
-                <SelectTrigger
-                  aria-invalid={fieldState.invalid}
-                  className="h-8 text-xs"
-                >
-                  <SelectValue placeholder={t("PRICING_CURRENCY")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SYP" className="text-xs">
-                    {t("CURRENCY_SYP")}
-                  </SelectItem>
-                  <SelectItem value="USD" className="text-xs">
-                    {t("CURRENCY_USD")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name={`variants.${index}.price`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("PRICE")} ({variantCurrency}){" "}
-                <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                type="number"
-                min="0"
-                step={variantMoneyInputProps.step}
-                inputMode={variantMoneyInputProps.inputMode}
-                aria-invalid={fieldState.invalid}
-                className="h-8 text-xs tabular-nums"
-                value={formatStoredMoneyForInput(field.value, variantCurrency)}
-                onChange={(e) => {
-                  field.onChange(
-                    parseMoneyInputToStored(e.target.value, variantCurrency, 0)
-                  )
-                  void trigger(`variants.${index}.compare_at_price`)
-                }}
-                onFocus={(e) => e.target.select()}
-                onWheel={(e) => e.currentTarget.blur()}
-              />
-              {isVariantPriceBelowCost && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-500">
-                  {t("PRICE_BELOW_UNIT_COST")}
-                </p>
-              )}
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name={`variants.${index}.compare_at_price`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("COMPARE_AT_PRICE")} ({variantCurrency})
-              </FieldLabel>
-              <Input
-                type="number"
-                min="0"
-                step={variantMoneyInputProps.step}
-                inputMode={variantMoneyInputProps.inputMode}
-                placeholder={t("OPTIONAL")}
-                className="h-8 text-xs tabular-nums"
-                value={formatStoredMoneyForInput(field.value, variantCurrency)}
-                onChange={(e) =>
-                  field.onChange(
-                    parseMoneyInputToStored(
-                      e.target.value,
-                      variantCurrency,
-                      null
-                    )
-                  )
-                }
-                onFocus={(e) => e.target.select()}
-                onWheel={(e) => e.currentTarget.blur()}
-              />
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name={`variants.${index}.pack_cost`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">
-                {t("PACK_COST")} ({variantCurrency})
-              </FieldLabel>
-              <Input
-                type="number"
-                min="0"
-                step={variantMoneyInputProps.step}
-                inputMode={variantMoneyInputProps.inputMode}
-                placeholder={t("OPTIONAL")}
-                className="h-8 text-xs tabular-nums"
-                value={formatStoredMoneyForInput(field.value, variantCurrency)}
-                onChange={(e) =>
-                  field.onChange(
-                    parseMoneyInputToStored(
-                      e.target.value,
-                      variantCurrency,
-                      null
-                    )
-                  )
-                }
-                onFocus={(e) => e.target.select()}
-                onWheel={(e) => e.currentTarget.blur()}
-              />
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <Controller
-          name={`variants.${index}.units_per_pack`}
-          control={control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel className="text-xs">{t("UNITS_PER_PACK")}</FieldLabel>
-              <Input
-                type="number"
-                step="1"
-                min="1"
-                inputMode="numeric"
-                className="h-8 text-xs tabular-nums"
-                value={
-                  field.value === null || field.value === undefined
-                    ? ""
-                    : String(field.value)
-                }
-                onChange={(e) =>
-                  field.onChange(parseIntegerFieldValue(e.target.value, 1))
-                }
-                onFocus={(e) => e.target.select()}
-                onWheel={(e) => e.currentTarget.blur()}
-              />
-              {fieldState.invalid && (
-                <ProductFieldError error={fieldState.error} />
-              )}
-            </Field>
-          )}
-        />
-
-        <Field>
-          <FieldLabel className="text-xs">
-            {t("UNIT_COST")} ({variantCurrency})
-          </FieldLabel>
-          <Input
-            type="text"
-            readOnly
-            tabIndex={-1}
-            aria-readonly="true"
-            value={formatStoredMoneyForInput(
-              variantUnitCostStored,
-              variantCurrency
-            )}
-            placeholder="—"
-            className="h-8 cursor-default bg-muted/40 text-xs tabular-nums"
-          />
-        </Field>
-      </div>
-
-      <div className="mt-3 space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Controller
-            name={`variants.${index}.track_inventory`}
-            control={control}
-            render={({ field }) => (
-              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
-                {t("TRACK_INVENTORY")}
-                <Switch
-                  checked={Boolean(field.value)}
-                  onCheckedChange={(checked) => {
-                    field.onChange(checked)
-                    if (!checked) {
-                      setValue(`variants.${index}.low_stock_threshold`, 0, {
-                        shouldDirty: true,
-                      })
-                    }
-                  }}
-                />
-              </label>
-            )}
-          />
-
-          <Controller
-            name={`variants.${index}.is_active`}
-            control={control}
-            render={({ field }) => (
-              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
-                {t("VARIANT_ACTIVE")}
-                <Switch
-                  checked={Boolean(field.value)}
-                  onCheckedChange={field.onChange}
-                />
-              </label>
-            )}
-          />
-        </div>
-
-        {tracksInventory && (
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-background/60 p-3 sm:grid-cols-3">
-            <Controller
-              name={`variants.${index}.stock_quantity`}
-              control={control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel className="text-xs">
-                    {t("STOCK_QUANTITY")}{" "}
-                    <span className="text-destructive">*</span>
-                  </FieldLabel>
-                  <Input
-                    type="number"
-                    step="1"
-                    min="0"
-                    inputMode="numeric"
-                    className="h-8 text-xs tabular-nums"
-                    value={
-                      field.value === null || field.value === undefined
-                        ? ""
-                        : String(field.value)
-                    }
-                    onChange={(e) =>
-                      field.onChange(parseIntegerFieldValue(e.target.value, 0))
-                    }
-                    onFocus={(e) => e.target.select()}
-                    onWheel={(e) => e.currentTarget.blur()}
-                  />
-                  {fieldState.invalid && (
-                    <ProductFieldError error={fieldState.error} />
-                  )}
-                </Field>
-              )}
-            />
-
-            <Controller
-              name={`variants.${index}.low_stock_threshold`}
-              control={control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel className="text-xs">
-                    {t("LOW_STOCK_THRESHOLD")}
-                  </FieldLabel>
-                  <Input
-                    type="number"
-                    step="1"
-                    min="0"
-                    inputMode="numeric"
-                    className="h-8 text-xs tabular-nums"
-                    value={
-                      field.value === null || field.value === undefined
-                        ? ""
-                        : String(field.value)
-                    }
-                    onChange={(e) =>
-                      field.onChange(parseIntegerFieldValue(e.target.value, 0))
-                    }
-                    onFocus={(e) => e.target.select()}
-                    onWheel={(e) => e.currentTarget.blur()}
-                  />
-                  {fieldState.invalid && (
-                    <ProductFieldError error={fieldState.error} />
-                  )}
-                </Field>
-              )}
-            />
-
-            <Controller
-              name={`variants.${index}.expiration_date`}
-              control={control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel className="text-xs">
-                    {t("EXPIRATION_DATE")}
-                  </FieldLabel>
-                  <Popover
-                    open={isExpirationPickerOpen}
-                    onOpenChange={setIsExpirationPickerOpen}
-                  >
-                    <div className="relative">
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-invalid={fieldState.invalid}
-                          className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
-                            field.value ? "pe-8" : "text-muted-foreground"
-                          }`}
-                        >
-                          <CalendarIcon className="size-3.5 shrink-0" />
-                          {field.value
-                            ? format(parseISO(field.value), "d/M/yyyy")
-                            : t("OPTIONAL")}
-                        </Button>
-                      </PopoverTrigger>
-                      {field.value && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t("CLEAR_DATE")}
-                          className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            field.onChange("")
-                            setIsExpirationPickerOpen(false)
-                          }}
-                        >
-                          <XIcon className="size-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                    <PopoverContent align="start" className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        defaultMonth={
-                          field.value ? parseISO(field.value) : undefined
-                        }
-                        captionLayout="dropdown"
-                        startMonth={expirationMinDate}
-                        endMonth={expirationMaxDate}
-                        disabled={[
-                          { before: expirationMinDate },
-                          { after: expirationMaxDate },
-                        ]}
-                        selected={
-                          field.value ? parseISO(field.value) : undefined
-                        }
-                        onSelect={(date) => {
-                          field.onChange(date ? format(date, "yyyy-MM-dd") : "")
-                          setIsExpirationPickerOpen(false)
-                        }}
-                        locale={locale === "ar" ? arabicDateLocale : enUS}
-                        dir={locale === "ar" ? "rtl" : "ltr"}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  {fieldState.invalid && (
-                    <ProductFieldError error={fieldState.error} />
-                  )}
-                </Field>
-              )}
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="mt-3 pt-1">
-        <Controller
-          name={`variants.${index}.attributes`}
-          control={control}
-          render={({ field }) => (
-            <VariantAttributesManager
-              attributes={field.value ?? {}}
-              suggestedKeys={usedAttributeKeys}
-              onChange={field.onChange}
-            />
-          )}
-        />
-      </div>
     </div>
   )
 }

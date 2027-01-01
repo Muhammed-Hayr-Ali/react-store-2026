@@ -1531,7 +1531,14 @@
     "SEARCH_ATTRIBUTE": "Search attribute...",
     "NO_RESULTS": "No matching results",
     "UNIT_COST": "Unit cost",
-    "PRICE_BELOW_UNIT_COST": "Price cannot be lower than unit cost"
+    "PRICE_BELOW_UNIT_COST": "Price cannot be lower than unit cost",
+
+    "UNIT_COST_LABEL": "Cost:",
+    "PROFIT_LABEL": "Profit:",
+    "LOSS_LABEL": "Loss:",
+    "MARGIN_LABEL": "Margin:",
+    "MORE_VARIANT_OPTIONS": "More options"
+
   },
   "ProductReviews": {
     "REVIEWS_SECTION_TITLE": "Customer Reviews",
