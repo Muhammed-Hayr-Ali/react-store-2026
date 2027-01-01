@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server"
 
-import { getDashboardOverviewData } from "@/lib/actions/dashboard/overview"
+import { getDashboardOverviewData } from "@/lib/actions/overview/overview"
 import { APP_CONFIG } from "@/lib/config/app_config"
 import { createMetadata } from "@/lib/config/metadata_generator"
 import { Overview } from "@/components/dashboard/overview/overview"

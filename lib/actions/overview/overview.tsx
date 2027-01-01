@@ -2,7 +2,7 @@
 
 /**
  * @file lib/actions/dashboard/overview.ts
- * @description Server-side data aggregator for User & Admin dashboard overview statistics.
+ * @description Server-side data aggregator for Admin dashboard overview statistics.
  */
 
 import { createClient } from "@/lib/database/supabase/server"
@@ -15,16 +15,13 @@ import type {
   DashboardOverviewData,
   ExchangeRateHistoryRow,
   LowStockProduct,
+  MonthlyCountComparison,
   MonthlyMetricComparison,
   OrderRow,
-  UserOverviewStats,
-  UserRecentOrder,
+  PosOverviewStats,
 } from "./types"
 
 const STORE_TIME_ZONE = "Asia/Damascus"
-
-const USER_RECENT_ORDER_COLUMNS =
-  "id, order_number, status, payment_status, total_amount, created_at" as const
 
 const ADMIN_RECENT_ORDER_COLUMNS =
   "id, order_number, user_id, customer_name, city, status, payment_status, total_amount, created_at, profiles!orders_user_id_fkey(first_name, last_name, avatar)" as const
@@ -99,6 +96,35 @@ function computeChangePercent(
   return Number(
     (((currentTotal - previousTotal) / previousTotal) * 100).toFixed(1)
   )
+}
+
+function buildMonthlyCountComparison(
+  rows: Array<{ created_at: string }>,
+  now: Date
+): MonthlyCountComparison {
+  const currentMonthKey = getStoreMonthKey(now)
+  const previousMonthKey = getPreviousMonthKey(currentMonthKey)
+
+  let currentCount = 0
+  let previousCount = 0
+
+  for (const row of rows) {
+    const d = new Date(row.created_at)
+    if (Number.isNaN(d.getTime())) continue
+    const monthKey = getStoreMonthKey(d)
+
+    if (monthKey === currentMonthKey) {
+      currentCount += 1
+    } else if (monthKey === previousMonthKey) {
+      previousCount += 1
+    }
+  }
+
+  return {
+    currentCount,
+    previousCount,
+    changePercent: computeChangePercent(currentCount, previousCount),
+  }
 }
 
 function buildMonthlyComparison(
@@ -272,13 +298,6 @@ export async function getDashboardOverviewData(
     return {
       userId: null,
       isAdmin: false,
-      userStats: {
-        totalOrders: 0,
-        activeDeliveries: 0,
-        savedAddresses: 0,
-        wishlistCount: 0,
-        recentOrders: [],
-      },
       adminStats: null,
     }
   }
@@ -286,66 +305,29 @@ export async function getDashboardOverviewData(
   const { data: adminCheck } = await supabase.rpc("is_admin")
   const isAdmin = Boolean(adminCheck)
 
-  const [
-    userOrdersRes,
-    activeDeliveriesRes,
-    addressesRes,
-    wishlistRes,
-    recentUserOrdersRes,
-  ] = await Promise.all([
-    supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id),
-    supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .in("status", ["pending", "confirmed", "processing", "shipped"]),
-    supabase
-      .from("addresses")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id),
-    supabase
-      .from("wishlists")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id),
-    supabase
-      .from("orders")
-      .select(USER_RECENT_ORDER_COLUMNS)
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(5)
-      .returns<UserRecentOrder[]>(),
-  ])
-
-  const userStats: UserOverviewStats = {
-    totalOrders: userOrdersRes.count ?? 0,
-    activeDeliveries: activeDeliveriesRes.count ?? 0,
-    savedAddresses: addressesRes.count ?? 0,
-    wishlistCount: wishlistRes.count ?? 0,
-    recentOrders: recentUserOrdersRes.data ?? [],
-  }
-
   if (!isAdmin) {
     return {
       userId: user.id,
       isAdmin: false,
-      userStats,
       adminStats: null,
     }
   }
 
   const now = new Date()
+  const todayStoreKey = getStoreDateKey(now)
   const lookbackStartIso = new Date(
     now.getTime() - 70 * 24 * 60 * 60 * 1000
   ).toISOString()
   const thirtyOneDaysAgoIso = new Date(
     now.getTime() - 31 * 24 * 60 * 60 * 1000
   ).toISOString()
+  const twoDaysAgoIso = new Date(
+    now.getTime() - 2 * 24 * 60 * 60 * 1000
+  ).toISOString()
 
   const [
     allOrdersCountRes,
+    ordersWindowRes,
     paidOrdersWindowRes,
     cancelledOrdersWindowRes,
     cancelledOrdersCountRes,
@@ -359,8 +341,17 @@ export async function getDashboardOverviewData(
     recentStoreOrdersRes,
     exchangeRatesRes,
     exchangeRateHistoryRes,
+    posSalesRecentRes,
+    posReturnsRecentRes,
+    posCreditLedgerRes,
+    posBlockedCreditRes,
+    posLatestShiftRes,
   ] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
+    supabase
+      .from("orders")
+      .select("created_at")
+      .gte("created_at", lookbackStartIso),
     supabase
       .from("orders")
       .select("total_amount, created_at")
@@ -424,8 +415,88 @@ export async function getDashboardOverviewData(
       .order("updated_at", { ascending: true })
       .order("fetched_at", { ascending: true })
       .returns<ExchangeRateHistoryRow[]>(),
+    supabase
+      .from("pos_sales")
+      .select(
+        "total_amount, paid_amount, credit_amount, refunded_amount, status, created_at"
+      )
+      .neq("status", "voided")
+      .gte("created_at", twoDaysAgoIso),
+    supabase
+      .from("pos_sale_returns")
+      .select("cash_refund_amount, refund_amount, created_at")
+      .gte("created_at", twoDaysAgoIso),
+    supabase.from("pos_credit_ledger").select("direction, amount"),
+    supabase
+      .from("pos_customer_credit_profiles")
+      .select("profile_id", { count: "exact", head: true })
+      .eq("is_credit_blocked", true),
+    supabase
+      .from("pos_shift_closes")
+      .select("shift_date, cash_difference")
+      .order("shift_date", { ascending: false })
+      .limit(1),
   ])
 
+  let todaySalesCount = 0
+  let todayGrossSalesSyp = 0
+  let todayCashCollectedSyp = 0
+  let todayCreditCreatedSyp = 0
+
+  for (const row of posSalesRecentRes.data ?? []) {
+    const d = new Date(row.created_at)
+    if (Number.isNaN(d.getTime()) || getStoreDateKey(d) !== todayStoreKey) {
+      continue
+    }
+    todaySalesCount += 1
+    todayGrossSalesSyp += Number(row.total_amount ?? 0)
+    todayCashCollectedSyp += Number(row.paid_amount ?? 0)
+    todayCreditCreatedSyp += Number(row.credit_amount ?? 0)
+  }
+
+  let todayCashRefundsSyp = 0
+  let todayTotalRefundsSyp = 0
+  for (const ret of posReturnsRecentRes.data ?? []) {
+    const d = new Date(ret.created_at)
+    if (Number.isNaN(d.getTime()) || getStoreDateKey(d) !== todayStoreKey) {
+      continue
+    }
+    todayCashRefundsSyp += Number(ret.cash_refund_amount ?? 0)
+    todayTotalRefundsSyp += Number(ret.refund_amount ?? 0)
+  }
+
+  let totalDebit = 0
+  let totalCredit = 0
+  for (const entry of posCreditLedgerRes.data ?? []) {
+    const amount = Number(entry.amount ?? 0)
+    if (entry.direction === "debit") totalDebit += amount
+    else if (entry.direction === "credit") totalCredit += amount
+  }
+  const totalOutstandingCreditSyp = Math.max(0, totalDebit - totalCredit)
+
+  const latestShift = posLatestShiftRes.data?.[0] ?? null
+  const isTodayShiftClosed = latestShift?.shift_date === todayStoreKey
+
+  const posStats: PosOverviewStats = {
+    todaySalesCount,
+    todayNetSalesSyp: Math.max(0, todayGrossSalesSyp - todayTotalRefundsSyp),
+    todayCashCollectedSyp,
+    todayCreditCreatedSyp,
+    todayCashRefundsSyp,
+    totalOutstandingCreditSyp,
+    blockedCreditProfilesCount: posBlockedCreditRes.count ?? 0,
+    isTodayShiftClosed,
+    lastShiftDate: latestShift?.shift_date ?? null,
+    lastShiftCashDifferenceSyp:
+      latestShift?.cash_difference != null
+        ? Number(latestShift.cash_difference)
+        : null,
+  }
+
+  const ordersMonthly = buildMonthlyCountComparison(
+    ordersWindowRes.data ?? [],
+    now
+  )
   const paidRows = paidOrdersWindowRes.data ?? []
   const salesMonthly = buildMonthlyComparison(paidRows, now)
   const cancelledMonthly = buildMonthlyComparison(
@@ -494,6 +565,7 @@ export async function getDashboardOverviewData(
 
   const adminStats: AdminOverviewStats = {
     totalOrdersCount: allOrdersCountRes.count ?? 0,
+    ordersMonthly,
     pendingVerificationCount: pendingOrdersRes.count ?? 0,
     activeOrdersCount: activeStoreOrdersRes.count ?? 0,
     cancelledOrdersCount: cancelledOrdersCountRes.count ?? 0,
@@ -506,6 +578,7 @@ export async function getDashboardOverviewData(
       answered: answeredTickets,
       closed: closedTickets,
     },
+    pos: posStats,
 
     salesLast30Days: points,
     totalSales30DaysUsd: totalUsd,
@@ -528,7 +601,6 @@ export async function getDashboardOverviewData(
   return {
     userId: user.id,
     isAdmin: true,
-    userStats,
     adminStats,
   }
 }

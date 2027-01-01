@@ -9,16 +9,6 @@ export type OrderRow = Tables<"orders">
 export type ProductRow = Tables<"products">
 export type ExchangeRateRow = Tables<"exchange_rates">
 
-export type UserRecentOrder = Pick<
-  OrderRow,
-  | "id"
-  | "order_number"
-  | "status"
-  | "payment_status"
-  | "total_amount"
-  | "created_at"
->
-
 export type AdminRecentOrder = Pick<
   OrderRow,
   | "id"
@@ -81,6 +71,12 @@ export interface MonthlyMetricComparison {
   changePercent: number | null
 }
 
+export interface MonthlyCountComparison {
+  currentCount: number
+  previousCount: number
+  changePercent: number | null
+}
+
 export interface SupportTicketsOverviewStats {
   total: number
   open: number
@@ -88,16 +84,22 @@ export interface SupportTicketsOverviewStats {
   closed: number
 }
 
-export interface UserOverviewStats {
-  totalOrders: number
-  activeDeliveries: number
-  savedAddresses: number
-  wishlistCount: number
-  recentOrders: UserRecentOrder[]
+export interface PosOverviewStats {
+  todaySalesCount: number
+  todayNetSalesSyp: number
+  todayCashCollectedSyp: number
+  todayCreditCreatedSyp: number
+  todayCashRefundsSyp: number
+  totalOutstandingCreditSyp: number
+  blockedCreditProfilesCount: number
+  isTodayShiftClosed: boolean
+  lastShiftDate: string | null
+  lastShiftCashDifferenceSyp: number | null
 }
 
 export interface AdminOverviewStats {
   totalOrdersCount: number
+  ordersMonthly: MonthlyCountComparison
   pendingVerificationCount: number
   activeOrdersCount: number
   cancelledOrdersCount: number
@@ -105,6 +107,7 @@ export interface AdminOverviewStats {
   cancelledMonthly: MonthlyMetricComparison
 
   supportTickets: SupportTicketsOverviewStats
+  pos: PosOverviewStats
 
   salesLast30Days: DailySalesPoint[]
   totalSales30DaysUsd: number
@@ -127,6 +130,5 @@ export interface AdminOverviewStats {
 export interface DashboardOverviewData {
   userId: string | null
   isAdmin: boolean
-  userStats: UserOverviewStats
   adminStats: AdminOverviewStats | null
 }

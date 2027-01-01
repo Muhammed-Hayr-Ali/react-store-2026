@@ -1,6 +1,6 @@
 /**
- * @file /dashboard/loading.tsx
- * @role Loading skeleton mirroring the layout of Overview (Admin & User dashboard sections).
+ * @file app/[locale]/dashboard/loading.tsx
+ * @role Loading skeleton mirroring the layout of Overview (Admin & POS/Credit dashboard sections).
  */
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -38,9 +38,12 @@ function KpiCard() {
         <div className="text-2xl">
           <Text className="w-14" />
         </div>
-        <p className="text-xs">
-          <Text className="w-36" />
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <Skeleton className="h-5 w-28 rounded-full" />
+          <span className="text-[11px]">
+            <Text className="w-24" />
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -78,7 +81,11 @@ function CountCard() {
 
 export default function DashboardLoading() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 px-2 py-4 md:px-4 md:py-6">
+    <div
+      aria-busy="true"
+      aria-label="Loading dashboard"
+      className="mx-auto w-full max-w-7xl space-y-8 px-2 py-4 md:px-4 md:py-6"
+    >
       {/* Admin section */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
@@ -117,7 +124,57 @@ export default function DashboardLoading() {
             </div>
           </div>
 
-          <KpiCard />
+          <div className={cn("flex h-full flex-col justify-between gap-3", CARD)}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs">
+                <Text className="w-24" />
+              </span>
+              <Skeleton className="size-8 rounded-lg" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-2xl">
+                <Text className="w-14" />
+              </div>
+              <p className="text-xs">
+                <Text className="w-36" />
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <span className="ms-auto text-[11px]">
+                <Text className="w-16" />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 1.5: POS & Credit KPIs */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div
+              key={index}
+              className={cn("flex h-full flex-col justify-between gap-3", CARD)}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs">
+                  <Text className="w-28" />
+                </span>
+                <Skeleton className="size-8 rounded-lg" />
+              </div>
+              <div className="space-y-1">
+                <div className="text-xl">
+                  <Text className="w-28" />
+                </div>
+                <p className="text-[11px]">
+                  <Text className="w-24" />
+                </p>
+              </div>
+              <div className="text-[11px]">
+                <Text className="w-32" />
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Row 2: 30-day sales chart and exchange rate chart */}
@@ -140,7 +197,6 @@ export default function DashboardLoading() {
                   <Text className="w-48" />
                 </p>
               </div>
-              {/* Bar / area toggle */}
               <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5">
                 <Skeleton className="size-7 rounded-md" />
                 <div className="size-7" />
@@ -320,73 +376,6 @@ export default function DashboardLoading() {
             </div>
             <div className="text-[11px]">
               <Text className="w-40" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* User section */}
-      <section className="space-y-4">
-        <div className="border-b border-border/40 pb-3">
-          <h2 className="text-xl">
-            <Text className="w-40" />
-          </h2>
-          <p className="text-xs">
-            <Text className="w-60" />
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
-            <div
-              key={index}
-              className={cn("flex flex-col justify-between gap-4", CARD)}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs">
-                  <Text className="w-24" />
-                </span>
-                <Skeleton className="size-4 rounded" />
-              </div>
-              <span className="text-2xl">
-                <Text className="w-10" />
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <div className={CARD}>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm">
-                <Text className="w-32" />
-              </h3>
-              <span className="text-xs">
-                <Text className="w-16" />
-              </span>
-            </div>
-            <div className="divide-y divide-border/60">
-              {Array.from({ length: 3 }, (_, index) => (
-                <div
-                  key={index}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                >
-                  <div className="flex items-center gap-3">
-                    <span>
-                      <Text className="w-20" />
-                    </span>
-                    <span>
-                      <Text className="w-28" />
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Skeleton className="h-5 w-16 rounded-full" />
-                    <span>
-                      <Text className="w-16" />
-                    </span>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>

@@ -1,186 +1,101 @@
 /**
- * @file app/[locale]/dashboard/layout.tsx
- * @description Dashboard layout with localized sidebar, top utility toolbar (notifications, quick note, calendar, calculator, purchase order), and auth/permission guards.
+ * @file app/[locale]/dashboard/loading.tsx
+ * @description Loading skeleton mirroring DashboardOrdersPage header, filter toolbar, table, and pagination.
  */
-import { getLocale } from "next-intl/server"
-import { notFound, redirect } from "next/navigation"
 
-import { AppSidebar } from "@/components/dashboard/app-sidebar"
-import {
-  SidebarProvider,
-  SidebarInset,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
-import DashboardBreadcrumb from "@/components/dashboard/dashboard-breadcrumb"
-import {
-  CalculatorDialog,
-  CalendarPopover,
-  NotificationsPopover,
-  PurchaseOrderDialog,
-  QuickNotePopover,
-} from "@/components/dashboard/shared"
-import { NavUser } from "@/components/dashboard/nav-user"
-import { MobileMenuTrigger } from "@/components/dashboard/mobile-menu-trigger"
-import { getCurrentUser } from "@/lib/actions/users"
-import { getNotifications } from "@/lib/actions/notifications"
-import { hasPermission, PERMISSIONS } from "@/lib/actions/role"
-import { APP_ROUTES } from "@/lib/config/app-routes"
+import { Skeleton } from "@/components/ui/skeleton"
 
-interface DashboardLayoutProps {
-  children: React.ReactNode
-  showCalculator?: boolean
-  showCalendar?: boolean
-  showQuickNote?: boolean
-  showNotifications?: boolean
-  showPurchaseOrder?: boolean
-}
-
-export default async function DashboardLayout({
-  children,
-  showCalculator = true,
-  showCalendar = true,
-  showQuickNote = true,
-  showNotifications = true,
-  showPurchaseOrder = true,
-}: Readonly<DashboardLayoutProps>) {
-  const locale = await getLocale()
-  const isRtl = ["ar", "fa", "ur", "he"].includes(locale)
-  const side = isRtl ? "right" : "left"
-  const dir = isRtl ? "rtl" : "ltr"
-
-  const currentUserResult = await getCurrentUser()
-  const currentUser = currentUserResult.success ? currentUserResult.data : null
-
-  if (!currentUser) {
-    redirect(APP_ROUTES.AUTH.LOGIN)
-  }
-
-  // بوابة اللوحة: يكفي أن يملك المستخدم أي صلاحية عرض لإحدى وحدات اللوحة
-  const permission = await hasPermission([
-    PERMISSIONS.VIEW_DASHBOARD,
-    PERMISSIONS.VIEW_BRANDS_DASHBOARD,
-    PERMISSIONS.VIEW_CATEGORIES_DASHBOARD,
-    PERMISSIONS.VIEW_PROMO_BANNERS_DASHBOARD,
-    PERMISSIONS.VIEW_PRODUCTS_DASHBOARD,
-    PERMISSIONS.VIEW_WISHLISTS_DASHBOARD,
-    PERMISSIONS.VIEW_CARTS_DASHBOARD,
-    PERMISSIONS.VIEW_NEWSLETTER_DASHBOARD,
-    PERMISSIONS.VIEW_REVIEWS_DASHBOARD,
-    PERMISSIONS.VIEW_USERS_DASHBOARD,
-    PERMISSIONS.VIEW_ROLES_DASHBOARD,
-    PERMISSIONS.VIEW_ORDERS_DASHBOARD,
-    PERMISSIONS.VIEW_MEDIA_DASHBOARD,
-  ])
-
-  if (!permission) {
-    return notFound()
-  }
-
-  const notificationsFeed = showNotifications
-    ? await getNotifications({ limit: 20 })
-    : null
-  const initialNotifications = notificationsFeed?.success
-    ? notificationsFeed.data.items
-    : []
-  const initialUnreadNotifications = notificationsFeed?.success
-    ? notificationsFeed.data.unreadCount
-    : 0
-
-  const hasUtilityActions =
-    showNotifications ||
-    showQuickNote ||
-    showCalendar ||
-    showCalculator ||
-    showPurchaseOrder
-
+export default function OrdersLoading() {
   return (
-    <SidebarProvider>
-      <AppSidebar side={side} />
-
-      <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
-        <header
-          dir={dir}
-          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <MobileMenuTrigger />
-            <div
-              aria-hidden
-              className="h-4 w-px shrink-0 bg-border/70 md:hidden"
-            />
-            <SidebarTrigger className="hidden md:inline-flex" />
-            <DashboardBreadcrumb />
+    <div
+      aria-busy="true"
+      aria-label="Loading orders"
+      className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6"
+    >
+      {/* Header matching page.tsx */}
+      <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-center gap-2">
+            <Skeleton className="size-7 rounded-lg" />
+            <Skeleton className="h-7 w-40" />
           </div>
-
-          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-            {hasUtilityActions && (
-              <div className="flex items-center gap-1">
-                {showNotifications && (
-                  <NotificationsPopover
-                    userId={currentUser.id}
-                    initialItems={initialNotifications}
-                    initialUnreadCount={initialUnreadNotifications}
-                  />
-                )}
-                {showQuickNote && (
-                  <div className="hidden md:flex md:items-center">
-                    {showNotifications && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
-                    <QuickNotePopover />
-                  </div>
-                )}
-                {showCalendar && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications || showQuickNote) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
-                    <CalendarPopover />
-                  </div>
-                )}
-                {showCalculator && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications || showQuickNote || showCalendar) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
-                    <CalculatorDialog />
-                  </div>
-                )}
-                {showPurchaseOrder && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications ||
-                      showQuickNote ||
-                      showCalendar ||
-                      showCalculator) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
-                    <PurchaseOrderDialog />
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div aria-hidden className="h-4 w-px shrink-0 bg-border/60" />
-            <NavUser />
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-24" />
           </div>
-        </header>
-
-        <div className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
-          {children}
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+      </div>
+
+      {/* Table toolbar & content matching OrdersTable */}
+      <div className="flex w-full flex-col gap-4">
+        <div className="flex w-full items-center gap-2">
+          <Skeleton className="h-8 flex-1 rounded-md" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton className="size-8 rounded-md sm:hidden" />
+            <Skeleton className="hidden h-8 w-80 rounded-full sm:block" />
+            <Skeleton className="size-8 rounded-md" />
+          </div>
+        </div>
+
+        <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+          <div className="border-b border-border bg-muted/40 px-4 py-3">
+            <div className="grid grid-cols-4 gap-4 md:grid-cols-8">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="hidden h-3.5 w-20 md:block" />
+              <Skeleton className="hidden h-3.5 w-16 md:block" />
+              <Skeleton className="hidden h-3.5 w-16 md:block" />
+              <Skeleton className="h-3.5 w-16" />
+              <Skeleton className="hidden h-3.5 w-20 md:block" />
+              <Skeleton className="hidden h-3.5 w-20 md:block" />
+              <Skeleton className="ms-auto h-3.5 w-8" />
+            </div>
+          </div>
+
+          <div className="divide-y divide-border/50">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-4 items-center gap-4 px-4 py-3 md:grid-cols-8"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="size-7 shrink-0 rounded-full" />
+                  <div className="min-w-0 space-y-1">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+                <div className="hidden space-y-1 md:block">
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className="h-3 w-14" />
+                </div>
+                <Skeleton className="hidden h-3.5 w-16 md:block" />
+                <Skeleton className="hidden h-5 w-16 rounded-full md:block" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="hidden h-3.5 w-20 md:block" />
+                <Skeleton className="hidden h-3.5 w-24 md:block" />
+                <Skeleton className="ms-auto size-7 rounded-md" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Pagination bar */}
+        <div className="flex w-full items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <Skeleton className="hidden h-4 w-24 sm:block" />
+            <Skeleton className="h-8 w-18 rounded-md" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Skeleton className="hidden size-8 rounded-md sm:block" />
+            <Skeleton className="size-8 rounded-md" />
+            <Skeleton className="size-8 rounded-md" />
+            <Skeleton className="hidden size-8 rounded-md sm:block" />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
