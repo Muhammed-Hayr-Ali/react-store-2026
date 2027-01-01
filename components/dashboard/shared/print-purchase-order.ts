@@ -1,6 +1,6 @@
 /**
  * @file components/dashboard/shared/print-purchase-order.ts
- * @description Standalone Canvas-based thermal print utility for purchase orders with check-box marks, properly aligned quantity badge next to item name, supplier/divider rows, optional price hiding, optional bottom notes, and dual-currency totals.
+ * @description Standalone Canvas-based thermal print utility for purchase orders with check-box marks, clean quantity typography next to item name, supplier/divider rows, optional price hiding, optional bottom notes, and dual-currency totals.
  */
 import type {
   PurchaseOrderPrintItem,
@@ -68,7 +68,7 @@ function wrapLines(
   return lines
 }
 
-function formatQtyBadge(quantity: number): string {
+function formatQtyText(quantity: number): string {
   return `×${quantity}`
 }
 
@@ -92,15 +92,15 @@ export function drawPurchaseOrder({
   const checkBoxSize = 22
   const checkBoxGap = 10
   const checkSlotW = checkBoxSize + checkBoxGap + 10
-  const qtyBadgeW = 78
+  const qtyColW = 74
   const qtyGap = 10
   const colTotalW = includePrices ? 156 : 0
   const colItemW = tableW - colTotalW
 
-  mCtx.font = `700 21px ${FONT}`
+  mCtx.font = `700 22px ${FONT}`
   const rowHeights = items.map((item) => {
     if (isDivider(item)) return 40
-    const nameMaxW = Math.max(80, colItemW - checkSlotW - qtyBadgeW - qtyGap - 14)
+    const nameMaxW = Math.max(80, colItemW - checkSlotW - qtyColW - qtyGap - 14)
     const lines = wrapLines(mCtx, item.name, nameMaxW, 2)
     return Math.max(46, lines.length * 26 + 16)
   })
@@ -153,9 +153,18 @@ export function drawPurchaseOrder({
   ctx.strokeRect(PADDING, y, tableW, tableHeadH)
 
   ctx.font = `800 20px ${FONT}`
+  ctx.textBaseline = "middle"
   ctx.textAlign = "right"
   ctx.direction = "rtl"
-  ctx.fillText("الصنف", WIDTH - PADDING - 10, y + tableHeadH / 2)
+  ctx.fillText("الاسم", WIDTH - PADDING - 10, y + tableHeadH / 2)
+
+  ctx.textAlign = "center"
+  ctx.direction = "rtl"
+  ctx.fillText(
+    "العدد",
+    PADDING + colTotalW + 10 + qtyColW / 2,
+    y + tableHeadH / 2
+  )
 
   if (includePrices) {
     ctx.textAlign = "left"
@@ -205,32 +214,21 @@ export function drawPurchaseOrder({
     ctx.lineWidth = 1.8
     ctx.strokeRect(boxX, boxY, checkBoxSize, checkBoxSize)
 
-    // 2) شارة العدد بجانب الاسم مباشرة (بعد الاسم من جهة اليسار داخل عمود الصنف)
+    // 2) رقم العدد بدون مربع بجانب الاسم مباشرة
     const itemRightEdge = boxX - checkBoxGap
-    const qtyBoxX = PADDING + colTotalW + 10
-    const qtyBoxY = y + (h - 28) / 2
-    const nameMaxW = Math.max(60, itemRightEdge - qtyBoxX - qtyBadgeW - qtyGap)
-
-    ctx.fillStyle = "#f3f4f6"
-    ctx.fillRect(qtyBoxX, qtyBoxY, qtyBadgeW, 28)
-    ctx.strokeStyle = "#000"
-    ctx.lineWidth = 1
-    ctx.strokeRect(qtyBoxX, qtyBoxY, qtyBadgeW, 28)
+    const qtyCenterX = PADDING + colTotalW + 10 + qtyColW / 2
+    const nameMaxW = Math.max(60, itemRightEdge - (qtyCenterX + qtyColW / 2 + qtyGap))
 
     ctx.fillStyle = "#000"
-    ctx.font = `800 18px ${FONT}`
+    ctx.font = `800 22px ${FONT}`
     ctx.textAlign = "center"
     ctx.direction = "ltr"
-    ctx.fillText(
-      formatQtyBadge(item.quantity),
-      qtyBoxX + qtyBadgeW / 2,
-      qtyBoxY + 14
-    )
+    ctx.fillText(formatQtyText(item.quantity), qtyCenterX, y + h / 2)
 
     // 3) اسم المنتج بمحاذاة يمين بجانب مربع التشك
     const lines = wrapLines(ctx, item.name, nameMaxW, 2)
     ctx.fillStyle = "#000"
-    ctx.font = `700 21px ${FONT}`
+    ctx.font = `700 22px ${FONT}`
     ctx.textAlign = "right"
     ctx.direction = "rtl"
 
