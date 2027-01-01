@@ -1,14 +1,32 @@
 /**
  * @file components/dashboard/shared/purchase-order-dialog.tsx
- * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with keyboard-navigable catalog search, cookie-backed supplier history, dividers, price hiding, and thermal printing.
+ * @description Standalone dashboard toolbar dialog for building dual-currency purchase orders with @dnd-kit drag-and-drop reordering, persistent localStorage draft, keyboard-navigable catalog search, cookie-backed supplier history, dividers, price hiding, and thermal printing.
  */
 "use client"
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core"
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import {
   ClipboardListIcon,
   EyeOffIcon,
+  GripVerticalIcon,
   MinusIcon,
   PlusIcon,
   PrinterIcon,
@@ -58,8 +76,24 @@ const MAX_SAVED_SUPPLIERS = 8
 const SUPPLIERS_COOKIE_MAX_AGE = 315_360_000 // 10 years
 const EMPTY_SUPPLIERS: string[] = []
 
+const DRAFT_STORAGE_KEY = "po_draft_v1"
+const DRAFT_STORAGE_EVENT = "po:draft-change"
+
+interface PurchaseOrderDraft {
+  lines: PurchaseOrderLine[]
+  includePrices: boolean
+}
+
+const EMPTY_DRAFT: PurchaseOrderDraft = {
+  lines: [],
+  includePrices: true,
+}
+
 let cachedSuppliersRaw: string | null = null
 let cachedSuppliersList: string[] = EMPTY_SUPPLIERS
+
+let cachedDraftRaw: string | null = null
+let cachedDraft: PurchaseOrderDraft = EMPTY_DRAFT
 
 function subscribeSuppliersCookie(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {}
@@ -120,6 +154,107 @@ function writeSuppliersCookie(names: string[]): void {
   }
 }
 
+function sanitizeDraftLines(raw: unknown): PurchaseOrderLine[] {
+  if (!Array.isArray(raw)) return []
+  const result: PurchaseOrderLine[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue
+    const row = item as Record<string, unknown>
+    const kind = row.kind === "divider" ? "divider" : "item"
+    const name = typeof row.name === "string" ? row.name.trim() : ""
+    if (!name) continue
+
+    const id =
+      typeof row.id === "string" && row.id.trim()
+        ? row.id
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const productId =
+      typeof row.productId === "string" && row.productId.trim()
+        ? row.productId
+        : null
+    const currency: PricingCurrency = row.currency === "USD" ? "USD" : "SYP"
+    const packCost =
+      typeof row.packCost === "number" &&
+      Number.isFinite(row.packCost) &&
+      row.packCost >= 0
+        ? row.packCost
+        : 0
+    const quantity =
+      kind === "divider"
+        ? 0
+        : typeof row.quantity === "number" &&
+            Number.isFinite(row.quantity) &&
+            row.quantity >= 1
+          ? Math.round(row.quantity)
+          : 1
+    const isCustom = Boolean(row.isCustom)
+
+    result.push({
+      id,
+      kind,
+      productId,
+      name,
+      packCost,
+      currency,
+      quantity,
+      isCustom,
+    })
+  }
+  return result
+}
+
+function subscribeDraftStorage(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {}
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === DRAFT_STORAGE_KEY) {
+      callback()
+    }
+  }
+  window.addEventListener("storage", handleStorage)
+  window.addEventListener(DRAFT_STORAGE_EVENT, callback)
+  return () => {
+    window.removeEventListener("storage", handleStorage)
+    window.removeEventListener(DRAFT_STORAGE_EVENT, callback)
+  }
+}
+
+function readDraftSnapshot(): PurchaseOrderDraft {
+  if (typeof window === "undefined") return EMPTY_DRAFT
+  try {
+    const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY)
+    if (raw === cachedDraftRaw) return cachedDraft
+    cachedDraftRaw = raw
+    if (!raw) {
+      cachedDraft = EMPTY_DRAFT
+      return cachedDraft
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const lines = sanitizeDraftLines(parsed?.lines)
+    const includePrices =
+      typeof parsed?.includePrices === "boolean" ? parsed.includePrices : true
+    cachedDraft = { lines, includePrices }
+    return cachedDraft
+  } catch {
+    cachedDraft = EMPTY_DRAFT
+    return cachedDraft
+  }
+}
+
+function writeDraftStorage(draft: PurchaseOrderDraft | null): void {
+  if (typeof window === "undefined") return
+  try {
+    if (!draft || draft.lines.length === 0) {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY)
+    } else {
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft))
+    }
+    cachedDraftRaw = null
+    window.dispatchEvent(new Event(DRAFT_STORAGE_EVENT))
+  } catch {
+    // Ignore localStorage quota/permission errors
+  }
+}
+
 function toStoredAmount(raw: string, currency: PricingCurrency): number {
   const num = Number(raw.trim())
   if (!Number.isFinite(num) || num <= 0) return 0
@@ -139,6 +274,140 @@ function formatStored(
     })} $`
   }
   return `${Math.round(amount).toLocaleString("en-US")} ${sypSuffix}`
+}
+
+interface SortableOrderRowProps {
+  row: PurchaseOrderLine
+  includePrices: boolean
+  customBadgeLabel: string
+  removeLabel: string
+  sypSuffix: string
+  onRemove: (id: string) => void
+}
+
+function SortableOrderRow({
+  row,
+  includePrices,
+  customBadgeLabel,
+  removeLabel,
+  sypSuffix,
+  onRemove,
+}: SortableOrderRowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: row.id })
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
+  const dragHandle = (
+    <button
+      type="button"
+      {...attributes}
+      {...listeners}
+      aria-label={row.name}
+      className="cursor-grab touch-none rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
+    >
+      <GripVerticalIcon className="size-3.5" />
+    </button>
+  )
+
+  if (row.kind === "divider") {
+    return (
+      <tr
+        ref={setNodeRef}
+        style={style}
+        className={cn(
+          "bg-muted/55",
+          isDragging && "relative z-20 opacity-85 shadow-md"
+        )}
+      >
+        <td
+          colSpan={includePrices ? 3 : 2}
+          className="px-3 py-2 font-semibold text-foreground"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {dragHandle}
+              <span className="h-px flex-1 bg-border" />
+              <span className="shrink-0 px-1">{row.name}</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <button
+              type="button"
+              onClick={() => onRemove(row.id)}
+              aria-label={removeLabel}
+              className="cursor-pointer text-muted-foreground hover:text-destructive"
+            >
+              <Trash2Icon className="size-3.5" />
+            </button>
+          </div>
+        </td>
+      </tr>
+    )
+  }
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        "bg-background",
+        isDragging && "relative z-20 opacity-85 shadow-md"
+      )}
+    >
+      <td className="px-3 py-2 font-medium">
+        <div className="flex items-center gap-1.5">
+          {dragHandle}
+          <span>{row.name}</span>
+          {row.isCustom && (
+            <span className="ms-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+              {customBadgeLabel}
+            </span>
+          )}
+        </div>
+      </td>
+      <td className="px-3 py-2 text-center tabular-nums">
+        <div className="inline-flex items-center justify-center gap-1.5">
+          <span>{row.quantity}</span>
+          {!includePrices && (
+            <button
+              type="button"
+              onClick={() => onRemove(row.id)}
+              aria-label={removeLabel}
+              className="cursor-pointer text-muted-foreground hover:text-destructive"
+            >
+              <Trash2Icon className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </td>
+      {includePrices && (
+        <td className="px-3 py-2 text-end tabular-nums">
+          <div className="inline-flex items-center justify-end gap-2">
+            <span>
+              {formatStored(row.packCost * row.quantity, row.currency, sypSuffix)}
+            </span>
+            <button
+              type="button"
+              onClick={() => onRemove(row.id)}
+              aria-label={removeLabel}
+              className="cursor-pointer text-muted-foreground hover:text-destructive"
+            >
+              <Trash2Icon className="size-3.5" />
+            </button>
+          </div>
+        </td>
+      )}
+    </tr>
+  )
 }
 
 export function PurchaseOrderDialog({
@@ -161,7 +430,14 @@ export function PurchaseOrderDialog({
   const [packCostInput, setPackCostInput] = React.useState("")
   const [currency, setCurrency] = React.useState<PricingCurrency>("SYP")
   const [quantityInput, setQuantityInput] = React.useState("")
-  const [includePrices, setIncludePrices] = React.useState(true)
+
+  const draft = React.useSyncExternalStore(
+    subscribeDraftStorage,
+    readDraftSnapshot,
+    () => EMPTY_DRAFT
+  )
+  const lines = draft.lines
+  const includePrices = draft.includePrices
 
   const [dividerText, setDividerText] = React.useState("")
   const savedSuppliers = React.useSyncExternalStore(
@@ -169,11 +445,28 @@ export function PurchaseOrderDialog({
     readSuppliersCookieSnapshot,
     () => EMPTY_SUPPLIERS
   )
-  const [lines, setLines] = React.useState<PurchaseOrderLine[]>([])
   const [printing, setPrinting] = React.useState(false)
 
   const quantityRef = React.useRef<HTMLInputElement>(null)
   const resultItemRefs = React.useRef<(HTMLButtonElement | null)[]>([])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  )
+
+  const updateDraft = React.useCallback(
+    (updater: (prev: PurchaseOrderDraft) => PurchaseOrderDraft) => {
+      const current = readDraftSnapshot()
+      const next = updater(current)
+      writeDraftStorage(next)
+    },
+    []
+  )
 
   React.useEffect(() => {
     if (!open || loaded) return
@@ -284,8 +577,8 @@ export function PurchaseOrderDialog({
     const qty = Math.max(1, Number.parseInt(quantityInput.trim() || "1", 10) || 1)
     const storedCost = toStoredAmount(packCostInput, currency)
 
-    setLines((prev) => {
-      const existingIndex = prev.findIndex(
+    updateDraft((prev) => {
+      const existingIndex = prev.lines.findIndex(
         (row) =>
           row.kind === "item" &&
           (selectedProductId
@@ -295,28 +588,31 @@ export function PurchaseOrderDialog({
       )
 
       if (existingIndex !== -1) {
-        const next = [...prev]
-        next[existingIndex] = {
-          ...next[existingIndex],
-          quantity: next[existingIndex].quantity + qty,
-          packCost: storedCost || next[existingIndex].packCost,
+        const nextLines = [...prev.lines]
+        nextLines[existingIndex] = {
+          ...nextLines[existingIndex],
+          quantity: nextLines[existingIndex].quantity + qty,
+          packCost: storedCost || nextLines[existingIndex].packCost,
         }
-        return next
+        return { ...prev, lines: nextLines }
       }
 
-      return [
+      return {
         ...prev,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          kind: "item",
-          productId: selectedProductId,
-          name: trimmedName,
-          packCost: storedCost,
-          currency,
-          quantity: qty,
-          isCustom: !selectedProductId,
-        },
-      ]
+        lines: [
+          ...prev.lines,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            kind: "item",
+            productId: selectedProductId,
+            name: trimmedName,
+            packCost: storedCost,
+            currency,
+            quantity: qty,
+            isCustom: !selectedProductId,
+          },
+        ],
+      }
     })
 
     setSelectedProductId(null)
@@ -333,24 +629,62 @@ export function PurchaseOrderDialog({
       rememberSupplier(trimmed)
     }
 
-    setLines((prev) => [
+    updateDraft((prev) => ({
       ...prev,
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        kind: "divider",
-        productId: null,
-        name: label,
-        packCost: 0,
-        currency: "SYP",
-        quantity: 0,
-        isCustom: false,
-      },
-    ])
+      lines: [
+        ...prev.lines,
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          kind: "divider",
+          productId: null,
+          name: label,
+          packCost: 0,
+          currency: "SYP",
+          quantity: 0,
+          isCustom: false,
+        },
+      ],
+    }))
     setDividerText("")
   }
 
-  const handleRemoveLine = (id: string) => {
-    setLines((prev) => prev.filter((row) => row.id !== id))
+  const handleRemoveLine = React.useCallback(
+    (id: string) => {
+      updateDraft((prev) => ({
+        ...prev,
+        lines: prev.lines.filter((row) => row.id !== id),
+      }))
+    },
+    [updateDraft]
+  )
+
+  const handleDragEnd = React.useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event
+      if (!over || active.id === over.id) return
+
+      updateDraft((prev) => {
+        const oldIndex = prev.lines.findIndex((row) => row.id === active.id)
+        const newIndex = prev.lines.findIndex((row) => row.id === over.id)
+        if (oldIndex === -1 || newIndex === -1) return prev
+        return {
+          ...prev,
+          lines: arrayMove(prev.lines, oldIndex, newIndex),
+        }
+      })
+    },
+    [updateDraft]
+  )
+
+  const handleClearDraft = () => {
+    writeDraftStorage(null)
+  }
+
+  const handleToggleIncludePrices = (hideChecked: boolean) => {
+    updateDraft((prev) => ({
+      ...prev,
+      includePrices: !hideChecked,
+    }))
   }
 
   const totals = React.useMemo<PurchaseOrderTotals>(() => {
@@ -619,7 +953,7 @@ export function PurchaseOrderDialog({
                 </label>
                 <Switch
                   checked={!includePrices}
-                  onCheckedChange={(checked) => setIncludePrices(!checked)}
+                  onCheckedChange={handleToggleIncludePrices}
                   aria-label={t("HIDE_PRICES_ON_INVOICE")}
                 />
               </div>
@@ -666,111 +1000,58 @@ export function PurchaseOrderDialog({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-muted/85 text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 text-start font-semibold">
-                    {t("COL_ITEM")}
-                  </th>
-                  <th className="px-3 py-2 text-center font-semibold">
-                    {t("COL_QTY")}
-                  </th>
-                  {includePrices && (
-                    <th className="px-3 py-2 text-end font-semibold">
-                      {t("COL_TOTAL")}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {lines.length === 0 ? (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <table className="w-full border-collapse text-xs">
+                <thead className="sticky top-0 z-10 bg-muted/85 text-muted-foreground">
                   <tr>
-                    <td
-                      colSpan={includePrices ? 3 : 2}
-                      className="px-3 py-10 text-center text-muted-foreground"
-                    >
-                      {t("EMPTY_LINES")}
-                    </td>
+                    <th className="px-3 py-2 text-start font-semibold">
+                      {t("COL_ITEM")}
+                    </th>
+                    <th className="px-3 py-2 text-center font-semibold">
+                      {t("COL_QTY")}
+                    </th>
+                    {includePrices && (
+                      <th className="px-3 py-2 text-end font-semibold">
+                        {t("COL_TOTAL")}
+                      </th>
+                    )}
                   </tr>
-                ) : (
-                  lines.map((row) =>
-                    row.kind === "divider" ? (
-                      <tr key={row.id} className="bg-muted/55">
-                        <td
-                          colSpan={includePrices ? 3 : 2}
-                          className="px-3 py-2 font-semibold text-foreground"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex min-w-0 flex-1 items-center gap-2">
-                              <span className="h-px flex-1 bg-border" />
-                              <span className="shrink-0 px-1">
-                                {row.name}
-                              </span>
-                              <span className="h-px flex-1 bg-border" />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveLine(row.id)}
-                              aria-label={t("REMOVE_LINE")}
-                              className="cursor-pointer text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2Icon className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      <tr key={row.id}>
-                        <td className="px-3 py-2 font-medium">
-                          <span>{row.name}</span>
-                          {row.isCustom && (
-                            <span className="ms-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
-                              {t("CUSTOM_BADGE")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-center tabular-nums">
-                          <div className="inline-flex items-center justify-center gap-1.5">
-                            <span>{row.quantity}</span>
-                            {!includePrices && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveLine(row.id)}
-                                aria-label={t("REMOVE_LINE")}
-                                className="cursor-pointer text-muted-foreground hover:text-destructive"
-                              >
-                                <Trash2Icon className="size-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                        {includePrices && (
-                          <td className="px-3 py-2 text-end tabular-nums">
-                            <div className="inline-flex items-center justify-end gap-2">
-                              <span>
-                                {formatStored(
-                                  row.packCost * row.quantity,
-                                  row.currency,
-                                  t("SYP_SUFFIX")
-                                )}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveLine(row.id)}
-                                aria-label={t("REMOVE_LINE")}
-                                className="cursor-pointer text-muted-foreground hover:text-destructive"
-                              >
-                                <Trash2Icon className="size-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    )
-                  )
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {lines.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={includePrices ? 3 : 2}
+                        className="px-3 py-10 text-center text-muted-foreground"
+                      >
+                        {t("EMPTY_LINES")}
+                      </td>
+                    </tr>
+                  ) : (
+                    <SortableContext
+                      items={lines.map((row) => row.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {lines.map((row) => (
+                        <SortableOrderRow
+                          key={row.id}
+                          row={row}
+                          includePrices={includePrices}
+                          customBadgeLabel={t("CUSTOM_BADGE")}
+                          removeLabel={t("REMOVE_LINE")}
+                          sypSuffix={t("SYP_SUFFIX")}
+                          onRemove={handleRemoveLine}
+                        />
+                      ))}
+                    </SortableContext>
+                  )}
+                </tbody>
+              </table>
+            </DndContext>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
@@ -800,7 +1081,7 @@ export function PurchaseOrderDialog({
                 variant="outline"
                 size="sm"
                 disabled={lines.length === 0 || printing}
-                onClick={() => setLines([])}
+                onClick={handleClearDraft}
                 className="h-9 text-xs"
               >
                 {t("CLEAR")}
