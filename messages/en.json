@@ -3922,7 +3922,10 @@
         "SUBMIT_FAILED": "Failed to save product, please check the data"
       },
       "COMPARE_AT_PRICE": "Compare-at price",
-      "UPDATED": "Updated"
+      "UPDATED": "Updated",
+      "LOADING": "Loading product details...",
+      "EDIT_BLOCKED": "This is a composite product and can only be edited from the dashboard.",
+      "EDIT_BLOCKED_BUTTON": "Editing disabled"
     },
     "HOME": "Home",
     "paymentMethodLabel": "Payment method",
