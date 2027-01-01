@@ -35,7 +35,6 @@ import {
   PackageIcon,
   LayersIcon,
   ImageIcon,
-  SparklesIcon,
   GlobeIcon,
   TagIcon,
   Wand2Icon,
@@ -52,6 +51,7 @@ import {
   Check,
   PrinterIcon,
   GripVerticalIcon,
+  BadgeCheck,
 } from "lucide-react"
 import {
   DndContext,
@@ -908,18 +908,24 @@ const handlePrintLabel = async () => {
   )
 
   // الرقم الافتراضي يبقى مع الخيار أثناء السحب، بخلاف ترتيبه الحالي
-  const defaultNumbersRef = React.useRef(new Map<string, number>())
-  const restoredNumberRef = React.useRef<number | null>(null)
-  const getDefaultNumber = (fieldId: string) => {
-    const numbers = defaultNumbersRef.current
-    let number = numbers.get(fieldId)
-    if (number === undefined) {
-      // التراجع عن الحذف يعيد للخيار رقمه السابق
-      number = restoredNumberRef.current ?? Math.max(0, ...numbers.values()) + 1
-      restoredNumberRef.current = null
-      numbers.set(fieldId, number)
+  const [numbering, setNumbering] = React.useState<{
+    numbers: ReadonlyMap<string, number>
+    restored: number | null
+  }>({ numbers: new Map(), restored: null })
+
+  let defaultNumbers = numbering.numbers
+  if (variantFields.some((field) => !defaultNumbers.has(field.id))) {
+    const numbers = new Map(defaultNumbers)
+    // التراجع عن الحذف يعيد للخيار رقمه السابق
+    let restored = numbering.restored
+    for (const field of variantFields) {
+      if (numbers.has(field.id)) continue
+      numbers.set(field.id, restored ?? Math.max(0, ...numbers.values()) + 1)
+      restored = null
     }
-    return number
+    defaultNumbers = numbers
+    // تحديث الحالة أثناء الرندر: يعيد React الرندر فوراً قبل عرض الشاشة
+    setNumbering({ numbers, restored: null })
   }
 
   const handleVariantDragEnd = ({ active, over }: DragEndEvent) => {
@@ -1186,7 +1192,8 @@ const handlePrintLabel = async () => {
 
   const handleRemoveVariant = (index: number) => {
     const removed = getValues(`variants.${index}`)
-    const removedNumber = getDefaultNumber(variantFields[index].id)
+    const removedNumber =
+      defaultNumbers.get(variantFields[index].id) ?? null
     removeVariant(index)
 
     if (!removed) return
@@ -1195,7 +1202,10 @@ const handlePrintLabel = async () => {
       action: {
         label: t("UNDO"),
         onClick: () => {
-          restoredNumberRef.current = removedNumber
+          setNumbering((current) => ({
+            ...current,
+            restored: removedNumber,
+          }))
           insertVariant(index, removed)
         },
       },
@@ -1423,7 +1433,7 @@ const handlePrintLabel = async () => {
       }
 
       // قائمة جديدة من المساعد: يبدأ الترقيم من 1
-      defaultNumbersRef.current.clear()
+      setNumbering({ numbers: new Map(), restored: null })
       replaceVariants(
         (draft.variants ?? []).map((variant, index) => {
           const vPrice = Math.round(variant.price ?? productPriceValue ?? 0)
@@ -2848,7 +2858,7 @@ const handlePrintLabel = async () => {
                           key={field.id}
                           sortableId={field.id}
                           index={index}
-                          defaultNumber={getDefaultNumber(field.id)}
+                          defaultNumber={defaultNumbers.get(field.id) ?? index + 1}
                           control={control}
                           setValue={setValue}
                           trigger={trigger}
@@ -2867,10 +2877,10 @@ const handlePrintLabel = async () => {
           </div>
 
           {/* Sidebar Column (1/3) */}
-          <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6 lg:self-stretch">
             <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
               <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-                <SparklesIcon className="size-4 text-primary" />
+                <BadgeCheck className="size-4 text-primary" />
                 <div>
                   <h2 className="text-sm font-semibold text-card-foreground">
                     {t("PRODUCT_STATUS")}
@@ -3048,7 +3058,7 @@ const handlePrintLabel = async () => {
 
 
 
-<div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
+<div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-18 lg:z-10 lg:order-0">
   <div className="mb-4 border-b border-border/60 pb-3">
     <h2 className="text-sm font-semibold text-card-foreground">
       {t("ACTIONS")}
