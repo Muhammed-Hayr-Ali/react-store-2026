@@ -30,7 +30,7 @@ import type { PricingCurrency } from "@/lib/actions/products/types"
 import type { ProductItem } from "@/lib/actions/pos/types"
 import { useCurrency } from "@/lib/context/currency-context"
 import { cn } from "@/lib/utils"
-
+import { generateSlug } from "@/components/dashboard/product/form-components"
 import type { LabelData } from "./print-label"
 import {
   getProductForEdit,
@@ -69,17 +69,6 @@ const NO_AUTOFILL_PROPS = {
   className:
     "h-10 rounded-xl [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
 } as const
-
-function toSlug(name: string, barcode: string | null): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-  const suffix = barcode?.trim().slice(-6) || Date.now().toString(36)
-  return base ? `${base}-${suffix}` : `product-${suffix}`
-}
 
 function toStoredMoney(
   raw: string,
@@ -311,6 +300,10 @@ export function QuickAddProductSheet({
     }
 
     const generatedSku = isEdit ? null : generateRandomSku(trimmedName)
+    const slug =
+      generateSlug(trimmedName) ||
+      (generatedSku ? generateSlug(generatedSku) : "") ||
+      `product-${barcode?.trim().slice(-6) || Date.now().toString(36)}`
     const displayPrice = price.trim() || "0"
     const displayCompareAt = compareAtPrice.trim() || null
     const storedPrice = toStoredMoney(displayPrice, currency, 0) ?? 0
@@ -358,7 +351,7 @@ export function QuickAddProductSheet({
 
       const result = await createProduct({
         name: trimmedName,
-        slug: toSlug(trimmedName, barcode),
+        slug,
         category_id: null,
         brand_id: null,
         default_image_url: "/products/placeholder-product.png",

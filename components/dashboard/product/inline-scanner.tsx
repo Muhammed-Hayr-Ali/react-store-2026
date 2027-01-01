@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Camera, Flashlight, FlashlightOff, Square } from "lucide-react"
 
-import { playScanBeep } from "@/components/pos/pos-screen/shared/beep"
+import { playScanBeep } from "@/components/pos/shared/beep"
 import { useTranslations } from "next-intl"
 
 type CameraErrorKey =
@@ -215,7 +215,6 @@ export function InlineScanner({
         large ? "size-11" : "size-8"
       }`}
     >
-      
       {torchOn ? (
         <FlashlightOff aria-hidden className="size-3.5" />
       ) : (

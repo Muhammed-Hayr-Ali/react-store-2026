@@ -14,12 +14,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { duplicateProduct } from "@/lib/actions/products/mutations/duplicate"
 
-import { useMoney, usePricing } from "../shared/hooks"
-import { resolveLines, type CartLine, type Product } from "../shared/logic"
-import { useProductSummary } from "../shared/use-product-summary"
-import { useVariantOptions } from "../shared/use-variant-options"
+import { useMoney, usePricing } from "./hooks"
+import { resolveLines, type CartLine, type Product } from "./logic"
+import { useProductSummary } from "./use-product-summary"
+import { useVariantOptions } from "./use-variant-options"
 import { printLabel } from "../mobile/print-label"
- 
+
 const ACTION = "h-14 w-full justify-start gap-3  px-4 text-base"
 
 interface ProductActionsSheetProps {
@@ -46,7 +46,11 @@ export function ProductActionsSheet({
         if (!next) onClose()
       }}
     >
-      <BottomSheetContent dir={dir} aria-describedby={undefined} className="z-70">
+      <BottomSheetContent
+        dir={dir}
+        aria-describedby={undefined}
+        className="z-70"
+      >
         <BottomSheetHeader className="pt-0">
           <BottomSheetTitle className="w-full truncate">
             {product?.name}

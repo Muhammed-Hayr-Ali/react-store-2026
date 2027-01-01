@@ -25,10 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { SmartProductInput } from "@/components/dashboard/product/assistant"
-import {
-  printLabel,
-  type LabelData,
-} from "@/components/pos/pos-screen/mobile/print-label"
+import { printLabel, type LabelData } from "@/components/pos/mobile/print-label"
 import type { BrandRecord } from "@/lib/actions/brands/types"
 import type { Category } from "@/lib/actions/categories"
 import {
@@ -102,9 +99,7 @@ export default function ProductForm({
   const isSlugLockedRef = React.useRef(isEditing)
 
   const productRecord = product as
-    | (ProductWithRelations & { pricing_currency?: unknown })
-    | null
-    | undefined
+    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
 
   const categoriesList = React.useMemo(() => {
     const items = new Map(
@@ -263,9 +258,7 @@ export default function ProductForm({
       const divisor = currency === "USD" ? 100 : 1
       const rawPrice = Number(values.price ?? 0)
       const rawCompareAt =
-        values.compare_at_price != null
-          ? Number(values.compare_at_price)
-          : null
+        values.compare_at_price != null ? Number(values.compare_at_price) : null
 
       const label: LabelData = {
         name: (values.name ?? "").trim(),
@@ -732,11 +725,11 @@ export default function ProductForm({
             <BasicInfoSection
               control={control}
               setValue={setValue}
+              getValues={getValues}
               isEditing={isEditing}
               isSlugDirty={Boolean(dirtyFields.slug)}
               isSlugLockedRef={isSlugLockedRef}
             />
-
             <MediaSection
               control={control}
               setValue={setValue}

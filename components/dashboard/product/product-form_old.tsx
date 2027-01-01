@@ -162,7 +162,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { MoreVerticalIcon } from "@/components/shared/icons"
 import { cn } from "@/lib/utils"
 import { InlineScanner } from "./inline-scanner"
-import { LabelData, printLabel } from "@/components/pos/pos-screen/mobile/print-label"
+import { LabelData, printLabel } from "@/components/pos/mobile/print-label"
 import { useCurrency } from "@/lib/context/currency-context"
 
 type FormInputValues = z.input<typeof createProductSchema>
@@ -647,8 +647,6 @@ export default function ProductForm({
 
   const { toSypPrice } = useCurrency()
 
-
-
   const translateActionError = useActionErrorTranslator()
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null)
   const [isRedirecting, setIsRedirecting] = React.useState(false)
@@ -720,59 +718,49 @@ export default function ProductForm({
     [product]
   )
 
+  const [isPrintingLabel, setIsPrintingLabel] = React.useState(false)
 
+  const handlePrintLabel = async () => {
+    if (isBusy || isPrintingLabel) return
+    setIsPrintingLabel(true)
 
+    try {
+      const values = getValues()
+      const currency: LabelData["currency"] =
+        values.pricing_currency === "USD" ? "USD" : "SYP"
+      const divisor = currency === "USD" ? 100 : 1
+      const rawPrice = Number(values.price ?? 0)
+      const rawCompareAt =
+        values.compare_at_price != null ? Number(values.compare_at_price) : null
 
+      const label: LabelData = {
+        name: (values.name ?? "").trim(),
+        price: String(rawPrice / divisor),
+        compareAtPrice:
+          rawCompareAt != null && rawCompareAt > 0
+            ? String(rawCompareAt / divisor)
+            : null,
+        currency,
+        barcode: values.barcode?.trim() || null,
+        sku: values.sku?.trim() || null,
+        toSypLabel: (amount, curr) => {
+          const syp =
+            curr === "USD"
+              ? toSypPrice({ price: amount * 100, pricingCurrency: "USD" })
+              : Math.round(amount)
+          const safe = Number.isFinite(syp) ? Math.round(syp) : 0
+          return `${safe.toLocaleString("en-US")} ل.س`
+        },
+      }
 
-
-
-const [isPrintingLabel, setIsPrintingLabel] = React.useState(false)
-
-const handlePrintLabel = async () => {
-  if (isBusy || isPrintingLabel) return
-  setIsPrintingLabel(true)
-
-  try {
-    const values = getValues()
-    const currency: LabelData["currency"] =
-      values.pricing_currency === "USD" ? "USD" : "SYP"
-    const divisor = currency === "USD" ? 100 : 1
-    const rawPrice = Number(values.price ?? 0)
-    const rawCompareAt =
-      values.compare_at_price != null ? Number(values.compare_at_price) : null
-
-    const label: LabelData = {
-      name: (values.name ?? "").trim(),
-      price: String(rawPrice / divisor),
-      compareAtPrice:
-        rawCompareAt != null && rawCompareAt > 0
-          ? String(rawCompareAt / divisor)
-          : null,
-      currency,
-      barcode: values.barcode?.trim() || null,
-      sku: values.sku?.trim() || null,
-      toSypLabel: (amount, curr) => {
-        const syp =
-          curr === "USD"
-            ? toSypPrice({ price: amount * 100, pricingCurrency: "USD" })
-            : Math.round(amount)
-        const safe = Number.isFinite(syp) ? Math.round(syp) : 0
-        return `${safe.toLocaleString("en-US")} ل.س`
-      },
+      await printLabel(label)
+    } catch (error) {
+      console.error("[ProductForm] print label failed:", error)
+      toast.error(t("PRINT_LABEL_ERROR"))
+    } finally {
+      setIsPrintingLabel(false)
     }
-
-    await printLabel(label)
-  } catch (error) {
-    console.error("[ProductForm] print label failed:", error)
-    toast.error(t("PRINT_LABEL_ERROR"))
-  } finally {
-    setIsPrintingLabel(false)
   }
-}
-
-
-
-
 
   const form = useForm<FormInputValues, unknown, FormOutputValues>({
     resolver: zodResolver(createProductSchema),
@@ -1192,8 +1180,7 @@ const handlePrintLabel = async () => {
 
   const handleRemoveVariant = (index: number) => {
     const removed = getValues(`variants.${index}`)
-    const removedNumber =
-      defaultNumbers.get(variantFields[index].id) ?? null
+    const removedNumber = defaultNumbers.get(variantFields[index].id) ?? null
     removeVariant(index)
 
     if (!removed) return
@@ -2858,7 +2845,9 @@ const handlePrintLabel = async () => {
                           key={field.id}
                           sortableId={field.id}
                           index={index}
-                          defaultNumber={defaultNumbers.get(field.id) ?? index + 1}
+                          defaultNumber={
+                            defaultNumbers.get(field.id) ?? index + 1
+                          }
                           control={control}
                           setValue={setValue}
                           trigger={trigger}
@@ -3049,77 +3038,57 @@ const handlePrintLabel = async () => {
               </FieldGroup>
             </div>
 
-          
-          
+            <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-18 lg:z-10 lg:order-0">
+              <div className="mb-4 border-b border-border/60 pb-3">
+                <h2 className="text-sm font-semibold text-card-foreground">
+                  {t("ACTIONS")}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  {t("ACTIONS_DESCRIPTION")}
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="submit"
+                  disabled={isBusy}
+                  className="w-full cursor-pointer text-xs shadow-xs"
+                >
+                  {isBusy ? (
+                    <>
+                      <Spinner className="me-2 size-4" />
+                      {t("SAVING")}
+                    </>
+                  ) : (
+                    <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
+                  )}
+                </Button>
 
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isBusy || isPrintingLabel}
+                  onClick={() => void handlePrintLabel()}
+                  className="w-full cursor-pointer text-xs"
+                >
+                  {isPrintingLabel ? (
+                    <Spinner className="me-2 size-4" />
+                  ) : (
+                    <PrinterIcon className="me-2 size-4" />
+                  )}
+                  {t("PRINT_LABEL")}
+                </Button>
 
-
-
-
-
-
-<div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-18 lg:z-10 lg:order-0">
-  <div className="mb-4 border-b border-border/60 pb-3">
-    <h2 className="text-sm font-semibold text-card-foreground">
-      {t("ACTIONS")}
-    </h2>
-    <p className="text-xs text-muted-foreground">
-      {t("ACTIONS_DESCRIPTION")}
-    </p>
-  </div>
-  <div className="flex flex-col gap-2">
-    <Button
-      type="submit"
-      disabled={isBusy}
-      className="w-full cursor-pointer text-xs shadow-xs"
-    >
-      {isBusy ? (
-        <>
-          <Spinner className="me-2 size-4" />
-          {t("SAVING")}
-        </>
-      ) : (
-        <>{isEditing ? t("UPDATE_PRODUCT") : t("SAVE_PRODUCT")}</>
-      )}
-    </Button>
-
-    <Button
-      type="button"
-      variant="secondary"
-      disabled={isBusy || isPrintingLabel}
-      onClick={() => void handlePrintLabel()}
-      className="w-full cursor-pointer text-xs"
-    >
-      {isPrintingLabel ? (
-        <Spinner className="me-2 size-4" />
-      ) : (
-        <PrinterIcon className="me-2 size-4" />
-      )}
-      {t("PRINT_LABEL")}
-    </Button>
-
-    <Button
-      type="button"
-      variant="outline"
-      disabled={isBusy}
-      onClick={handleDiscard}
-      className="w-full text-xs"
-    >
-      {t("DISCARD_CHANGES")}
-    </Button>
-  </div>
-</div>
-
-
-
-
-
-
-
-
-
-
-
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isBusy}
+                  onClick={handleDiscard}
+                  className="w-full text-xs"
+                >
+                  {t("DISCARD_CHANGES")}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </form>
@@ -3322,10 +3291,14 @@ function VariantCard({
             {...dragAttributes}
             {...dragListeners}
             title={
-              locale.startsWith("ar") ? "اسحب لإعادة الترتيب" : "Drag to reorder"
+              locale.startsWith("ar")
+                ? "اسحب لإعادة الترتيب"
+                : "Drag to reorder"
             }
             aria-label={
-              locale.startsWith("ar") ? "اسحب لإعادة الترتيب" : "Drag to reorder"
+              locale.startsWith("ar")
+                ? "اسحب لإعادة الترتيب"
+                : "Drag to reorder"
             }
             className="size-7 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
           >

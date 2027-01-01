@@ -18,7 +18,7 @@ import { getAllProducts } from "@/lib/actions/pos/queries/get-all-products"
 import { getPosDailySummary } from "@/lib/actions/pos/queries/ledger"
 import { getPosShiftCloses } from "@/lib/actions/pos/mutations/shifts"
 
-import POSScreen from "@/components/pos/pos-screen/pos-screen"
+import POSScreen from "@/components/pos/pos-screen"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("POS")

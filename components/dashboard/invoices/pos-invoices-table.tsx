@@ -47,10 +47,7 @@ import type {
   PosInvoiceDetails,
   PosInvoiceListItem,
 } from "@/lib/actions/invoices/types"
- import {
-  printReceipt,
-  type ReceiptData,
-} from "@/components/pos/pos-screen/mobile/receipt" // عدّل المسار إذا كان مختلفاً
+import { printReceipt, type ReceiptData } from "@/components/pos/mobile/receipt" // عدّل المسار إذا كان مختلفاً
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { StorageImage } from "@/components/shared/storage-image"
@@ -113,9 +110,7 @@ function buildReceiptData(invoice: PosInvoiceDetails): ReceiptData {
   const paid = Number(
     invoice.paidAmount ?? (paymentMethod === "cash" ? total : 0)
   )
-  const creditAmount = Number(
-    invoice.creditAmount ?? Math.max(0, total - paid)
-  )
+  const creditAmount = Number(invoice.creditAmount ?? Math.max(0, total - paid))
   const tendered = Number(invoice.totalAmount ?? paid)
   const debtPayment =
     "debtPayment" in invoice && typeof invoice.debtPayment === "number"
@@ -557,7 +552,15 @@ export function PosInvoicesTable({
         },
       },
     ],
-    [t, tDetails, locale, format, getInvoiceHref, handlePrintInvoice, printingInvoiceId]
+    [
+      t,
+      tDetails,
+      locale,
+      format,
+      getInvoiceHref,
+      handlePrintInvoice,
+      printingInvoiceId,
+    ]
   )
 
   const table = useReactTable({

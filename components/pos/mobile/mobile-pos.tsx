@@ -19,7 +19,7 @@ import type { PosDailySummaryPayload } from "@/lib/actions/pos/ledger-types"
 import { getPosDailySummary } from "@/lib/actions/pos/queries/ledger"
 import type { CheckoutPaymentState } from "@/lib/actions/pos/queries/pos-checkout-state"
 import type { PosShiftCloseRecord } from "@/lib/actions/pos/shift-types"
-import { PosShiftReportsSection } from "@/components/pos/pos-screen/shared/pos-shift-reports-section"
+import { PosShiftReportsSection } from "@/components/pos/shared/pos-shift-reports-section"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -188,8 +188,7 @@ export function MobilePos({
   const dir = useLocale().startsWith("ar") ? "rtl" : "ltr"
   const money = useMoney()
   const variantLabel = useVariantLabel()
-  const { submitting, lastError, checkout, resetFailed } =
-    useCheckout(lines)
+  const { submitting, lastError, checkout, resetFailed } = useCheckout(lines)
 
   const [cameraSupported, setCameraSupported] = useState(true)
   const [productsOpen, setProductsOpen] = useState(false)
@@ -210,9 +209,8 @@ export function MobilePos({
     error: boolean
   } | null>(null)
 
-  const [prevInitialSummary, setPrevInitialSummary] = useState(
-    initialShiftSummary
-  )
+  const [prevInitialSummary, setPrevInitialSummary] =
+    useState(initialShiftSummary)
   const [shiftSummary, setShiftSummary] =
     useState<PosDailySummaryPayload | null>(initialShiftSummary)
   const [loadingShiftSummary, setLoadingShiftSummary] = useState(false)
@@ -657,7 +655,12 @@ export function MobilePos({
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
           {effectiveScannerOpen ? (
             <MobileScanner
-              active={!productsOpen && !quickAddState.open && !checkoutOpen && !shiftOpen}
+              active={
+                !productsOpen &&
+                !quickAddState.open &&
+                !checkoutOpen &&
+                !shiftOpen
+              }
               beepOnDetect={!addScanMode}
               onStop={onToggleScanner}
               onDetected={onScanDetected}
@@ -1030,7 +1033,7 @@ export function MobilePos({
             <BottomSheetHeader className="pt-0">
               <BottomSheetTitle>{t("shiftCloseTitle")}</BottomSheetTitle>
             </BottomSheetHeader>
-            <BottomSheetBody className="overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0">
+            <BottomSheetBody className="overflow-y-auto px-3 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {shiftSummary ? (
                 <PosShiftReportsSection
                   summary={shiftSummary}
@@ -1057,7 +1060,7 @@ export function MobilePos({
             <BottomSheetHeader className="pt-0">
               <BottomSheetTitle>{t("CHECKOUT")}</BottomSheetTitle>
             </BottomSheetHeader>
-            <BottomSheetBody className="overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0">
+            <BottomSheetBody className="overflow-y-auto px-3 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <PosCheckoutPanel
                 subtotalAmount={total ?? 0}
                 isSubmitting={submitting}

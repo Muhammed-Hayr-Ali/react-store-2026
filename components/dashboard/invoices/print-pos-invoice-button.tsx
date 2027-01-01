@@ -8,10 +8,7 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import type { PosInvoiceDetails } from "@/lib/actions/invoices/types"
-import {
-  printReceipt,
-  type ReceiptData,
-} from "@/components/pos/pos-screen/mobile/receipt" // عدّل المسار إذا كان مختلفاً في مشروعك
+import { printReceipt, type ReceiptData } from "@/components/pos/mobile/receipt" // عدّل المسار إذا كان مختلفاً في مشروعك
 
 interface PrintPosInvoiceButtonProps {
   invoice: PosInvoiceDetails
@@ -40,10 +37,16 @@ export function PrintPosInvoiceButton({
 
     try {
       const paymentMethod = normalizePaymentMethod(invoice.paymentMethod)
-      const subtotal = Number(invoice.subtotalAmount ?? invoice.totalAmount ?? 0)
+      const subtotal = Number(
+        invoice.subtotalAmount ?? invoice.totalAmount ?? 0
+      )
       const discount = Number(invoice.discountAmount ?? 0)
-      const total = Number(invoice.totalAmount ?? Math.max(0, subtotal - discount))
-      const paid = Number(invoice.paidAmount ?? (paymentMethod === "cash" ? total : 0))
+      const total = Number(
+        invoice.totalAmount ?? Math.max(0, subtotal - discount)
+      )
+      const paid = Number(
+        invoice.paidAmount ?? (paymentMethod === "cash" ? total : 0)
+      )
       const creditAmount = Number(
         invoice.creditAmount ?? Math.max(0, total - paid)
       )

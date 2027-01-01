@@ -2,28 +2,35 @@
 
 /**
  * @file components/dashboard/product/form-components/basic-info-section.tsx
- * @description Basic product info section: name, slug with auto-generation, and description.
+ * @description Basic product info section: name, slug with auto-generation button, and description.
  */
 
 import * as React from "react"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 import {
   Controller,
   useWatch,
   type Control,
+  type UseFormGetValues,
   type UseFormSetValue,
 } from "react-hook-form"
-import { PackageIcon } from "lucide-react"
+import { PackageIcon, Wand2Icon } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupTextarea } from "@/components/ui/input-group"
 import { ProductFieldError } from "./shared-controls"
-import { generateSlug, type FormInputValues, type FormOutputValues } from "./types"
+import {
+  generateSlug,
+  type FormInputValues,
+  type FormOutputValues,
+} from "./types"
 
 interface BasicInfoSectionProps {
   control: Control<FormInputValues, unknown, FormOutputValues>
   setValue: UseFormSetValue<FormInputValues>
+  getValues: UseFormGetValues<FormInputValues>
   isEditing: boolean
   isSlugDirty: boolean
   isSlugLockedRef: React.MutableRefObject<boolean>
@@ -32,12 +39,30 @@ interface BasicInfoSectionProps {
 export function BasicInfoSection({
   control,
   setValue,
+  getValues,
   isEditing,
   isSlugDirty,
   isSlugLockedRef,
 }: BasicInfoSectionProps) {
   const t = useTranslations("ProductForm")
+  const locale = useLocale()
   const descriptionValue = useWatch({ control, name: "description" }) || ""
+
+  const handleGenerateSlug = () => {
+    const source =
+      getValues("name")?.trim() ||
+      getValues("sku")?.trim() ||
+      getValues("barcode")?.trim() ||
+      ""
+    const nextSlug = generateSlug(source)
+    if (!nextSlug) return
+
+    isSlugLockedRef.current = true
+    setValue("slug", nextSlug, {
+      shouldValidate: true,
+      shouldDirty: true,
+    })
+  }
 
   return (
     <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
@@ -94,24 +119,47 @@ export function BasicInfoSection({
                 <FieldLabel htmlFor="product-slug" className="text-xs">
                   {t("URL_SLUG")} <span className="text-destructive">*</span>
                 </FieldLabel>
-                <Input
-                  {...field}
-                  id="product-slug"
-                  placeholder={t("URL_SLUG_PLACEHOLDER")}
-                  className="font-mono text-xs"
-                  dir="ltr"
-                  onChange={(e) => {
-                    isSlugLockedRef.current = isEditing || e.target.value !== ""
-                    field.onChange(e)
-                  }}
-                  onBlur={() => {
-                    const cleanSlug = generateSlug(field.value ?? "")
-                    if (cleanSlug && cleanSlug !== field.value) {
-                      field.onChange(cleanSlug)
-                    }
-                    field.onBlur()
-                  }}
-                />
+                <div className="relative" dir="ltr">
+                  <Input
+                    {...field}
+                    id="product-slug"
+                    placeholder={t("URL_SLUG_PLACEHOLDER")}
+                    className="pe-9 font-mono text-xs"
+                    dir="ltr"
+                    onChange={(e) => {
+                      isSlugLockedRef.current = isEditing || e.target.value !== ""
+                      field.onChange(e)
+                    }}
+                    onBlur={() => {
+                      const cleanSlug = generateSlug(field.value ?? "")
+                      if (cleanSlug && cleanSlug !== field.value) {
+                        field.onChange(cleanSlug)
+                      }
+                      field.onBlur()
+                    }}
+                  />
+                  <div className="pointer-events-none absolute inset-y-0 inset-e-1 flex items-center">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleGenerateSlug}
+                      title={
+                        locale.startsWith("ar")
+                          ? "توليد Slug"
+                          : "Generate slug"
+                      }
+                      aria-label={
+                        locale.startsWith("ar")
+                          ? "توليد Slug"
+                          : "Generate slug"
+                      }
+                      className="pointer-events-auto size-7 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                    >
+                      <Wand2Icon className="size-3.5" />
+                    </Button>
+                  </div>
+                </div>
                 {fieldState.invalid && (
                   <ProductFieldError error={fieldState.error} />
                 )}

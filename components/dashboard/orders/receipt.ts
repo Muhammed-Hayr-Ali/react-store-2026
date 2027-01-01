@@ -1,8 +1,5 @@
 /** فاتورة حرارية 80mm: تُرسم كصورة ثم تُطبع عبر نفس مسار طباعة البطاقة. */
-import {
-  printCanvas,
-  wrapText,
-} from "@/components/pos/pos-screen/mobile/print-label"
+import { printCanvas, wrapText } from "@/components/pos/mobile/print-label"
 import {
   getStoreInfo,
   type StoreInfo,
