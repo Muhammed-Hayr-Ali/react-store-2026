@@ -56,9 +56,12 @@ const CURRENCY_OPTIONS: { value: PricingCurrency; label: string }[] = [
   { value: "USD", label: "USD" },
 ]
 
-// إزالة name/role="form" مع autoComplete="nope" لمنع متصفح الجوال من تصنيف الحقول كبطاقة دفع
+// حقول الأرقام: Chrome يخمّن أنها بطاقة دفع ويتجاهل autocomplete="off"،
+// لكنه لا يعرض التعبئة التلقائية على حقول البحث
 const NO_AUTOFILL_PROPS = {
-  autoComplete: "nope",
+  type: "search",
+  enterKeyHint: "done",
+  autoComplete: "off",
   autoCorrect: "off",
   autoCapitalize: "off",
   spellCheck: false,
@@ -66,7 +69,8 @@ const NO_AUTOFILL_PROPS = {
   "data-lpignore": "true",
   "data-bwignore": "true",
   "data-form-type": "other",
-  "aria-autocomplete": "none" as const,
+  className:
+    "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
 } as const
 
 function toSlug(name: string, barcode: string | null): string {
@@ -475,7 +479,6 @@ export function QuickAddProductSheet({
                     </Label>
                     <Input
                       id="qa-field-a"
-                      type="text"
                       inputMode={moneyInputMode}
                       value={packCost}
                       onChange={(e) =>
@@ -491,7 +494,6 @@ export function QuickAddProductSheet({
                     </Label>
                     <Input
                       id="qa-field-b"
-                      type="text"
                       inputMode="numeric"
                       value={unitsPerPack}
                       onChange={(e) =>
@@ -508,7 +510,6 @@ export function QuickAddProductSheet({
                     <Label htmlFor="qa-field-c">{t("QUICK_ADD.PRICE")}</Label>
                     <Input
                       id="qa-field-c"
-                      type="text"
                       inputMode={moneyInputMode}
                       value={price}
                       onChange={(e) =>
@@ -526,7 +527,6 @@ export function QuickAddProductSheet({
                     </Label>
                     <Input
                       id="qa-field-d"
-                      type="text"
                       inputMode={moneyInputMode}
                       value={compareAtPrice}
                       onChange={(e) =>
