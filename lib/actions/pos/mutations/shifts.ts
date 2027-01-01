@@ -82,6 +82,20 @@ export async function closePosShift(
       return { success: false, error: "UNAUTHORIZED" }
     }
 
+    // إغلاق واحد فقط لكل يوم
+    const { data: existing, error: existingError } = await supabase
+      .from("pos_shift_closes")
+      .select("id")
+      .eq("shift_date", shiftDate)
+      .limit(1)
+
+    if (existingError) {
+      return { success: false, error: "DATABASE_ERROR" }
+    }
+    if (existing.length > 0) {
+      return { success: false, error: "SHIFT_ALREADY_CLOSED" }
+    }
+
     const summaryRes = await getPosDailySummary(shiftDate)
     if (!summaryRes.success) {
       return { success: false, error: summaryRes.error }
@@ -109,6 +123,11 @@ export async function closePosShift(
         "id, shift_date, closed_at, closed_by_user_id, opening_cash_amount, expected_cash_amount, counted_cash_amount, cash_difference, notes, summary_snapshot"
       )
       .single()
+
+    // 23505: طلبان متزامنان، والقيد الفريد رفض الثاني
+    if (error?.code === "23505") {
+      return { success: false, error: "SHIFT_ALREADY_CLOSED" }
+    }
 
     if (error || !data) {
       return { success: false, error: "DATABASE_ERROR" }
@@ -193,4 +212,4 @@ export async function getPosShiftCloses(
   } catch {
     return { success: false, error: "DATABASE_ERROR" }
   }
-}
+}

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Clock,
   LayoutGrid,
+  LockKeyhole,
   Minus,
   Pause,
   Plus,
@@ -14,7 +15,11 @@ import {
 } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 
+import type { PosDailySummaryPayload } from "@/lib/actions/pos/ledger-types"
+import { getPosDailySummary } from "@/lib/actions/pos/queries/ledger"
 import type { CheckoutPaymentState } from "@/lib/actions/pos/queries/pos-checkout-state"
+import type { PosShiftCloseRecord } from "@/lib/actions/pos/shift-types"
+import { PosShiftReportsSection } from "@/components/pos/pos-screen/shared/pos-shift-reports-section"
 import {
   BottomSheet,
   BottomSheetBody,
@@ -144,7 +149,17 @@ function CartLineHeader({
   )
 }
 
-export function MobilePos({ pos }: { pos: PosController }) {
+export interface MobilePosProps {
+  pos: PosController
+  initialShiftSummary?: PosDailySummaryPayload | null
+  initialShiftHistory?: PosShiftCloseRecord[]
+}
+
+export function MobilePos({
+  pos,
+  initialShiftSummary = null,
+  initialShiftHistory = [],
+}: MobilePosProps) {
   const {
     catalog,
     lines,
@@ -179,6 +194,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const [cameraSupported, setCameraSupported] = useState(true)
   const [productsOpen, setProductsOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [shiftOpen, setShiftOpen] = useState(false)
   const [heldOpen, setHeldOpen] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [removed, setRemoved] = useState<CartLine | null>(null)
@@ -194,6 +210,18 @@ export function MobilePos({ pos }: { pos: PosController }) {
     error: boolean
   } | null>(null)
 
+  const [prevInitialSummary, setPrevInitialSummary] = useState(
+    initialShiftSummary
+  )
+  const [shiftSummary, setShiftSummary] =
+    useState<PosDailySummaryPayload | null>(initialShiftSummary)
+  const [loadingShiftSummary, setLoadingShiftSummary] = useState(false)
+
+  if (initialShiftSummary !== prevInitialSummary) {
+    setPrevInitialSummary(initialShiftSummary)
+    setShiftSummary(initialShiftSummary)
+  }
+
   const [saleResult, setSaleResult] = useState<SaleResult | null>(null)
   const [pendingLabel, setPendingLabel] = useState<LabelData | null>(null)
 
@@ -204,6 +232,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const guardActiveRef = useRef(false)
   const restoredCookieRef = useRef(false)
   const confirmingRef = useRef(false)
+  const shiftFetchSeqRef = useRef(0)
 
   const total = orderTotal(lines)
   const empty = lines.length === 0
@@ -211,6 +240,26 @@ export function MobilePos({ pos }: { pos: PosController }) {
   const hasSearch = query.trim() !== ""
   const effectiveScannerOpen = cameraSupported && scannerOpen
   const searching = !effectiveScannerOpen && hasSearch
+
+  const fetchShiftSummary = (date?: string) => {
+    const seq = ++shiftFetchSeqRef.current
+    const targetDate = date || new Date().toISOString().slice(0, 10)
+    setLoadingShiftSummary(true)
+
+    void getPosDailySummary(targetDate)
+      .then((res) => {
+        if (shiftFetchSeqRef.current !== seq) return
+        if (res.success) setShiftSummary(res.data)
+      })
+      .finally(() => {
+        if (shiftFetchSeqRef.current === seq) setLoadingShiftSummary(false)
+      })
+  }
+
+  const openShiftSheet = () => {
+    setShiftOpen(true)
+    fetchShiftSummary(shiftSummary?.date)
+  }
 
   const showLocalNotice = (text: string, error = false) => {
     window.clearTimeout(localNoticeTimer.current)
@@ -223,6 +272,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
 
   useEffect(() => {
     return () => {
+      shiftFetchSeqRef.current += 1
       window.clearTimeout(localNoticeTimer.current)
       window.clearTimeout(longPressTimer.current)
     }
@@ -299,7 +349,9 @@ export function MobilePos({ pos }: { pos: PosController }) {
     }
 
     const handlePopState = () => {
-      if (checkoutOpen) {
+      if (shiftOpen) {
+        setShiftOpen(false)
+      } else if (checkoutOpen) {
         setCheckoutOpen(false)
       } else if (quickAddState.open) {
         setQuickAddState({ open: false, barcode: null })
@@ -328,6 +380,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
     pickerProduct,
     productsOpen,
     quickAddState.open,
+    shiftOpen,
   ])
 
   useEffect(() => {
@@ -559,6 +612,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
           date: new Date(),
         })
       }
+      fetchShiftSummary(shiftSummary?.date)
       router.refresh()
     } finally {
       confirmingRef.current = false
@@ -603,7 +657,7 @@ export function MobilePos({ pos }: { pos: PosController }) {
         <header className="shrink-0 bg-background/95 p-3 pb-2 backdrop-blur-xs">
           {effectiveScannerOpen ? (
             <MobileScanner
-              active={!productsOpen && !quickAddState.open && !checkoutOpen}
+              active={!productsOpen && !quickAddState.open && !checkoutOpen && !shiftOpen}
               beepOnDetect={!addScanMode}
               onStop={onToggleScanner}
               onDetected={onScanDetected}
@@ -741,6 +795,18 @@ export function MobilePos({ pos }: { pos: PosController }) {
                       }`}
                     >
                       <Plus aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={submitting}
+                      aria-label={t("shiftCloseTitle")}
+                      title={t("shiftCloseTitle")}
+                      onClick={openShiftSheet}
+                      className={CARD_ICON_TOOL}
+                    >
+                      <LockKeyhole aria-hidden className="size-4" />
                     </Button>
                   </div>
                   <div
@@ -953,6 +1019,33 @@ export function MobilePos({ pos }: { pos: PosController }) {
             </Button>
           </div>
         </footer>
+
+        <BottomSheet
+          open={shiftOpen}
+          onOpenChange={(next) => {
+            if (!submitting) setShiftOpen(next)
+          }}
+        >
+          <BottomSheetContent dir={dir} aria-describedby={undefined}>
+            <BottomSheetHeader className="pt-0">
+              <BottomSheetTitle>{t("shiftCloseTitle")}</BottomSheetTitle>
+            </BottomSheetHeader>
+            <BottomSheetBody className="overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0">
+              {shiftSummary ? (
+                <PosShiftReportsSection
+                  summary={shiftSummary}
+                  initialHistory={initialShiftHistory}
+                />
+              ) : (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  {loadingShiftSummary
+                    ? t("loadingShiftHistory")
+                    : t("ERRORS.PRODUCTS")}
+                </p>
+              )}
+            </BottomSheetBody>
+          </BottomSheetContent>
+        </BottomSheet>
 
         <BottomSheet
           open={checkoutOpen && total !== null}

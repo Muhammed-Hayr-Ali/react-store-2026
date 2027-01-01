@@ -4,54 +4,87 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 
 import { getActionErrorKey } from "@/lib/actions/error-keys"
- import { closePosShift } from "@/lib/actions/pos/mutations/shifts"
+import type { PosDailySummaryPayload } from "@/lib/actions/pos/ledger-types"
+import { closePosShift } from "@/lib/actions/pos/mutations/shifts"
 import type { PosShiftCloseRecord } from "@/lib/actions/pos/shift-types"
-import { PosDailySummaryPayload } from "@/lib/actions/pos/ledger-types"
 
 interface PosShiftClosePanelProps {
   summary: PosDailySummaryPayload
   onClosed?: (record: PosShiftCloseRecord) => void
+  onAlreadyClosed?: () => void
+  isClosed?: boolean
+  isChecking?: boolean
+}
+
+function parseOptionalNonNegativeInt(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return null
+  const num = Number(trimmed)
+  if (!Number.isFinite(num) || num < 0) return null
+  return Math.round(num)
 }
 
 export function PosShiftClosePanel({
   summary,
   onClosed,
+  onAlreadyClosed,
+  isClosed = false,
+  isChecking = false,
 }: PosShiftClosePanelProps) {
   const t = useTranslations("POS")
   const tErrors = useTranslations("ActionErrors")
 
-  const [openingCash, setOpeningCash] = useState<number>(0)
-  const [countedCash, setCountedCash] = useState<number>(0)
+  // نص وليس رقماً، حتى يمكن تفريغ الحقل
+  const [openingCash, setOpeningCash] = useState("")
+  const [countedCash, setCountedCash] = useState("")
   const [notes, setNotes] = useState("")
+  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const [lastClose, setLastClose] = useState<PosShiftCloseRecord | null>(null)
 
-  const expectedCash =
-    Math.max(0, Math.round(openingCash)) + summary.netCashDrawerMovement
-  const difference = Math.max(0, Math.round(countedCash)) - expectedCash
+  const parsedOpening = parseOptionalNonNegativeInt(openingCash)
+  const parsedCounted = parseOptionalNonNegativeInt(countedCash)
+
+  const openingAmount = parsedOpening ?? 0
+  const hasOpening = openingCash.trim() === "" || parsedOpening !== null
+  const hasCounted = parsedCounted !== null
+  const countedAmount = parsedCounted ?? 0
+
+  const expectedCash = openingAmount + summary.netCashDrawerMovement
+  const difference = hasCounted ? countedAmount - expectedCash : null
+  const locked = isClosed || lastClose?.shiftDate === summary.date
+  const canClose =
+    !locked && !isChecking && !saving && hasOpening && hasCounted
 
   async function handleCloseShift() {
+    if (!canClose) return
     setErrorKey(null)
     setSaving(true)
 
-    const res = await closePosShift({
-      shiftDate: summary.date,
-      openingCashAmount: openingCash,
-      countedCashAmount: countedCash,
-      notes,
-    })
+    try {
+      const res = await closePosShift({
+        shiftDate: summary.date,
+        openingCashAmount: openingAmount,
+        countedCashAmount: countedAmount,
+        notes: notes.trim() || undefined,
+      })
 
-    setSaving(false)
+      if (!res.success) {
+        setErrorKey(res.error)
+        if (res.error === "SHIFT_ALREADY_CLOSED") onAlreadyClosed?.()
+        return
+      }
 
-    if (!res.success) {
-      setErrorKey(res.error)
-      return
+      setLastClose(res.data)
+      setNotes("")
+      onClosed?.(res.data)
+    } catch {
+      setErrorKey("DATABASE_ERROR")
+    } finally {
+      setSaving(false)
+      setConfirming(false)
     }
-
-    setLastClose(res.data)
-    setNotes("")
-    onClosed?.(res.data)
   }
 
   return (
@@ -62,9 +95,7 @@ export function PosShiftClosePanel({
       </div>
 
       <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2.5 tabular-nums">
-        <div>
-          {t("shiftSalesCount", { count: summary.salesCount })}
-        </div>
+        <div>{t("shiftSalesCount", { count: summary.salesCount })}</div>
         <div>
           {t("shiftNetSales", {
             amount: summary.netSalesAmount.toLocaleString(),
@@ -97,9 +128,14 @@ export function PosShiftClosePanel({
           <span>{t("openingCashLabel")}</span>
           <input
             type="number"
+            inputMode="numeric"
             min={0}
             value={openingCash}
-            onChange={(e) => setOpeningCash(Number(e.target.value) || 0)}
+            disabled={locked || saving}
+            onChange={(e) => {
+              setOpeningCash(e.target.value)
+              setConfirming(false)
+            }}
             className="w-full rounded-lg border px-2.5 py-1.5 text-sm tabular-nums"
           />
         </label>
@@ -107,9 +143,14 @@ export function PosShiftClosePanel({
           <span>{t("countedCashLabel")}</span>
           <input
             type="number"
+            inputMode="numeric"
             min={0}
             value={countedCash}
-            onChange={(e) => setCountedCash(Number(e.target.value) || 0)}
+            disabled={locked || saving}
+            onChange={(e) => {
+              setCountedCash(e.target.value)
+              setConfirming(false)
+            }}
             className="w-full rounded-lg border px-2.5 py-1.5 text-sm tabular-nums"
           />
         </label>
@@ -121,22 +162,25 @@ export function PosShiftClosePanel({
             amount: expectedCash.toLocaleString(),
           })}
         </span>
-        <span
-          className={
-            difference === 0
-              ? "font-semibold text-emerald-600"
-              : "font-semibold text-destructive"
-          }
-        >
-          {t("cashDifferenceLabel", {
-            amount: difference.toLocaleString(),
-          })}
-        </span>
+        {difference !== null && (
+          <span
+            className={
+              difference === 0
+                ? "font-semibold text-emerald-600"
+                : "font-semibold text-destructive"
+            }
+          >
+            {t("cashDifferenceLabel", {
+              amount: difference.toLocaleString(),
+            })}
+          </span>
+        )}
       </div>
 
       <input
         type="text"
         value={notes}
+        disabled={locked || saving}
         onChange={(e) => setNotes(e.target.value)}
         placeholder={t("notesPlaceholder")}
         className="w-full rounded-lg border px-2.5 py-1.5 text-sm"
@@ -144,7 +188,9 @@ export function PosShiftClosePanel({
 
       {errorKey && (
         <p className="font-medium text-destructive">
-          {tErrors(getActionErrorKey(errorKey))}
+          {errorKey === "SHIFT_ALREADY_CLOSED"
+            ? t("shiftAlreadyClosed")
+            : tErrors(getActionErrorKey(errorKey))}
         </p>
       )}
 
@@ -157,14 +203,37 @@ export function PosShiftClosePanel({
         </p>
       )}
 
-      <button
-        type="button"
-        disabled={saving}
-        onClick={handleCloseShift}
-        className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-      >
-        {saving ? t("closingShift") : t("closeShiftButton")}
-      </button>
+      {locked && !lastClose && !errorKey && (
+        <p className="font-medium text-muted-foreground">
+          {t("shiftAlreadyClosed")}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={!canClose}
+          onClick={() =>
+            confirming ? void handleCloseShift() : setConfirming(true)
+          }
+          className="flex-1 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+        >
+          {saving
+            ? t("closingShift")
+            : confirming
+              ? t("confirmCloseShift")
+              : t("closeShiftButton")}
+        </button>
+        {confirming && !saving && (
+          <button
+            type="button"
+            onClick={() => setConfirming(false)}
+            className="rounded-lg border px-4 py-2 text-sm font-medium"
+          >
+            {t("cancelCloseShift")}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

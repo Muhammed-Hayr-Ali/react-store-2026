@@ -1,17 +1,24 @@
 "use client"
 
-/**
- * Entry point. Owns the POS state and hands it to the layout that matches the
- * screen width. State stays here, so it survives switching between layouts.
- */
 import { MobilePos } from "./mobile/mobile-pos"
 import { useIsDesktop } from "./shared/hooks"
 import {
   usePosController,
   type POSScreenProps,
 } from "./shared/use-pos-controller"
+import type { PosDailySummaryPayload } from "@/lib/actions/pos/ledger-types"
+import type { PosShiftCloseRecord } from "@/lib/actions/pos/shift-types"
 
-export default function POSScreen(props: POSScreenProps): React.JSX.Element {
+export interface POSScreenWithShiftProps extends POSScreenProps {
+  initialShiftSummary?: PosDailySummaryPayload | null
+  initialShiftHistory?: PosShiftCloseRecord[]
+}
+
+export default function POSScreen({
+  initialShiftSummary = null,
+  initialShiftHistory = [],
+  ...props
+}: POSScreenWithShiftProps): React.JSX.Element {
   const isDesktop = useIsDesktop()
   const pos = usePosController(props)
 
@@ -19,5 +26,13 @@ export default function POSScreen(props: POSScreenProps): React.JSX.Element {
     return <div aria-busy="true" className="h-dvh bg-background" />
   }
 
-  return isDesktop ? <div>POS</div> : <MobilePos pos={pos} />
+  return isDesktop ? (
+    <div>POS</div>
+  ) : (
+    <MobilePos
+      pos={pos}
+      initialShiftSummary={initialShiftSummary}
+      initialShiftHistory={initialShiftHistory}
+    />
+  )
 }

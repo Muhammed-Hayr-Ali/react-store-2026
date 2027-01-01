@@ -28,13 +28,18 @@ export function PosShiftReportsSection({
   async function refreshHistory() {
     setLoading(true)
     setErrorKey(null)
-    const res = await getPosShiftCloses(20)
-    setLoading(false)
-    if (!res.success) {
-      setErrorKey(res.error)
-      return
+    try {
+      const res = await getPosShiftCloses(20)
+      if (!res.success) {
+        setErrorKey(res.error)
+        return
+      }
+      setHistory(res.data)
+    } catch {
+      setErrorKey("DATABASE_ERROR")
+    } finally {
+      setLoading(false)
     }
-    setHistory(res.data)
   }
 
   useEffect(() => {
@@ -43,7 +48,10 @@ export function PosShiftReportsSection({
     let cancelled = false
 
     async function loadInitialHistory() {
-      const res = await getPosShiftCloses(20)
+      const res = await getPosShiftCloses(20).catch(() => ({
+        success: false as const,
+        error: "DATABASE_ERROR" as const,
+      }))
       if (cancelled) return
 
       if (!res.success) {
@@ -66,7 +74,11 @@ export function PosShiftReportsSection({
   return (
     <section className="space-y-4">
       <PosShiftClosePanel
+        key={summary.date}
         summary={summary}
+        isClosed={history.some((item) => item.shiftDate === summary.date)}
+        isChecking={loading}
+        onAlreadyClosed={() => void refreshHistory()}
         onClosed={(record) => {
           setHistory((prev) => [record, ...prev])
         }}
