@@ -102,6 +102,26 @@ const MOBILE_HIDDEN_COLUMNS = [
   // "is_active",
 ]
 
+const VALID_COLUMN_IDS = new Set([
+  "name",
+  "category_name",
+  "brand_name",
+  "nearest_expiration_date",
+  "total_stock",
+  "pack_cost",
+  "pricing_currency",
+  "is_active",
+])
+
+const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const
+const TABLE_PREFS_STORAGE_KEY = "products_table_prefs_v1"
+
+interface PersistedTablePrefs {
+  sorting?: SortingState
+  pageSize?: number
+  columnVisibility?: VisibilityState
+}
+
 interface SavedScrollPosition {
   windowY: number
   containerLeft: number
@@ -121,6 +141,69 @@ function buildColumnVisibility(isMobileView: boolean): VisibilityState {
     visibility[colId] = !isMobileView
   })
   return visibility
+}
+
+function readTablePrefsStorage(): PersistedTablePrefs | null {
+  if (typeof window === "undefined") return null
+  try {
+    const rawValue = window.localStorage.getItem(TABLE_PREFS_STORAGE_KEY)
+    if (!rawValue) return null
+
+    const parsed = JSON.parse(rawValue) as Record<string, unknown>
+    if (!parsed || typeof parsed !== "object") return null
+
+    const prefs: PersistedTablePrefs = {}
+
+    if (Array.isArray(parsed.sorting)) {
+      const validSorting: SortingState = []
+      for (const entry of parsed.sorting) {
+        if (!entry || typeof entry !== "object") continue
+        const row = entry as Record<string, unknown>
+        if (
+          typeof row.id === "string" &&
+          VALID_COLUMN_IDS.has(row.id) &&
+          typeof row.desc === "boolean"
+        ) {
+          validSorting.push({ id: row.id, desc: row.desc })
+        }
+      }
+      prefs.sorting = validSorting
+    }
+
+    if (
+      typeof parsed.pageSize === "number" &&
+      PAGE_SIZE_OPTIONS.includes(
+        parsed.pageSize as (typeof PAGE_SIZE_OPTIONS)[number]
+      )
+    ) {
+      prefs.pageSize = parsed.pageSize
+    }
+
+    if (parsed.columnVisibility && typeof parsed.columnVisibility === "object") {
+      const validVisibility: VisibilityState = {}
+      for (const [key, val] of Object.entries(
+        parsed.columnVisibility as Record<string, unknown>
+      )) {
+        if (VALID_COLUMN_IDS.has(key) && typeof val === "boolean") {
+          validVisibility[key] = val
+        }
+      }
+      prefs.columnVisibility = validVisibility
+    }
+
+    return prefs
+  } catch {
+    return null
+  }
+}
+
+function writeTablePrefsStorage(prefs: PersistedTablePrefs): void {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.setItem(TABLE_PREFS_STORAGE_KEY, JSON.stringify(prefs))
+  } catch {
+    // Ignore localStorage quota/permission errors
+  }
 }
 
 function SortableHeader({
@@ -175,6 +258,8 @@ export function ProductsTable({
 
   const tableScrollRef = React.useRef<HTMLDivElement | null>(null)
   const pendingScrollRef = React.useRef<SavedScrollPosition | null>(null)
+  const hasHydratedPrefsRef = React.useRef(false)
+  const prevIsMobileRef = React.useRef(initialIsMobile)
 
   const captureScrollPosition = React.useCallback(() => {
     const container = tableScrollRef.current
@@ -260,20 +345,63 @@ export function ProductsTable({
     pageSize: initialIsMobile ? 20 : 10,
   })
 
+  // قراءة التفضيلات المحفوظة في localStorage بعد التثبيت لتجنب عدم تطابق Hydration
   React.useEffect(() => {
-    setColumnVisibility((prev) => {
-      const nextVisibility: VisibilityState = { ...prev }
-      MOBILE_HIDDEN_COLUMNS.forEach((colId) => {
-        nextVisibility[colId] = !isMobile
-      })
-      return nextVisibility
-    })
+    const saved = readTablePrefsStorage()
+    if (saved) {
+      if (saved.sorting) {
+        setSorting(saved.sorting)
+      }
+      if (saved.columnVisibility) {
+        setColumnVisibility((prev) => ({
+          ...prev,
+          ...saved.columnVisibility,
+        }))
+      }
+      if (saved.pageSize) {
+        setPagination((prev) => ({
+          ...prev,
+          pageSize: saved.pageSize!,
+          pageIndex: 0,
+        }))
+      }
+    }
+    hasHydratedPrefsRef.current = true
+  }, [])
 
-    setPagination((prev) => ({
-      ...prev,
-      pageSize: isMobile ? 20 : 10,
-      pageIndex: 0,
-    }))
+  // حفظ التفضيلات في localStorage عند تغيّر الترتيب أو الأعمدة أو حجم الصفحة
+  React.useEffect(() => {
+    if (!hasHydratedPrefsRef.current) return
+    writeTablePrefsStorage({
+      sorting,
+      pageSize: pagination.pageSize,
+      columnVisibility,
+    })
+  }, [sorting, pagination.pageSize, columnVisibility])
+
+  // تطبيق افتراضيات الجوال فقط عند تغيّر حالة isMobile فعلياً بعد التحميل
+  React.useEffect(() => {
+    if (prevIsMobileRef.current === isMobile) return
+    prevIsMobileRef.current = isMobile
+
+    const saved = readTablePrefsStorage()
+    if (!saved?.columnVisibility) {
+      setColumnVisibility((prev) => {
+        const nextVisibility: VisibilityState = { ...prev }
+        MOBILE_HIDDEN_COLUMNS.forEach((colId) => {
+          nextVisibility[colId] = !isMobile
+        })
+        return nextVisibility
+      })
+    }
+
+    if (!saved?.pageSize) {
+      setPagination((prev) => ({
+        ...prev,
+        pageSize: isMobile ? 20 : 10,
+        pageIndex: 0,
+      }))
+    }
   }, [isMobile])
 
   const columns = React.useMemo<ColumnDef<AdminProductSummary>[]>(
@@ -321,7 +449,7 @@ export function ProductsTable({
                 >
                   {product.name}
                 </Link>
-                <span className="truncate font-mono text-[11px] text-muted-foreground hidden sm:flex">
+                <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:flex">
                   /{product.slug}
                   {packHint ? ` · ${packHint}` : ""}
                 </span>
@@ -984,7 +1112,13 @@ export function ProductsTable({
           </Label>
           <Select
             value={`${table.getState().pagination.pageSize}`}
-            onValueChange={(value) => table.setPageSize(Number(value))}
+            onValueChange={(value) =>
+              setPagination((prev) => ({
+                ...prev,
+                pageSize: Number(value),
+                pageIndex: 0,
+              }))
+            }
           >
             <SelectTrigger
               size="sm"
@@ -995,7 +1129,7 @@ export function ProductsTable({
             </SelectTrigger>
             <SelectContent side="top" className="text-xs">
               <SelectGroup>
-                {[10, 20, 30, 40, 50].map((pageSize) => (
+                {PAGE_SIZE_OPTIONS.map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
