@@ -61,9 +61,12 @@ function getCategoryTreeIds(
 function toProduct(row: ProductRow): CategoryProduct | null {
   // المتغير المعروض: أقل sort_order بين المتغيرات النشطة
   const variant = row.variants
-    .filter((v) => v.is_active)
+  .filter((v) => v.is_active)
     .sort(
-      (a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id)
+      (a, b) =>
+        (a.sort_order ?? Number.MAX_SAFE_INTEGER) -
+          (b.sort_order ?? Number.MAX_SAFE_INTEGER) ||
+        a.id.localeCompare(b.id)
     )[0]
 
   // منتج له متغيرات كلها غير نشطة لا يُعرض
