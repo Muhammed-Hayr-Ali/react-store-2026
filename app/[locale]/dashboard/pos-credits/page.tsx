@@ -46,11 +46,25 @@ export default async function Page({ params }: PageProps) {
 
   const summary = summaryRes.success
     ? summaryRes.data
-    : { totalDebtors: 0, totalBalanceDue: 0, blockedCount: 0 }
+    : {
+        totalDebtors: 0,
+        totalBalanceDue: 0,
+        totalCreditLimit: 0,
+        totalAvailableCredit: 0,
+        blockedCount: 0,
+        overLimitCount: 0,
+      }
+
+  const totalCreditBalance = customers.reduce(
+    (sum, row) => sum + (row.balance_due < 0 ? Math.abs(row.balance_due) : 0),
+    0
+  )
 
   const hasSummary =
+    customers.length > 0 ||
     summary.totalDebtors > 0 ||
-    summary.totalBalanceDue > 0 ||
+    summary.totalBalanceDue !== 0 ||
+    totalCreditBalance > 0 ||
     summary.blockedCount > 0
 
   return (
@@ -82,6 +96,13 @@ export default async function Page({ params }: PageProps) {
                     {summary.totalBalanceDue.toLocaleString(locale)}
                   </span>{" "}
                   {t("TOTAL_BALANCE_DUE")}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {totalCreditBalance.toLocaleString(locale)}
+                  </span>{" "}
+                  {t("TOTAL_CUSTOMER_CREDIT")}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>

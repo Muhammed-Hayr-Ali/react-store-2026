@@ -260,34 +260,6 @@ export function PosCreditsTable({
     })
   }, [customers, filter, search])
 
-  const totals = React.useMemo(() => {
-    let outstanding = 0
-    let credit = 0
-    for (const row of customers) {
-      if (row.balance_due > 0) outstanding += row.balance_due
-      else credit += Math.abs(row.balance_due)
-    }
-    return { outstanding, credit }
-  }, [customers])
-
-  const summaryItems = [
-    {
-      label: t("TOTAL_OUTSTANDING"),
-      value: `${totals.outstanding.toLocaleString(locale)} SYP`,
-      className: "text-amber-600 dark:text-amber-400",
-    },
-    {
-      label: t("TOTAL_CUSTOMER_CREDIT"),
-      value: `${totals.credit.toLocaleString(locale)} SYP`,
-      className: "text-emerald-600 dark:text-emerald-400",
-    },
-    {
-      label: t("FILTER_DEBTORS"),
-      value: counts.debtors.toLocaleString(locale),
-      className: "text-foreground",
-    },
-  ]
-
   const hasActiveFilters = filter !== "all" || Boolean(search.trim())
 
   const resetFilters = React.useCallback(() => {
@@ -631,25 +603,6 @@ export function PosCreditsTable({
   return (
     <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
       {header && <div className="px-1">{header}</div>}
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {summaryItems.map((item) => (
-          <div
-            key={item.label}
-            className="rounded-3xl bg-background px-4 py-3.5 last:col-span-2 sm:last:col-span-1"
-          >
-            <p className="text-[11px] text-muted-foreground">{item.label}</p>
-            <p
-              className={cn(
-                "mt-0.5 text-base font-semibold tabular-nums sm:text-lg",
-                item.className
-              )}
-            >
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
 
       <div className="overflow-hidden rounded-3xl bg-background">
         <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
