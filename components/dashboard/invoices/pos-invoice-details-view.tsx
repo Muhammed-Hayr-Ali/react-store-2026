@@ -1,9 +1,16 @@
 "use client"
 
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { FileTextIcon, RotateCcwIcon, UserIcon, WalletIcon } from "lucide-react"
+import {
+  FileTextIcon,
+  PackageIcon,
+  RotateCcwIcon,
+  UserIcon,
+  WalletIcon,
+} from "lucide-react"
 
 import type { PosInvoiceDetails } from "@/lib/actions/invoices/types"
+import { cn } from "@/lib/utils"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
 import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
@@ -25,15 +32,27 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
   const locale = useLocale()
   const format = useFormatter()
   const dir = locale === "ar" ? "rtl" : "ltr"
+  const statusClass =
+    invoice.status === "paid"
+      ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+      : invoice.status === "refunded" ||
+          invoice.status === "partially_refunded" ||
+          invoice.status === "voided"
+        ? "bg-destructive/12 text-destructive"
+        : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
 
   return (
     <div dir={dir} className="space-y-3 text-start">
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-3xl bg-background p-4 text-start sm:p-5">
-          <h2 className="mb-3 flex items-center justify-start gap-1.5 text-xs font-semibold text-muted-foreground">
-            <UserIcon className="size-3.5 shrink-0" />
-            <span>{t("CUSTOMER_AND_CASHIER_TITLE")}</span>
-          </h2>
+        <section className="rounded-3xl bg-background p-5 text-start">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <UserIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("CUSTOMER_AND_CASHIER_TITLE")}
+            </h2>
+          </div>
           <div className="flex items-start justify-start gap-3">
             <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
               {invoice.customerAvatar ? (
@@ -75,11 +94,15 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-background p-4 text-start sm:p-5">
-          <h2 className="mb-3 flex items-center justify-start gap-1.5 text-xs font-semibold text-muted-foreground">
-            <WalletIcon className="size-3.5 shrink-0" />
-            <span>{t("SETTLEMENT_TITLE")}</span>
-          </h2>
+        <section className="rounded-3xl bg-background p-5 text-start">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <WalletIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("SETTLEMENT_TITLE")}
+            </h2>
+          </div>
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">
@@ -95,7 +118,10 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
               </span>
               <Badge
                 variant="outline"
-                className="rounded-full border-transparent bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium"
+                className={cn(
+                  "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium",
+                  statusClass
+                )}
               >
                 {t(`STATUS_${invoice.status.toUpperCase()}`)}
               </Badge>
@@ -129,11 +155,15 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
       </div>
 
       {invoice.notes && (
-        <section className="rounded-3xl bg-background p-4 text-start sm:p-5">
-          <h2 className="mb-1.5 flex items-center justify-start gap-1.5 text-xs font-semibold text-muted-foreground">
-            <FileTextIcon className="size-3.5 shrink-0" />
-            <span>{t("NOTES_TITLE")}</span>
-          </h2>
+        <section className="rounded-3xl bg-background p-5 text-start">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <FileTextIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("NOTES_TITLE")}
+            </h2>
+          </div>
           <p className="text-start text-xs leading-relaxed text-foreground">
             <bdi>{invoice.notes}</bdi>
           </p>
@@ -141,10 +171,15 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
       )}
 
       <section className="overflow-hidden rounded-3xl bg-background">
-        <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-muted/35 px-4 py-3">
-          <h2 className="text-xs font-semibold text-foreground">
-            {t("ITEMS_SECTION_TITLE")}
-          </h2>
+        <div className="flex items-center justify-between gap-2 border-b border-border/50 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <PackageIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("ITEMS_SECTION_TITLE")}
+            </h2>
+          </div>
           {invoice.hasDraftItems && (
             <Badge
               variant="outline"
@@ -159,16 +194,16 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
           <Table className="border-separate border-spacing-0">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-11 border-b border-border/50 px-4 text-start text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-start text-xs font-medium text-muted-foreground">
                   {t("COLUMN_ITEM")}
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-start text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-start text-xs font-medium text-muted-foreground">
                   {t("COLUMN_UNIT_PRICE")} (SYP)
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-start text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-start text-xs font-medium text-muted-foreground">
                   {t("COLUMN_QTY")}
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-end text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-end text-xs font-medium text-muted-foreground">
                   {t("COLUMN_LINE_TOTAL")} (SYP)
                 </TableHead>
               </TableRow>
@@ -223,8 +258,8 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
           </Table>
         </div>
 
-        <div className="border-t border-border/50 bg-muted/25 px-4 py-4 sm:px-6">
-          <div className="ms-auto max-w-xs space-y-2 text-xs">
+        <div className="border-t border-border/50 p-3 sm:p-4">
+          <div className="ms-auto max-w-xs space-y-2 rounded-2xl bg-muted/40 px-4 py-3 text-xs">
             <div className="flex items-center justify-between text-muted-foreground">
               <span>{t("SUBTOTAL_LABEL")}</span>
               <span className="tabular-nums">
@@ -251,9 +286,11 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
 
       {invoice.returns.length > 0 && (
         <section className="overflow-hidden rounded-3xl bg-background">
-          <div className="flex items-center justify-start gap-1.5 border-b border-border/50 bg-muted/35 px-4 py-3">
-            <RotateCcwIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <h2 className="text-xs font-semibold text-foreground">
+          <div className="flex items-center gap-2.5 border-b border-border/50 px-5 py-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <RotateCcwIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
               {t("RETURNS_SECTION_TITLE")}
             </h2>
           </div>
@@ -261,7 +298,7 @@ export function PosInvoiceDetailsView({ invoice }: PosInvoiceDetailsViewProps) {
             {invoice.returns.map((ret) => (
               <div
                 key={ret.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3"
               >
                 <div className="space-y-0.5 text-start">
                   <span className="font-mono font-semibold" dir="ltr">

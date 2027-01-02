@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -75,15 +76,17 @@ const STEPS: Array<{
 ]
 
 const PAYMENT_STATUS_STYLES: Record<PaymentStatus, string> = {
-  paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  failed: "border-destructive/30 bg-destructive/10 text-destructive",
-  pending:
-    "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  refunded: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  failed: "bg-destructive/12 text-destructive",
+  pending: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  refunded: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
 }
 
 const PILL =
-  "h-9 w-full gap-1.5 rounded-full px-3.5 text-xs sm:h-8 sm:w-auto"
+  "h-9 w-full gap-1.5 rounded-full px-4 text-xs shadow-none sm:w-auto"
+
+const PILL_DANGER =
+  "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive"
 
 function getInitialStep(order: OrderWithItems): StepId {
   if (order.status === "shipped" || order.status === "delivered") {
@@ -252,14 +255,11 @@ function OrderReviewBody({
           <>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={isUpdating}
               onClick={() => update(status, "failed")}
-              className={cn(
-                PILL,
-                "border-destructive/40 text-destructive hover:bg-destructive/10"
-              )}
+              className={cn(PILL, PILL_DANGER)}
             >
               <XCircleIcon className="size-3.5" />
               {t("ACTION_MARK_PAYMENT_FAILED")}
@@ -286,14 +286,11 @@ function OrderReviewBody({
             {status !== "cancelled" && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={isUpdating}
                 onClick={() => update("cancelled", paymentStatus)}
-                className={cn(
-                  PILL,
-                  "border-destructive/40 text-destructive hover:bg-destructive/10"
-                )}
+                className={cn(PILL, PILL_DANGER)}
               >
                 <XCircleIcon className="size-3.5" />
                 {t("ACTION_CANCEL_OUT_OF_RANGE")}
@@ -338,11 +335,11 @@ function OrderReviewBody({
           return (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={isUpdating}
               onClick={() => handleOpenChange(false)}
-              className={PILL}
+              className={cn(PILL, "bg-muted/60 hover:bg-muted")}
             >
               {t("CLOSE_BUTTON")}
             </Button>
@@ -379,13 +376,13 @@ function OrderReviewBody({
           onEscapeKeyDown={(event) => {
             if (isUpdating) event.preventDefault()
           }}
-          className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 text-start sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-3xl"
+          className="w-[calc(100vw-2rem)] gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 text-start sm:max-w-3xl sm:p-3"
         >
-          <DialogHeader className="shrink-0 border-b bg-card/60 px-4 py-3 text-start sm:px-6">
+          <DialogHeader className="rounded-3xl bg-background px-5 py-4 text-start">
             {/* Mobile: title + close, then all badges. Desktop: a single row. */}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 sm:flex sm:items-center sm:gap-x-2.5">
               <div className="col-start-1 row-start-1 flex min-w-0 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
-                <DialogTitle className="truncate font-mono text-base font-bold">
+                <DialogTitle className="truncate font-mono text-sm font-semibold">
                   <bdi dir="ltr">#{order.order_number}</bdi>
                 </DialogTitle>
                 <DialogDescription className="text-xs">
@@ -397,13 +394,16 @@ function OrderReviewBody({
               </div>
 
               <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1.5 sm:flex-1">
-                <Badge variant="outline" className="rounded-full text-[11px]">
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-transparent bg-muted/60 text-[11px]"
+                >
                   {t(`PAYMENT_${order.payment_method.toUpperCase()}`)}
                 </Badge>
                 <Badge
                   variant="outline"
                   className={cn(
-                    "rounded-full text-[11px] sm:ms-auto",
+                    "rounded-full border-transparent text-[11px] sm:ms-auto",
                     ORDER_STATUS_STYLES[status]
                   )}
                 >
@@ -412,7 +412,7 @@ function OrderReviewBody({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "rounded-full text-[11px]",
+                    "rounded-full border-transparent text-[11px]",
                     PAYMENT_STATUS_STYLES[paymentStatus]
                   )}
                 >
@@ -427,7 +427,7 @@ function OrderReviewBody({
                   size="icon"
                   disabled={isUpdating}
                   aria-label={t("CLOSE_BUTTON")}
-                  className="col-start-2 row-start-1 size-8 shrink-0 rounded-full bg-muted hover:bg-muted/70 sm:ms-1"
+                  className="col-start-2 row-start-1 size-8 shrink-0 rounded-full bg-muted/60 hover:bg-muted sm:ms-1"
                 >
                   <XIcon className="size-4" />
                 </Button>
@@ -438,7 +438,7 @@ function OrderReviewBody({
           <div
             role="tablist"
             aria-label={t("WORKFLOW_STEPS_ARIA")}
-            className="grid shrink-0 grid-cols-4 gap-1 border-b bg-muted/25 px-2 py-2 sm:flex sm:overflow-x-auto sm:px-6 sm:py-2.5"
+            className="grid grid-cols-4 gap-1 rounded-3xl bg-background p-2 sm:flex sm:overflow-x-auto"
           >
             {STEPS.map((s, index) => {
               const Icon = s.icon
@@ -456,12 +456,12 @@ function OrderReviewBody({
                   }
                   onClick={() => handleSelectStep(s.id)}
                   className={cn(
-                    "flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] leading-tight transition-colors disabled:pointer-events-none disabled:opacity-50 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-3 sm:text-xs",
+                    "flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-[10px] leading-tight transition-colors disabled:pointer-events-none disabled:opacity-50 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-3 sm:text-xs",
                     selected
-                      ? "bg-background font-semibold shadow-xs ring-1 ring-border"
+                      ? "bg-muted/60 font-semibold"
                       : done
-                        ? "text-emerald-700 hover:bg-background/70 dark:text-emerald-400"
-                        : "text-muted-foreground hover:bg-background/70"
+                        ? "text-emerald-700 hover:bg-muted/40 dark:text-emerald-400"
+                        : "text-muted-foreground hover:bg-muted/40"
                   )}
                 >
                   <span
@@ -471,7 +471,7 @@ function OrderReviewBody({
                         ? "bg-foreground text-background"
                         : done
                           ? "bg-emerald-600 text-white"
-                          : "border bg-background"
+                          : "bg-muted/60"
                     )}
                   >
                     {done ? <CheckIcon className="size-3" /> : index + 1}
@@ -485,60 +485,61 @@ function OrderReviewBody({
             })}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
-              {errorMessage && (
-                <div
-                  role="alert"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
-                >
-                  <div className="flex items-center gap-2">
-                    <AlertCircleIcon className="size-4 shrink-0" />
-                    <span>{errorMessage}</span>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={t("CLOSE_BUTTON")}
-                    onClick={() => setErrorMessage(null)}
-                    className="rounded-md p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
-                  >
-                    <XIcon className="size-3.5" />
-                  </button>
+          <DialogBody
+            className="rounded-3xl bg-background"
+            contentClassName="space-y-4 px-5 py-4"
+          >
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircleIcon className="size-4 shrink-0" />
+                  <span>{errorMessage}</span>
                 </div>
-              )}
+                <button
+                  type="button"
+                  aria-label={t("CLOSE_BUTTON")}
+                  onClick={() => setErrorMessage(null)}
+                  className="rounded-full p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              </div>
+            )}
 
-              {step === "payment" && (
-                <PaymentStep order={order} receipt={receipt} money={money} />
-              )}
-              {step === "address" && (
-                <AddressStep order={order} addressLine={addressLine} />
-              )}
-              {step === "items" && (
-                <ItemsStep
-                  order={order}
-                  checked={checked}
-                  onChange={setChecked}
-                  money={money}
-                />
-              )}
-              {step === "dispatch" && (
-                <DispatchStep
-                  order={order}
-                  addressLine={addressLine}
-                  paperWidth={paperWidth}
-                  onPaperWidthChange={setPaperWidth}
-                  onPrint={handlePrint}
-                  money={money}
-                />
-              )}
-            </div>
-          </div>
+            {step === "payment" && (
+              <PaymentStep order={order} receipt={receipt} money={money} />
+            )}
+            {step === "address" && (
+              <AddressStep order={order} addressLine={addressLine} />
+            )}
+            {step === "items" && (
+              <ItemsStep
+                order={order}
+                checked={checked}
+                onChange={setChecked}
+                money={money}
+              />
+            )}
+            {step === "dispatch" && (
+              <DispatchStep
+                order={order}
+                addressLine={addressLine}
+                paperWidth={paperWidth}
+                onPaperWidthChange={setPaperWidth}
+                onPrint={handlePrint}
+                money={money}
+              />
+            )}
+          </DialogBody>
 
-          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t bg-card/60 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
-            <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          {canUpdate && (
+            <DialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               {renderStepActions()}
-            </div>
-          </DialogFooter>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>

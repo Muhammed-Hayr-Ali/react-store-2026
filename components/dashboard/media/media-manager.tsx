@@ -37,6 +37,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -675,7 +676,7 @@ export function MediaManager({
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          className="cursor-pointer gap-2 rounded-xl text-xs text-destructive focus:text-destructive"
+                          className="cursor-pointer gap-2 rounded-xl text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                           onClick={() =>
                             setDeleteRequest({ folder: entry.path })
                           }
@@ -780,9 +781,18 @@ export function MediaManager({
             if (!open && !busy) setFolderForm(null)
           }}
         >
-          <DialogContent className="rounded-3xl">
-            <DialogHeader className="text-start">
-              <DialogTitle className="text-sm font-semibold">
+          <DialogContent className="w-[calc(100vw-2rem)] max-w-md gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3">
+            <DialogHeader className="rounded-3xl bg-background px-5 py-4 pe-12 text-start">
+              <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+                  {folderForm?.mode === "rename" ? (
+                    <PencilIcon className="size-4" />
+                  ) : folderForm?.mode === "copy" ? (
+                    <CopyIcon className="size-4" />
+                  ) : (
+                    <FolderPlusIcon className="size-4" />
+                  )}
+                </span>
                 {formTitle}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
@@ -790,40 +800,45 @@ export function MediaManager({
               </DialogDescription>
             </DialogHeader>
 
-            <form onSubmit={handleFolderSubmit} className="space-y-4">
-              <Field>
-                <FieldLabel htmlFor="media-folder-name" className="text-xs">
-                  {folderForm?.mode === "copy"
-                    ? t("TARGET_FOLDER_PATH_LABEL")
-                    : t("NEW_FOLDER_NAME_LABEL")}
-                </FieldLabel>
-                <Input
-                  id="media-folder-name"
-                  value={folderForm?.value ?? ""}
-                  onChange={(event) => {
-                    const { value } = event.target
-                    setFolderForm((prev) => prev && { ...prev, value })
-                  }}
-                  placeholder={
-                    folderForm?.mode === "copy"
-                      ? t("TARGET_FOLDER_PATH_PLACEHOLDER")
-                      : t("NEW_FOLDER_PLACEHOLDER")
-                  }
-                  disabled={busy !== null}
-                  autoFocus
-                  autoComplete="off"
-                  className="h-9 rounded-full px-3.5 text-xs"
-                />
-              </Field>
+            <form onSubmit={handleFolderSubmit} className="contents">
+              <DialogBody
+                className="rounded-3xl bg-background"
+                contentClassName="px-5 py-4"
+              >
+                <Field>
+                  <FieldLabel htmlFor="media-folder-name" className="text-xs">
+                    {folderForm?.mode === "copy"
+                      ? t("TARGET_FOLDER_PATH_LABEL")
+                      : t("NEW_FOLDER_NAME_LABEL")}
+                  </FieldLabel>
+                  <Input
+                    id="media-folder-name"
+                    value={folderForm?.value ?? ""}
+                    onChange={(event) => {
+                      const { value } = event.target
+                      setFolderForm((prev) => prev && { ...prev, value })
+                    }}
+                    placeholder={
+                      folderForm?.mode === "copy"
+                        ? t("TARGET_FOLDER_PATH_PLACEHOLDER")
+                        : t("NEW_FOLDER_PLACEHOLDER")
+                    }
+                    disabled={busy !== null}
+                    autoFocus
+                    autoComplete="off"
+                    className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+                  />
+                </Field>
+              </DialogBody>
 
-              <DialogFooter>
+              <DialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setFolderForm(null)}
                   disabled={busy !== null}
-                  className="h-9 rounded-full bg-muted/60 px-4 text-xs"
+                  className="h-9 rounded-full bg-muted/60 px-4 text-xs hover:bg-muted"
                 >
                   {t("CANCEL")}
                 </Button>
@@ -831,7 +846,7 @@ export function MediaManager({
                   type="submit"
                   size="sm"
                   disabled={!folderForm?.value.trim() || busy !== null}
-                  className="h-9 gap-1.5 rounded-full px-4 text-xs"
+                  className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
                 >
                   {busy === "mutate" && (
                     <Loader2Icon className="size-3.5 animate-spin" />
@@ -851,14 +866,17 @@ export function MediaManager({
             if (!open) setDeleteRequest(null)
           }}
         >
-          <AlertDialogContent className="rounded-3xl">
-            <AlertDialogHeader>
-              <AlertDialogTitle>
+          <AlertDialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-md flex-col overflow-y-auto gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3">
+            <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+              <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+                  <Trash2Icon className="size-4" />
+                </span>
                 {deleteRequest && "folder" in deleteRequest
                   ? t("DELETE_FOLDER")
                   : t("DELETE_SELECTED")}
               </AlertDialogTitle>
-              <AlertDialogDescription>
+              <AlertDialogDescription className="text-xs break-words text-muted-foreground">
                 {deleteRequest && "folder" in deleteRequest
                   ? t("DELETE_FOLDER_DESCRIPTION", {
                       name: deleteRequest.folder,
@@ -868,12 +886,13 @@ export function MediaManager({
                     })}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="rounded-full">
+            <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
+              <AlertDialogCancel className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted">
                 {t("CANCEL")}
               </AlertDialogCancel>
               <AlertDialogAction
-                className="rounded-full bg-destructive text-white hover:bg-destructive/90"
+                variant="destructive"
+                className="h-9 rounded-full px-4 text-xs shadow-none"
                 onClick={() => void handleDelete()}
               >
                 {t("DELETE")}

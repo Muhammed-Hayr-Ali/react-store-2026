@@ -6,12 +6,14 @@ import {
   CreditCardIcon,
   ExternalLinkIcon,
   MapPinIcon,
+  PackageIcon,
   PhoneIcon,
   UserIcon,
 } from "lucide-react"
 
 import { getOrderReceiptSignedUrl } from "@/lib/actions/orders"
 import { formatPhoneDisplay } from "@/lib/utils/phone"
+import { cn } from "@/lib/utils"
 import { StorageImage } from "@/components/shared/storage-image"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -26,6 +28,13 @@ import { InvoiceDetails } from "@/lib/actions/orders/order-invoices-types"
 
 interface OrderInvoiceDetailsViewProps {
   invoice: InvoiceDetails
+}
+
+const PAYMENT_BADGE_STYLES: Record<string, string> = {
+  paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  pending: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  failed: "bg-destructive/12 text-destructive",
+  refunded: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
 }
 
 function useReceiptHref(receiptPath: string | null) {
@@ -82,11 +91,15 @@ export function OrderInvoiceDetailsView({
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-3">
-        <section className="rounded-3xl bg-background p-4 sm:p-5">
-          <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <UserIcon className="size-3.5" />
-            {t("CUSTOMER_SECTION_TITLE")}
-          </h2>
+        <section className="rounded-3xl bg-background p-5">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <UserIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("CUSTOMER_SECTION_TITLE")}
+            </h2>
+          </div>
           <div className="flex items-start gap-3">
             <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
               {invoice.customerProfile?.avatar ? (
@@ -119,11 +132,15 @@ export function OrderInvoiceDetailsView({
           </div>
         </section>
 
-        <section className="rounded-3xl bg-background p-4 sm:p-5">
-          <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <MapPinIcon className="size-3.5" />
-            {t("DELIVERY_SECTION_TITLE")}
-          </h2>
+        <section className="rounded-3xl bg-background p-5">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <MapPinIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("DELIVERY_SECTION_TITLE")}
+            </h2>
+          </div>
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p className="text-sm font-medium text-foreground">
               {addressParts.join(" · ") || "—"}
@@ -140,11 +157,15 @@ export function OrderInvoiceDetailsView({
           </div>
         </section>
 
-        <section className="rounded-3xl bg-background p-4 sm:p-5">
-          <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <CreditCardIcon className="size-3.5" />
-            {t("PAYMENT_SECTION_TITLE")}
-          </h2>
+        <section className="rounded-3xl bg-background p-5">
+          <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <CreditCardIcon className="size-4" />
+            </span>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("PAYMENT_SECTION_TITLE")}
+            </h2>
+          </div>
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">
@@ -160,7 +181,10 @@ export function OrderInvoiceDetailsView({
               </span>
               <Badge
                 variant="outline"
-                className="rounded-full border-transparent bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium"
+                className={cn(
+                  "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium",
+                  PAYMENT_BADGE_STYLES[invoice.paymentStatus] ?? "bg-muted/60"
+                )}
               >
                 {t(`PAYMENT_${invoice.paymentStatus.toUpperCase()}`)}
               </Badge>
@@ -190,7 +214,7 @@ export function OrderInvoiceDetailsView({
                 href={receipt.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 pt-1 text-primary hover:underline print:hidden"
+                className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-muted/60 px-3.5 font-medium text-primary transition-colors hover:bg-muted print:hidden"
               >
                 <span>{t("VIEW_RECEIPT_ACTION")}</span>
                 <ExternalLinkIcon className="size-3" />
@@ -201,8 +225,11 @@ export function OrderInvoiceDetailsView({
       </div>
 
       <section className="overflow-hidden rounded-3xl bg-background">
-        <div className="border-b border-border/50 bg-muted/35 px-4 py-3">
-          <h2 className="text-xs font-semibold text-foreground">
+        <div className="flex items-center gap-2.5 border-b border-border/50 px-5 py-4">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <PackageIcon className="size-4" />
+          </span>
+          <h2 className="text-sm font-semibold text-foreground">
             {t("ITEMS_SECTION_TITLE")}
           </h2>
         </div>
@@ -211,16 +238,16 @@ export function OrderInvoiceDetailsView({
           <Table className="border-separate border-spacing-0">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-11 border-b border-border/50 px-4 text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground">
                   {t("COLUMN_ITEM")}
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground">
                   {t("COLUMN_UNIT_PRICE")} (SYP)
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground">
                   {t("COLUMN_QTY")}
                 </TableHead>
-                <TableHead className="h-11 border-b border-border/50 px-4 text-end text-xs font-medium text-muted-foreground">
+                <TableHead className="h-11 border-b border-border/50 bg-muted/35 px-4 text-end text-xs font-medium text-muted-foreground">
                   {t("COLUMN_LINE_TOTAL")} (SYP)
                 </TableHead>
               </TableRow>
@@ -260,8 +287,8 @@ export function OrderInvoiceDetailsView({
           </Table>
         </div>
 
-        <div className="border-t border-border/50 bg-muted/25 px-4 py-4 sm:px-6">
-          <div className="ms-auto max-w-xs space-y-2 text-xs">
+        <div className="border-t border-border/50 p-3 sm:p-4">
+          <div className="ms-auto max-w-xs space-y-2 rounded-2xl bg-muted/40 px-4 py-3 text-xs">
             <div className="flex items-center justify-between text-muted-foreground">
               <span>{t("SUBTOTAL_LABEL")}</span>
               <span className="tabular-nums">

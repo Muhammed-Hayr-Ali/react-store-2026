@@ -9,7 +9,7 @@ import * as React from "react"
 import { useTranslations } from "next-intl"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { LoaderCircleIcon } from "lucide-react"
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -22,9 +22,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { DialogBody } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { deleteCategory } from "@/lib/actions/categories"
 import type { Category } from "@/lib/actions/categories"
 import { useActionErrorTranslator } from "@/lib/hooks/use-action-error-translator"
@@ -106,12 +107,16 @@ export function DeleteCategoryDialog({
       {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
       {category && (
         <AlertDialogContent
+          className="flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3"
           onEscapeKeyDown={(event) => {
             if (isPending) event.preventDefault()
           }}
         >
-          <AlertDialogHeader className="text-start">
-            <AlertDialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+          <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+            <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+                <Trash2Icon className="size-4" />
+              </span>
               {t("DELETE_DIALOG_TITLE")}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-muted-foreground">
@@ -123,7 +128,10 @@ export function DeleteCategoryDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <div className="space-y-3.5">
+          <DialogBody
+            className="rounded-3xl bg-background"
+            contentClassName="space-y-3.5 px-5 py-4"
+          >
             <Controller
               name="confirmName"
               control={form.control}
@@ -150,7 +158,7 @@ export function DeleteCategoryDialog({
                     disabled={isPending}
                     placeholder={t("CONFIRM_CATEGORY_NAME_PLACEHOLDER")}
                     autoComplete="off"
-                    className="h-9 text-xs"
+                    className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                     aria-invalid={fieldState.invalid}
                   />
                   {fieldState.invalid && (
@@ -168,26 +176,24 @@ export function DeleteCategoryDialog({
                   <Field>
                     <FieldLabel
                       htmlFor="delete-category-image"
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 py-2.5 text-xs"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3 text-xs"
                     >
-                      <Checkbox
+                      <span>{t("DELETE_IMAGE_CHECKBOX")}</span>
+                      <Switch
                         id="delete-category-image"
                         checked={field.value}
-                        onCheckedChange={(checked) =>
-                          field.onChange(checked === true)
-                        }
+                        onCheckedChange={field.onChange}
                         disabled={isPending}
                       />
-                      <span>{t("DELETE_IMAGE_CHECKBOX")}</span>
                     </FieldLabel>
                   </Field>
                 )}
               />
             )}
-          </div>
+          </DialogBody>
 
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending} className="h-9 text-xs">
+          <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
+            <AlertDialogCancel disabled={isPending} className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted">
               {t("CANCEL_BUTTON")}
             </AlertDialogCancel>
 
@@ -196,7 +202,7 @@ export function DeleteCategoryDialog({
               variant="destructive"
               onClick={handleDelete}
               disabled={isPending || !form.formState.isValid}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
             >
               {isPending && (
                 <LoaderCircleIcon className="size-3.5 animate-spin" />

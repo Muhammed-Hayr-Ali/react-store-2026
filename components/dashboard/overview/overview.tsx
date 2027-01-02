@@ -11,26 +11,20 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useFormatter, useTranslations } from "next-intl"
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  Cell,
-  XAxis,
-  YAxis,
-} from "recharts"
+import { Area, AreaChart, Bar, BarChart, Cell, XAxis, YAxis } from "recharts"
 import {
   AlertTriangleIcon,
   ArrowDownRightIcon,
   ArrowUpLeftIcon,
   ArrowUpRightIcon,
+  BanknoteIcon,
   BarChart3Icon,
   CalendarClockIcon,
   CheckCircle2Icon,
   ClockIcon,
   DollarSignIcon,
   FlameIcon,
+  InfoIcon,
   LifeBuoyIcon,
   MessageSquareWarningIcon,
   PercentIcon,
@@ -38,6 +32,7 @@ import {
   RefreshCwIcon,
   ShoppingBagIcon,
   TrendingUpIcon,
+  WalletIcon,
 } from "lucide-react"
 
 import type {
@@ -122,16 +117,28 @@ function Money({
   )
 }
 
+const ICON_CIRCLE =
+  "flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary"
+
 function CardHeader({
+  icon: HeaderIcon,
   title,
   action,
 }: {
+  icon: Icon
   title: string
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-9 items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+    <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+      <div className="flex min-h-9 min-w-0 items-center gap-2.5">
+        <span className={ICON_CIRCLE}>
+          <HeaderIcon className="size-4" />
+        </span>
+        <h2 className="min-w-0 text-sm font-semibold text-foreground">
+          {title}
+        </h2>
+      </div>
       {action}
     </div>
   )
@@ -207,7 +214,9 @@ function Highlight({
       )}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <CardIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span className={ICON_CIRCLE}>
+          <CardIcon className="size-4" />
+        </span>
         <span className="min-w-0 text-xs font-medium text-foreground">
           {label}
         </span>
@@ -372,6 +381,7 @@ function SalesCard({
   return (
     <div className={cn(CARD, "flex h-full flex-col gap-4")}>
       <CardHeader
+        icon={BarChart3Icon}
         title={t("SALES_30_DAYS_TITLE")}
         action={
           <div className="inline-flex rounded-full bg-muted/60 p-1">
@@ -543,6 +553,7 @@ function ExchangeRateCard({
   return (
     <div className={cn(CARD, "flex h-full flex-col gap-4")}>
       <CardHeader
+        icon={BanknoteIcon}
         title={t("APPROVED_EXCHANGE_RATE_TITLE")}
         action={
           <button
@@ -616,7 +627,7 @@ function ExchangeRateCard({
           </AreaChart>
         </ChartContainer>
       ) : (
-        <div className="flex h-28 items-center justify-center text-xs text-muted-foreground">
+        <div className="flex h-28 items-center justify-center rounded-2xl bg-muted/40 text-xs text-muted-foreground">
           {t("NO_EXCHANGE_RATE_HISTORY")}
         </div>
       )}
@@ -628,7 +639,7 @@ function ExchangeRateCard({
             [t("BUY_RATE_SERIES_LABEL"), latestRawBuy],
           ] as const
         ).map(([label, rate]) => (
-          <div key={label} className="rounded-full bg-muted/60 px-3 py-1.5">
+          <div key={label} className="rounded-2xl bg-muted/40 px-3 py-2">
             <dt className="text-[10px] text-muted-foreground">{label}</dt>
             <dd className="text-sm font-semibold text-foreground tabular-nums">
               <bdi>{rate ? rate.toLocaleString(NUMBER_LOCALE) : "—"}</bdi>
@@ -675,6 +686,7 @@ function TicketsCard({
   return (
     <div className={cn(CARD, "flex h-full flex-col gap-4")}>
       <CardHeader
+        icon={LifeBuoyIcon}
         title={t("SUPPORT_TICKETS_CARD_TITLE")}
         action={
           <OpenLink
@@ -720,7 +732,7 @@ function Row({
   hint?: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-2.5">
       <div className="min-w-0">
         <div className="truncate text-xs text-foreground">{label}</div>
         {hint && (
@@ -820,7 +832,9 @@ export function Overview({ data, locale }: OverviewProps) {
   ]
 
   return (
-<div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pb-2">
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {" "}
+      <header className="flex flex-wrap items-end justify-between gap-3 px-1 pb-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
             {t("ADMIN_OVERVIEW_TITLE")}
@@ -837,7 +851,6 @@ export function Overview({ data, locale }: OverviewProps) {
           <ArrowIcon className="size-3.5" />
         </Link>
       </header>
-
       <nav
         aria-label={t("SECTION_ATTENTION_TITLE")}
         className="flex flex-wrap gap-2"
@@ -865,14 +878,15 @@ export function Overview({ data, locale }: OverviewProps) {
           </Link>
         ))}
       </nav>
-
       <MotionStaggerGroup className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MotionCard>
           <Highlight
             icon={DollarSignIcon}
             label={isAr ? "المبيعات المدمجة" : "Combined sales"}
             delta={
-              <DeltaChip changePercent={stats.combinedSalesMonthly.changePercent} />
+              <DeltaChip
+                changePercent={stats.combinedSalesMonthly.changePercent}
+              />
             }
             value={
               <Money
@@ -902,7 +916,9 @@ export function Overview({ data, locale }: OverviewProps) {
             icon={TrendingUpIcon}
             label={isAr ? "الربح الإجمالي" : "Gross profit"}
             delta={
-              <DeltaChip changePercent={stats.grossProfitMonthly.changePercent} />
+              <DeltaChip
+                changePercent={stats.grossProfitMonthly.changePercent}
+              />
             }
             value={
               <Money
@@ -983,11 +999,11 @@ export function Overview({ data, locale }: OverviewProps) {
           />
         </MotionCard>
       </MotionStaggerGroup>
-
       <MotionStaggerGroup className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <MotionCard className="lg:col-span-3">
           <div className={cn(CARD, "flex h-full flex-col gap-3")}>
             <CardHeader
+              icon={DollarSignIcon}
               title={isAr ? "مبيعات اليوم (كاشير + متجر)" : "Today sales"}
               action={
                 <OpenLink
@@ -1015,7 +1031,7 @@ export function Overview({ data, locale }: OverviewProps) {
                 {t("POS_TODAY_SALES_COUNT", { count: pos.todaySalesCount })}
               </p>
             </div>
-            <dl className="space-y-1.5 text-xs">
+            <dl className="space-y-1.5 rounded-2xl bg-muted/40 px-4 py-3 text-xs">
               {(
                 [
                   [t("POS_TODAY_SALES_TITLE"), pos.todayNetSalesSyp],
@@ -1053,10 +1069,10 @@ export function Overview({ data, locale }: OverviewProps) {
           />
         </MotionCard>
       </MotionStaggerGroup>
-
       <MotionStaggerGroup className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <MotionCard className={cn(CARD, "min-w-0 lg:col-span-9")}>
           <CardHeader
+            icon={ShoppingBagIcon}
             title={t("RECENT_STORE_ORDERS_TITLE")}
             action={
               <OpenLink
@@ -1083,7 +1099,7 @@ export function Overview({ data, locale }: OverviewProps) {
                       <th
                         key={key}
                         className={cn(
-                          "bg-muted/60 px-3 py-2.5 text-start font-medium first:rounded-s-xl last:rounded-e-xl",
+                          "bg-muted/35 px-3 py-2.5 text-start font-medium first:rounded-s-xl last:rounded-e-xl",
                           visibility
                         )}
                       >
@@ -1097,7 +1113,10 @@ export function Overview({ data, locale }: OverviewProps) {
                     const statusKey = order.status as OrderStatus
 
                     return (
-                      <tr key={order.id} className="hover:bg-muted/30">
+                      <tr
+                        key={order.id}
+                        className="transition-colors hover:bg-muted/35"
+                      >
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2.5">
                             <div className="hidden md:block">
@@ -1151,7 +1170,7 @@ export function Overview({ data, locale }: OverviewProps) {
               </table>
             </div>
           ) : (
-            <div className="py-10 text-center text-xs text-muted-foreground">
+            <div className="mt-3 rounded-2xl bg-muted/40 px-4 py-10 text-center text-xs text-muted-foreground">
               {t("NO_STORE_ORDERS_YET")}
             </div>
           )}
@@ -1164,12 +1183,11 @@ export function Overview({ data, locale }: OverviewProps) {
           />
         </MotionCard>
       </MotionStaggerGroup>
-
       <MotionStaggerGroup className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         <MotionCard className={cn(CARD, "space-y-2")}>
           <CardHeader
+            icon={FlameIcon}
             title={isAr ? "الأكثر مبيعاً" : "Top selling"}
-            action={<FlameIcon className="size-4 text-muted-foreground" />}
           />
           {stats.topSellingItems.length > 0 ? (
             stats.topSellingItems.map((item) => (
@@ -1193,7 +1211,7 @@ export function Overview({ data, locale }: OverviewProps) {
               />
             ))
           ) : (
-            <p className="py-4 text-center text-xs text-muted-foreground">
+            <p className="rounded-2xl bg-muted/40 px-4 py-4 text-center text-xs text-muted-foreground">
               {isAr ? "لا توجد مبيعات مسجلة بعد" : "No sales recorded yet"}
             </p>
           )}
@@ -1201,10 +1219,8 @@ export function Overview({ data, locale }: OverviewProps) {
 
         <MotionCard className={cn(CARD, "space-y-2")}>
           <CardHeader
+            icon={CalendarClockIcon}
             title={isAr ? "قريبة من انتهاء الصلاحية" : "Expiring soon"}
-            action={
-              <CalendarClockIcon className="size-4 text-muted-foreground" />
-            }
           />
           {stats.expiringSoonItems.length > 0 ? (
             stats.expiringSoonItems.map((item) => (
@@ -1233,7 +1249,7 @@ export function Overview({ data, locale }: OverviewProps) {
               />
             ))
           ) : (
-            <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 rounded-2xl bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
               <CheckCircle2Icon className="size-4 text-emerald-500" />
               {isAr
                 ? "لا توجد منتجات قريبة الانتهاء"
@@ -1244,6 +1260,7 @@ export function Overview({ data, locale }: OverviewProps) {
 
         <MotionCard className={cn(CARD, "space-y-2")}>
           <CardHeader
+            icon={ReceiptTextIcon}
             title={isAr ? "إيصالات الدفع المنتظرة" : "Pending receipts"}
             action={
               <OpenLink
@@ -1268,17 +1285,16 @@ export function Overview({ data, locale }: OverviewProps) {
               />
             ))
           ) : (
-            <p className="py-4 text-center text-xs text-muted-foreground">
+            <p className="rounded-2xl bg-muted/40 px-4 py-4 text-center text-xs text-muted-foreground">
               {isAr ? "لا توجد إيصالات منتظرة" : "No pending receipts"}
             </p>
           )}
         </MotionCard>
       </MotionStaggerGroup>
-
       <MotionStaggerGroup className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <MotionCard className={CARD}>
           <div id="low-stock" className="scroll-mt-24 space-y-2">
-            <CardHeader title={t("LOW_STOCK_TITLE")} />
+            <CardHeader icon={AlertTriangleIcon} title={t("LOW_STOCK_TITLE")} />
             {lowStockCount > 0 ? (
               stats.lowStockItems.map((item) => (
                 <Row
@@ -1292,7 +1308,7 @@ export function Overview({ data, locale }: OverviewProps) {
                 />
               ))
             ) : (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-2xl bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
                 <CheckCircle2Icon className="size-4 text-emerald-500" />
                 {t("ALL_STOCK_HEALTHY")}
               </div>
@@ -1301,11 +1317,17 @@ export function Overview({ data, locale }: OverviewProps) {
         </MotionCard>
 
         <MotionCard className={cn(CARD, "space-y-2")}>
-          <CardHeader title={t("POS_OUTSTANDING_CREDIT_TITLE")} />
+          <CardHeader
+            icon={WalletIcon}
+            title={t("POS_OUTSTANDING_CREDIT_TITLE")}
+          />
           <div className="py-2 text-3xl font-semibold text-foreground">
             <Money amount={pos.totalOutstandingCreditSyp} locale={locale} />
           </div>
-          <Badge variant="outline" className="rounded-full text-[11px]">
+          <Badge
+            variant="outline"
+            className="rounded-full border-transparent bg-muted/60 text-[11px]"
+          >
             {t("POS_BLOCKED_PROFILES_COUNT", {
               count: pos.blockedCreditProfilesCount,
             })}
@@ -1329,7 +1351,7 @@ export function Overview({ data, locale }: OverviewProps) {
         </MotionCard>
 
         <MotionCard className={cn(CARD, "space-y-2")}>
-          <CardHeader title={t("SECTION_GENERAL_TITLE")} />
+          <CardHeader icon={InfoIcon} title={t("SECTION_GENERAL_TITLE")} />
           <Row
             label={t("ORDERS_CARD_TITLE")}
             hint={`${t("ACTIVE_IN_PIPELINE", {

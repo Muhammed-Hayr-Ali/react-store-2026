@@ -143,7 +143,7 @@ function HeaderAction({
           type="button"
           variant="ghost"
           size="icon"
-          className={`size-8 ${className}`}
+          className={`size-8 rounded-full bg-background hover:bg-background/70 ${className}`}
           aria-label={label}
           {...props}
         >
@@ -482,7 +482,7 @@ export function BucketImagePicker({
           disabled={busy !== null}
           aria-pressed={isActive}
           aria-label={name}
-          className={`block aspect-square w-full overflow-hidden rounded-lg border-2 bg-muted transition ${
+          className={`block aspect-square w-full overflow-hidden rounded-2xl border-2 bg-background transition ${
             isActive
               ? "border-primary"
               : "border-transparent hover:border-foreground/30"
@@ -603,12 +603,12 @@ export function BucketImagePicker({
       </div>
 
       {/* Breadcrumb Navigation */}
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-background px-2.5 py-1.5 text-xs">
         <button
           type="button"
           onClick={() => navigateTo("")}
           disabled={isLocked || currentFolder === ""}
-          className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition ${
+          className={`flex items-center gap-1 rounded-full px-2 py-0.5 transition ${
             currentFolder === ""
               ? "font-medium text-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -628,7 +628,7 @@ export function BucketImagePicker({
                 type="button"
                 onClick={() => navigateTo(targetPath)}
                 disabled={isLocked || isLast}
-                className={`rounded px-1.5 py-0.5 transition ${
+                className={`rounded-full px-2 py-0.5 transition ${
                   isLast
                     ? "font-medium text-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -648,21 +648,21 @@ export function BucketImagePicker({
             e.stopPropagation()
             void handleCreateFolder(e)
           }}
-          className="flex items-center gap-2 rounded-lg border border-border/70 bg-background p-2"
+          className="flex items-center gap-2 rounded-full bg-background p-1.5"
         >
           <Input
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder="اسم المجلد الجديد (مثال: categories)"
             disabled={busy === "createFolder"}
-            className="h-8 flex-1 text-xs"
+            className="h-8 flex-1 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
             autoFocus
           />
           <Button
             type="submit"
             size="sm"
             disabled={busy === "createFolder" || !newFolderName.trim()}
-            className="h-8 text-xs"
+            className="h-8 rounded-full px-3.5 text-xs shadow-none"
           >
             {busy === "createFolder" ? (
               <Loader2Icon className="size-3.5 animate-spin" />
@@ -674,7 +674,7 @@ export function BucketImagePicker({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/60 hover:bg-muted"
             onClick={() => {
               setCreatingFolder(false)
               setNewFolderName("")
@@ -692,9 +692,13 @@ export function BucketImagePicker({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={isLocked}
-          className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground transition enabled:cursor-pointer enabled:hover:border-foreground/30 enabled:hover:text-primary disabled:opacity-50 ${
+          className={`flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border/80 p-2 text-center text-xs text-muted-foreground transition enabled:cursor-pointer enabled:hover:border-primary/40 enabled:hover:text-primary disabled:opacity-50 ${
             isEmpty ? "col-span-full min-h-32" : "aspect-square"
-          } ${isDragging ? "border-primary bg-primary/5 text-primary" : ""}`}
+          } ${
+            isDragging
+              ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/20"
+              : "bg-background"
+          }`}
         >
           {busy === "upload" ? (
             <Loader2Icon className="size-5 animate-spin" />
@@ -725,7 +729,7 @@ export function BucketImagePicker({
             type="button"
             onClick={() => navigateTo(dir.path)}
             disabled={isLocked}
-            className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 p-2 text-center transition hover:border-foreground/30 hover:bg-muted/60 disabled:opacity-50"
+            className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl bg-background p-2 text-center transition hover:bg-background/70 disabled:opacity-50"
           >
             <FolderIcon className="size-7 text-primary/80" />
             <span className="w-full truncate text-[11px] font-medium">
@@ -748,7 +752,7 @@ export function BucketImagePicker({
           [0, 1, 2].map((key) => (
             <div
               key={key}
-              className="aspect-square animate-pulse rounded-lg bg-muted"
+              className="aspect-square animate-pulse rounded-2xl bg-background"
             />
           ))}
       </div>
@@ -771,20 +775,29 @@ export function BucketImagePicker({
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{deleteLabel ?? t("DELETE")}</AlertDialogTitle>
-            <AlertDialogDescription>
+        <AlertDialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-md flex-col overflow-y-auto gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3">
+          <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+            <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+                <Trash2Icon className="size-4" />
+              </span>
+              {deleteLabel ?? t("DELETE")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground">
               {t("CONFIRM_DELETE", { count: deleteTargets.length })}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel type="button">
+          <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
+            <AlertDialogCancel
+              type="button"
+              className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted"
+            >
               {t("CROP_CANCEL")}
             </AlertDialogCancel>
             <AlertDialogAction
               type="button"
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
+              className="h-9 rounded-full px-4 text-xs shadow-none"
               onClick={() => {
                 setConfirmOpen(false)
                 void handleDelete()

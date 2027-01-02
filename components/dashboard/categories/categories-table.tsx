@@ -157,7 +157,7 @@ function CategoryRowActions({
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onDelete(category)}
-            className="cursor-pointer rounded-xl text-destructive focus:text-destructive"
+            className="cursor-pointer rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
           >
             <Trash2Icon className="me-2 size-3.5" />
             {t("DELETE_ACTION")}

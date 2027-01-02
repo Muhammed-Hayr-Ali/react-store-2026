@@ -46,9 +46,11 @@ export function PaymentStep({
 
   return (
     <div className="space-y-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-        <div className="flex items-center gap-2 font-semibold">
-          <ReceiptIcon className="size-4 text-primary" />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5 text-sm font-semibold">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <ReceiptIcon className="size-4" />
+          </span>
           {t("STEP_PAYMENT_HEADING")}
         </div>
 
@@ -56,9 +58,9 @@ export function PaymentStep({
           {receipt.url && (
             <Button
               asChild
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="h-7 gap-1.5 rounded-full px-3 text-[11px]"
+              className="h-8 gap-1.5 rounded-full bg-muted/60 px-3.5 text-[11px] hover:bg-muted"
             >
               <a href={receipt.url} target="_blank" rel="noopener noreferrer">
                 <ExternalLinkIcon className="size-3" />
@@ -76,7 +78,7 @@ export function PaymentStep({
       </div>
 
       {order.payment_reference && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/40 px-4 py-2.5">
           <span className="text-muted-foreground">
             {t("TRANSACTION_REF_LABEL")}:
           </span>
@@ -93,7 +95,7 @@ export function PaymentStep({
       )}
 
       {!order.payment_receipt_url ? (
-        <p className="m-0 text-muted-foreground">
+        <p className="m-0 rounded-2xl bg-muted/40 px-4 py-3 text-muted-foreground">
           {t("NO_RECEIPT_REQUIRED_NOTE")}
         </p>
       ) : receipt.loading ? (
@@ -110,7 +112,7 @@ export function PaymentStep({
             unoptimized
             onClick={() => setZoomed((prev) => !prev)}
             className={cn(
-              "h-auto w-auto max-w-full rounded-lg object-cover object-center transition-all",
+              "h-auto w-auto max-w-full rounded-2xl object-cover object-center transition-all",
               zoomed
                 ? "max-h-[65dvh] cursor-zoom-out"
                 : "max-h-[38dvh] cursor-zoom-in"
@@ -118,7 +120,7 @@ export function PaymentStep({
           />
         </div>
       ) : (
-        <p className="m-0 flex items-center gap-2 text-muted-foreground">
+        <p className="m-0 flex items-center gap-2 rounded-2xl bg-muted/40 px-4 py-3 text-muted-foreground">
           <FileImageIcon className="size-4" />
           {t("RECEIPT_UNAVAILABLE")}
         </p>
@@ -138,9 +140,11 @@ export function AddressStep({
 
   return (
     <div className="space-y-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-        <div className="flex items-center gap-2 font-semibold">
-          <MapPinIcon className="size-4 text-primary" />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5 text-sm font-semibold">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <MapPinIcon className="size-4" />
+          </span>
           {t("CUSTOMER_AND_ADDRESS_TITLE")}
         </div>
         <Badge variant="secondary" className="rounded-full text-[11px]">
@@ -149,21 +153,23 @@ export function AddressStep({
         </Badge>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <p className="m-0 flex items-center gap-1.5 font-medium">
-          <UserIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{order.customer_name}</span>
-        </p>
-        <p className="m-0 flex items-center gap-1.5 text-muted-foreground">
-          <PhoneIcon className="size-3.5 shrink-0" />
-          <bdi dir="ltr">{formatPhoneDisplay(order.customer_phone)}</bdi>
-        </p>
+      <div className="space-y-2.5 rounded-2xl bg-muted/40 px-4 py-3">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <p className="m-0 flex items-center gap-1.5 font-medium">
+            <UserIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">{order.customer_name}</span>
+          </p>
+          <p className="m-0 flex items-center gap-1.5 text-muted-foreground">
+            <PhoneIcon className="size-3.5 shrink-0" />
+            <bdi dir="ltr">{formatPhoneDisplay(order.customer_phone)}</bdi>
+          </p>
+        </div>
+
+        <p className="m-0 leading-relaxed text-foreground/90">{addressLine}</p>
       </div>
 
-      <p className="m-0 leading-relaxed text-foreground/90">{addressLine}</p>
-
       {order.delivery_notes && (
-        <p className="m-0 border-t pt-2.5 text-[11px] text-muted-foreground">
+        <p className="m-0 rounded-2xl bg-muted/40 px-4 py-3 text-[11px] text-muted-foreground">
           <span className="font-semibold text-foreground">
             {t("DELIVERY_NOTES_LABEL")}:{" "}
           </span>
@@ -202,12 +208,14 @@ export function ItemsStep({
 
   const toggleAll = (value: boolean) =>
     onChange(
-      value ? Object.fromEntries(order.items.map((item) => [item.id, true])) : {}
+      value
+        ? Object.fromEntries(order.items.map((item) => [item.id, true]))
+        : {}
     )
 
   return (
     <div className="space-y-3 text-xs">
-      <div className="flex items-center justify-between gap-3 border-b pb-2.5">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
         <label className="flex cursor-pointer items-center gap-2.5 font-semibold">
           <Checkbox
             checked={total > 0 && packed === total}
@@ -220,8 +228,8 @@ export function ItemsStep({
         </span>
       </div>
 
-      <div className="pe-1">
-        <ul className="m-0 list-none divide-y divide-border/60 p-0">
+      <div>
+        <ul className="m-0 list-none divide-y divide-border/40 p-0">
           {order.items.map((item) => {
             const isChecked = Boolean(checked[item.id])
 
@@ -229,8 +237,10 @@ export function ItemsStep({
               <li key={item.id}>
                 <label
                   className={cn(
-                    "flex cursor-pointer items-center gap-3 py-2.5 transition-colors",
-                    isChecked ? "text-emerald-800 dark:text-emerald-300" : "hover:bg-muted/25"
+                    "flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors",
+                    isChecked
+                      ? "text-emerald-800 dark:text-emerald-300"
+                      : "hover:bg-muted/25"
                   )}
                 >
                   <Checkbox
@@ -238,7 +248,7 @@ export function ItemsStep({
                     onCheckedChange={() => toggle(item.id)}
                   />
 
-                  <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+                  <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/60">
                     {item.image_url ? (
                       <StorageImage
                         src={item.image_url}
@@ -274,17 +284,19 @@ export function ItemsStep({
         </ul>
       </div>
 
-      <div className="sticky bottom-0 -mb-4 space-y-1.5 border-t bg-background pt-2.5 pb-4 sm:-mb-5 sm:pb-5">
-        <Row label={t("SUBTOTAL_LABEL")} value={money(packedSubtotal)} />
-        <Row
-          label={t("DELIVERY_FEE_LABEL")}
-          value={deliveryFee > 0 ? money(deliveryFee) : t("FREE_DELIVERY")}
-        />
-        <div className="border-t pt-2 text-sm font-bold">
+      <div className="sticky bottom-0 -mb-4 bg-background pt-2 pb-4">
+        <div className="space-y-1.5 rounded-2xl bg-muted/40 px-4 py-3">
+          <Row label={t("SUBTOTAL_LABEL")} value={money(packedSubtotal)} />
           <Row
-            label={t("TOTAL_LABEL")}
-            value={money(packedSubtotal + deliveryFee)}
+            label={t("DELIVERY_FEE_LABEL")}
+            value={deliveryFee > 0 ? money(deliveryFee) : t("FREE_DELIVERY")}
           />
+          <div className="border-t border-border/50 pt-2 text-sm font-bold">
+            <Row
+              label={t("TOTAL_LABEL")}
+              value={money(packedSubtotal + deliveryFee)}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -319,8 +331,8 @@ export function DispatchStep({
   }
 
   return (
-    <div className="divide-y text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5">
+    <div className="space-y-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3.5">
         <div className="space-y-1">
           <p className="m-0 font-semibold">{t("STAGE_SHIPPED_TITLE")}</p>
           <p className="m-0 text-[11px] text-muted-foreground">
@@ -332,7 +344,7 @@ export function DispatchStep({
           value={paperWidth}
           options={["80mm", "58mm"] as const}
           ariaLabel={t("PAPER_WIDTH_ARIA")}
-          className="w-28 shrink-0"
+          className="w-28 shrink-0 bg-background"
           onChange={onPaperWidthChange}
         />
 
@@ -341,7 +353,7 @@ export function DispatchStep({
           onClick={print}
           disabled={printing}
           aria-busy={printing}
-          className="h-12 w-full gap-2 rounded-full text-[15px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-80"
+          className="h-11 w-full gap-2 rounded-full text-sm font-semibold shadow-none transition-transform active:scale-[0.98] disabled:opacity-80"
         >
           {printing ? (
             <Loader2Icon aria-hidden className="size-5 animate-spin" />
@@ -352,7 +364,7 @@ export function DispatchStep({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/40 px-4 py-3">
         <div className="space-y-0.5">
           <p className="m-0 font-semibold">{t("DELIVERY_HANDOFF_TITLE")}</p>
           <p className="m-0 text-[11px] text-muted-foreground">

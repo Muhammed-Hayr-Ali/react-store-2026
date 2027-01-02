@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { LoaderCircleIcon } from "lucide-react"
+import { LoaderCircleIcon, Trash2Icon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -51,9 +51,13 @@ export function DeleteSubscriberDialog({
         onEscapeKeyDown={(event) => {
           if (isDeleting) event.preventDefault()
         }}
+        className="flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-md flex-col gap-2.5 overflow-hidden rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3"
       >
-        <AlertDialogHeader className="text-start">
-          <AlertDialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+        <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+          <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+              <Trash2Icon className="size-4" />
+            </span>
             {t("DELETE_DIALOG_TITLE")}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-xs text-muted-foreground">
@@ -64,14 +68,14 @@ export function DeleteSubscriberDialog({
             . {t("DELETE_DIALOG_WARNING")}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="min-h-0 overflow-y-auto">
-          <div className="space-y-2 py-2">
+        <div className="min-h-0 overflow-y-auto rounded-3xl bg-background px-5 py-4">
+          <div className="space-y-2">
             <Label
               htmlFor={`confirm-email-${subscriber.id}`}
-              className="text-xs text-muted-foreground"
+              className="block text-xs leading-relaxed text-muted-foreground"
             >
               {t("TYPE_EMAIL_TO_CONFIRM")}{" "}
-              <span className="font-semibold text-foreground select-all">
+              <span className="font-semibold break-all text-foreground select-all">
                 {subscriber.email}
               </span>
             </Label>
@@ -82,15 +86,15 @@ export function DeleteSubscriberDialog({
               disabled={isDeleting}
               placeholder={t("CONFIRM_EMAIL_PLACEHOLDER")}
               autoComplete="off"
-              className="h-9 text-xs"
+              className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
             />
           </div>
         </div>
-        <AlertDialogFooter>
+        <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
           <AlertDialogCancel
             disabled={isDeleting}
             onClick={() => setConfirmEmail("")}
-            className="h-9 text-xs"
+            className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted"
           >
             {t("CANCEL_BUTTON")}
           </AlertDialogCancel>
@@ -99,7 +103,7 @@ export function DeleteSubscriberDialog({
             variant="destructive"
             disabled={isDeleting || confirmEmail !== subscriber.email}
             onClick={() => onDelete(subscriber.id)}
-            className="h-9 gap-1.5 text-xs"
+            className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
           >
             {isDeleting && (
               <LoaderCircleIcon className="size-3.5 animate-spin" />

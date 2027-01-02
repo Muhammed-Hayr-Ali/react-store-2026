@@ -90,6 +90,13 @@ const HIDEABLE_COLUMNS = [
   "created_at",
 ]
 
+const PAYMENT_BADGE_STYLES: Record<PaymentStatus, string> = {
+  paid: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  pending: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
+  failed: "bg-destructive/12 text-destructive",
+  refunded: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
+}
+
 interface SavedScrollPosition {
   windowY: number
   containerLeft: number
@@ -399,15 +406,12 @@ export function OrdersTable({
         header: t("COLUMN_PAYMENT"),
         cell: ({ row }) => {
           const order = row.original
-          const isPaid = order.payment_status === "paid"
           return (
             <Badge
               variant="outline"
               className={cn(
                 "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium",
-                isPaid
-                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
-                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                PAYMENT_BADGE_STYLES[order.payment_status]
               )}
             >
               {t(`PAYMENT_STATUS_${order.payment_status.toUpperCase()}`)}
@@ -503,7 +507,10 @@ export function OrdersTable({
                     <EyeIcon className="me-2 size-3.5" />
                     {t("REVIEW_ORDER_ACTION")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl">
+                  <DropdownMenuItem
+                    asChild
+                    className="cursor-pointer rounded-xl"
+                  >
                     <Link
                       href={`/${locale}${APP_ROUTES.DASHBOARD.ORDERS}/${orderId}`}
                     >

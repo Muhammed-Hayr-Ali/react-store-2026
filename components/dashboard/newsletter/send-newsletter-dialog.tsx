@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -22,6 +23,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -116,12 +124,12 @@ export function SendNewsletterDialog({
         onEscapeKeyDown={(event) => {
           if (isSending) event.preventDefault()
         }}
-        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-lg"
+        className="w-[calc(100vw-2rem)] gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:max-w-lg sm:p-3"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-              <MailIcon className="size-4 text-primary" />
+        <DialogHeader className="rounded-3xl bg-background px-5 py-4 pe-12 text-start">
+          <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <MailIcon className="size-4" />
             </span>
             {t("COMPOSE_TITLE")}
           </DialogTitle>
@@ -130,11 +138,11 @@ export function SendNewsletterDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form
-          onSubmit={handleSend}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
-        >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+        <form onSubmit={handleSend} className="contents">
+          <DialogBody
+            className="rounded-3xl bg-background"
+            contentClassName="space-y-4 px-5 py-4"
+          >
             <div className="space-y-1.5">
               <Label htmlFor="newsletter-subject" className="text-xs">
                 {t("SUBJECT_LABEL")}
@@ -146,7 +154,7 @@ export function SendNewsletterDialog({
                 maxLength={200}
                 required
                 disabled={isSending}
-                className="h-9 text-xs"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
               />
             </div>
 
@@ -154,18 +162,28 @@ export function SendNewsletterDialog({
               <Label htmlFor="newsletter-email-locale" className="text-xs">
                 {t("EMAIL_LANGUAGE_LABEL")}
               </Label>
-              <select
-                id="newsletter-email-locale"
+              <Select
                 value={emailLocale}
-                onChange={(event) =>
-                  setEmailLocale(event.target.value === "ar" ? "ar" : "en")
+                onValueChange={(value) =>
+                  setEmailLocale(value === "ar" ? "ar" : "en")
                 }
                 disabled={isSending}
-                className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
               >
-                <option value="ar">{t("ARABIC")}</option>
-                <option value="en">{t("ENGLISH")}</option>
-              </select>
+                <SelectTrigger
+                  id="newsletter-email-locale"
+                  className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
+                  <SelectItem value="ar" className="rounded-xl text-xs">
+                    {t("ARABIC")}
+                  </SelectItem>
+                  <SelectItem value="en" className="rounded-xl text-xs">
+                    {t("ENGLISH")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
@@ -181,27 +199,27 @@ export function SendNewsletterDialog({
                 required
                 disabled={isSending}
                 placeholder={t("MESSAGE_PLACEHOLDER")}
-                className="min-h-40 resize-y text-xs"
+                className="min-h-40 resize-y rounded-2xl border-0 bg-muted/60 px-3.5 py-2.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
               />
               <p className="text-end text-[11px] text-muted-foreground">
                 {message.length}/5000
               </p>
             </div>
 
-            <Alert>
+            <Alert className="rounded-2xl border-0 bg-muted/40 px-4 py-3">
               <AlertDescription className="text-xs">
                 {t("UNSUBSCRIBE_FOOTER_NOTICE")}
               </AlertDescription>
             </Alert>
-          </div>
+          </DialogBody>
 
-          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               disabled={isSending}
               onClick={() => handleOpenChange(false)}
-              className="h-9 w-full text-xs sm:w-auto"
+              className="h-9 w-full rounded-full bg-muted/60 px-4 text-xs hover:bg-muted sm:w-auto"
             >
               {t("CANCEL_BUTTON")}
             </Button>
@@ -213,7 +231,7 @@ export function SendNewsletterDialog({
                 !message.trim() ||
                 recipientIds.length === 0
               }
-              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+              className="h-9 w-full gap-1.5 rounded-full px-4 text-xs shadow-none sm:w-auto"
             >
               {isSending ? (
                 <>

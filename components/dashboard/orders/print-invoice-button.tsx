@@ -36,7 +36,9 @@ export function PrintInvoiceButton({
         type="button"
         size="sm"
         onClick={() => handlePrint()}
-        className={className ?? "h-8 gap-1.5 text-xs"}
+        className={
+          className ?? "h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
+        }
       >
         <PrinterIcon className="size-3.5" />
         <span>{label}</span>
