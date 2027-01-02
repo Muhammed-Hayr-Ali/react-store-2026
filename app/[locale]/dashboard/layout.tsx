@@ -97,24 +97,22 @@ export default async function DashboardLayout({
     <SidebarProvider>
       <AppSidebar side={side} />
 
-      <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col">
+      <SidebarInset className="flex min-h-svh w-full min-w-0 flex-col bg-muted/35">
         <header
           dir={dir}
-          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
+          className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-background/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5"
         >
           <div className="flex min-w-0 items-center gap-2">
             <MobileMenuTrigger />
-            <div
-              aria-hidden
-              className="h-4 w-px shrink-0 bg-border/70 md:hidden"
-            />
-            <SidebarTrigger className="hidden md:inline-flex" />
-            <DashboardBreadcrumb />
+            <SidebarTrigger className="hidden size-8 rounded-full bg-muted/60 hover:bg-muted md:inline-flex" />
+            <div className="min-w-0 rounded-full bg-muted/45 px-3 py-1">
+              <DashboardBreadcrumb />
+            </div>
           </div>
 
-          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="ms-auto flex shrink-0 items-center gap-2">
             {hasUtilityActions && (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-0.5 rounded-full bg-muted/55 px-1.5 py-0.5">
                 {showNotifications && (
                   <NotificationsPopover
                     userId={currentUser.id}
@@ -123,63 +121,35 @@ export default async function DashboardLayout({
                   />
                 )}
                 {showQuickNote && (
-                  <div className="hidden md:flex md:items-center">
-                    {showNotifications && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
+                  <div className="hidden items-center md:flex">
                     <QuickNotePopover />
                   </div>
                 )}
                 {showCalendar && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications || showQuickNote) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
+                  <div className="hidden items-center md:flex">
                     <CalendarPopover />
                   </div>
                 )}
                 {showCalculator && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications || showQuickNote || showCalendar) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
+                  <div className="hidden items-center md:flex">
                     <CalculatorDialog />
                   </div>
                 )}
                 {showPurchaseOrder && (
-                  <div className="hidden md:flex md:items-center">
-                    {(showNotifications ||
-                      showQuickNote ||
-                      showCalendar ||
-                      showCalculator) && (
-                      <span
-                        aria-hidden
-                        className="mx-1 h-4 w-px bg-border/60"
-                      />
-                    )}
+                  <div className="hidden items-center md:flex">
                     <PurchaseOrderDialog />
                   </div>
                 )}
               </div>
             )}
 
-            <div aria-hidden className="h-4 w-px shrink-0 bg-border/60" />
-            <NavUser />
+            <div className="rounded-full bg-background/90 p-0.5 ring-1 ring-border/50">
+              <NavUser />
+            </div>
           </div>
         </header>
 
-        <div className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
-          {children}
-        </div>
+        <main className="min-w-0 flex-1 p-1.5 sm:p-2 md:p-3"> {children}</main>
       </SidebarInset>
     </SidebarProvider>
   )

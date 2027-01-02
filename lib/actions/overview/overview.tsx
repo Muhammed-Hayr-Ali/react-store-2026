@@ -1,3 +1,4 @@
+
 "use server"
 
 /**
@@ -14,20 +15,32 @@ import type {
   DailySalesPoint,
   DashboardOverviewData,
   ExchangeRateHistoryRow,
+  ExpiringProduct,
   LowStockProduct,
   MonthlyCountComparison,
   MonthlyMetricComparison,
   OrderRow,
+  PendingReceiptOrder,
   PosOverviewStats,
+  TopSellingProduct,
 } from "./types"
 
 const STORE_TIME_ZONE = "Asia/Damascus"
+const TOP_LIST_LIMIT = 5
+const RECENT_ORDERS_LIMIT = 6
+const EXPIRING_WINDOW_DAYS = 30
 
 const ADMIN_RECENT_ORDER_COLUMNS =
   "id, order_number, user_id, customer_name, city, status, payment_status, total_amount, created_at, profiles!orders_user_id_fkey(first_name, last_name, avatar)" as const
 
+const PENDING_RECEIPT_COLUMNS =
+  "id, order_number, customer_name, payment_method, payment_reference, payment_receipt_url, total_amount, created_at" as const
+
 const LOW_STOCK_PRODUCT_COLUMNS =
   "id, name, stock_quantity, low_stock_threshold" as const
+
+const EXPIRING_PRODUCT_COLUMNS =
+  "id, name, expiration_date, stock_quantity" as const
 
 const EXCHANGE_RATE_COLUMNS =
   "currency_code, store_rate, raw_sell, updated_at, source_updated_at" as const
@@ -113,11 +126,8 @@ function buildMonthlyCountComparison(
     if (Number.isNaN(d.getTime())) continue
     const monthKey = getStoreMonthKey(d)
 
-    if (monthKey === currentMonthKey) {
-      currentCount += 1
-    } else if (monthKey === previousMonthKey) {
-      previousCount += 1
-    }
+    if (monthKey === currentMonthKey) currentCount += 1
+    else if (monthKey === previousMonthKey) previousCount += 1
   }
 
   return {
@@ -129,7 +139,7 @@ function buildMonthlyCountComparison(
 
 function buildMonthlyComparison(
   rows: Array<{
-    total_amount: number | string | null
+    amount: number | string | null
     created_at: string
   }>,
   now: Date
@@ -137,48 +147,42 @@ function buildMonthlyComparison(
   const currentMonthKey = getStoreMonthKey(now)
   const previousMonthKey = getPreviousMonthKey(currentMonthKey)
 
-  const currentUsd = 0
   let currentSyp = 0
-  const previousUsd = 0
   let previousSyp = 0
 
   for (const row of rows) {
     const d = new Date(row.created_at)
     if (Number.isNaN(d.getTime())) continue
     const monthKey = getStoreMonthKey(d)
-    const amount = Number(row.total_amount || 0)
+    const amount = Number(row.amount || 0)
 
-    if (monthKey === currentMonthKey) {
-      currentSyp += amount
-    } else if (monthKey === previousMonthKey) {
-      previousSyp += amount
-    }
+    if (monthKey === currentMonthKey) currentSyp += amount
+    else if (monthKey === previousMonthKey) previousSyp += amount
   }
 
   return {
-    currentUsd,
+    currentUsd: 0,
     currentSyp,
-    previousUsd,
+    previousUsd: 0,
     previousSyp,
     changePercent: computeChangePercent(currentSyp, previousSyp),
   }
 }
 
 function buildLast30DaysSales(
-  rows: Array<{
-    total_amount: number | string | null
-    created_at: string
-  }>,
+  storeRows: Array<{ total_amount: number | string | null; created_at: string }>,
+  posRows: Array<{ total_amount: number | string | null; created_at: string }>,
   locale: string,
   now: Date
 ): {
   points: DailySalesPoint[]
   totalUsd: number
   totalSyp: number
+  totalPosSyp: number
 } {
   const bucketMap = new Map<
     string,
-    { label: string; usd: number; syp: number }
+    { label: string; usd: number; syp: number; storeSyp: number; posSyp: number }
   >()
   const orderedKeys: string[] = []
 
@@ -190,35 +194,55 @@ function buildLast30DaysSales(
         label: formatStoreDateLabel(d, locale),
         usd: 0,
         syp: 0,
+        storeSyp: 0,
+        posSyp: 0,
       })
       orderedKeys.push(key)
     }
   }
 
-  for (const row of rows) {
+  for (const row of storeRows) {
     const dayKey = getStoreDateKey(new Date(row.created_at))
     const entry = bucketMap.get(dayKey)
     if (!entry) continue
-
     const amount = Number(row.total_amount || 0)
+    entry.storeSyp += amount
     entry.syp += amount
   }
 
-  const totalUsd = 0
+  for (const row of posRows) {
+    const dayKey = getStoreDateKey(new Date(row.created_at))
+    const entry = bucketMap.get(dayKey)
+    if (!entry) continue
+    const amount = Number(row.total_amount || 0)
+    entry.posSyp += amount
+    entry.syp += amount
+  }
+
   let totalSyp = 0
+  let totalPosSyp = 0
 
   const points: DailySalesPoint[] = orderedKeys.map((key) => {
-    const { label, usd, syp } = bucketMap.get(key) ?? {
+    const entry = bucketMap.get(key) ?? {
       label: key,
       usd: 0,
       syp: 0,
+      storeSyp: 0,
+      posSyp: 0,
     }
-    totalSyp += syp
-
-    return { date: key, label, usd, syp }
+    totalSyp += entry.syp
+    totalPosSyp += entry.posSyp
+    return {
+      date: key,
+      label: entry.label,
+      usd: 0,
+      syp: entry.syp,
+      storeSyp: entry.storeSyp,
+      posSyp: entry.posSyp,
+    }
   })
 
-  return { points, totalUsd, totalSyp }
+  return { points, totalUsd: 0, totalSyp, totalPosSyp }
 }
 
 function buildLast30DaysExchangeRates(
@@ -231,16 +255,7 @@ function buildLast30DaysExchangeRates(
   latestRawBuy: number | null
 } {
   const latestRow = rows.length > 0 ? rows[rows.length - 1] : null
-
-  const byDayMap = new Map<
-    string,
-    {
-      label: string
-      storeRate: number
-      rawSell: number
-      rawBuy: number
-    }
-  >()
+  const byDayMap = new Map<string, DailyExchangeRatePoint>()
 
   for (const row of rows) {
     const timestamp = row.updated_at || row.fetched_at
@@ -256,6 +271,7 @@ function buildLast30DaysExchangeRates(
         : Math.ceil(rawSell || rawBuy)
 
     byDayMap.set(dayKey, {
+      date: dayKey,
       label: formatStoreDateLabel(dateObj, locale),
       storeRate: computedStoreRate,
       rawSell,
@@ -263,26 +279,18 @@ function buildLast30DaysExchangeRates(
     })
   }
 
-  const points: DailyExchangeRatePoint[] = Array.from(byDayMap.entries()).map(
-    ([date, val]) => ({
-      date,
-      label: val.label,
-      storeRate: val.storeRate,
-      rawSell: val.rawSell,
-      rawBuy: val.rawBuy,
-    })
-  )
-
   const latestStoreRate = latestRow
     ? latestRow.store_rate != null
       ? Number(latestRow.store_rate)
       : Math.ceil(Number(latestRow.raw_sell || latestRow.raw_buy || 0))
     : null
 
-  const latestRawSell = latestRow ? Number(latestRow.raw_sell ?? 0) : null
-  const latestRawBuy = latestRow ? Number(latestRow.raw_buy ?? 0) : null
-
-  return { points, latestStoreRate, latestRawSell, latestRawBuy }
+  return {
+    points: Array.from(byDayMap.values()),
+    latestStoreRate,
+    latestRawSell: latestRow ? Number(latestRow.raw_sell ?? 0) : null,
+    latestRawBuy: latestRow ? Number(latestRow.raw_buy ?? 0) : null,
+  }
 }
 
 export async function getDashboardOverviewData(
@@ -295,28 +303,18 @@ export async function getDashboardOverviewData(
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return {
-      userId: null,
-      isAdmin: false,
-      adminStats: null,
-    }
+    return { userId: null, isAdmin: false, adminStats: null }
   }
 
   const { data: adminCheck } = await supabase.rpc("is_admin")
-  const isAdmin = Boolean(adminCheck)
-
-  if (!isAdmin) {
-    return {
-      userId: user.id,
-      isAdmin: false,
-      adminStats: null,
-    }
+  if (!Boolean(adminCheck)) {
+    return { userId: user.id, isAdmin: false, adminStats: null }
   }
 
   const now = new Date()
   const todayStoreKey = getStoreDateKey(now)
   const lookbackStartIso = new Date(
-    now.getTime() - 70 * 24 * 60 * 60 * 1000
+    now.getTime() - 100 * 24 * 60 * 60 * 1000
   ).toISOString()
   const thirtyOneDaysAgoIso = new Date(
     now.getTime() - 31 * 24 * 60 * 60 * 1000
@@ -335,17 +333,21 @@ export async function getDashboardOverviewData(
     pendingOrdersRes,
     activeStoreOrdersRes,
     pendingReviewsRes,
+    pendingReceiptsRes,
     usersCountRes,
     supportTicketsRes,
     productsStockRes,
+    expiringProductsRes,
     recentStoreOrdersRes,
     exchangeRatesRes,
     exchangeRateHistoryRes,
-    posSalesRecentRes,
+    posSalesWindowRes,
     posReturnsRecentRes,
     posCreditLedgerRes,
     posBlockedCreditRes,
     posLatestShiftRes,
+    orderItemsProfitRes,
+    posSaleItemsProfitRes,
   ] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase
@@ -383,6 +385,17 @@ export async function getDashboardOverviewData(
       .from("product_reviews")
       .select("id", { count: "exact", head: true })
       .eq("is_approved", false),
+    supabase
+      .from("orders")
+      .select(PENDING_RECEIPT_COLUMNS, { count: "exact" })
+      .eq("payment_status", "pending")
+      .neq("status", "cancelled")
+      .or(
+        "payment_receipt_url.not.is.null,payment_reference.not.is.null,payment_method.eq.sham_cash"
+      )
+      .order("created_at", { ascending: false })
+      .limit(TOP_LIST_LIMIT)
+      .returns<PendingReceiptOrder[]>(),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("support_tickets").select("status"),
     supabase
@@ -394,10 +407,25 @@ export async function getDashboardOverviewData(
       .limit(20)
       .returns<LowStockProduct[]>(),
     supabase
+      .from("products")
+      .select(EXPIRING_PRODUCT_COLUMNS)
+      .eq("is_active", true)
+      .not("expiration_date", "is", null)
+      .order("expiration_date", { ascending: true })
+      .limit(30)
+      .returns<
+        Array<Pick<OrderRow, never> & {
+          id: string
+          name: string
+          expiration_date: string | null
+          stock_quantity: number
+        }>
+      >(),
+    supabase
       .from("orders")
       .select(ADMIN_RECENT_ORDER_COLUMNS)
       .order("created_at", { ascending: false })
-      .limit(6)
+      .limit(RECENT_ORDERS_LIMIT)
       .returns<AdminRecentOrderQueryRow[]>(),
     supabase
       .from("exchange_rates")
@@ -421,7 +449,7 @@ export async function getDashboardOverviewData(
         "total_amount, paid_amount, credit_amount, refunded_amount, status, created_at"
       )
       .neq("status", "voided")
-      .gte("created_at", twoDaysAgoIso),
+      .gte("created_at", lookbackStartIso),
     supabase
       .from("pos_sale_returns")
       .select("cash_refund_amount, refund_amount, created_at")
@@ -436,14 +464,31 @@ export async function getDashboardOverviewData(
       .select("shift_date, cash_difference")
       .order("shift_date", { ascending: false })
       .limit(1),
+    supabase
+      .from("order_items")
+      .select(
+        "product_id, product_name, quantity, line_total, line_profit, created_at, orders!inner(status, payment_status)"
+      )
+      .neq("orders.status", "cancelled")
+      .eq("orders.payment_status", "paid")
+      .gte("created_at", lookbackStartIso),
+    supabase
+      .from("pos_sale_items")
+      .select(
+        "product_id, product_name, quantity, line_total, line_profit, created_at, pos_sales!inner(status)"
+      )
+      .neq("pos_sales.status", "voided")
+      .gte("created_at", lookbackStartIso),
   ])
+
+  const posWindowRows = posSalesWindowRes.data ?? []
 
   let todaySalesCount = 0
   let todayGrossSalesSyp = 0
   let todayCashCollectedSyp = 0
   let todayCreditCreatedSyp = 0
 
-  for (const row of posSalesRecentRes.data ?? []) {
+  for (const row of posWindowRows) {
     const d = new Date(row.created_at)
     if (Number.isNaN(d.getTime()) || getStoreDateKey(d) !== todayStoreKey) {
       continue
@@ -465,6 +510,20 @@ export async function getDashboardOverviewData(
     todayTotalRefundsSyp += Number(ret.refund_amount ?? 0)
   }
 
+  const todayPosNetSalesSyp = Math.max(
+    0,
+    todayGrossSalesSyp - todayTotalRefundsSyp
+  )
+
+  const paidRows = paidOrdersWindowRes.data ?? []
+  let todayStoreSalesSyp = 0
+  for (const row of paidRows) {
+    const d = new Date(row.created_at)
+    if (!Number.isNaN(d.getTime()) && getStoreDateKey(d) === todayStoreKey) {
+      todayStoreSalesSyp += Number(row.total_amount ?? 0)
+    }
+  }
+
   let totalDebit = 0
   let totalCredit = 0
   for (const entry of posCreditLedgerRes.data ?? []) {
@@ -472,20 +531,17 @@ export async function getDashboardOverviewData(
     if (entry.direction === "debit") totalDebit += amount
     else if (entry.direction === "credit") totalCredit += amount
   }
-  const totalOutstandingCreditSyp = Math.max(0, totalDebit - totalCredit)
 
   const latestShift = posLatestShiftRes.data?.[0] ?? null
-  const isTodayShiftClosed = latestShift?.shift_date === todayStoreKey
-
   const posStats: PosOverviewStats = {
     todaySalesCount,
-    todayNetSalesSyp: Math.max(0, todayGrossSalesSyp - todayTotalRefundsSyp),
+    todayNetSalesSyp: todayPosNetSalesSyp,
     todayCashCollectedSyp,
     todayCreditCreatedSyp,
     todayCashRefundsSyp,
-    totalOutstandingCreditSyp,
+    totalOutstandingCreditSyp: Math.max(0, totalDebit - totalCredit),
     blockedCreditProfilesCount: posBlockedCreditRes.count ?? 0,
-    isTodayShiftClosed,
+    isTodayShiftClosed: latestShift?.shift_date === todayStoreKey,
     lastShiftDate: latestShift?.shift_date ?? null,
     lastShiftCashDifferenceSyp:
       latestShift?.cash_difference != null
@@ -497,12 +553,100 @@ export async function getDashboardOverviewData(
     ordersWindowRes.data ?? [],
     now
   )
-  const paidRows = paidOrdersWindowRes.data ?? []
-  const salesMonthly = buildMonthlyComparison(paidRows, now)
-  const cancelledMonthly = buildMonthlyComparison(
-    cancelledOrdersWindowRes.data ?? [],
+  const salesMonthly = buildMonthlyComparison(
+    paidRows.map((r) => ({ amount: r.total_amount, created_at: r.created_at })),
     now
   )
+  const combinedSalesMonthly = buildMonthlyComparison(
+    [
+      ...paidRows.map((r) => ({
+        amount: r.total_amount,
+        created_at: r.created_at,
+      })),
+      ...posWindowRows.map((r) => ({
+        amount: r.total_amount,
+        created_at: r.created_at,
+      })),
+    ],
+    now
+  )
+  const cancelledMonthly = buildMonthlyComparison(
+    (cancelledOrdersWindowRes.data ?? []).map((r) => ({
+      amount: r.total_amount,
+      created_at: r.created_at,
+    })),
+    now
+  )
+
+  const profitRows = [
+    ...(orderItemsProfitRes.data ?? []).map((item) => ({
+      amount: item.line_profit ?? 0,
+      created_at: item.created_at,
+    })),
+    ...(posSaleItemsProfitRes.data ?? []).map((item) => ({
+      amount: item.line_profit ?? 0,
+      created_at: item.created_at,
+    })),
+  ]
+  const grossProfitMonthly = buildMonthlyComparison(profitRows, now)
+
+  const thirtyOneDaysAgoDate = new Date(thirtyOneDaysAgoIso)
+  const totalGrossProfit30DaysSyp = profitRows.reduce((sum, item) => {
+    const d = new Date(item.created_at)
+    return !Number.isNaN(d.getTime()) && d >= thirtyOneDaysAgoDate
+      ? sum + Number(item.amount ?? 0)
+      : sum
+  }, 0)
+
+  const topMap = new Map<string, TopSellingProduct>()
+  const ingestTopItem = (item: {
+    product_id: string | null
+    product_name: string
+    quantity: number
+    line_total: number | string | null
+    line_profit: number | string | null
+  }) => {
+    const key = item.product_id || item.product_name.trim().toLowerCase()
+    const current = topMap.get(key) ?? {
+      key,
+      product_id: item.product_id,
+      name: item.product_name,
+      quantity: 0,
+      revenue_syp: 0,
+      profit_syp: 0,
+    }
+    current.quantity += Number(item.quantity ?? 0)
+    current.revenue_syp += Number(item.line_total ?? 0)
+    current.profit_syp += Number(item.line_profit ?? 0)
+    topMap.set(key, current)
+  }
+
+  for (const item of orderItemsProfitRes.data ?? []) ingestTopItem(item)
+  for (const item of posSaleItemsProfitRes.data ?? []) ingestTopItem(item)
+
+  const topSellingItems = Array.from(topMap.values())
+    .sort((a, b) => b.quantity - a.quantity || b.revenue_syp - a.revenue_syp)
+    .slice(0, TOP_LIST_LIMIT)
+
+const todayMs = new Date(`${todayStoreKey}T00:00:00Z`).getTime()
+  const expiringSoonItems = (expiringProductsRes.data ?? []).reduce<
+    ExpiringProduct[]
+  >((acc, item) => {
+    if (acc.length >= TOP_LIST_LIMIT || !item.expiration_date) return acc
+    const expMs = new Date(`${item.expiration_date}T00:00:00Z`).getTime()
+    if (Number.isNaN(expMs)) return acc
+    const daysRemaining = Math.ceil((expMs - todayMs) / (24 * 60 * 60 * 1000))
+    if (daysRemaining > EXPIRING_WINDOW_DAYS) return acc
+
+    acc.push({
+      id: item.id,
+      name: item.name,
+      expiration_date: item.expiration_date,
+      stock_quantity: item.stock_quantity,
+      days_remaining: daysRemaining,
+    })
+    return acc
+  }, [])
 
   const ticketRows = supportTicketsRes.data ?? []
   let openTickets = 0
@@ -514,8 +658,9 @@ export async function getDashboardOverviewData(
     else if (row.status === "closed") closedTickets += 1
   }
 
-  const { points, totalUsd, totalSyp } = buildLast30DaysSales(
+  const { points, totalUsd, totalSyp, totalPosSyp } = buildLast30DaysSales(
     paidRows,
+    posWindowRows,
     locale,
     now
   )
@@ -529,7 +674,7 @@ export async function getDashboardOverviewData(
 
   const lowStockItems = (productsStockRes.data ?? [])
     .filter((p) => p.stock_quantity <= p.low_stock_threshold)
-    .slice(0, 5)
+    .slice(0, TOP_LIST_LIMIT)
 
   const recentStoreOrders: AdminRecentOrder[] = (
     recentStoreOrdersRes.data ?? []
@@ -556,12 +701,9 @@ export async function getDashboardOverviewData(
       : 0
 
   const sypOrdersInWindow = paidRows.filter(
-    (r) => new Date(r.created_at) >= new Date(thirtyOneDaysAgoIso)
+    (r) => new Date(r.created_at) >= thirtyOneDaysAgoDate
   )
-
-  const avgOrderValueUsd = 0
-  const avgOrderValueSyp =
-    sypOrdersInWindow.length > 0 ? totalSyp / sypOrdersInWindow.length : 0
+  const storeSales30DaysSyp = Math.max(0, totalSyp - totalPosSyp)
 
   const adminStats: AdminOverviewStats = {
     totalOrdersCount: allOrdersCountRes.count ?? 0,
@@ -570,7 +712,15 @@ export async function getDashboardOverviewData(
     activeOrdersCount: activeStoreOrdersRes.count ?? 0,
     cancelledOrdersCount: cancelledOrdersCountRes.count ?? 0,
     salesMonthly,
+    combinedSalesMonthly,
+    grossProfitMonthly,
     cancelledMonthly,
+
+    todayCombinedSalesSyp: todayStoreSalesSyp + todayPosNetSalesSyp,
+    totalCombinedSales30DaysSyp: totalSyp,
+    totalStoreSales30DaysSyp: storeSales30DaysSyp,
+    totalPosSales30DaysSyp: totalPosSyp,
+    totalGrossProfit30DaysSyp,
 
     supportTickets: {
       total: ticketRows.length,
@@ -582,19 +732,26 @@ export async function getDashboardOverviewData(
 
     salesLast30Days: points,
     totalSales30DaysUsd: totalUsd,
-    totalSales30DaysSyp: totalSyp,
+    totalSales30DaysSyp: storeSales30DaysSyp,
 
     exchangeRateHistory30Days,
     latestStoreRate,
     latestRawSell,
     latestRawBuy,
     pendingReviewsCount: pendingReviewsRes.count ?? 0,
+    pendingReceiptsCount: pendingReceiptsRes.count ?? 0,
+    pendingReceiptOrders: pendingReceiptsRes.data ?? [],
+    topSellingItems,
+    expiringSoonItems,
     lowStockItems,
     recentStoreOrders,
     latestExchangeRates: exchangeRatesRes.data ?? [],
     totalUsersCount: usersCountRes.count ?? 0,
-    avgOrderValueUsd,
-    avgOrderValueSyp,
+    avgOrderValueUsd: 0,
+    avgOrderValueSyp:
+      sypOrdersInWindow.length > 0
+        ? storeSales30DaysSyp / sypOrdersInWindow.length
+        : 0,
     paidOrdersRatioPercent,
   }
 

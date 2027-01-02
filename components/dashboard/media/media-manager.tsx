@@ -74,6 +74,7 @@ import {
 } from "@/lib/actions/storage/folder-actions"
 import { deleteBucketImages, uploadBucketImage } from "@/lib/actions/storage"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
+import { cn } from "@/lib/utils"
 
 const AVAILABLE_BUCKETS = [
   "public",
@@ -89,6 +90,7 @@ interface MediaManagerProps {
   initialFolder: string
   initialItems: FolderEntry[]
   initialStats: FolderStats
+  header?: React.ReactNode
 }
 
 function HeaderAction({
@@ -114,12 +116,15 @@ function HeaderAction({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className={`size-8 shrink-0 ${className}`}
+          className={cn(
+            "size-8 shrink-0 rounded-full bg-muted/60 hover:bg-muted",
+            className
+          )}
         >
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-xs">
+      <TooltipContent side="bottom" className="rounded-xl text-xs">
         {label}
       </TooltipContent>
     </Tooltip>
@@ -135,7 +140,6 @@ async function downloadFile(url: string, fileName: string) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     link.href = URL.createObjectURL(await response.blob())
   } catch {
-    // Fetch failed (e.g. CORS): let the browser open the file itself.
     link.href = url
     link.target = "_blank"
     link.rel = "noopener noreferrer"
@@ -155,6 +159,7 @@ export function MediaManager({
   initialFolder,
   initialItems,
   initialStats,
+  header,
 }: MediaManagerProps) {
   const t = useTranslations("MediaManagement")
   const errorT = useTranslations("ActionErrors")
@@ -236,6 +241,7 @@ export function MediaManager({
   const breadcrumbs = folder ? folder.split("/") : []
   const isBusy = isLoading || busy !== null
   const isEmpty = !isLoading && folders.length === 0 && files.length === 0
+  const totalEntriesCount = folders.length + files.length
 
   const toggleFile = (path: string) =>
     setSelected((prev) =>
@@ -397,18 +403,23 @@ export function MediaManager({
         ? t("RENAME_FOLDER_LABEL", { name: folderForm.target })
         : t("COPY_FOLDER_LABEL", { name: folderForm.target })
 
+  const displayFoldersCount =
+    totalEntriesCount > 0 ? folders.length : (stats.fileCount ?? 0)
+  const displayFilesCount =
+    totalEntriesCount > 0 ? files.length : (stats.fileCount ?? 0)
+
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="w-full min-w-0 space-y-4">
-     
-        {/* حاوية المتصفح */}
+      <div className="w-full min-w-0 space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+        {header && <div className="px-1">{header}</div>}
+
         <section
           aria-label={t("PAGE_TITLE")}
           onDragEnter={handleDragOver}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className="relative space-y-2.5"
+          className="relative overflow-hidden rounded-3xl bg-background"
         >
           <input
             ref={fileInputRef}
@@ -418,29 +429,38 @@ export function MediaManager({
             className="hidden"
           />
 
-          {/* شريط الأدوات العلوي */}
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-            <Select
-              value={bucket}
-              onValueChange={(next) => openLocation(next, "")}
-              disabled={busy !== null}
-            >
-              <SelectTrigger
-                aria-label={t("BUCKET_LABEL")}
-                className="h-8 w-36 text-xs"
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2.5 sm:px-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={bucket}
+                onValueChange={(next) => openLocation(next, "")}
+                disabled={busy !== null}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {AVAILABLE_BUCKETS.map((name) => (
-                  <SelectItem key={name} value={name} className="text-xs">
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  aria-label={t("BUCKET_LABEL")}
+                  className="h-9 w-36 rounded-full border-0 bg-muted/60 px-3.5 text-xs font-medium shadow-none"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
+                  {AVAILABLE_BUCKETS.map((name) => (
+                    <SelectItem
+                      key={name}
+                      value={name}
+                      className="rounded-xl text-xs"
+                    >
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <div className="flex items-center gap-1">
+              <span className="hidden rounded-full bg-muted/45 px-2.5 py-1 text-[11px] text-muted-foreground tabular-nums sm:inline-flex">
+                {displayFoldersCount} · {displayFilesCount}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <HeaderAction
                 label={t("CREATE_FOLDER")}
                 onClick={() =>
@@ -462,7 +482,7 @@ export function MediaManager({
                   disabled={isBusy}
                 >
                   <CheckCheckIcon
-                    className={`size-4 ${allSelected ? "text-primary" : ""}`}
+                    className={cn("size-4", allSelected && "text-primary")}
                   />
                 </HeaderAction>
               )}
@@ -473,285 +493,294 @@ export function MediaManager({
                 disabled={isBusy}
               >
                 <RefreshCwIcon
-                  className={`size-4 ${isLoading ? "animate-spin" : ""}`}
+                  className={cn("size-4", isLoading && "animate-spin")}
                 />
               </HeaderAction>
             </div>
           </div>
 
-          {/* مسار التنقل أو شريط التحديد */}
-          <div
-            className={`flex min-h-9 flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
-              selectedFiles.length > 0
-                ? "border-primary/40 bg-primary/5"
-                : "border-border/60 bg-muted/30"
-            }`}
-          >
-            {selectedFiles.length > 0 ? (
-              <>
-                <div className="flex items-center gap-1.5">
-                  <HeaderAction
-                    label={t("CLEAR_SELECTION")}
-                    onClick={() => setSelected([])}
-                    disabled={isBusy}
-                    className="size-7"
-                  >
-                    <XIcon className="size-3.5" />
-                  </HeaderAction>
-                  <span className="font-medium">
-                    {t("SELECTED_COUNT", { count: selectedFiles.length })}
-                  </span>
-                </div>
+          <div className="space-y-3 p-3 sm:p-4">
+            <div
+              className={cn(
+                "flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-1.5 text-xs",
+                selectedFiles.length > 0
+                  ? "bg-primary/10 text-foreground"
+                  : "bg-muted/40"
+              )}
+            >
+              {selectedFiles.length > 0 ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <HeaderAction
+                      label={t("CLEAR_SELECTION")}
+                      onClick={() => setSelected([])}
+                      disabled={isBusy}
+                      className="size-7 bg-background/80"
+                    >
+                      <XIcon className="size-3.5" />
+                    </HeaderAction>
+                    <span className="font-medium">
+                      {t("SELECTED_COUNT", { count: selectedFiles.length })}
+                    </span>
+                  </div>
 
-                <div className="flex items-center gap-1">
-                  <HeaderAction
-                    label={t("DOWNLOAD")}
-                    onClick={() => void handleDownload()}
-                    disabled={isBusy}
-                    className="size-7"
-                  >
-                    {busy === "download" ? (
-                      <Loader2Icon className="size-3.5 animate-spin" />
-                    ) : (
-                      <DownloadIcon className="size-3.5" />
+                  <div className="flex items-center gap-1">
+                    <HeaderAction
+                      label={t("DOWNLOAD")}
+                      onClick={() => void handleDownload()}
+                      disabled={isBusy}
+                      className="size-7 bg-background/80"
+                    >
+                      {busy === "download" ? (
+                        <Loader2Icon className="size-3.5 animate-spin" />
+                      ) : (
+                        <DownloadIcon className="size-3.5" />
+                      )}
+                    </HeaderAction>
+                    <HeaderAction
+                      label={t("DELETE_SELECTED")}
+                      onClick={() =>
+                        setDeleteRequest({
+                          files: selectedFiles.map((file) => file.path),
+                        })
+                      }
+                      disabled={isBusy}
+                      className="size-7 bg-background/80 text-destructive"
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </HeaderAction>
+                  </div>
+                </>
+              ) : (
+                <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-0.5">
+                  <button
+                    type="button"
+                    onClick={() => openLocation(bucket, "")}
+                    disabled={!folder || busy !== null}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 transition",
+                      !folder
+                        ? "bg-background font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
                     )}
-                  </HeaderAction>
-                  <HeaderAction
-                    label={t("DELETE_SELECTED")}
-                    onClick={() =>
-                      setDeleteRequest({
-                        files: selectedFiles.map((file) => file.path),
-                      })
-                    }
-                    disabled={isBusy}
-                    className="size-7 text-destructive"
                   >
-                    <Trash2Icon className="size-3.5" />
-                  </HeaderAction>
-                </div>
-              </>
-            ) : (
-              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-0.5">
-                <button
-                  type="button"
-                  onClick={() => openLocation(bucket, "")}
-                  disabled={!folder || busy !== null}
-                  className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition ${
-                    !folder
-                      ? "font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <HomeIcon className="size-3.5" />
-                  <span>{bucket}</span>
-                </button>
+                    <HomeIcon className="size-3.5" />
+                    <span>{bucket}</span>
+                  </button>
 
-                {breadcrumbs.map((segment, index) => {
-                  const targetPath = breadcrumbs.slice(0, index + 1).join("/")
-                  const isCurrent = index === breadcrumbs.length - 1
-                  return (
-                    <React.Fragment key={targetPath}>
-                      <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground rtl:rotate-180" />
-                      <button
-                        type="button"
-                        onClick={() => openLocation(bucket, targetPath)}
-                        disabled={isCurrent || busy !== null}
-                        aria-current={isCurrent ? "page" : undefined}
-                        className={`rounded px-1.5 py-0.5 transition ${
-                          isCurrent
-                            ? "font-medium text-foreground"
-                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                        }`}
+                  {breadcrumbs.map((segment, index) => {
+                    const targetPath = breadcrumbs.slice(0, index + 1).join("/")
+                    const isCurrent = index === breadcrumbs.length - 1
+                    return (
+                      <React.Fragment key={targetPath}>
+                        <ChevronRightIcon className="size-3 shrink-0 text-muted-foreground rtl:rotate-180" />
+                        <button
+                          type="button"
+                          onClick={() => openLocation(bucket, targetPath)}
+                          disabled={isCurrent || busy !== null}
+                          aria-current={isCurrent ? "page" : undefined}
+                          className={cn(
+                            "cursor-pointer rounded-full px-2.5 py-1 transition",
+                            isCurrent
+                              ? "bg-background font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                          )}
+                        >
+                          {segment}
+                        </button>
+                      </React.Fragment>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div
+              className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
+              aria-busy={isLoading}
+            >
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBusy}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border/80 bg-muted/25 p-3 text-center text-xs text-muted-foreground transition enabled:cursor-pointer enabled:hover:border-primary/40 enabled:hover:bg-muted/45 enabled:hover:text-primary disabled:opacity-50",
+                  isEmpty ? "col-span-full min-h-36" : "aspect-square",
+                  isDragging && "border-primary bg-primary/5 text-primary"
+                )}
+              >
+                {busy === "upload" ? (
+                  <Loader2Icon className="size-5 animate-spin" />
+                ) : (
+                  <PlusIcon className="size-5" />
+                )}
+                <span className="font-medium">
+                  {busy === "upload" ? t("UPLOADING") : t("UPLOAD_IMAGE")}
+                </span>
+                {isEmpty && busy !== "upload" && (
+                  <span className="text-[11px] opacity-80">
+                    {t("DROP_HINT")}
+                  </span>
+                )}
+              </button>
+
+              {folders.map((entry) => (
+                <div
+                  key={entry.path}
+                  className="relative flex aspect-square flex-col justify-between rounded-2xl bg-muted/45 p-2.5 transition hover:bg-muted/70"
+                >
+                  <div className="flex justify-end">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 shrink-0 rounded-full text-muted-foreground hover:bg-background/80"
+                          disabled={isBusy}
+                          aria-label={t("FOLDER_ACTIONS")}
+                        >
+                          <MoreVerticalIcon className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-44 rounded-2xl"
                       >
-                        {segment}
-                      </button>
-                    </React.Fragment>
-                  )
-                })}
+                        <DropdownMenuItem
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
+                          onClick={() =>
+                            setFolderForm({
+                              mode: "rename",
+                              target: entry.path,
+                              value: entry.name,
+                            })
+                          }
+                        >
+                          <PencilIcon className="size-3.5" />
+                          {t("RENAME_FOLDER")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
+                          onClick={() =>
+                            setFolderForm({
+                              mode: "copy",
+                              target: entry.path,
+                              value: `${entry.path}-copy`,
+                            })
+                          }
+                        >
+                          <CopyIcon className="size-3.5" />
+                          {t("COPY_FOLDER")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="cursor-pointer gap-2 rounded-xl text-xs text-destructive focus:text-destructive"
+                          onClick={() =>
+                            setDeleteRequest({ folder: entry.path })
+                          }
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          {t("DELETE_FOLDER")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openLocation(bucket, entry.path)}
+                    disabled={busy !== null}
+                    className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 text-center disabled:opacity-50"
+                  >
+                    <span className="flex size-11 items-center justify-center rounded-2xl bg-background/85 text-primary">
+                      <FolderIcon className="size-5" />
+                    </span>
+                    <span className="w-full truncate text-[11px] font-medium text-foreground">
+                      {entry.name}
+                    </span>
+                  </button>
+                </div>
+              ))}
+
+              {files.map((file) => {
+                const isSelected = selected.includes(file.path)
+                const isImage = file.mimeType?.startsWith("image/") ?? true
+
+                return (
+                  <div key={file.path} className="relative space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => toggleFile(file.path)}
+                      disabled={busy !== null}
+                      aria-pressed={isSelected}
+                      title={file.name}
+                      className={cn(
+                        "relative block aspect-square w-full cursor-pointer overflow-hidden rounded-2xl bg-muted/60 transition",
+                        isSelected
+                          ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                          : "hover:ring-1 hover:ring-border"
+                      )}
+                    >
+                      {isImage && (file.publicUrl || file.path) ? (
+                        <StorageImage
+                          src={file.publicUrl ?? file.path}
+                          bucket={bucket}
+                          alt=""
+                          nativeImg
+                          loading="lazy"
+                          draggable={false}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <FileIcon className="absolute inset-0 m-auto size-7 text-muted-foreground" />
+                      )}
+                      {isSelected && (
+                        <span className="pointer-events-none absolute end-2 bottom-2 rounded-full bg-primary p-1 text-primary-foreground">
+                          <CheckIcon className="size-3" />
+                        </span>
+                      )}
+                    </button>
+                    <span className="block truncate px-1 text-[11px] text-muted-foreground">
+                      {file.name}
+                    </span>
+                  </div>
+                )
+              })}
+
+              {isLoading &&
+                totalEntriesCount === 0 &&
+                [0, 1, 2].map((key) => (
+                  <div
+                    key={key}
+                    className="aspect-square animate-pulse rounded-2xl bg-muted/60"
+                  />
+                ))}
+            </div>
+
+            {!isLoading && isEmpty && (
+              <div className="flex items-center justify-center gap-1.5 rounded-2xl bg-muted/30 py-2.5 text-xs text-muted-foreground">
+                <FolderOpenIcon className="size-3.5 opacity-60" />
+                <span>{t("EMPTY_FOLDER")}</span>
               </div>
             )}
           </div>
 
-          {/* شبكة العناصر: بطاقة الرفع + المجلدات + الملفات */}
-          <div
-            className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
-            aria-busy={isLoading}
-          >
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isBusy}
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground transition enabled:cursor-pointer enabled:hover:border-foreground/30 enabled:hover:text-primary disabled:opacity-50 ${
-                isEmpty ? "col-span-full min-h-32" : "aspect-square"
-              } ${isDragging ? "border-primary bg-primary/5 text-primary" : ""}`}
-            >
-              {busy === "upload" ? (
-                <Loader2Icon className="size-5 animate-spin" />
-              ) : (
-                <PlusIcon className="size-5" />
-              )}
-              <span>
-                {busy === "upload" ? t("UPLOADING") : t("UPLOAD_IMAGE")}
-              </span>
-              {isEmpty && busy !== "upload" && (
-                <span className="text-[11px] opacity-80">{t("DROP_HINT")}</span>
-              )}
-            </button>
-
-            {/* المجلدات */}
-            {folders.map((entry) => (
-              <div
-                key={entry.path}
-                className="relative flex aspect-square flex-col justify-between rounded-lg border border-border/70 bg-muted/30 p-2 transition hover:border-foreground/30 hover:bg-muted/50"
-              >
-                <div className="flex justify-end">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-6 shrink-0 text-muted-foreground"
-                        disabled={isBusy}
-                        aria-label={t("FOLDER_ACTIONS")}
-                      >
-                        <MoreVerticalIcon className="size-3.5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem
-                        className="gap-2 text-xs"
-                        onClick={() =>
-                          setFolderForm({
-                            mode: "rename",
-                            target: entry.path,
-                            value: entry.name,
-                          })
-                        }
-                      >
-                        <PencilIcon className="size-3.5" />
-                        {t("RENAME_FOLDER")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="gap-2 text-xs"
-                        onClick={() =>
-                          setFolderForm({
-                            mode: "copy",
-                            target: entry.path,
-                            value: `${entry.path}-copy`,
-                          })
-                        }
-                      >
-                        <CopyIcon className="size-3.5" />
-                        {t("COPY_FOLDER")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="gap-2 text-xs text-destructive focus:text-destructive"
-                        onClick={() =>
-                          setDeleteRequest({ folder: entry.path })
-                        }
-                      >
-                        <Trash2Icon className="size-3.5" />
-                        {t("DELETE_FOLDER")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => openLocation(bucket, entry.path)}
-                  disabled={busy !== null}
-                  className="flex flex-1 flex-col items-center justify-center gap-1.5 text-center disabled:opacity-50"
-                >
-                  <FolderIcon className="size-7 text-primary/80" />
-                  <span className="w-full truncate text-[11px] font-medium">
-                    {entry.name}
-                  </span>
-                </button>
-              </div>
-            ))}
-
-            {/* الملفات */}
-            {files.map((file) => {
-              const isSelected = selected.includes(file.path)
-              const isImage = file.mimeType?.startsWith("image/") ?? true
-
-              return (
-                <div key={file.path} className="relative space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleFile(file.path)}
-                    disabled={busy !== null}
-                    aria-pressed={isSelected}
-                    title={file.name}
-                    className={`relative block aspect-square w-full overflow-hidden rounded-lg border-2 bg-muted transition ${
-                      isSelected
-                        ? "border-primary"
-                        : "border-transparent hover:border-foreground/30"
-                    }`}
-                  >
-                    {isImage && (file.publicUrl || file.path) ? (
-                      <StorageImage
-                        src={file.publicUrl ?? file.path}
-                        bucket={bucket}
-                        alt=""
-                        nativeImg
-                        loading="lazy"
-                        draggable={false}
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <FileIcon className="absolute inset-0 m-auto size-7 text-muted-foreground" />
-                    )}
-                    {isSelected && (
-                      <span className="pointer-events-none absolute end-1.5 bottom-1.5 rounded-full bg-primary p-0.5 text-primary-foreground">
-                        <CheckIcon className="size-3" />
-                      </span>
-                    )}
-                  </button>
-                  <span className="block truncate px-0.5 text-[11px] text-muted-foreground">
-                    {file.name}
-                  </span>
-                </div>
-              )
-            })}
-
-            {isLoading &&
-              folders.length === 0 &&
-              files.length === 0 &&
-              [0, 1, 2].map((key) => (
-                <div
-                  key={key}
-                  className="aspect-square animate-pulse rounded-lg bg-muted"
-                />
-              ))}
-          </div>
-
-          {!isLoading && isEmpty && (
-            <div className="flex items-center justify-center gap-1.5 py-1 text-xs text-muted-foreground">
-              <FolderOpenIcon className="size-3.5 opacity-60" />
-              <span>{t("EMPTY_FOLDER")}</span>
-            </div>
-          )}
-
           {isDragging && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-primary bg-background/90 text-primary">
+            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-primary bg-background/90 text-primary">
               <UploadCloudIcon className="size-8" />
               <p className="text-xs font-semibold">{t("DROP_HERE")}</p>
             </div>
           )}
         </section>
 
-        {/* إنشاء / إعادة تسمية / نسخ مجلد */}
         <Dialog
           open={folderForm !== null}
           onOpenChange={(open: boolean) => {
             if (!open && !busy) setFolderForm(null)
           }}
         >
-          <DialogContent>
+          <DialogContent className="rounded-3xl">
             <DialogHeader className="text-start">
               <DialogTitle className="text-sm font-semibold">
                 {formTitle}
@@ -783,18 +812,18 @@ export function MediaManager({
                   disabled={busy !== null}
                   autoFocus
                   autoComplete="off"
-                  className="h-9 text-xs"
+                  className="h-9 rounded-full px-3.5 text-xs"
                 />
               </Field>
 
               <DialogFooter>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   onClick={() => setFolderForm(null)}
                   disabled={busy !== null}
-                  className="h-9 text-xs"
+                  className="h-9 rounded-full bg-muted/60 px-4 text-xs"
                 >
                   {t("CANCEL")}
                 </Button>
@@ -802,7 +831,7 @@ export function MediaManager({
                   type="submit"
                   size="sm"
                   disabled={!folderForm?.value.trim() || busy !== null}
-                  className="h-9 gap-1.5 text-xs"
+                  className="h-9 gap-1.5 rounded-full px-4 text-xs"
                 >
                   {busy === "mutate" && (
                     <Loader2Icon className="size-3.5 animate-spin" />
@@ -816,14 +845,13 @@ export function MediaManager({
           </DialogContent>
         </Dialog>
 
-        {/* تأكيد الحذف */}
         <AlertDialog
           open={deleteRequest !== null}
           onOpenChange={(open: boolean) => {
             if (!open) setDeleteRequest(null)
           }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent className="rounded-3xl">
             <AlertDialogHeader>
               <AlertDialogTitle>
                 {deleteRequest && "folder" in deleteRequest
@@ -841,9 +869,11 @@ export function MediaManager({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{t("CANCEL")}</AlertDialogCancel>
+              <AlertDialogCancel className="rounded-full">
+                {t("CANCEL")}
+              </AlertDialogCancel>
               <AlertDialogAction
-                className="bg-destructive text-white hover:bg-destructive/90"
+                className="rounded-full bg-destructive text-white hover:bg-destructive/90"
                 onClick={() => void handleDelete()}
               >
                 {t("DELETE")}

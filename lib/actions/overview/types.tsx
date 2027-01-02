@@ -25,10 +25,38 @@ export type AdminRecentOrder = Pick<
   customer_avatar: string | null
 }
 
+export type PendingReceiptOrder = Pick<
+  OrderRow,
+  | "id"
+  | "order_number"
+  | "customer_name"
+  | "payment_method"
+  | "payment_reference"
+  | "payment_receipt_url"
+  | "total_amount"
+  | "created_at"
+>
+
 export type LowStockProduct = Pick<
   ProductRow,
   "id" | "name" | "stock_quantity" | "low_stock_threshold"
 >
+
+export type ExpiringProduct = Pick<
+  ProductRow,
+  "id" | "name" | "expiration_date" | "stock_quantity"
+> & {
+  days_remaining: number
+}
+
+export interface TopSellingProduct {
+  key: string
+  product_id: string | null
+  name: string
+  quantity: number
+  revenue_syp: number
+  profit_syp: number
+}
 
 export type ActiveExchangeRate = Pick<
   ExchangeRateRow,
@@ -61,6 +89,8 @@ export interface DailySalesPoint {
   label: string
   usd: number
   syp: number
+  storeSyp?: number
+  posSyp?: number
 }
 
 export interface MonthlyMetricComparison {
@@ -104,7 +134,15 @@ export interface AdminOverviewStats {
   activeOrdersCount: number
   cancelledOrdersCount: number
   salesMonthly: MonthlyMetricComparison
+  combinedSalesMonthly: MonthlyMetricComparison
+  grossProfitMonthly: MonthlyMetricComparison
   cancelledMonthly: MonthlyMetricComparison
+
+  todayCombinedSalesSyp: number
+  totalCombinedSales30DaysSyp: number
+  totalStoreSales30DaysSyp: number
+  totalPosSales30DaysSyp: number
+  totalGrossProfit30DaysSyp: number
 
   supportTickets: SupportTicketsOverviewStats
   pos: PosOverviewStats
@@ -118,6 +156,10 @@ export interface AdminOverviewStats {
   latestRawSell: number | null
   latestRawBuy: number | null
   pendingReviewsCount: number
+  pendingReceiptsCount: number
+  pendingReceiptOrders: PendingReceiptOrder[]
+  topSellingItems: TopSellingProduct[]
+  expiringSoonItems: ExpiringProduct[]
   lowStockItems: LowStockProduct[]
   recentStoreOrders: AdminRecentOrder[]
   latestExchangeRates: ActiveExchangeRate[]

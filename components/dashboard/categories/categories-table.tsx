@@ -3,17 +3,6 @@
 /**
  * @file components/dashboard/categories/categories-table.tsx
  * @role Client data table for managing hierarchical product categories in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Builds and renders a hierarchical category tree (`categoryTree` and `categoryDepthById`)
- *   preserving parent-child nesting with visual indentation while filtering by search query
- *   (name, Arabic name, slug) and status ("all", "active", "inactive").
- * - Provides pill/rounded-full desktop filter tabs, a mobile filter dropdown, a quick filter
- *   reset button when filters are active, sortable column headers, column visibility toggles,
- *   and mobile-aware default column hiding and pagination sizing.
- * - Supports creating categories via `CategoryForm`, editing via row click or row actions,
- *   and deleting via `DeleteCategoryDialog` (detaching child categories safely in local state),
- *   keeping `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -82,6 +71,7 @@ import {
 import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
 import type { Category } from "@/lib/actions/categories"
+import { cn } from "@/lib/utils"
 import { CategoryForm } from "./category-form"
 import { DeleteCategoryDialog } from "./delete-category-dialog"
 
@@ -107,7 +97,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -125,6 +115,7 @@ interface CategoriesTableProps {
   initialCategories: Category[]
   categoryImages?: string[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 interface CategoryRowActionsProps {
@@ -150,23 +141,23 @@ function CategoryRowActions({
           <Button
             variant="ghost"
             size="icon"
-            className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+            className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
             aria-label={t("ACTIONS_LABEL")}
           >
             <MoreHorizontalIcon className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40 text-xs">
+        <DropdownMenuContent align="end" className="w-40 rounded-2xl text-xs">
           <DropdownMenuItem
             onClick={() => onEdit(category)}
-            className="cursor-pointer"
+            className="cursor-pointer rounded-xl"
           >
             <PencilIcon className="me-2 size-3.5" />
             {t("EDIT_ACTION")}
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onDelete(category)}
-            className="cursor-pointer text-destructive focus:text-destructive"
+            className="cursor-pointer rounded-xl text-destructive focus:text-destructive"
           >
             <Trash2Icon className="me-2 size-3.5" />
             {t("DELETE_ACTION")}
@@ -180,6 +171,7 @@ function CategoryRowActions({
 export function CategoriesTable({
   initialCategories,
   initialIsMobile = false,
+  header,
 }: CategoriesTableProps) {
   const locale = useLocale()
   const t = useTranslations("CategoriesManagement")
@@ -231,7 +223,10 @@ export function CategoriesTable({
         container.scrollLeft = saved.containerLeft
         container.scrollTop = saved.containerTop
       }
-      window.scrollTo({ top: saved.windowY, behavior: "instant" as ScrollBehavior })
+      window.scrollTo({
+        top: saved.windowY,
+        behavior: "instant" as ScrollBehavior,
+      })
     }
 
     restore()
@@ -388,32 +383,32 @@ export function CategoriesTable({
           return (
             <div
               className="flex min-w-0 items-center gap-2.5"
-              style={{ paddingInlineStart: `${depth * 6}px` }}
+              style={{ paddingInlineStart: `${depth * 14}px` }}
             >
               {depth > 0 && (
                 <CornerDownRightIcon
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-y-180"
+                  className="size-3.5 shrink-0 text-muted-foreground/70 rtl:rotate-y-180"
                 />
               )}
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
                 {category.image_url ? (
                   <StorageImage
                     src={category.image_url}
                     bucket="public"
                     alt={category.image_alt || category.name}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
-                  <TagsIcon className="size-3.5 text-primary" />
+                  <TagsIcon className="size-4 text-primary" />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col items-start">
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}
-                  className="truncate text-sm font-normal text-foreground"
+                  className="truncate text-sm font-medium text-foreground"
                 >
                   {locale === "ar"
                     ? category.name_ar || category.name
@@ -434,7 +429,7 @@ export function CategoriesTable({
           <SortableHeader column={column} label={t("COLUMN_SORT_ORDER")} />
         ),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="inline-flex h-6 min-w-7 items-center justify-center rounded-full bg-muted/60 px-2 text-xs font-medium text-muted-foreground tabular-nums">
             {row.original.sort_order ?? 0}
           </span>
         ),
@@ -450,20 +445,19 @@ export function CategoriesTable({
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
+              className={cn(
+                "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 isActive
-                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                  : "border-amber-500/30 text-amber-600 dark:text-amber-400"
-              }`}
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+              )}
             >
               {isActive ? (
-                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+                <CircleCheckIcon className="size-3.5 fill-emerald-500 text-background" />
               ) : (
-                <CircleAlertIcon className="size-3 fill-amber-500 text-background" />
+                <CircleAlertIcon className="size-3.5 fill-amber-500 text-background" />
               )}
-              <span className="capitalize">
-                {isActive ? t("ACTIVE") : t("INACTIVE")}
-              </span>
+              <span>{isActive ? t("ACTIVE") : t("INACTIVE")}</span>
             </Badge>
           )
         },
@@ -515,200 +509,214 @@ export function CategoriesTable({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPagination((current) => ({ ...current, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            aria-label={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+    <div className="space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              aria-label={t("CLEAR_SEARCH")}
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              aria-label={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setPagination((current) => ({ ...current, pageIndex: 0 }))
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label={t("CLEAR_SEARCH")}
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          <div className="shrink-0 sm:hidden">
+            <div className="shrink-0 sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    aria-label={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {(["all", "active", "inactive"] as const).map((value) => (
+                    <DropdownMenuItem
+                      key={value}
+                      onClick={() => selectFilter(value)}
+                      className="flex cursor-pointer items-center justify-between rounded-xl"
+                    >
+                      <span>
+                        {value === "all"
+                          ? t("FILTER_ALL")
+                          : value === "active"
+                            ? t("FILTER_ACTIVE")
+                            : t("FILTER_INACTIVE")}
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {value === "all"
+                          ? categories.length
+                          : value === "active"
+                            ? activeCount
+                            : inactiveCount}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {(["all", "active", "inactive"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => selectFilter(value)}
+                  aria-pressed={filter === value}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === value
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {value === "all"
+                    ? t("FILTER_ALL")
+                    : value === "active"
+                      ? t("FILTER_ACTIVE")
+                      : t("FILTER_INACTIVE")}
+
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      filter === value
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {value === "all"
+                      ? categories.length
+                      : value === "active"
+                        ? activeCount
+                        : inactiveCount}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  aria-label={t("FILTER_BUTTON")}
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                {(["all", "active", "inactive"] as const).map((value) => (
-                  <DropdownMenuItem
-                    key={value}
-                    onClick={() => selectFilter(value)}
-                    className="flex cursor-pointer items-center justify-between"
-                  >
-                    <span>
-                      {value === "all"
-                        ? t("FILTER_ALL")
-                        : value === "active"
-                          ? t("FILTER_ACTIVE")
-                          : t("FILTER_INACTIVE")}
-                    </span>
-                    <Badge
-                      variant="secondary"
-                      className="px-1 py-0 text-[10px]"
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(visible) =>
+                        column.toggleVisibility(Boolean(visible))
+                      }
+                      className="rounded-xl"
                     >
-                      {value === "all"
-                        ? categories.length
-                        : value === "active"
-                          ? activeCount
-                          : inactiveCount}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
+                      {columnLabels[column.id] ?? column.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
 
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(["all", "active", "inactive"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => selectFilter(value)}
-                aria-pressed={filter === value}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === value
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                {value === "all"
-                  ? t("FILTER_ALL")
-                  : value === "active"
-                    ? t("FILTER_ACTIVE")
-                    : t("FILTER_INACTIVE")}
-
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
+            <CategoryForm
+              open={formOpen}
+              category={editingCategory}
+              categories={categories}
+              trigger={
+                <Button
+                  type="button"
+                  onClick={prepareCreateForm}
+                  size="sm"
+                  className="size-9 shrink-0 gap-1.5 rounded-full p-0 text-xs shadow-none sm:w-auto sm:px-4"
+                  title={t("CREATE_CATEGORY")}
                 >
-                  {value === "all"
-                    ? categories.length
-                    : value === "active"
-                      ? activeCount
-                      : inactiveCount}
-                </Badge>
-              </button>
-            ))}
+                  <PlusIcon className="size-3.5" />
+                  <span className="sr-only sm:not-sr-only">
+                    {t("CREATE_CATEGORY")}
+                  </span>
+                </Button>
+              }
+              onOpenChange={setFormOpen}
+              onSaved={handleSaved}
+            />
+
+            <DeleteCategoryDialog
+              category={deletingCategory}
+              open={Boolean(deletingCategory)}
+              onOpenChange={(open) => {
+                if (!open) setDeletingCategory(null)
+              }}
+              onDeleted={handleDeleted}
+            />
           </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      column.toggleVisibility(Boolean(visible))
-                    }
-                  >
-                    {columnLabels[column.id] ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <CategoryForm
-            open={formOpen}
-            category={editingCategory}
-            categories={categories}
-            trigger={
-              <Button
-                type="button"
-                onClick={prepareCreateForm}
-                size="sm"
-                className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
-                title={t("CREATE_CATEGORY")}
-              >
-                <PlusIcon className="size-3.5" />
-                <span className="sr-only sm:not-sr-only">
-                  {t("CREATE_CATEGORY")}
-                </span>
-              </Button>
-            }
-            onOpenChange={setFormOpen}
-            onSaved={handleSaved}
-          />
-
-          <DeleteCategoryDialog
-            category={deletingCategory}
-            open={Boolean(deletingCategory)}
-            onOpenChange={(open) => {
-              if (!open) setDeletingCategory(null)
-            }}
-            onDeleted={handleDeleted}
-          />
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -721,16 +729,16 @@ export function CategoriesTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
                     onClick={() => openEditCategory(row.original)}
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -743,7 +751,7 @@ export function CategoriesTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {noCategories
                       ? t("NO_CATEGORIES_FOUND")
@@ -756,7 +764,7 @@ export function CategoriesTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="category-rows-per-page"
@@ -770,18 +778,18 @@ export function CategoriesTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="category-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -789,7 +797,7 @@ export function CategoriesTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -799,8 +807,8 @@ export function CategoriesTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -809,9 +817,9 @@ export function CategoriesTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -820,9 +828,9 @@ export function CategoriesTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -831,8 +839,8 @@ export function CategoriesTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
-            className="hidden size-8 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             size="icon"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
@@ -846,3 +854,4 @@ export function CategoriesTable({
     </div>
   )
 }
+

@@ -47,7 +47,7 @@ import type {
   PosInvoiceDetails,
   PosInvoiceListItem,
 } from "@/lib/actions/invoices/types"
-import { printReceipt, type ReceiptData } from "@/components/pos/mobile/receipt" // عدّل المسار إذا كان مختلفاً
+import { printReceipt, type ReceiptData } from "@/components/pos/mobile/receipt"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { StorageImage } from "@/components/shared/storage-image"
@@ -165,7 +165,7 @@ function SortableHeader({
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
       className={cn(
-        "inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+        "inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground",
         align === "end" && "ms-auto flex-row-reverse"
       )}
     >
@@ -184,11 +184,13 @@ function SortableHeader({
 interface PosInvoicesTableProps {
   data: PosInvoiceListItem[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function PosInvoicesTable({
   data,
   initialIsMobile = false,
+  header,
 }: PosInvoicesTableProps) {
   const t = useTranslations("PosInvoicesManagement")
   const tDetails = useTranslations("PosInvoiceDetails")
@@ -374,22 +376,22 @@ export function PosInvoicesTable({
           const inv = row.original
           return (
             <div className="flex min-w-0 items-center justify-start gap-2.5 text-start">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70 text-foreground">
                 {inv.customerAvatar ? (
                   <StorageImage
                     src={inv.customerAvatar}
                     bucket="avatars"
                     alt={inv.customerName}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
-                  <UserIcon className="size-3.5 text-primary" />
+                  <UserIcon className="size-4 text-primary" />
                 )}
               </div>
               <div className="flex max-w-44 min-w-0 flex-1 flex-col text-start">
-                <span className="truncate text-start text-xs font-medium text-foreground">
+                <span className="truncate text-start text-sm font-medium text-foreground">
                   <bdi>{inv.customerName}</bdi>
                 </span>
               </div>
@@ -425,7 +427,7 @@ export function PosInvoicesTable({
         enableHiding: true,
         header: t("COLUMN_CASHIER"),
         cell: ({ row }) => (
-          <span className="text-xs text-foreground">
+          <span className="text-xs font-medium text-foreground">
             {row.original.cashierName}
           </span>
         ),
@@ -436,7 +438,7 @@ export function PosInvoicesTable({
         enableHiding: true,
         header: t("COLUMN_PAYMENT_METHOD"),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
+          <span className="inline-flex rounded-full bg-muted/60 px-2.5 py-0.5 text-[11px] text-muted-foreground">
             {t(`METHOD_${row.original.paymentMethod.toUpperCase()}`)}
           </span>
         ),
@@ -452,18 +454,18 @@ export function PosInvoicesTable({
           const status = row.original.status
           const badgeClass =
             status === "paid"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
               : status === "refunded" ||
                   status === "partially_refunded" ||
                   status === "voided"
-                ? "border-destructive/30 bg-destructive/10 text-destructive"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                ? "bg-destructive/12 text-destructive"
+                : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
 
           return (
             <Badge
               variant="outline"
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                "rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 badgeClass
               )}
             >
@@ -520,14 +522,17 @@ export function PosInvoicesTable({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                     aria-label={t("VIEW_INVOICE")}
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44 text-xs">
-                  <DropdownMenuItem asChild className="cursor-pointer">
+                <DropdownMenuContent
+                  align="end"
+                  className="w-44 rounded-2xl text-xs"
+                >
+                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl">
                     <Link href={href}>
                       <EyeIcon className="me-2 size-3.5" />
                       {t("VIEW_INVOICE")}
@@ -536,7 +541,7 @@ export function PosInvoicesTable({
                   <DropdownMenuItem
                     disabled={Boolean(printingInvoiceId)}
                     onClick={() => void handlePrintInvoice(inv.id)}
-                    className="cursor-pointer"
+                    className="cursor-pointer rounded-xl"
                   >
                     {isPrinting ? (
                       <LoaderCircleIcon className="me-2 size-3.5 animate-spin" />
@@ -599,142 +604,163 @@ export function PosInvoicesTable({
   ]
 
   return (
-    <div className="flex w-full flex-col justify-start gap-4">
-      <div className="flex w-full items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              table.setPageIndex(0)
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
                 table.setPageIndex(0)
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("")
+                  table.setPageIndex(0)
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          <div className="block sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8">
-                  <FilterIcon className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40 text-xs">
-                {filterTabs.map(([key, label, count]) => (
-                  <DropdownMenuItem
-                    key={key}
-                    onClick={() => selectTab(key)}
+            <div className="block sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map(([key, label, count]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      onClick={() => selectTab(key)}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between rounded-xl",
+                        currentTab === key && "bg-muted font-semibold"
+                      )}
+                    >
+                      <span>{label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {filterTabs.map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => selectTab(key)}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    currentTab === key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                  <span
                     className={cn(
-                      "flex cursor-pointer items-center justify-between",
-                      currentTab === key && "bg-muted font-semibold"
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      currentTab === key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
                     )}
                   >
-                    <span>{label}</span>
-                    <Badge
-                      variant="secondary"
-                      className="px-1 py-0 text-[10px]"
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                >
+                  <Columns3Icon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter(
+                    (col) =>
+                      typeof col.accessorFn !== "undefined" && col.getCanHide()
+                  )
+                  .map((col) => (
+                    <DropdownMenuCheckboxItem
+                      key={col.id}
+                      checked={col.getIsVisible()}
+                      onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
+                      className="rounded-xl"
                     >
-                      {count}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
+                      {columnLabelsMap[col.id] ?? col.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {filterTabs.map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => selectTab(key)}
-                className={cn(
-                  "inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors",
-                  currentTab === key
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                )}
-              >
-                {label}
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {count}
-                </Badge>
-              </button>
-            ))}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="size-8">
-                <Columns3Icon className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter(
-                  (col) =>
-                    typeof col.accessorFn !== "undefined" && col.getCanHide()
-                )
-                .map((col) => (
-                  <DropdownMenuCheckboxItem
-                    key={col.id}
-                    checked={col.getIsVisible()}
-                    onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
-                  >
-                    {columnLabelsMap[col.id] ?? col.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -747,16 +773,16 @@ export function PosInvoicesTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
                     onClick={() => router.push(getInvoiceHref(row.original.id))}
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -769,7 +795,7 @@ export function PosInvoicesTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     <div className="flex flex-col items-center gap-1.5">
                       <ReceiptTextIcon className="size-5 opacity-60" />
@@ -783,7 +809,7 @@ export function PosInvoicesTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="pos-invoices-rows-per-page"
@@ -798,17 +824,17 @@ export function PosInvoicesTable({
             <SelectTrigger
               size="sm"
               id="pos-invoices-rows-per-page"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -816,7 +842,7 @@ export function PosInvoicesTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -826,36 +852,36 @@ export function PosInvoicesTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
             <ChevronRightIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >

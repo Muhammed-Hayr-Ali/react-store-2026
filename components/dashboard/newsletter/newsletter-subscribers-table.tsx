@@ -1,3 +1,4 @@
+
 "use client"
 
 /**
@@ -91,8 +92,8 @@ interface SavedScrollPosition {
 }
 
 const SUBSCRIBER_ICON_STYLES: Record<NewsletterStatus, string> = {
-  active: "bg-emerald-600 border-emerald-700/40",
-  unsubscribed: "bg-slate-500 border-slate-600/40",
+  active: "bg-emerald-600",
+  unsubscribed: "bg-slate-500",
 }
 
 function normalizeSubscriberStatus(status: string | null): NewsletterStatus {
@@ -117,7 +118,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -134,11 +135,13 @@ function SortableHeader({
 interface NewsletterSubscribersTableProps {
   initialSubscribers: NewsletterSubscriber[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function NewsletterSubscribersTable({
   initialSubscribers,
   initialIsMobile = false,
+  header,
 }: NewsletterSubscribersTableProps) {
   const t = useTranslations("NewsletterSubscribersManagement")
   const translateActionError = useActionErrorTranslator()
@@ -410,16 +413,16 @@ export function NewsletterSubscribersTable({
             <div className="flex min-w-0 items-center gap-2.5">
               <div
                 className={cn(
-                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full",
                   SUBSCRIBER_ICON_STYLES[status]
                 )}
               >
-                <MailIcon className="size-3.5 text-white" />
+                <MailIcon className="size-4 text-white" />
               </div>
               <span
                 dir="ltr"
                 title={subscriber.email}
-                className="truncate text-sm font-normal text-foreground"
+                className="truncate text-sm font-medium text-foreground"
               >
                 {formatEmailHandle(subscriber.email)}
               </span>
@@ -440,16 +443,16 @@ export function NewsletterSubscribersTable({
             <Badge
               variant="outline"
               className={cn(
-                "gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal",
+                "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 isActive
-                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                  : "border-border text-muted-foreground"
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-muted/70 text-muted-foreground"
               )}
             >
               {isActive ? (
-                <UserCheckIcon className="size-3 text-emerald-500" />
+                <UserCheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <UserXIcon className="size-3 text-muted-foreground" />
+                <UserXIcon className="size-3.5 text-muted-foreground" />
               )}
               <span>
                 {isActive ? t("STATUS_ACTIVE") : t("STATUS_UNSUBSCRIBED")}
@@ -500,17 +503,20 @@ export function NewsletterSubscribersTable({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                     aria-label={t("ACTIONS_LABEL")}
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44 text-xs">
+                <DropdownMenuContent
+                  align="end"
+                  className="w-44 rounded-2xl text-xs"
+                >
                   {isActive && (
                     <DropdownMenuItem
                       onClick={() => openComposer([subscriber.id])}
-                      className="cursor-pointer"
+                      className="cursor-pointer rounded-xl"
                     >
                       <MailIcon className="me-2 size-3.5" />
                       {t("SEND_INDIVIDUAL")}
@@ -520,7 +526,7 @@ export function NewsletterSubscribersTable({
                   <DropdownMenuItem
                     disabled={isUpdating}
                     onClick={() => handleStatusChange(subscriber)}
-                    className="cursor-pointer"
+                    className="cursor-pointer rounded-xl"
                   >
                     {isActive ? (
                       <UserXIcon className="me-2 size-3.5 text-muted-foreground" />
@@ -561,7 +567,7 @@ export function NewsletterSubscribersTable({
                     trigger={
                       <DropdownMenuItem
                         onSelect={(event) => event.preventDefault()}
-                        className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                        className="cursor-pointer rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
                       >
                         <Trash2Icon className="me-2 size-3.5" />
                         {t("DELETE_ACTION")}
@@ -626,189 +632,208 @@ export function NewsletterSubscribersTable({
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPagination((current) => ({ ...current, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            aria-label={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              aria-label={t("CLEAR_SEARCH")}
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              aria-label={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setPagination((current) => ({ ...current, pageIndex: 0 }))
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label={t("CLEAR_SEARCH")}
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("ALL")}</span>
+              </Button>
+            )}
 
-          <div className="shrink-0 sm:hidden">
+            <div className="shrink-0 sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    aria-label={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map((tab) => (
+                    <DropdownMenuItem
+                      key={tab.key}
+                      onClick={() => {
+                        setFilter(tab.key)
+                        setPagination((current) => ({
+                          ...current,
+                          pageIndex: 0,
+                        }))
+                      }}
+                      className="flex cursor-pointer items-center justify-between rounded-xl"
+                    >
+                      <span>{tab.label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {tab.count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setFilter(tab.key)
+                    setPagination((current) => ({ ...current, pageIndex: 0 }))
+                  }}
+                  aria-pressed={filter === tab.key}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === tab.key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      filter === tab.key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  aria-label={t("FILTER_BUTTON")}
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40 text-xs">
-                {filterTabs.map((tab) => (
-                  <DropdownMenuItem
-                    key={tab.key}
-                    onClick={() => {
-                      setFilter(tab.key)
-                      setPagination((current) => ({ ...current, pageIndex: 0 }))
-                    }}
-                    className="flex cursor-pointer items-center justify-between"
-                  >
-                    <span>{tab.label}</span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                      {tab.count}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(visible) =>
+                        column.toggleVisibility(Boolean(visible))
+                      }
+                      className="rounded-xl"
+                    >
+                      {columnLabels[column.id] ?? column.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-xs shadow-none"
+              disabled={selectedIds.length === 0}
+              onClick={() => openComposer(selectedIds)}
+              title={t("SEND_SELECTED", { count: selectedIds.length })}
+            >
+              <MailIcon className="size-3.5" />
+              <span className="hidden sm:inline">
+                {t("SEND_SELECTED", { count: selectedIds.length })}
+              </span>
+              <span className="sm:hidden">{selectedIds.length}</span>
+            </Button>
           </div>
+        </div>
 
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setFilter(tab.key)
-                  setPagination((current) => ({ ...current, pageIndex: 0 }))
-                }}
-                aria-pressed={filter === tab.key}
-                className={cn(
-                  "inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors",
-                  filter === tab.key
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                )}
-              >
-                {tab.label}
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {tab.count}
-                </Badge>
-              </button>
-            ))}
+        {selectedIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-primary/8 px-4 py-2">
+            <p className="text-xs text-foreground">
+              {t("SELECTED_COUNT", {
+                selected: selectedIds.length,
+                limit: NEWSLETTER_EMAIL_BATCH_LIMIT,
+              })}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-full px-3 text-xs hover:bg-background/80"
+              onClick={() => setSelectedIds([])}
+            >
+              {t("CLEAR_SELECTION")}
+            </Button>
           </div>
+        )}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      column.toggleVisibility(Boolean(visible))
-                    }
-                  >
-                    {columnLabels[column.id] ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
-            disabled={selectedIds.length === 0}
-            onClick={() => openComposer(selectedIds)}
-            title={t("SEND_SELECTED", { count: selectedIds.length })}
-          >
-            <MailIcon className="size-3.5" />
-            <span className="hidden sm:inline">
-              {t("SEND_SELECTED", { count: selectedIds.length })}
-            </span>
-            <span className="sm:hidden">{selectedIds.length}</span>
-          </Button>
-        </div>
-      </div>
-
-      {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">
-          <p className="text-xs text-foreground">
-            {t("SELECTED_COUNT", {
-              selected: selectedIds.length,
-              limit: NEWSLETTER_EMAIL_BATCH_LIMIT,
-            })}
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => setSelectedIds([])}
-          >
-            {t("CLEAR_SELECTION")}
-          </Button>
-        </div>
-      )}
-
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -821,15 +846,15 @@ export function NewsletterSubscribersTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    className="transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -842,7 +867,7 @@ export function NewsletterSubscribersTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_SUBSCRIBERS_FOUND")}
                   </TableCell>
@@ -853,7 +878,7 @@ export function NewsletterSubscribersTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="newsletter-rows-per-page"
@@ -867,18 +892,18 @@ export function NewsletterSubscribersTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="newsletter-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -886,7 +911,7 @@ export function NewsletterSubscribersTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -896,8 +921,8 @@ export function NewsletterSubscribersTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -906,9 +931,9 @@ export function NewsletterSubscribersTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -917,9 +942,9 @@ export function NewsletterSubscribersTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -928,9 +953,9 @@ export function NewsletterSubscribersTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

@@ -1026,7 +1026,15 @@
     "TICKETS_OPEN_KPI": "Open",
     "TICKETS_ANSWERED_KPI": "Answered",
     "TICKETS_CLOSED_COUNT": "Closed: {count}"
-  },
+ 
+ 
+ 
+ ,
+"SECTION_ATTENTION_TITLE": "Requires Attention",
+"SECTION_TODAY_TITLE": "Today",
+"SECTION_MONTH_TITLE": "This Month",
+"SECTION_GENERAL_TITLE": "General Summary",
+"POS_SHIFT_CASH_DIFFERENCE": "Cash Difference for the Last Shift" },
   "DashboardSidebar": {
     "STORE": "Store",
     "OVERVIEW": "Overview",

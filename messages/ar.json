@@ -1031,6 +1031,16 @@
     "TICKETS_OPEN_KPI": "مفتوحة",
     "TICKETS_ANSWERED_KPI": "تم الرد عليها",
     "TICKETS_CLOSED_COUNT": "مغلقة: {count}"
+
+
+
+,
+"SECTION_ATTENTION_TITLE": "يحتاج إلى متابعة",
+"SECTION_TODAY_TITLE": "اليوم",
+"SECTION_MONTH_TITLE": "هذا الشهر",
+"SECTION_GENERAL_TITLE": "ملخص عام",
+"POS_SHIFT_CASH_DIFFERENCE": "فرق الصندوق لآخر وردية"
+
   },
   "DashboardSidebar": {
     "STORE": "المتجر",

@@ -53,54 +53,53 @@ export default async function Page({ params }: PageProps) {
   const hasSummary = total > 0 || active > 0 || inactive > 0
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
-      <header className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
-              <TagsIcon className="size-4 text-foreground" />
-            </span>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-              {t("PAGE_TITLE")}
-            </h1>
+    <BrandsTable
+      initialBrands={brands}
+      brandImages={brandImages}
+      initialIsMobile={isMobile}
+      header={
+        <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-full bg-background text-foreground">
+                <TagsIcon className="size-4" />
+              </span>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
+                {t("PAGE_TITLE")}
+              </h1>
+            </div>
+
+            {hasSummary ? (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
+                <span>
+                  <span className="font-semibold text-foreground">
+                    {total.toLocaleString(locale)}
+                  </span>{" "}
+                  {t("TOTAL_COUNT")}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {active.toLocaleString(locale)}
+                  </span>{" "}
+                  {t("ACTIVE_COUNT")}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  <span className="font-semibold text-amber-600 dark:text-amber-400">
+                    {inactive.toLocaleString(locale)}
+                  </span>{" "}
+                  {t("INACTIVE_COUNT")}
+                </span>
+              </p>
+            ) : (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {t("PAGE_DESCRIPTION")}
+              </p>
+            )}
           </div>
-
-          {hasSummary ? (
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
-              <span>
-                <span className="font-semibold text-foreground">
-                  {total.toLocaleString(locale)}
-                </span>{" "}
-                {t("TOTAL_COUNT")}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {active.toLocaleString(locale)}
-                </span>{" "}
-                {t("ACTIVE_COUNT")}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <span className="font-semibold text-amber-600 dark:text-amber-400">
-                  {inactive.toLocaleString(locale)}
-                </span>{" "}
-                {t("INACTIVE_COUNT")}
-              </span>
-            </p>
-          ) : (
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {t("PAGE_DESCRIPTION")}
-            </p>
-          )}
         </div>
-      </header>
-
-      <BrandsTable
-        initialBrands={brands}
-        brandImages={brandImages}
-        initialIsMobile={isMobile}
-      />
-    </div>
+      }
+    />
   )
 }

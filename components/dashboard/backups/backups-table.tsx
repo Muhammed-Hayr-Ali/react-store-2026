@@ -99,30 +99,27 @@ interface GroupColorStyle {
 }
 
 const DEFAULT_GROUP_COLOR: GroupColorStyle = {
-  boxClass: "bg-slate-600 border-slate-700/40",
-  badgeClass: "border-border bg-muted/60 text-muted-foreground",
+  boxClass: "bg-slate-600",
+  badgeClass: "bg-muted/70 text-muted-foreground",
 }
 
 const BACKUP_GROUP_COLOR_MAP: Record<BackupTableGroup, GroupColorStyle> = {
   catalog: {
-    boxClass: "bg-emerald-600 border-emerald-700/40",
+    boxClass: "bg-emerald-600",
     badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+      "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   },
   sales: {
-    boxClass: "bg-blue-600 border-blue-700/40",
-    badgeClass:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+    boxClass: "bg-blue-600",
+    badgeClass: "bg-blue-500/12 text-blue-700 dark:text-blue-400",
   },
   support: {
-    boxClass: "bg-violet-600 border-violet-700/40",
-    badgeClass:
-      "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400",
+    boxClass: "bg-violet-600",
+    badgeClass: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
   },
   auth: {
-    boxClass: "bg-rose-600 border-rose-700/40",
-    badgeClass:
-      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+    boxClass: "bg-rose-600",
+    badgeClass: "bg-rose-500/12 text-rose-700 dark:text-rose-400",
   },
 }
 
@@ -148,7 +145,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -164,8 +161,10 @@ function SortableHeader({
 
 export function BackupsTable({
   initialRows,
+  header,
 }: {
   initialRows: BackupTableRow[]
+  header?: React.ReactNode
 }) {
   const t = useTranslations("BackupsManagement")
   const isMobile = useIsMobile()
@@ -326,13 +325,13 @@ export function BackupsTable({
             <div className="flex items-center gap-2.5">
               <span
                 className={cn(
-                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  "relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full",
                   colorStyle.boxClass
                 )}
               >
                 <TableIcon className="size-3.5 text-white" />
               </span>
-              <div className="flex flex-col">
+              <div className="flex flex-col gap-0.5">
                 <span className="font-mono text-xs font-medium text-foreground">
                   {row.original.table}
                 </span>
@@ -356,7 +355,7 @@ export function BackupsTable({
             <Badge
               variant="outline"
               className={cn(
-                "rounded-full px-2 py-0.5 text-xs font-normal capitalize",
+                "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium capitalize",
                 colorStyle.badgeClass
               )}
             >
@@ -399,16 +398,17 @@ export function BackupsTable({
           return (
             <Badge
               variant="outline"
-              className={`gap-1 rounded-full px-2 py-0.5 text-xs font-normal ${
+              className={cn(
+                "gap-1.5 rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 countMismatch
-                  ? "border-amber-500/30 text-amber-600 dark:text-amber-400"
-                  : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-              }`}
+                  ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                  : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+              )}
             >
               {countMismatch ? (
-                <CircleAlertIcon className="size-3 fill-amber-500 text-background" />
+                <CircleAlertIcon className="size-3.5 fill-amber-500 text-background" />
               ) : (
-                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+                <CircleCheckIcon className="size-3.5 fill-emerald-500 text-background" />
               )}
               <span>
                 {countMismatch
@@ -448,167 +448,190 @@ export function BackupsTable({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPagination((p) => ({ ...p, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
                 setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
-              aria-label={t("FILTER_ALL")}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFilter("all")
-                setSearch("")
-                setPagination((p) => ({ ...p, pageIndex: 0 }))
-              }}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
-
-          <div className="shrink-0 sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8">
-                  <FilterIcon className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                {GROUP_FILTERS.map((g) => (
-                  <DropdownMenuItem
-                    key={g}
-                    onClick={() => {
-                      setFilter(g)
-                      setPagination((p) => ({ ...p, pageIndex: 0 }))
-                    }}
-                  >
-                    {t(`FILTER_${g.toUpperCase()}`)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {GROUP_FILTERS.map((g) => (
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
               <button
-                key={g}
                 type="button"
                 onClick={() => {
-                  setFilter(g)
+                  setSearch("")
                   setPagination((p) => ({ ...p, pageIndex: 0 }))
                 }}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === g
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
+                aria-label={t("FILTER_ALL")}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                {t(`FILTER_${g.toUpperCase()}`)}
+                <XIcon className="size-3.5" />
               </button>
-            ))}
+            )}
           </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="size-8 shrink-0">
-                <Columns3Icon className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((col) => col.getCanHide())
-                .map((col) => (
-                  <DropdownMenuCheckboxItem
-                    key={col.id}
-                    checked={col.getIsVisible()}
-                    onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
-                  >
-                    {columnLabels[col.id] ?? col.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <BackupExportDialog
-            open={exportOpen}
-            onOpenChange={setExportOpen}
-            trigger={
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                className="h-8 gap-1.5 text-xs"
-                disabled={isExporting}
-                onClick={() => void handleExport()}
+                onClick={() => {
+                  setFilter("all")
+                  setSearch("")
+                  setPagination((p) => ({ ...p, pageIndex: 0 }))
+                }}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <DownloadIcon className="size-3.5" />
-                <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
               </Button>
-            }
-          />
+            )}
 
-          <BackupRestoreDialog
-            open={restoreOpen}
-            onOpenChange={setRestoreOpen}
-            mode={restoreMode}
-            onModeChange={setRestoreMode}
-            passphrase={passphrase}
-            onPassphraseChange={setPassphrase}
-            onBundlePreviewed={handleBundlePreviewed}
-            onRequestConfirmRestore={() => setConfirmOpen(true)}
-            trigger={
-              <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
-                <UploadIcon className="size-3.5" />
-                <span className="hidden sm:inline">{t("RESTORE_BUTTON")}</span>
-              </Button>
-            }
-          />
+            <div className="shrink-0 sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {GROUP_FILTERS.map((g) => (
+                    <DropdownMenuItem
+                      key={g}
+                      onClick={() => {
+                        setFilter(g)
+                        setPagination((p) => ({ ...p, pageIndex: 0 }))
+                      }}
+                      className="cursor-pointer rounded-xl"
+                    >
+                      {t(`FILTER_${g.toUpperCase()}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {GROUP_FILTERS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => {
+                    setFilter(g)
+                    setPagination((p) => ({ ...p, pageIndex: 0 }))
+                  }}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === g
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {t(`FILTER_${g.toUpperCase()}`)}
+                </button>
+              ))}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                >
+                  <Columns3Icon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((col) => col.getCanHide())
+                  .map((col) => (
+                    <DropdownMenuCheckboxItem
+                      key={col.id}
+                      checked={col.getIsVisible()}
+                      onCheckedChange={(v) => col.toggleVisibility(Boolean(v))}
+                      className="rounded-xl"
+                    >
+                      {columnLabels[col.id] ?? col.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <BackupExportDialog
+              open={exportOpen}
+              onOpenChange={setExportOpen}
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none hover:bg-muted"
+                  disabled={isExporting}
+                  onClick={() => void handleExport()}
+                >
+                  <DownloadIcon className="size-3.5" />
+                  <span className="hidden sm:inline">{t("EXPORT_BUTTON")}</span>
+                </Button>
+              }
+            />
+
+            <BackupRestoreDialog
+              open={restoreOpen}
+              onOpenChange={setRestoreOpen}
+              mode={restoreMode}
+              onModeChange={setRestoreMode}
+              passphrase={passphrase}
+              onPassphraseChange={setPassphrase}
+              onBundlePreviewed={handleBundlePreviewed}
+              onRequestConfirmRestore={() => setConfirmOpen(true)}
+              trigger={
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
+                >
+                  <UploadIcon className="size-3.5" />
+                  <span className="hidden sm:inline">{t("RESTORE_BUTTON")}</span>
+                </Button>
+              }
+            />
+          </div>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id}>
+                <TableRow key={hg.id} className="hover:bg-transparent">
                   {hg.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -621,15 +644,15 @@ export function BackupsTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    className="transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -642,7 +665,7 @@ export function BackupsTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_TABLES_MATCH")}
                   </TableCell>
@@ -653,7 +676,7 @@ export function BackupsTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Label htmlFor="backup-rows-per-page" className="max-sm:sr-only">
             {t("ROWS_PER_PAGE")}
@@ -664,21 +687,25 @@ export function BackupsTable({
           >
             <SelectTrigger
               id="backup-rows-per-page"
-              className="h-8 w-18 text-xs"
+              className="h-8 w-18 rounded-full border-0 bg-muted/60 text-xs shadow-none"
             >
               <SelectValue />
             </SelectTrigger>
-            <SelectContent side="top">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 15, 20, 30].map((size) => (
-                  <SelectItem key={size} value={`${size}`} className="text-xs">
+                  <SelectItem
+                    key={size}
+                    value={`${size}`}
+                    className="rounded-xl text-xs"
+                  >
                     {size}
                   </SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span>
+          <span className="tabular-nums">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -686,38 +713,38 @@ export function BackupsTable({
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
             <ChevronRightIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
