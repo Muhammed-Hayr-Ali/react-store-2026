@@ -76,11 +76,13 @@ export function InventorySection({
 
   return (
     <>
-      <div className="order-4 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-        <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-          <BoxesIcon className="size-4 text-primary" />
+      <div className="order-4 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+        <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <BoxesIcon className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("INVENTORY_AND_CODES")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -109,7 +111,7 @@ export function InventorySection({
                       id="product-barcode"
                       value={field.value ?? ""}
                       placeholder="6210000000000"
-                      className="pe-9 font-mono text-xs"
+                      className="h-9 rounded-full border-0 bg-muted/60 ps-3.5 pe-10 font-mono text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                       dir="ltr"
                     />
                     <div className="pointer-events-none absolute inset-y-0 inset-e-1 flex items-center">
@@ -128,7 +130,7 @@ export function InventorySection({
                             ? "مسح الباركود بالكاميرا"
                             : "Scan barcode"
                         }
-                        className="pointer-events-auto size-7 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                        className="pointer-events-auto size-7 cursor-pointer rounded-full text-muted-foreground transition-none hover:bg-background/80 hover:text-primary"
                       >
                         <ScanBarcodeIcon className="size-4" />
                       </Button>
@@ -155,7 +157,7 @@ export function InventorySection({
                       id="product-sku"
                       value={field.value ?? ""}
                       placeholder={t("SKU_PLACEHOLDER")}
-                      className="pr-8 font-mono text-xs"
+                      className="h-9 rounded-full border-0 bg-muted/60 ps-3.5 pe-9 font-mono text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                       dir="ltr"
                       onChange={(e) => {
                         const input = e.target
@@ -177,7 +179,7 @@ export function InventorySection({
                         onClick={handleGenerateProductSku}
                         title={t("GENERATE_SKU")}
                         aria-label={t("GENERATE_SKU")}
-                        className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                        className="pointer-events-auto size-7 cursor-pointer rounded-full text-muted-foreground transition-none hover:bg-background/80 hover:text-primary"
                       >
                         <Wand2Icon className="size-3.5" />
                       </Button>
@@ -196,7 +198,7 @@ export function InventorySection({
               name="track_inventory"
               control={control}
               render={({ field }) => (
-                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-muted/15 px-3.5 py-2.5 text-xs font-medium">
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3 text-xs font-medium">
                   <span>{t("TRACK_INVENTORY")}</span>
                   <Switch
                     checked={Boolean(field.value)}
@@ -214,7 +216,7 @@ export function InventorySection({
             />
 
             {productTracksInventory && (
-              <div className="grid grid-cols-1 gap-4 rounded-lg border border-border/70 bg-muted/10 p-3.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/35 p-4 sm:grid-cols-3">
                 <Controller
                   name="stock_quantity"
                   control={control}
@@ -233,7 +235,7 @@ export function InventorySection({
                         step="1"
                         min="0"
                         inputMode="numeric"
-                        className="h-8 text-xs tabular-nums"
+                        className="h-9 rounded-full border-0 bg-background px-3.5 text-xs tabular-nums shadow-none"
                         value={
                           field.value === null || field.value === undefined
                             ? ""
@@ -271,7 +273,7 @@ export function InventorySection({
                         step="1"
                         min="0"
                         inputMode="numeric"
-                        className="h-8 text-xs tabular-nums"
+                        className="h-9 rounded-full border-0 bg-background px-3.5 text-xs tabular-nums shadow-none"
                         value={
                           field.value === null || field.value === undefined
                             ? ""
@@ -308,9 +310,9 @@ export function InventorySection({
                           <PopoverTrigger asChild>
                             <Button
                               type="button"
-                              variant="outline"
+                              variant="ghost"
                               aria-invalid={fieldState.invalid}
-                              className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                              className={`h-9 w-full justify-start gap-2 rounded-full bg-background px-3.5 text-xs font-normal hover:bg-background/80 ${
                                 field.value ? "pe-8" : "text-muted-foreground"
                               }`}
                             >
@@ -326,7 +328,7 @@ export function InventorySection({
                               variant="ghost"
                               size="icon"
                               aria-label={t("CLEAR_DATE")}
-                              className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                              className="absolute inset-e-1 top-1/2 z-10 size-7 -translate-y-1/2 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                               onClick={(event) => {
                                 event.stopPropagation()
                                 field.onChange("")
@@ -337,7 +339,10 @@ export function InventorySection({
                             </Button>
                           )}
                         </div>
-                        <PopoverContent align="start" className="w-auto p-0">
+                        <PopoverContent
+                          align="start"
+                          className="w-auto rounded-3xl p-0"
+                        >
                           <Calendar
                             mode="single"
                             defaultMonth={

@@ -35,18 +35,18 @@ export default async function Page({ params }: PageProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
-      <div className="flex items-center gap-3 border-b border-border/40 pb-4">
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      <div className="flex items-center gap-3 px-1 pb-1">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-secondary shadow-xs">
-              <ShieldCheckIcon className="size-4 text-foreground" />
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-full bg-background text-foreground">
+              <ShieldCheckIcon className="size-4" />
             </span>
-            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
               {t("CREATE_PAGE_TITLE")}
             </h1>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             {t("CREATE_PAGE_DESCRIPTION")}
           </p>
         </div>

@@ -3,18 +3,6 @@
 /**
  * @file components/dashboard/reviews/reviews-table.tsx
  * @role Client data table for moderating and filtering customer product reviews in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Displays customer reviews in a responsive TanStack Table v8 data grid with instant search
- *   by reviewer name, product name, or review content and moderation status filtering
- *   ("all", "approved", "pending") using rounded-full desktop filter tabs, a mobile filter
- *   dropdown, and a quick filter reset action.
- * - Supports interactive column sorting on reviewer, product, rating, approval status, and
- *   creation date, alongside column visibility toggles, product navigation links, and
- *   mobile-aware default column hiding and pagination sizing.
- * - Supports row-click status moderation via `ReviewStatusDialog`, row action menus, and
- *   deletion via `DeleteReviewDialog`, updating local state directly while keeping
- *   `useEffect` strictly to viewport breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -83,6 +71,7 @@ import {
 } from "@/components/ui/table"
 import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { cn } from "@/lib/utils"
 import type { ReviewWithUser } from "@/lib/actions/reviews/types"
 import { DeleteReviewDialog } from "./delete-review-dialog"
 import { ReviewStatusDialog } from "./review-status-dialog"
@@ -109,7 +98,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -126,6 +115,7 @@ function SortableHeader({
 interface ReviewsTableProps {
   initialReviews: ReviewWithUser[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 interface ReviewRowActionsProps {
@@ -154,22 +144,22 @@ function ReviewRowActions({
           <Button
             variant="ghost"
             size="icon"
-            className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+            className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
             aria-label={t("ACTIONS_LABEL")}
           >
             <MoreHorizontalIcon className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44 text-xs">
+        <DropdownMenuContent align="end" className="w-44 rounded-2xl text-xs">
           <DropdownMenuItem
             onClick={() => onEdit(review)}
-            className="cursor-pointer"
+            className="cursor-pointer rounded-xl"
           >
             <PencilIcon className="me-2 size-3.5" />
             {t("CHANGE_STATUS_ACTION")}
           </DropdownMenuItem>
           {productSlug && (
-            <DropdownMenuItem asChild className="cursor-pointer">
+            <DropdownMenuItem asChild className="cursor-pointer rounded-xl">
               <Link href={`/${locale}/product/${productSlug}`}>
                 <ExternalLinkIcon className="me-2 size-3.5" />
                 {t("VIEW_PRODUCT_ACTION")}
@@ -178,7 +168,7 @@ function ReviewRowActions({
           )}
           <DropdownMenuItem
             onSelect={() => onDelete(review)}
-            className="cursor-pointer text-destructive focus:text-destructive"
+            className="cursor-pointer rounded-xl text-destructive focus:text-destructive"
           >
             <Trash2Icon className="me-2 size-3.5" />
             {t("DELETE_ACTION")}
@@ -192,6 +182,7 @@ function ReviewRowActions({
 export function ReviewsTable({
   initialReviews,
   initialIsMobile = false,
+  header,
 }: ReviewsTableProps) {
   const locale = useLocale()
   const t = useTranslations("ReviewsManagement")
@@ -346,24 +337,24 @@ export function ReviewsTable({
 
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
                 {imageUrl ? (
                   <StorageImage
                     src={imageUrl}
                     bucket="avatars"
                     alt={fullName}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
-                  <UserIcon className="size-3.5 text-primary" />
+                  <UserIcon className="size-4 text-primary" />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col items-start">
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
                 <span
                   dir={locale === "ar" ? "rtl" : "ltr"}
-                  className="truncate text-sm font-normal text-foreground"
+                  className="truncate text-sm font-medium text-foreground"
                 >
                   {fullName}
                 </span>
@@ -406,9 +397,9 @@ export function ReviewsTable({
           <SortableHeader column={column} label={t("COLUMN_RATING")} />
         ),
         cell: ({ row }) => (
-          <div className="flex items-center gap-1 text-amber-500">
+          <div className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-amber-700 dark:text-amber-400">
             <StarIcon className="size-3.5 fill-current" />
-            <span className="text-xs font-semibold text-foreground tabular-nums">
+            <span className="text-xs font-semibold tabular-nums">
               {row.original.rating}
             </span>
           </div>
@@ -440,16 +431,17 @@ export function ReviewsTable({
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
+              className={cn(
+                "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 isApproved
-                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                  : "border-amber-500/30 text-amber-600 dark:text-amber-400"
-              }`}
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+              )}
             >
               {isApproved ? (
-                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+                <CircleCheckIcon className="size-3.5 fill-emerald-500 text-background" />
               ) : (
-                <ClockIcon className="size-3 fill-amber-500 text-background" />
+                <ClockIcon className="size-3.5 fill-amber-500 text-background" />
               )}
               <span className="capitalize">
                 {isApproved ? t("APPROVED") : t("PENDING")}
@@ -467,7 +459,7 @@ export function ReviewsTable({
         cell: ({ row }) => {
           const date = new Date(row.original.created_at)
           return (
-            <span className="text-[11px] whitespace-nowrap text-muted-foreground">
+            <span className="text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
               {new Intl.DateTimeFormat(locale, {
                 year: "numeric",
                 month: "short",
@@ -531,169 +523,183 @@ export function ReviewsTable({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPagination((current) => ({ ...current, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            aria-label={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
                 setPagination((current) => ({ ...current, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              aria-label={t("CLEAR_SEARCH")}
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              aria-label={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setPagination((current) => ({ ...current, pageIndex: 0 }))
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label={t("CLEAR_SEARCH")}
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          <div className="shrink-0 sm:hidden">
+            <div className="shrink-0 sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    aria-label={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {(["all", "approved", "pending"] as const).map((value) => (
+                    <DropdownMenuItem
+                      key={value}
+                      onClick={() => selectFilter(value)}
+                      className="flex cursor-pointer items-center justify-between rounded-xl"
+                    >
+                      <span>
+                        {value === "all"
+                          ? t("FILTER_ALL")
+                          : value === "approved"
+                            ? t("FILTER_APPROVED")
+                            : t("FILTER_PENDING")}
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {value === "all"
+                          ? reviews.length
+                          : value === "approved"
+                            ? approvedCount
+                            : pendingCount}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {(["all", "approved", "pending"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => selectFilter(value)}
+                  aria-pressed={filter === value}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === value
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {value === "all"
+                    ? t("FILTER_ALL")
+                    : value === "approved"
+                      ? t("FILTER_APPROVED")
+                      : t("FILTER_PENDING")}
+
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      filter === value
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {value === "all"
+                      ? reviews.length
+                      : value === "approved"
+                        ? approvedCount
+                        : pendingCount}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  aria-label={t("FILTER_BUTTON")}
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                {(["all", "approved", "pending"] as const).map((value) => (
-                  <DropdownMenuItem
-                    key={value}
-                    onClick={() => selectFilter(value)}
-                    className="flex cursor-pointer items-center justify-between"
-                  >
-                    <span>
-                      {value === "all"
-                        ? t("FILTER_ALL")
-                        : value === "approved"
-                          ? t("FILTER_APPROVED")
-                          : t("FILTER_PENDING")}{" "}
-                    </span>
-                    <Badge
-                      variant="secondary"
-                      className="px-1 py-0 text-[10px]"
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(visible) =>
+                        column.toggleVisibility(Boolean(visible))
+                      }
+                      className="rounded-xl"
                     >
-                      {value === "all"
-                        ? reviews.length
-                        : value === "approved"
-                          ? approvedCount
-                          : pendingCount}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
+                      {columnLabels[column.id] ?? column.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(["all", "approved", "pending"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => selectFilter(value)}
-                aria-pressed={filter === value}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === value
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                {value === "all"
-                  ? t("FILTER_ALL")
-                  : value === "approved"
-                    ? t("FILTER_APPROVED")
-                    : t("FILTER_PENDING")}
-
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {value === "all"
-                    ? reviews.length
-                    : value === "approved"
-                      ? approvedCount
-                      : pendingCount}
-                </Badge>
-              </button>
-            ))}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      column.toggleVisibility(Boolean(visible))
-                    }
-                  >
-                    {columnLabels[column.id] ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -706,16 +712,16 @@ export function ReviewsTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
                     onClick={() => openEditReview(row.original)}
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -728,7 +734,7 @@ export function ReviewsTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {noReviews ? t("NO_REVIEWS_FOUND") : t("NO_REVIEWS_MATCH")}
                   </TableCell>
@@ -739,7 +745,7 @@ export function ReviewsTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="reviews-rows-per-page"
@@ -753,18 +759,18 @@ export function ReviewsTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="reviews-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -772,7 +778,7 @@ export function ReviewsTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -782,9 +788,9 @@ export function ReviewsTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -793,9 +799,9 @@ export function ReviewsTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -804,9 +810,9 @@ export function ReviewsTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -815,9 +821,9 @@ export function ReviewsTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

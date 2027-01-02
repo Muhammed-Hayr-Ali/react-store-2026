@@ -47,12 +47,14 @@ export function MediaSection({
     Boolean(defaultImageUrl) && failedDefaultImageUrl === defaultImageUrl
 
   return (
-    <div className="order-2 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <ImageIcon className="size-4 text-primary" />
+    <div className="order-2 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <ImageIcon className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("MEDIA")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -63,11 +65,11 @@ export function MediaSection({
 
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={isBusy}
           onClick={() => setIsImagePickerOpen((prev) => !prev)}
-          className="h-8 cursor-pointer gap-1.5 px-2.5 text-xs"
+          className="h-8 cursor-pointer gap-1.5 rounded-full bg-muted/60 px-3.5 text-xs hover:bg-muted"
         >
           <FolderOpenIcon className="size-3.5" />
           {t(isImagePickerOpen ? "HIDE_MEDIA_LIBRARY" : "BROWSE_OR_UPLOAD")}
@@ -75,8 +77,8 @@ export function MediaSection({
       </div>
 
       <div className="space-y-3">
-        <div className="flex flex-col gap-4 rounded-lg border border-border bg-muted/10 p-4 sm:flex-row">
-          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
+        <div className="flex flex-col gap-4 rounded-2xl bg-muted/35 p-4 sm:flex-row">
+          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-background text-muted-foreground">
             <AspectRatio
               ratio={1 / 1}
               className="flex w-full items-center justify-center"
@@ -122,7 +124,7 @@ export function MediaSection({
                       field.onChange(e)
                     }}
                     placeholder="https://example.com/images/product.jpg or /site-assets/products/item.png"
-                    className="h-8 text-xs"
+                    className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none"
                     dir="ltr"
                   />
                   {hasDefaultImageError && !fieldState.invalid && (
@@ -140,7 +142,7 @@ export function MediaSection({
         </div>
 
         {isImagePickerOpen && (
-          <div className="rounded-lg border border-border/80 bg-background p-3">
+          <div className="rounded-2xl bg-muted/30 p-3">
             <BucketImagePicker
               bucket="public"
               folder="products"

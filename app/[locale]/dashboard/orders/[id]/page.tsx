@@ -1,5 +1,3 @@
-// المسار: app/[locale]/dashboard/invoices/[id]/page.tsx
-
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -95,19 +93,19 @@ export default async function DashboardInvoiceDetailsPage({
         : "text-amber-600 dark:text-amber-400"
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-4 md:px-4 md:py-6">
-      <div className="flex flex-col gap-3 border-b border-border/40 pb-4 sm:flex-row sm:items-center sm:justify-between print:pb-3">
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      <div className="flex flex-col gap-3 px-1 pb-1 sm:flex-row sm:items-end sm:justify-between print:pb-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary shadow-xs">
-              <ReceiptTextIcon className="size-4 text-foreground" />
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background text-foreground">
+              <ReceiptTextIcon className="size-4" />
             </span>
-            <h1 className="truncate text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground tabular-nums md:text-3xl">
               {t("PAGE_TITLE", { number: invoice.orderNumber })}
             </h1>
           </div>
 
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs leading-relaxed text-muted-foreground tabular-nums sm:text-sm">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
             <span>{formattedDate}</span>
             <span aria-hidden="true">·</span>
             <span className={`font-semibold ${paymentTone}`}>
@@ -125,12 +123,12 @@ export default async function DashboardInvoiceDetailsPage({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 print:hidden">
+        <div className="flex shrink-0 items-center gap-1.5 print:hidden">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             asChild
-            className="h-8 gap-1.5 text-xs"
+            className="h-9 gap-1.5 rounded-full bg-background px-3.5 text-xs hover:bg-background/80"
           >
             <Link href={`/${locale}${APP_ROUTES.DASHBOARD.ORDERS}`}>
               <ArrowLeftIcon className="size-3.5 rtl:rotate-180" />

@@ -48,13 +48,20 @@ export function StatusSelect<T extends string>({
     >
       <SelectTrigger
         aria-label={ariaLabel}
-        className={cn("h-8 rounded-lg text-xs", className)}
+        className={cn(
+          "h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none",
+          className
+        )}
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className="rounded-2xl">
         {options.map((option) => (
-          <SelectItem key={option} value={option} className="text-xs">
+          <SelectItem
+            key={option}
+            value={option}
+            className="rounded-xl text-xs"
+          >
             {labelPrefix ? t(`${labelPrefix}${option.toUpperCase()}`) : option}
           </SelectItem>
         ))}
@@ -81,7 +88,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       variant="ghost"
       size="icon-xs"
       aria-label={label}
-      className="size-7 rounded-lg"
+      className="size-7 rounded-full bg-muted/60 hover:bg-muted"
       onClick={async () => {
         try {
           if (!navigator.clipboard?.writeText) return

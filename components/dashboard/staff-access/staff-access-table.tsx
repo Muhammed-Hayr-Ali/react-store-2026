@@ -3,17 +3,6 @@
 /**
  * @file components/dashboard/staff-access/staff-access-table.tsx
  * @role Client data table for managing staff authorization and RBAC role assignments in the admin dashboard.
- *
- * Overview & Responsibilities:
- * - Renders staff accounts in a responsive TanStack Table v8 grid with instant search by name,
- *   email, or assigned role and filtering by assignment status ("all", "assigned", "unassigned")
- *   via rounded-full desktop filter tabs, a mobile filter dropdown, and a quick filter reset action.
- * - Supports interactive column sorting on user identity and assigned role count, alongside column
- *   visibility toggles and mobile-aware default column hiding and pagination sizing.
- * - Supports assigning roles through `AssignRoleDialog` via the row button or by clicking the user's
- *   name, and revoking roles inline via `removeRoleFromUser` with per-role loading tracking
- *   (`revokingMap`) and localized feedback, while keeping `useEffect` strictly to viewport
- *   breakpoint synchronization.
  */
 
 import * as React from "react"
@@ -79,6 +68,7 @@ import {
 } from "@/components/ui/table"
 import { StorageImage } from "@/components/shared/storage-image"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { cn } from "@/lib/utils"
 
 import { AssignRoleDialog } from "./assign-role-dialog"
 import type {
@@ -113,7 +103,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -131,19 +121,19 @@ interface StaffAccessTableProps {
   initialUsers: UserWithRoles[]
   availableRoles: StaffAccessRole[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function StaffAccessTable({
   initialUsers,
   availableRoles,
   initialIsMobile = false,
+  header,
 }: StaffAccessTableProps) {
-  // Resolve translations and responsive table layout.
   const t = useTranslations("StaffAccessManagement")
   const translateActionError = useActionErrorTranslator()
   const isMobile = useIsMobile()
 
-  // Track staff records, filters, search text, dialog state, and role revocation requests.
   const [users, setUsers] = React.useState<UserWithRoles[]>(() => initialUsers)
   const [currentTab, setCurrentTab] = React.useState<
     "all" | "assigned" | "unassigned"
@@ -189,7 +179,6 @@ export function StaffAccessTable({
     return () => window.cancelAnimationFrame(rafId)
   }, [users])
 
-  // Remove a role from a user and update the local row after success.
   const handleRevokeRole = React.useCallback(
     async (userId: string, roleId: string, roleName: string) => {
       const key = `${userId}-${roleId}`
@@ -229,7 +218,6 @@ export function StaffAccessTable({
     [captureScrollPosition, t, translateActionError]
   )
 
-  // Filter staff by role assignment status and search text.
   const filteredUsers = React.useMemo(() => {
     return users.filter((user) => {
       const rolesCount = user.roles.length
@@ -258,7 +246,6 @@ export function StaffAccessTable({
     setSearchQuery("")
   }, [])
 
-  // Count staff with and without assigned roles.
   const assignedCount = React.useMemo(
     () => users.filter((u) => u.roles.length > 0).length,
     [users]
@@ -268,7 +255,6 @@ export function StaffAccessTable({
     [users]
   )
 
-  // Track column visibility, filtering, sorting, and pagination.
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(() => {
       const initial: VisibilityState = {}
@@ -287,7 +273,6 @@ export function StaffAccessTable({
     pageSize: initialIsMobile ? 20 : 10,
   })
 
-  // Update visible columns and page size when the viewport changes.
   React.useEffect(() => {
     setColumnVisibility((prev) => {
       const nextVisibility: VisibilityState = { ...prev }
@@ -304,10 +289,8 @@ export function StaffAccessTable({
     }))
   }, [isMobile])
 
-  // Define staff identity, role badges, and assignment actions.
   const columns = React.useMemo<ColumnDef<UserWithRoles>[]>(
     () => [
-      // 1. First Column: User Identifier (Pinned Visible)
       {
         id: "user",
         accessorFn: (row) =>
@@ -323,14 +306,14 @@ export function StaffAccessTable({
             .join(" ")
           return (
             <div className="flex items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
                 {row.original.avatar ? (
                   <StorageImage
                     src={row.original.avatar}
                     bucket="avatars"
                     alt={fullName || t("ANONYMOUS_USER")}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
@@ -338,16 +321,16 @@ export function StaffAccessTable({
                     {row.original.first_name ? (
                       row.original.first_name[0]
                     ) : (
-                      <UserCheckIcon className="size-3.5" />
+                      <UserCheckIcon className="size-4" />
                     )}
                   </span>
                 )}
               </div>
-              <div className="flex max-w-xs min-w-0 flex-col items-start">
+              <div className="flex max-w-xs min-w-0 flex-col items-start gap-0.5">
                 <button
                   type="button"
                   onClick={() => setAssignDialogUser(row.original)}
-                  className="cursor-pointer truncate text-start text-sm font-normal text-foreground transition-colors hover:text-primary hover:underline"
+                  className="cursor-pointer truncate text-start text-sm font-medium text-foreground transition-colors hover:text-primary hover:underline"
                 >
                   {fullName || t("ANONYMOUS_USER")}
                 </button>
@@ -365,7 +348,6 @@ export function StaffAccessTable({
           )
         },
       },
-      // 2. Assigned Roles Badges (Hideable)
       {
         id: "roles",
         accessorFn: (row) => row.roles?.length || 0,
@@ -386,9 +368,9 @@ export function StaffAccessTable({
                     <Badge
                       key={role.id}
                       variant="secondary"
-                      className="gap-1 rounded-full py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
+                      className="gap-1 rounded-full bg-muted/70 py-0.5 ps-2.5 pe-1 text-[11px] leading-tight font-normal text-foreground"
                     >
-                      <ShieldIcon className="size-3 text-primary opacity-70" />
+                      <ShieldIcon className="size-3 text-primary opacity-75" />
                       <span>{role.name}</span>
                       <button
                         type="button"
@@ -396,7 +378,7 @@ export function StaffAccessTable({
                         onClick={() =>
                           handleRevokeRole(row.original.id, role.id, role.name)
                         }
-                        className="ms-0.5 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        className="ms-0.5 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                         title={t("REMOVE_ROLE_TITLE", { role: role.name })}
                       >
                         <XIcon className="size-3" />
@@ -407,7 +389,7 @@ export function StaffAccessTable({
               ) : (
                 <Badge
                   variant="secondary"
-                  className="gap-1 rounded-full py-0.5 ps-2 pe-1 text-xs leading-tight font-normal text-muted-foreground"
+                  className="gap-1 rounded-full bg-muted/50 px-2.5 py-0.5 text-[11px] leading-tight font-normal text-muted-foreground"
                 >
                   <span>{t("NO_ROLES_ASSIGNED")}</span>
                 </Badge>
@@ -416,7 +398,6 @@ export function StaffAccessTable({
           )
         },
       },
-      // 3. Last Column: Assign Role Action (Pinned Visible)
       {
         id: "actions",
         enableHiding: false,
@@ -424,10 +405,10 @@ export function StaffAccessTable({
           <div className="flex justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
               onClick={() => setAssignDialogUser(row.original)}
-              className="size-7 text-xs sm:h-7 sm:w-auto sm:gap-1.5 sm:px-2.5"
+              className="size-8 rounded-full bg-muted/60 text-xs hover:bg-muted sm:w-auto sm:gap-1.5 sm:px-3"
               title={t("ASSIGN_ROLE_BUTTON")}
               aria-label={t("ASSIGN_ROLE_BUTTON")}
             >
@@ -441,7 +422,6 @@ export function StaffAccessTable({
     [t, revokingMap, handleRevokeRole]
   )
 
-  // Create the table instance and connect its controlled state.
   const table = useReactTable({
     autoResetPageIndex: false,
     data: filteredUsers,
@@ -470,233 +450,191 @@ export function StaffAccessTable({
     }
   }, [pageCount, pagination.pageIndex])
 
-  // Map table column IDs to translated labels.
   const columnLabelsMap: Record<string, string> = {
     user: t("COLUMN_USER"),
     roles: t("COLUMN_ROLES"),
   }
 
-  // Render staff filters, the access table, and pagination controls.
+  const filterTabs = [
+    ["all", t("FILTER_ALL"), users.length],
+    ["assigned", t("FILTER_ASSIGNED"), assignedCount],
+    ["unassigned", t("FILTER_UNASSIGNED"), unassignedCount],
+  ] as const
+
   return (
-    <div className="flex w-full flex-col justify-start gap-4">
-      {/* Interactive Toolbar */}
-      <div className="flex w-full items-center gap-2">
-        {/* Search Input */}
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              table.setPageIndex(0)
-            }}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
                 table.setPageIndex(0)
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-              <span className="sr-only">{t("CLEAR_SEARCH")}</span>
-            </button>
-          )}
-        </div>
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("")
+                  table.setPageIndex(0)
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-3.5" />
+                <span className="sr-only">{t("CLEAR_SEARCH")}</span>
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetFilters()
-                table.setPageIndex(0)
-              }}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  resetFilters()
+                  table.setPageIndex(0)
+                }}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          {/* Mobile Filter Tabs */}
-          <div className="block sm:hidden">
+            <div className="block sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    title={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                    <span className="sr-only">{t("FILTER_BUTTON")}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map(([key, label, count]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      onClick={() => {
+                        setCurrentTab(key)
+                        table.setPageIndex(0)
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between rounded-xl",
+                        currentTab === key && "bg-muted font-semibold"
+                      )}
+                    >
+                      <span>{label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {filterTabs.map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab(key)
+                    table.setPageIndex(0)
+                  }}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    currentTab === key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      currentTab === key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  title={t("FILTER_BUTTON")}
+                  className="size-9 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
-                  <span className="sr-only">{t("FILTER_BUTTON")}</span>
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("all")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ALL")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {users.length}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("assigned")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ASSIGNED")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {assignedCount}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("unassigned")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_UNASSIGNED")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {unassignedCount}
-                  </Badge>
-                </DropdownMenuItem>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter(
+                    (col) =>
+                      typeof col.accessorFn !== "undefined" && col.getCanHide()
+                  )
+                  .map((col) => (
+                    <DropdownMenuCheckboxItem
+                      key={col.id}
+                      checked={col.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        col.toggleVisibility(Boolean(value))
+                      }
+                      className="rounded-xl"
+                    >
+                      {columnLabelsMap[col.id] || col.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          {/* Desktop Filter Pills */}
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("all")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "all"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ALL")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {users.length}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("assigned")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "assigned"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ASSIGNED")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {assignedCount}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("unassigned")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "unassigned"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_UNASSIGNED")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {unassignedCount}
-              </Badge>
-            </button>
-          </div>
-
-          {/* Column Visibility Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter(
-                  (col) =>
-                    typeof col.accessorFn !== "undefined" && col.getCanHide()
-                )
-                .map((col) => (
-                  <DropdownMenuCheckboxItem
-                    key={col.id}
-                    checked={col.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      col.toggleVisibility(Boolean(value))
-                    }
-                  >
-                    {columnLabelsMap[col.id] || col.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
 
-      {/* Table Shell */}
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -709,15 +647,15 @@ export function StaffAccessTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
-                    className="transition-colors hover:bg-muted/20"
+                    className="transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -730,7 +668,7 @@ export function StaffAccessTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-24 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_USERS_FOUND")}
                   </TableCell>
@@ -741,8 +679,7 @@ export function StaffAccessTable({
         </div>
       </div>
 
-      {/* Standard Pagination Footer */}
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="rows-per-page"
@@ -756,18 +693,18 @@ export function StaffAccessTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -775,7 +712,7 @@ export function StaffAccessTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -785,8 +722,8 @@ export function StaffAccessTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -795,9 +732,9 @@ export function StaffAccessTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -806,9 +743,9 @@ export function StaffAccessTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -817,9 +754,9 @@ export function StaffAccessTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

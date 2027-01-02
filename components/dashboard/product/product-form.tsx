@@ -99,7 +99,9 @@ export default function ProductForm({
   const isSlugLockedRef = React.useRef(isEditing)
 
   const productRecord = product as
-    (ProductWithRelations & { pricing_currency?: unknown }) | null | undefined
+    | (ProductWithRelations & { pricing_currency?: unknown })
+    | null
+    | undefined
 
   const categoriesList = React.useMemo(() => {
     const items = new Map(
@@ -687,10 +689,13 @@ export default function ProductForm({
           if (isBusy) return
           void form.handleSubmit(onSubmit, onInvalid)(event)
         }}
-        className="space-y-6"
+        className="space-y-3"
       >
         {errorMessage && (
-          <Alert variant="destructive" className="relative pe-9">
+          <Alert
+            variant="destructive"
+            className="relative rounded-2xl border-0 bg-destructive/12 pe-9"
+          >
             <AlertCircleIcon className="size-4" />
             <AlertTitle>{t("ALERT_TITLE")}</AlertTitle>
             <AlertDescription className="text-xs">
@@ -699,7 +704,7 @@ export default function ProductForm({
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="absolute inset-e-3 top-3 cursor-pointer text-muted-foreground hover:text-foreground"
+              className="absolute inset-e-3 top-3 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-background/70 hover:text-foreground"
               aria-label={t("CLOSE_ERROR_ALERT")}
             >
               <XIcon className="size-4" />
@@ -707,8 +712,8 @@ export default function ProductForm({
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+          <div className="contents lg:col-span-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
             <div className="order-0 min-w-0 lg:order-0">
               <SmartProductInput
                 mode={isEditing ? "edit" : "create"}
@@ -783,7 +788,7 @@ export default function ProductForm({
       >
         <AlertDialogContent
           dir={locale === "ar" ? "rtl" : "ltr"}
-          className="text-start"
+          className="rounded-3xl text-start"
         >
           <AlertDialogHeader className="text-start">
             <AlertDialogTitle>{t("UNSAVED_CHANGES_TITLE")}</AlertDialogTitle>
@@ -793,14 +798,14 @@ export default function ProductForm({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel
-              className="text-xs"
+              className="rounded-full text-xs"
               onClick={() => setPendingHref(null)}
             >
               {t("KEEP_EDITING")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              className="text-xs"
+              className="rounded-full text-xs"
               onClick={handleConfirmDiscard}
             >
               {t("DISCARD_CHANGES")}

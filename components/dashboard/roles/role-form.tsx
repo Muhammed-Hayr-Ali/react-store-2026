@@ -34,6 +34,7 @@ import { createRole, updateRole } from "@/lib/actions/role"
 import type { AppPermission, RoleRecord } from "@/lib/actions/role"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 import { PERMISSION_GROUPS } from "@/lib/actions/role/permission-groups"
+import { cn } from "@/lib/utils"
 
 const LOCKED_ADMIN_GROUP_IDS = new Set(["general_group", "roles_group"])
 
@@ -62,11 +63,13 @@ function RoleInfoCard({
   const t = useTranslations("RolesManagement")
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-      <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-        <ShieldIcon className="size-4 shrink-0 text-primary" />
+    <div className="rounded-3xl bg-background p-5">
+      <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+        <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+          <ShieldIcon className="size-4 shrink-0" />
+        </span>
         <div>
-          <h2 className="text-sm font-semibold text-card-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             {t("ROLE_INFO_TITLE")}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -87,7 +90,7 @@ function RoleInfoCard({
             onChange={(e) => onNameChange(e.target.value)}
             placeholder={t("ROLE_IDENTIFIER_PLACEHOLDER")}
             disabled={isPending || isEditing}
-            className="h-9 font-mono text-xs uppercase"
+            className="h-9 rounded-full border-0 bg-muted/60 px-3.5 font-mono text-xs uppercase shadow-none focus-visible:ring-1 focus-visible:ring-border"
           />
         </Field>
 
@@ -95,7 +98,7 @@ function RoleInfoCard({
           <FieldLabel htmlFor="role-description" className="text-xs">
             {t("ROLE_DESCRIPTION_LABEL")}
           </FieldLabel>
-          <InputGroup>
+          <InputGroup className="rounded-2xl border-0 bg-muted/60 shadow-none">
             <InputGroupTextarea
               id="role-description"
               value={description}
@@ -103,6 +106,7 @@ function RoleInfoCard({
               placeholder={t("ROLE_DESCRIPTION_PLACEHOLDER")}
               rows={4}
               disabled={isPending}
+              className="border-0 bg-transparent text-xs shadow-none focus-visible:ring-0"
             />
           </InputGroup>
         </Field>
@@ -125,12 +129,14 @@ function RoleCoverageCard({
   const percentage = Math.round((selectedCount / safeTotal) * 100)
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-      <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <SparklesIcon className="size-4 shrink-0 text-primary" />
+    <div className="rounded-3xl bg-background p-5">
+      <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <SparklesIcon className="size-4 shrink-0" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("COVERAGE_SUMMARY_TITLE")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -138,13 +144,13 @@ function RoleCoverageCard({
             </p>
           </div>
         </div>
-        <span className="shrink-0 font-mono text-xs font-medium text-muted-foreground tabular-nums">
+        <span className="shrink-0 rounded-full bg-muted/60 px-2.5 py-1 font-mono text-xs font-medium text-foreground tabular-nums">
           {selectedCount} / {totalCount}
         </span>
       </div>
 
       <div className="space-y-2">
-        <Progress value={percentage} className="h-1.5" />
+        <Progress value={percentage} className="h-2 rounded-full" />
         <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
           <span>{t("COVERAGE_SUMMARY_TITLE")}</span>
           <span className="font-mono font-medium text-foreground">
@@ -314,9 +320,12 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-6">
+    <form noValidate onSubmit={handleSubmit} className="space-y-3">
       {errorMessage && (
-        <Alert variant="destructive" className="relative pe-9">
+        <Alert
+          variant="destructive"
+          className="relative rounded-2xl border-0 bg-destructive/12 pe-9"
+        >
           <AlertCircleIcon className="size-4 shrink-0" />
           <AlertTitle className="text-xs font-semibold">
             {t("ALERT_TITLE")}
@@ -327,7 +336,7 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="absolute inset-e-3 top-3 cursor-pointer text-muted-foreground hover:text-foreground"
+            className="absolute inset-e-3 top-3 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-background/70 hover:text-foreground"
             aria-label={t("DISMISS_ALERT_SR")}
           >
             <XIcon className="size-4" />
@@ -336,10 +345,8 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
         </Alert>
       )}
 
-      {/* Split Grid: 2 Columns Main (Role Info + Matrix) + 1 Column Sticky Sidebar */}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start">
-        {/* Main Column: Role Info Card above Permissions Matrix */}
-        <div className="order-1 flex min-w-0 flex-col gap-6 lg:col-span-2">
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 lg:items-start">
+        <div className="order-1 flex min-w-0 flex-col gap-3 lg:col-span-2">
           <RoleInfoCard
             name={name}
             description={description}
@@ -349,13 +356,14 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
             onDescriptionChange={setDescription}
           />
 
-          {/* Permissions Matrix */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
-              <div className="flex items-center gap-2">
-                <LayersIcon className="size-4 text-primary" />
+          <div className="rounded-3xl bg-background p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+                  <LayersIcon className="size-4" />
+                </span>
                 <div>
-                  <h2 className="text-sm font-semibold text-card-foreground">
+                  <h2 className="text-sm font-semibold text-foreground">
                     {t("MATRIX_TITLE")}
                   </h2>
                   <p className="text-xs text-muted-foreground">
@@ -364,13 +372,13 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={selectAllPermissions}
-                  className="h-8 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-8 cursor-pointer rounded-full bg-muted/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {t("SELECT_ALL")}
                 </Button>
@@ -379,14 +387,14 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
                   variant="ghost"
                   size="sm"
                   onClick={clearAllPermissions}
-                  className="h-8 cursor-pointer px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-8 cursor-pointer rounded-full bg-muted/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {t("CLEAR_ALL")}
                 </Button>
               </div>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {PERMISSION_GROUPS.map((group) => {
                 const groupPermKeys = group.permissions.map((p) => p.key)
                 const isGroupLocked =
@@ -398,11 +406,11 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
                 return (
                   <div
                     key={group.id}
-                    className="space-y-3 rounded-lg border border-border bg-muted/10 p-4 transition-all hover:border-muted-foreground/30"
+                    className="space-y-3 rounded-2xl bg-muted/40 p-4"
                   >
-                    <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                    <div className="flex items-center justify-between border-b border-border/40 pb-2.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-card-foreground">
+                        <span className="text-xs font-bold text-foreground">
                           {t(`Permission_Groups.${group.id}`)}
                         </span>
                         {isGroupLocked && (
@@ -415,7 +423,7 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
                         size="sm"
                         disabled={isGroupLocked}
                         onClick={() => toggleGroupAll(groupPermKeys)}
-                        className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        className="h-7 gap-1 rounded-full bg-background/80 px-2.5 text-[11px] text-muted-foreground hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isGroupChecked ? (
                           <CheckSquare2Icon className="size-3.5 text-primary" />
@@ -436,13 +444,14 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
                         return (
                           <label
                             key={perm.key}
-                            className={`flex items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${
+                            className={cn(
+                              "flex items-start gap-2.5 rounded-2xl p-3 transition-colors",
                               isLocked
-                                ? "cursor-not-allowed border-primary/30 bg-primary/5 opacity-75"
+                                ? "cursor-not-allowed bg-primary/10 opacity-80"
                                 : isChecked
-                                  ? "cursor-pointer border-primary/40 bg-primary/5"
-                                  : "cursor-pointer border-border/60 hover:bg-muted/20"
-                            }`}
+                                  ? "cursor-pointer bg-background"
+                                  : "cursor-pointer bg-background/60 hover:bg-background"
+                            )}
                           >
                             <input
                               type="checkbox"
@@ -475,16 +484,15 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
           </div>
         </div>
 
-        {/* Sticky Sidebar: Coverage Summary + Actions */}
-        <div className="order-2 flex min-w-0 flex-col gap-6 lg:sticky lg:top-20 lg:col-span-1">
+        <div className="order-2 flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:col-span-1">
           <RoleCoverageCard
             selectedCount={selectedPermissions.length}
             totalCount={totalPossiblePermissions}
           />
 
-          <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-            <div className="mb-4 border-b border-border/60 pb-3">
-              <h2 className="text-sm font-semibold text-card-foreground">
+          <div className="rounded-3xl bg-background p-5">
+            <div className="mb-4 border-b border-border/50 pb-3">
+              <h2 className="text-sm font-semibold text-foreground">
                 {t("ACTIONS_TITLE")}
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -495,7 +503,7 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
               <Button
                 type="submit"
                 disabled={isPending}
-                className="h-9 w-full cursor-pointer text-xs shadow-xs"
+                className="h-9 w-full cursor-pointer rounded-full text-xs shadow-none"
               >
                 {isPending ? (
                   <>
@@ -513,10 +521,10 @@ export function RoleForm({ initialData, roleId }: RoleFormProps) {
 
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 disabled={isPending}
                 onClick={() => router.back()}
-                className="h-9 w-full text-xs"
+                className="h-9 w-full rounded-full bg-muted/60 text-xs hover:bg-muted"
               >
                 {t("DISCARD_CHANGES_BUTTON")}
               </Button>

@@ -6,6 +6,7 @@
  */
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import {
@@ -79,7 +80,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { OrderReviewDialog } from "./order-review-dialog"
-import Link from "next/link"
 import { APP_ROUTES } from "@/lib/config/app-routes"
 
 const HIDEABLE_COLUMNS = [
@@ -112,7 +112,7 @@ function SortableHeader({
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
       className={cn(
-        "inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+        "inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground",
         align === "end" && "ms-auto flex-row-reverse"
       )}
     >
@@ -131,11 +131,13 @@ function SortableHeader({
 interface OrdersTableProps {
   data: OrderWithItems[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function OrdersTable({
   data: initialData,
   initialIsMobile = false,
+  header,
 }: OrdersTableProps) {
   const t = useTranslations("OrdersManagement")
   const locale = useLocale()
@@ -326,22 +328,22 @@ export function OrdersTable({
           const order = row.original
           return (
             <div className="flex items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70 text-foreground">
                 {order.customer_avatar ? (
                   <StorageImage
                     src={order.customer_avatar}
                     bucket="avatars"
                     alt={order.customer_name}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
-                  <PackageIcon className="size-3.5 text-primary" />
+                  <PackageIcon className="size-4 text-primary" />
                 )}
               </div>
-              <div className="flex max-w-45 min-w-0 flex-col">
-                <span className="truncate text-xs font-medium text-foreground">
+              <div className="flex max-w-45 min-w-0 flex-col gap-0.5">
+                <span className="truncate text-sm font-medium text-foreground">
                   {order.customer_name}
                 </span>
                 <bdi
@@ -363,14 +365,14 @@ export function OrdersTable({
         cell: ({ row }) => {
           const order = row.original
           return (
-            <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
                   handleOpenOrderReview(order.id)
                 }}
-                className="text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
+                className="cursor-pointer text-start font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline"
               >
                 #{order.order_number}
               </button>
@@ -401,11 +403,12 @@ export function OrdersTable({
           return (
             <Badge
               variant="outline"
-              className={`px-2 py-0.5 text-[11px] font-normal ${
+              className={cn(
+                "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium",
                 isPaid
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-              }`}
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+              )}
             >
               {t(`PAYMENT_STATUS_${order.payment_status.toUpperCase()}`)}
             </Badge>
@@ -424,7 +427,10 @@ export function OrdersTable({
           return (
             <Badge
               variant="outline"
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${ORDER_STATUS_STYLES[status]}`}
+              className={cn(
+                "rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
+                ORDER_STATUS_STYLES[status]
+              )}
             >
               {t(`STATUS_${status.toUpperCase()}`)}
             </Badge>
@@ -452,7 +458,7 @@ export function OrdersTable({
           <SortableHeader column={column} label={t("COLUMN_DATE")} />
         ),
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
             {format.dateTime(new Date(row.original.created_at), {
               dateStyle: "short",
               timeStyle: "short",
@@ -460,32 +466,6 @@ export function OrdersTable({
           </span>
         ),
       },
-      // {
-      //   id: "actions",
-      //   header: () => null,
-      //   enableHiding: false,
-      //   cell: ({ row }) => (
-      //     <div className="flex items-center justify-end">
-      //       <Button
-      //         type="button"
-      //         variant="outline"
-      //         size="sm"
-      //         onClick={(e) => {
-      //           e.stopPropagation()
-      //           handleOpenOrderReview(row.original.id)
-      //         }}
-      //         aria-label={t("REVIEW_ORDER_ACTION")}
-      //         className="h-7 gap-1.5 px-2.5 text-xs font-medium"
-      //       >
-      //         <EyeIcon className="size-3.5 text-primary" />
-      //         <span className="hidden sm:inline">
-      //           {t("REVIEW_ORDER_ACTION")}
-      //         </span>
-      //       </Button>
-      //     </div>
-      //   ),
-      // },
-
       {
         id: "actions",
         header: () => null,
@@ -503,25 +483,30 @@ export function OrdersTable({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                     aria-label={t("ACTIONS_LABEL")}
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-40 text-xs">
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
                   <DropdownMenuItem
                     onClick={(e) => {
                       e.stopPropagation()
                       handleOpenOrderReview(orderId)
                     }}
-                    className="cursor-pointer"
+                    className="cursor-pointer rounded-xl"
                   >
                     <EyeIcon className="me-2 size-3.5" />
                     {t("REVIEW_ORDER_ACTION")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <Link href={`${APP_ROUTES.DASHBOARD.ORDERS}/${orderId}`}>
+                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl">
+                    <Link
+                      href={`/${locale}${APP_ROUTES.DASHBOARD.ORDERS}/${orderId}`}
+                    >
                       <PrinterIcon className="me-2 size-3.5" />
                       {t("VIEW_INVOICE")}
                     </Link>
@@ -574,170 +559,185 @@ export function OrdersTable({
     created_at: t("COLUMN_DATE"),
   }
 
+  const filterTabs = [
+    ["all", t("FILTER_ALL"), data.length],
+    ["pending", t("FILTER_PENDING"), pendingCount],
+    ["active", t("FILTER_ACTIVE"), activeCount],
+    ["delivered", t("FILTER_DELIVERED"), deliveredCount],
+  ] as const
+
   return (
-    <div className="flex w-full flex-col justify-start gap-4">
-      <div className="flex w-full items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              table.setPageIndex(0)
-            }}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("")
-                table.setPageIndex(0)
-              }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetFilters()
-                table.setPageIndex(0)
-              }}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
-
-          <div className="block sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8">
-                  <FilterIcon className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40 text-xs">
-                {(
-                  [
-                    ["all", t("FILTER_ALL"), data.length],
-                    ["pending", t("FILTER_PENDING"), pendingCount],
-                    ["active", t("FILTER_ACTIVE"), activeCount],
-                    ["delivered", t("FILTER_DELIVERED"), deliveredCount],
-                  ] as const
-                ).map(([key, label, count]) => (
-                  <DropdownMenuItem
-                    key={key}
-                    onClick={() => {
-                      setCurrentTab(key)
-                      table.setPageIndex(0)
-                    }}
-                    className="flex cursor-pointer items-center justify-between"
-                  >
-                    <span>{label}</span>
-                    <Badge
-                      variant="secondary"
-                      className="px-1 py-0 text-[10px]"
-                    >
-                      {count}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(
-              [
-                ["all", t("FILTER_ALL"), data.length],
-                ["pending", t("FILTER_PENDING"), pendingCount],
-                ["active", t("FILTER_ACTIVE"), activeCount],
-                ["delivered", t("FILTER_DELIVERED"), deliveredCount],
-              ] as const
-            ).map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setCurrentTab(key)
-                  table.setPageIndex(0)
-                }}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  currentTab === key
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                {label}
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {count}
-                </Badge>
-              </button>
-            ))}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="size-8">
-                <Columns3Icon className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter(
-                  (column) =>
-                    typeof column.accessorFn !== "undefined" &&
-                    column.getCanHide()
-                )
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      column.toggleVisibility(Boolean(value))
-                    }
-                  >
-                    {columnLabelsMap[column.id] || column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
 
       <div
         className={cn(
-          "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+          "overflow-hidden rounded-3xl bg-background transition-opacity",
           isRefreshing && "opacity-70"
         )}
       >
+        <div className="flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                table.setPageIndex(0)
+              }}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("")
+                  table.setPageIndex(0)
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  resetFilters()
+                  table.setPageIndex(0)
+                }}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
+
+            <div className="block sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map(([key, label, count]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      onClick={() => {
+                        setCurrentTab(key)
+                        table.setPageIndex(0)
+                      }}
+                      className="flex cursor-pointer items-center justify-between rounded-xl"
+                    >
+                      <span>{label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {filterTabs.map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab(key)
+                    table.setPageIndex(0)
+                  }}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    currentTab === key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      currentTab === key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                >
+                  <Columns3Icon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter(
+                    (column) =>
+                      typeof column.accessorFn !== "undefined" &&
+                      column.getCanHide()
+                  )
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        column.toggleVisibility(Boolean(value))
+                      }
+                      className="rounded-xl"
+                    >
+                      {columnLabelsMap[column.id] || column.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -750,16 +750,16 @@ export function OrdersTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
                     onClick={() => handleOpenOrderReview(row.original.id)}
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -772,7 +772,7 @@ export function OrdersTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_ORDERS_FOUND")}
                   </TableCell>
@@ -783,7 +783,7 @@ export function OrdersTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="orders-rows-per-page"
@@ -797,18 +797,18 @@ export function OrdersTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="orders-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -816,7 +816,7 @@ export function OrdersTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -826,34 +826,34 @@ export function OrdersTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
             <ChevronRightIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
-            className="hidden size-8 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             size="icon"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}

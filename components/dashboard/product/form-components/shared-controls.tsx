@@ -57,17 +57,17 @@ export function CurrencyPicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           disabled={disabled}
           aria-label={t("PRICING_CURRENCY")}
-          className="h-8 shrink-0 cursor-pointer gap-1.5 px-2.5 text-xs"
+          className="h-8 shrink-0 cursor-pointer gap-1.5 rounded-full bg-muted/60 px-3 text-xs hover:bg-muted"
         >
           {value}
           <ChevronsUpDownIcon className="size-3.5 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-40 gap-0 p-1">
+      <PopoverContent align="end" className="w-40 gap-0 rounded-2xl p-1">
         {(["SYP", "USD"] as const).map((currency) => (
           <Button
             key={currency}
@@ -80,7 +80,7 @@ export function CurrencyPicker({
               setOpen(false)
             }}
             className={cn(
-              "h-8 w-full cursor-pointer justify-start text-xs",
+              "h-8 w-full cursor-pointer justify-start rounded-xl text-xs",
               value === currency && "bg-muted font-semibold"
             )}
           >
@@ -124,7 +124,10 @@ export function PricingSummary({
   return (
     <div className="col-span-2 grid grid-cols-3 gap-2 py-1 text-xs tabular-nums">
       <span
-        className={cn(chip, "bg-blue-500/10 text-blue-700 dark:text-blue-400")}
+        className={cn(
+          chip,
+          "bg-blue-500/12 text-blue-700 dark:text-blue-400"
+        )}
       >
         <span>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
         <bdi dir="ltr">
@@ -138,8 +141,8 @@ export function PricingSummary({
             className={cn(
               chip,
               isLoss
-                ? "bg-destructive/10 text-destructive"
-                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                ? "bg-destructive/12 text-destructive"
+                : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
             )}
           >
             <span>
@@ -157,7 +160,7 @@ export function PricingSummary({
                 chip,
                 isLoss
                   ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                  : "bg-violet-500/10 text-violet-700 dark:text-violet-400"
+                  : "bg-violet-500/12 text-violet-700 dark:text-violet-400"
               )}
             >
               <span>{t("QUICK_ADD.MARGIN_LABEL")}</span>
@@ -189,7 +192,10 @@ export function BarcodeScannerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir={isAr ? "rtl" : "ltr"} className="sm:max-w-lg">
+      <DialogContent
+        dir={isAr ? "rtl" : "ltr"}
+        className="rounded-3xl sm:max-w-lg"
+      >
         <DialogHeader className="text-start">
           <div className="flex min-h-8 items-center gap-3 pe-8">
             <DialogTitle className="flex items-center gap-2 text-sm">
@@ -199,6 +205,7 @@ export function BarcodeScannerDialog({
             <div ref={setTorchSlot} />
           </div>
           <DialogDescription className="text-xs">
+            
             {isAr
               ? "وجّه الكاميرا نحو الباركود ليتم التقاطه تلقائياً."
               : "Point the camera at the barcode to capture it automatically."}

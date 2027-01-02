@@ -68,6 +68,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import { importStoreSettings } from "@/lib/actions/settings/mutations/update-settings"
 import type { StoreSettingItem } from "@/lib/actions/settings/types"
+import { cn } from "@/lib/utils"
 import { DeleteSettingDialog } from "./delete-setting-dialog"
 import { SettingForm } from "./setting-form"
 
@@ -79,6 +80,7 @@ interface SettingsTableProps {
   canManage: boolean
   canExport: boolean
   canImport: boolean
+  header?: React.ReactNode
 }
 
 function SortableHeader({
@@ -94,7 +96,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -121,6 +123,7 @@ export function SettingsTable({
   canManage,
   canExport,
   canImport,
+  header,
 }: SettingsTableProps) {
   const t = useTranslations("SettingsManagement")
   const errorT = useTranslations("ActionErrors")
@@ -167,7 +170,12 @@ export function SettingsTable({
       if (filter === "private" && item.isPublic) return false
       if (!query) return true
 
-      return [item.key, item.groupName, item.description, formatCellValue(item.value)]
+      return [
+        item.key,
+        item.groupName,
+        item.description,
+        formatCellValue(item.value),
+      ]
         .filter(Boolean)
         .some((val) => val!.toLocaleLowerCase().includes(query))
     })
@@ -248,7 +256,7 @@ export function SettingsTable({
         ),
         enableHiding: false,
         cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col items-start">
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
             <span
               dir="ltr"
               className="truncate font-mono text-xs font-medium text-foreground"
@@ -270,7 +278,10 @@ export function SettingsTable({
           <SortableHeader column={column} label={t("COLUMN_GROUP")} />
         ),
         cell: ({ row }) => (
-          <Badge variant="secondary" className="font-mono text-[11px]">
+          <Badge
+            variant="secondary"
+            className="rounded-full bg-muted/70 px-2.5 py-0.5 font-mono text-[11px] font-normal"
+          >
             {row.original.groupName}
           </Badge>
         ),
@@ -311,16 +322,17 @@ export function SettingsTable({
         cell: ({ row }) => (
           <Badge
             variant="outline"
-            className={`gap-1 rounded-full px-2 py-0.5 text-xs font-normal ${
+            className={cn(
+              "gap-1.5 rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
               row.original.isPublic
-                ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                : "border-amber-500/30 text-amber-600 dark:text-amber-400"
-            }`}
+                ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+            )}
           >
             {row.original.isPublic ? (
-              <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+              <CircleCheckIcon className="size-3.5 fill-emerald-500 text-background" />
             ) : (
-              <CircleAlertIcon className="size-3 fill-amber-500 text-background" />
+              <CircleAlertIcon className="size-3.5 fill-amber-500 text-background" />
             )}
             <span>
               {row.original.isPublic ? t("PUBLIC_COUNT") : t("PRIVATE_COUNT")}
@@ -345,26 +357,29 @@ export function SettingsTable({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground"
+                    className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                     aria-label={t("ACTIONS_LABEL")}
                   >
                     <MoreHorizontalIcon className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36 text-xs">
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
                   <DropdownMenuItem
                     onClick={() => {
                       setEditingSetting(row.original)
                       setFormOpen(true)
                     }}
-                    className="cursor-pointer"
+                    className="cursor-pointer rounded-xl"
                   >
                     <PencilIcon className="me-2 size-3.5" />
                     {t("EDIT_ACTION")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={() => setDeletingSetting(row.original)}
-                    className="cursor-pointer text-destructive focus:text-destructive"
+                    className="cursor-pointer rounded-xl text-destructive focus:text-destructive"
                   >
                     <Trash2Icon className="me-2 size-3.5" />
                     {t("DELETE_ACTION")}
@@ -401,7 +416,9 @@ export function SettingsTable({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
       <input
         ref={fileInputRef}
         type="file"
@@ -410,208 +427,231 @@ export function SettingsTable({
         onChange={handleImportFile}
       />
 
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPagination((prev) => ({ ...prev, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
-
-          <div className="shrink-0 sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-8">
-                  <FilterIcon className="size-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                {(["all", "public", "private"] as const).map((value) => (
-                  <DropdownMenuItem
-                    key={value}
-                    onClick={() => setFilter(value)}
-                    className="flex items-center justify-between"
-                  >
-                    <span>
-                      {value === "all"
-                        ? t("FILTER_ALL")
-                        : value === "public"
-                          ? t("PUBLIC_COUNT")
-                          : t("PRIVATE_COUNT")}
-                    </span>
-                    <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                      {value === "all"
-                        ? items.length
-                        : value === "public"
-                          ? publicCount
-                          : privateCount}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            {(["all", "public", "private"] as const).map((value) => (
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
               <button
-                key={value}
                 type="button"
                 onClick={() => {
-                  setFilter(value)
+                  setSearch("")
                   setPagination((prev) => ({ ...prev, pageIndex: 0 }))
                 }}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === value
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                {value === "all"
-                  ? t("FILTER_ALL")
-                  : value === "public"
-                    ? t("PUBLIC_COUNT")
-                    : t("PRIVATE_COUNT")}
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {value === "all"
-                    ? items.length
-                    : value === "public"
-                      ? publicCount
-                      : privateCount}
-                </Badge>
+                <XIcon className="size-3.5" />
               </button>
-            ))}
+            )}
           </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="size-8 shrink-0">
-                <Columns3Icon className="size-3.5" />
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((col) => col.getCanHide())
-                .map((col) => (
-                  <DropdownMenuCheckboxItem
-                    key={col.id}
-                    checked={col.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      col.toggleVisibility(Boolean(visible))
-                    }
+            )}
+
+            <div className="shrink-0 sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
                   >
-                    {columnLabels[col.id] ?? col.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {canExport && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExport}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <DownloadIcon className="size-3.5" />
-              <span className="hidden sm:inline">{t("EXPORT_JSON")}</span>
-            </Button>
-          )}
-
-          {canImport && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isImporting}
-              onClick={() => fileInputRef.current?.click()}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <UploadIcon className="size-3.5" />
-              <span className="hidden sm:inline">{t("IMPORT_JSON")}</span>
-            </Button>
-          )}
-
-          {canManage && (
-            <SettingForm
-              open={formOpen}
-              setting={editingSetting}
-              onOpenChange={setFormOpen}
-              onSaved={handleSaved}
-              trigger={
-                <Button
-                  type="button"
-                  onClick={() => setEditingSetting(null)}
-                  size="sm"
-                  className="size-8 shrink-0 gap-1.5 p-0 text-xs sm:h-8 sm:w-auto sm:px-3"
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
                 >
-                  <PlusIcon className="size-3.5" />
-                  <span className="sr-only sm:not-sr-only">
-                    {t("CREATE_SETTING")}
+                  {(["all", "public", "private"] as const).map((value) => (
+                    <DropdownMenuItem
+                      key={value}
+                      onClick={() => setFilter(value)}
+                      className="flex cursor-pointer items-center justify-between rounded-xl"
+                    >
+                      <span>
+                        {value === "all"
+                          ? t("FILTER_ALL")
+                          : value === "public"
+                            ? t("PUBLIC_COUNT")
+                            : t("PRIVATE_COUNT")}
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {value === "all"
+                          ? items.length
+                          : value === "public"
+                            ? publicCount
+                            : privateCount}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {(["all", "public", "private"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setFilter(value)
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+                  }}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === value
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {value === "all"
+                    ? t("FILTER_ALL")
+                    : value === "public"
+                      ? t("PUBLIC_COUNT")
+                      : t("PRIVATE_COUNT")}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      filter === value
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {value === "all"
+                      ? items.length
+                      : value === "public"
+                        ? publicCount
+                        : privateCount}
                   </span>
+                </button>
+              ))}
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                >
+                  <Columns3Icon className="size-3.5" />
                 </Button>
-              }
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((col) => col.getCanHide())
+                  .map((col) => (
+                    <DropdownMenuCheckboxItem
+                      key={col.id}
+                      checked={col.getIsVisible()}
+                      onCheckedChange={(visible) =>
+                        col.toggleVisibility(Boolean(visible))
+                      }
+                      className="rounded-xl"
+                    >
+                      {columnLabels[col.id] ?? col.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {canExport && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleExport}
+                className="h-9 gap-1.5 rounded-full bg-muted/60 px-3.5 text-xs hover:bg-muted"
+              >
+                <DownloadIcon className="size-3.5" />
+                <span className="hidden sm:inline">{t("EXPORT_JSON")}</span>
+              </Button>
+            )}
+
+            {canImport && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isImporting}
+                onClick={() => fileInputRef.current?.click()}
+                className="h-9 gap-1.5 rounded-full bg-muted/60 px-3.5 text-xs hover:bg-muted"
+              >
+                <UploadIcon className="size-3.5" />
+                <span className="hidden sm:inline">{t("IMPORT_JSON")}</span>
+              </Button>
+            )}
+
+            {canManage && (
+              <SettingForm
+                open={formOpen}
+                setting={editingSetting}
+                onOpenChange={setFormOpen}
+                onSaved={handleSaved}
+                trigger={
+                  <Button
+                    type="button"
+                    onClick={() => setEditingSetting(null)}
+                    size="sm"
+                    className="size-9 shrink-0 gap-1.5 rounded-full p-0 text-xs shadow-none sm:w-auto sm:px-4"
+                  >
+                    <PlusIcon className="size-3.5" />
+                    <span className="sr-only sm:not-sr-only">
+                      {t("CREATE_SETTING")}
+                    </span>
+                  </Button>
+                }
+              />
+            )}
+
+            <DeleteSettingDialog
+              setting={deletingSetting}
+              open={Boolean(deletingSetting)}
+              onOpenChange={(open) => {
+                if (!open) setDeletingSetting(null)
+              }}
+              onDeleted={handleDeleted}
             />
-          )}
-
-          <DeleteSettingDialog
-            setting={deletingSetting}
-            open={Boolean(deletingSetting)}
-            onOpenChange={(open) => {
-              if (!open) setDeletingSetting(null)
-            }}
-            onDeleted={handleDeleted}
-          />
+          </div>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto [overflow-anchor:none]">
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -624,7 +664,7 @@ export function SettingsTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
@@ -636,12 +676,12 @@ export function SettingsTable({
                     }}
                     className={
                       canManage
-                        ? "cursor-pointer transition-colors hover:bg-muted/20"
+                        ? "cursor-pointer transition-colors hover:bg-muted/35"
                         : ""
                     }
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -654,7 +694,7 @@ export function SettingsTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     {t("NO_SETTINGS_FOUND")}
                   </TableCell>
@@ -665,7 +705,7 @@ export function SettingsTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="settings-rows-per-page"
@@ -679,12 +719,12 @@ export function SettingsTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="settings-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
@@ -698,7 +738,7 @@ export function SettingsTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -708,35 +748,35 @@ export function SettingsTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeftIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
             <ChevronRightIcon className="size-4 rtl:rotate-180" />
           </Button>
           <Button
-            variant="outline"
-            className="hidden size-8 sm:flex"
+            variant="ghost"
             size="icon"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >

@@ -75,6 +75,7 @@ import {
   type PosCreditCustomerRow,
   type RecordCreditPaymentPayload,
 } from "@/lib/actions/pos-credits"
+import { cn } from "@/lib/utils"
 import { CustomerLedgerDialog } from "./customer-ledger-dialog"
 import { RecordCreditPaymentDialog } from "./record-credit-payment-dialog"
 import { SetCreditLimitDialog } from "./set-credit-limit-dialog"
@@ -120,7 +121,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -137,11 +138,13 @@ function SortableHeader({
 interface PosCreditsTableProps {
   initialCustomers: PosCreditCustomerRow[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function PosCreditsTable({
   initialCustomers,
   initialIsMobile = false,
+  header,
 }: PosCreditsTableProps) {
   const router = useRouter()
   const locale = useLocale()
@@ -407,27 +410,27 @@ export function PosCreditsTable({
 
           return (
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70">
                 {imageUrl ? (
                   <StorageImage
                     src={imageUrl}
                     bucket="avatars"
                     alt={fullName}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-cover"
                   />
                 ) : (
-                  <UserIcon className="size-3.5 text-primary" />
+                  <UserIcon className="size-4 text-primary" />
                 )}
               </div>
-              <div className="flex min-w-0 flex-col items-start">
-                <span className="truncate text-sm font-normal text-foreground">
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="truncate text-sm font-medium text-foreground">
                   {fullName}
                 </span>
                 <span
                   dir="ltr"
-                  className="truncate text-xs font-normal text-foreground/60"
+                  className="truncate text-xs font-normal text-muted-foreground"
                 >
                   {phone}
                 </span>
@@ -456,7 +459,7 @@ export function PosCreditsTable({
                 </span>
                 <Badge
                   variant="outline"
-                  className="rounded-full border-emerald-500/30 px-1.5 py-0 text-[10px] text-emerald-600 dark:text-emerald-400"
+                  className="rounded-full border-transparent bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400"
                 >
                   {t("CREDIT_BALANCE")}
                 </Badge>
@@ -505,17 +508,17 @@ export function PosCreditsTable({
           row.original.is_credit_blocked ? (
             <Badge
               variant="outline"
-              className="gap-1 truncate rounded-full border-destructive/30 px-2 py-0.5 text-xs leading-tight font-normal text-destructive"
+              className="gap-1.5 truncate rounded-full border-transparent bg-destructive/12 px-2.5 py-1 text-[11px] leading-none font-medium text-destructive"
             >
-              <ShieldAlertIcon className="size-3 fill-destructive text-background" />
+              <ShieldAlertIcon className="size-3.5 fill-destructive text-background" />
               {t("BLOCKED")}
             </Badge>
           ) : (
             <Badge
               variant="outline"
-              className="gap-1 truncate rounded-full border-emerald-500/30 px-2 py-0.5 text-xs leading-tight font-normal text-emerald-600 dark:text-emerald-400"
+              className="gap-1.5 truncate rounded-full border-transparent bg-emerald-500/12 px-2.5 py-1 text-[11px] leading-none font-medium text-emerald-700 dark:text-emerald-400"
             >
-              <ShieldCheckIcon className="size-3 fill-emerald-500 text-background" />
+              <ShieldCheckIcon className="size-3.5 fill-emerald-500 text-background" />
               {t("ACTIVE")}
             </Badge>
           ),
@@ -535,30 +538,33 @@ export function PosCreditsTable({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-muted-foreground data-[state=open]:bg-muted"
+                  className="size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                   aria-label={t("ACTIONS_LABEL")}
                 >
                   <MoreHorizontalIcon className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44 text-xs">
+              <DropdownMenuContent
+                align="end"
+                className="w-44 rounded-2xl text-xs"
+              >
                 <DropdownMenuItem
                   onClick={() => setLedgerCustomer(row.original)}
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                 >
                   <HistoryIcon className="me-2 size-3.5" />
                   {t("VIEW_LEDGER_ACTION")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setPayingCustomer(row.original)}
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                 >
                   <WalletIcon className="me-2 size-3.5" />
                   {t("RECORD_PAYMENT_ACTION")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setLimitCustomer(row.original)}
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                 >
                   <SlidersHorizontalIcon className="me-2 size-3.5" />
                   {t("SET_CREDIT_LIMIT_ACTION")}
@@ -566,7 +572,7 @@ export function PosCreditsTable({
                 <DropdownMenuItem
                   disabled={togglingProfileId === row.original.profile_id}
                   onClick={() => void handleToggleBlock(row.original)}
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                 >
                   {row.original.is_credit_blocked ? (
                     <>
@@ -623,16 +629,21 @@ export function PosCreditsTable({
   ]
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {summaryItems.map((item) => (
           <div
             key={item.label}
-            className="rounded-xl border border-border bg-card px-3 py-2.5 shadow-xs last:col-span-2 sm:last:col-span-1"
+            className="rounded-3xl bg-background px-4 py-3.5 last:col-span-2 sm:last:col-span-1"
           >
             <p className="text-[11px] text-muted-foreground">{item.label}</p>
             <p
-              className={`text-sm font-semibold tabular-nums sm:text-base ${item.className}`}
+              className={cn(
+                "mt-0.5 text-base font-semibold tabular-nums sm:text-lg",
+                item.className
+              )}
             >
               {item.value}
             </p>
@@ -640,157 +651,170 @@ export function PosCreditsTable({
         ))}
       </div>
 
-      <div className="flex flex-nowrap items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPagination((p) => ({ ...p, pageIndex: 0 }))
-            }}
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            aria-label={t("SEARCH_PLACEHOLDER")}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex flex-nowrap items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
                 setPagination((p) => ({ ...p, pageIndex: 0 }))
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-              aria-label={t("CLEAR_SEARCH")}
-            >
-              <XIcon className="size-3.5" />
-            </button>
-          )}
-        </div>
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              aria-label={t("SEARCH_PLACEHOLDER")}
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("")
+                  setPagination((p) => ({ ...p, pageIndex: 0 }))
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label={t("CLEAR_SEARCH")}
+              >
+                <XIcon className="size-3.5" />
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          <div className="shrink-0 lg:hidden">
+            <div className="shrink-0 lg:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    aria-label={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map((tab) => (
+                    <DropdownMenuItem
+                      key={tab.key}
+                      onClick={() => {
+                        setFilter(tab.key)
+                        setPagination((p) => ({ ...p, pageIndex: 0 }))
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between rounded-xl",
+                        filter === tab.key && "bg-muted font-semibold"
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {tab.count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 shrink-0 items-center rounded-full bg-muted/60 p-1 lg:inline-flex">
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setFilter(tab.key)
+                    setPagination((p) => ({ ...p, pageIndex: 0 }))
+                  }}
+                  aria-pressed={filter === tab.key}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === tab.key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      filter === tab.key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  aria-label={t("FILTER_BUTTON")}
+                  className="size-9 shrink-0 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40 text-xs">
-                {filterTabs.map((tab) => (
-                  <DropdownMenuItem
-                    key={tab.key}
-                    onClick={() => {
-                      setFilter(tab.key)
-                      setPagination((p) => ({ ...p, pageIndex: 0 }))
-                    }}
-                    className={`flex cursor-pointer items-center justify-between ${
-                      filter === tab.key ? "bg-muted font-semibold" : ""
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <Badge
-                      variant="secondary"
-                      className="px-1 py-0 text-[10px]"
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(visible) =>
+                        column.toggleVisibility(Boolean(visible))
+                      }
+                      className="rounded-xl"
                     >
-                      {tab.count}
-                    </Badge>
-                  </DropdownMenuItem>
-                ))}
+                      {columnLabels[column.id] ?? column.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          <div className="hidden h-8 shrink-0 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 lg:inline-flex">
-            {filterTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  setFilter(tab.key)
-                  setPagination((p) => ({ ...p, pageIndex: 0 }))
-                }}
-                aria-pressed={filter === tab.key}
-                className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  filter === tab.key
-                    ? "bg-muted font-semibold text-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-                <Badge
-                  variant="secondary"
-                  className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-                >
-                  {tab.count}
-                </Badge>
-              </button>
-            ))}
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 shrink-0"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((column) => column.getCanHide())
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(visible) =>
-                      column.toggleVisibility(Boolean(visible))
-                    }
-                  >
-                    {columnLabels[column.id] ?? column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -803,16 +827,16 @@ export function PosCreditsTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
                     key={row.id}
                     onClick={() => setLedgerCustomer(row.original)}
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -825,7 +849,7 @@ export function PosCreditsTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-28 text-center text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     <div className="flex flex-col items-center gap-2">
                       <UserIcon className="size-5 opacity-60" />
@@ -837,10 +861,10 @@ export function PosCreditsTable({
                       {hasActiveFilters && (
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
                           onClick={resetFilters}
-                          className="h-8 gap-1 text-xs"
+                          className="h-8 gap-1 rounded-full bg-muted/60 px-3 text-xs hover:bg-muted"
                         >
                           <RotateCcwIcon className="size-3" />
                           {t("FILTER_ALL")}
@@ -855,7 +879,7 @@ export function PosCreditsTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="pos-credits-rows-per-page"
@@ -869,18 +893,18 @@ export function PosCreditsTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="pos-credits-rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -888,7 +912,7 @@ export function PosCreditsTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -898,9 +922,9 @@ export function PosCreditsTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -909,9 +933,9 @@ export function PosCreditsTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -920,9 +944,9 @@ export function PosCreditsTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -931,9 +955,9 @@ export function PosCreditsTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-8 sm:flex"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

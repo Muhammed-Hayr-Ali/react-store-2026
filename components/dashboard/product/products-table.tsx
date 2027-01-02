@@ -278,7 +278,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -323,8 +323,8 @@ function DraggableTableHead({
       style={style}
       colSpan={header.colSpan}
       className={cn(
-        "text-xs font-medium text-muted-foreground",
-        isDragging && "relative z-20 bg-muted/95 shadow-md"
+        "h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground",
+        isDragging && "relative z-20 rounded-xl bg-background/95"
       )}
     >
       {header.isPlaceholder ? null : (
@@ -335,7 +335,7 @@ function DraggableTableHead({
               {...attributes}
               {...listeners}
               aria-label={dragHandleLabel}
-              className="cursor-grab touch-none rounded p-0.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing"
+              className="cursor-grab touch-none rounded-full p-0.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing"
             >
               <GripVerticalIcon className="size-3.5" />
             </button>
@@ -352,11 +352,13 @@ function DraggableTableHead({
 interface ProductsTableProps {
   data: AdminProductSummary[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 export function ProductsTable({
   data: initialData,
   initialIsMobile = false,
+  header,
 }: ProductsTableProps) {
   const t = useTranslations("ProductsManagement")
   const locale = useLocale()
@@ -561,25 +563,25 @@ export function ProductsTable({
               : null
           return (
             <div className="flex items-center gap-2.5">
-              <div className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] bg-secondary text-foreground corner-squircle">
+              <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted/70 text-foreground">
                 {imageSrc ? (
                   <StorageImage
                     src={imageSrc}
                     bucket="public"
                     alt={product.name}
                     fill
-                    sizes="28px"
+                    sizes="36px"
                     className="size-full object-contain"
                   />
                 ) : (
-                  <PackageIcon className="size-3.5 text-primary" />
+                  <PackageIcon className="size-4 text-primary" />
                 )}
               </div>
-              <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
+              <div className="flex max-w-xs min-w-0 flex-col gap-0.5 sm:max-w-md">
                 <Link
                   href={`/dashboard/products/${product.slug}/edit`}
                   onClick={(e) => e.stopPropagation()}
-                  className="truncate text-sm font-normal text-foreground transition-colors hover:text-primary hover:underline"
+                  className="truncate text-sm font-medium text-foreground transition-colors hover:text-primary hover:underline"
                 >
                   {product.name}
                 </Link>
@@ -601,8 +603,8 @@ export function ProductsTable({
         ),
         cell: ({ row }) => (
           <Badge
-            variant="outline"
-            className="px-2 py-0.5 text-xs font-normal text-muted-foreground"
+            variant="secondary"
+            className="rounded-full bg-muted/70 px-2.5 py-0.5 text-[11px] font-normal text-muted-foreground"
           >
             {row.original.category_name || "—"}
           </Badge>
@@ -650,20 +652,23 @@ export function ProductsTable({
           )
           const expirationBadgeClass =
             daysUntilExpiration < 0
-              ? "border-destructive/40 bg-destructive/10 text-destructive dark:text-red-400"
+              ? "bg-destructive/12 text-destructive dark:text-red-400"
               : daysUntilExpiration <= 7
-                ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
+                ? "bg-red-500/12 text-red-700 dark:text-red-400"
                 : daysUntilExpiration <= 30
-                  ? "border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                  ? "bg-orange-500/12 text-orange-700 dark:text-orange-400"
                   : daysUntilExpiration <= 90
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                    ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                    : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
 
           return (
             <div className="flex justify-center text-xs tabular-nums">
               <Badge
                 variant="outline"
-                className={`text-xs font-normal ${expirationBadgeClass}`}
+                className={cn(
+                  "rounded-full border-transparent px-2.5 py-0.5 text-[11px] font-medium",
+                  expirationBadgeClass
+                )}
               >
                 <time dateTime={expirationDate}>{expirationDate}</time>
               </Badge>
@@ -686,11 +691,12 @@ export function ProductsTable({
           return (
             <div className="text-center tabular-nums">
               <span
-                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-normal ${
+                className={cn(
+                  "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium",
                   isLow
-                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                }`}
+                    ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                    : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                )}
               >
                 {stock}
               </span>
@@ -718,7 +724,7 @@ export function ProductsTable({
 
           return (
             <div className="flex items-center gap-1.5 text-xs font-normal tabular-nums">
-              <span>{String(packCost/100)}</span>
+              <span>{String(packCost / 100)}</span>
               <span className="font-mono text-[10px] text-muted-foreground">
                 {currency}
               </span>
@@ -750,10 +756,10 @@ export function ProductsTable({
             <Badge
               variant="outline"
               className={cn(
-                "gap-1.5 truncate rounded-full px-2.5 py-0.5 text-xs leading-tight font-normal",
+                "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 isUsd
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-border bg-muted/60 text-foreground/80"
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                  : "bg-muted/70 text-foreground/80"
               )}
             >
               {isUsd ? (
@@ -778,16 +784,17 @@ export function ProductsTable({
           return (
             <Badge
               variant="outline"
-              className={`gap-1 truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal ${
+              className={cn(
+                "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                 isActive
-                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                  : "border-amber-500/30 text-amber-600 dark:text-amber-400"
-              }`}
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+              )}
             >
               {isActive ? (
-                <CircleCheckIcon className="size-3 fill-emerald-500 text-background" />
+                <CircleCheckIcon className="size-3.5 fill-emerald-500 text-background" />
               ) : (
-                <CircleAlertIcon className="size-3 fill-amber-500 text-background" />
+                <CircleAlertIcon className="size-3.5 fill-amber-500 text-background" />
               )}
               <span className="capitalize">
                 {isActive ? t("STATUS_ACTIVE") : t("STATUS_INACTIVE")}
@@ -843,15 +850,18 @@ export function ProductsTable({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
+                  className="flex size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
                   size="icon"
                 >
                   <MoreHorizontalIcon className="size-4" />
                   <span className="sr-only">{t("ACTIONS_LABEL")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44 text-xs">
-                <DropdownMenuItem asChild>
+              <DropdownMenuContent
+                align="end"
+                className="w-44 rounded-2xl text-xs"
+              >
+                <DropdownMenuItem asChild className="rounded-xl">
                   <Link
                     href={`/product/${row.original.slug}`}
                     target="_blank"
@@ -862,7 +872,7 @@ export function ProductsTable({
                   </Link>
                 </DropdownMenuItem>
 
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem asChild className="rounded-xl">
                   <Link
                     href={`/dashboard/products/${row.original.slug}/edit`}
                     className="flex cursor-pointer items-center"
@@ -873,7 +883,7 @@ export function ProductsTable({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                   onClick={() => {
                     toast.promise(duplicateProduct(row.original.id), {
                       loading: t("DUPLICATING_PRODUCT"),
@@ -899,7 +909,7 @@ export function ProductsTable({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  className="cursor-pointer"
+                  className="cursor-pointer rounded-xl"
                   onClick={() => {
                     navigator.clipboard.writeText(
                       `${window.location.origin}/product/${row.original.slug}`
@@ -927,7 +937,7 @@ export function ProductsTable({
                 >
                   <DropdownMenuItem
                     onSelect={(e) => e.preventDefault()}
-                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    className="cursor-pointer rounded-xl text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
                     <Trash2Icon className="me-2 size-3.5" />
                     <span>{t("DELETE_PRODUCT")}</span>
@@ -1009,235 +1019,24 @@ export function ProductsTable({
     created_at: t("COLUMN_CREATED_AT"),
   }
 
+  const filterTabs = [
+    ["all", t("FILTER_ALL"), data.length],
+    ["active", t("FILTER_ACTIVE"), activeCount],
+    ["low-stock", t("FILTER_LOW_STOCK"), lowStockCount],
+  ] as const
+
   return (
-    <div className="flex w-full flex-col justify-start gap-4">
-      <div className="flex w-full items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              table.setPageIndex(0)
-            }}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("")
-                table.setPageIndex(0)
-              }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-              <span className="sr-only">{t("CLEAR_SEARCH")}</span>
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetFilters()
-                table.setPageIndex(0)
-              }}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
-
-          <div className="block sm:hidden">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="size-8"
-                  title={t("FILTER_BUTTON")}
-                >
-                  <FilterIcon className="size-3.5" />
-                  <span className="sr-only">{t("FILTER_BUTTON")}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("all")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ALL")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {data.length}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("active")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ACTIVE")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {activeCount}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("low-stock")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_LOW_STOCK")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {lowStockCount}
-                  </Badge>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("all")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "all"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ALL")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {data.length}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("active")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "active"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ACTIVE")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {activeCount}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("low-stock")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "low-stock"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_LOW_STOCK")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {lowStockCount}
-              </Badge>
-            </button>
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8"
-                title={t("TOGGLE_COLUMNS")}
-              >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter(
-                  (column) =>
-                    typeof column.accessorFn !== "undefined" &&
-                    column.getCanHide()
-                )
-                .map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      column.toggleVisibility(Boolean(value))
-                    }
-                  >
-                    {columnLabelsMap[column.id] || column.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Link href="/dashboard/products/create">
-            <Button
-              variant="default"
-              size="icon"
-              className="size-8 sm:hidden"
-              title={t("ADD_PRODUCT")}
-            >
-              <PlusIcon className="size-3.5" />
-              <span className="sr-only">{t("ADD_PRODUCT")}</span>
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              className="hidden h-8 gap-1.5 px-3 text-xs sm:inline-flex"
-            >
-              <PlusIcon className="size-3.5" />
-              <span>{t("ADD_PRODUCT")}</span>
-            </Button>
-          </Link>
-        </div>
-      </div>
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
 
       {!isPrefsReady ? (
-        <div className="w-full overflow-hidden rounded-xl border border-border bg-card p-4 shadow-xs">
+        <div className="w-full overflow-hidden rounded-3xl bg-background p-4">
           <div className="space-y-3">
-            <div className="h-8 w-full animate-pulse rounded-md bg-muted/60" />
+            <div className="h-9 w-full animate-pulse rounded-full bg-muted/60" />
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-10 w-full animate-pulse rounded-md bg-muted/40"
+                className="h-11 w-full animate-pulse rounded-2xl bg-muted/40"
               />
             ))}
           </div>
@@ -1245,10 +1044,187 @@ export function ProductsTable({
       ) : (
         <div
           className={cn(
-            "w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-opacity",
+            "overflow-hidden rounded-3xl bg-background transition-opacity",
             isRefreshing && "opacity-70"
           )}
         >
+          <div className="flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+            <div className="relative min-w-0 flex-1">
+              <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder={t("SEARCH_PLACEHOLDER")}
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  table.setPageIndex(0)
+                }}
+                className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("")
+                    table.setPageIndex(0)
+                  }}
+                  className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <XIcon className="size-3.5" />
+                  <span className="sr-only">{t("CLEAR_SEARCH")}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    resetFilters()
+                    table.setPageIndex(0)
+                  }}
+                  className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <RotateCcwIcon className="size-3" />
+                  <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+                </Button>
+              )}
+
+              <div className="block sm:hidden">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                      title={t("FILTER_BUTTON")}
+                    >
+                      <FilterIcon className="size-3.5" />
+                      <span className="sr-only">{t("FILTER_BUTTON")}</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-40 rounded-2xl text-xs"
+                  >
+                    {filterTabs.map(([key, label, count]) => (
+                      <DropdownMenuItem
+                        key={key}
+                        onClick={() => {
+                          setCurrentTab(key)
+                          table.setPageIndex(0)
+                        }}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-between rounded-xl",
+                          currentTab === key && "bg-muted font-semibold"
+                        )}
+                      >
+                        <span>{label}</span>
+                        <Badge
+                          variant="secondary"
+                          className="rounded-full px-1.5 py-0 text-[10px]"
+                        >
+                          {count}
+                        </Badge>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              <div className="hidden h-9 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+                {filterTabs.map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setCurrentTab(key)
+                      table.setPageIndex(0)
+                    }}
+                    className={cn(
+                      "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                      currentTab === key
+                        ? "bg-foreground font-semibold text-background"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                        currentTab === key
+                          ? "bg-background/20 text-background"
+                          : "bg-background/80 text-muted-foreground"
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                    title={t("TOGGLE_COLUMNS")}
+                  >
+                    <Columns3Icon className="size-3.5" />
+                    <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {table
+                    .getAllColumns()
+                    .filter(
+                      (column) =>
+                        typeof column.accessorFn !== "undefined" &&
+                        column.getCanHide()
+                    )
+                    .map((column) => (
+                      <DropdownMenuCheckboxItem
+                        key={column.id}
+                        checked={column.getIsVisible()}
+                        onCheckedChange={(value) =>
+                          column.toggleVisibility(Boolean(value))
+                        }
+                        className="rounded-xl"
+                      >
+                        {columnLabelsMap[column.id] || column.id}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <Link href="/dashboard/products/create">
+                <Button
+                  variant="default"
+                  size="icon"
+                  className="size-9 rounded-full shadow-none sm:hidden"
+                  title={t("ADD_PRODUCT")}
+                >
+                  <PlusIcon className="size-3.5" />
+                  <span className="sr-only">{t("ADD_PRODUCT")}</span>
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  className="hidden h-9 gap-1.5 rounded-full px-4 text-xs shadow-none sm:inline-flex"
+                >
+                  <PlusIcon className="size-3.5" />
+                  <span>{t("ADD_PRODUCT")}</span>
+                </Button>
+              </Link>
+            </div>
+          </div>
+
           <div
             ref={tableScrollRef}
             className="overflow-x-auto [overflow-anchor:none]"
@@ -1258,10 +1234,13 @@ export function ProductsTable({
               collisionDetection={closestCenter}
               onDragEnd={handleColumnDragEnd}
             >
-              <Table className="w-full">
-                <TableHeader className="bg-muted/40">
+              <Table className="w-full border-separate border-spacing-0">
+                <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id}>
+                    <TableRow
+                      key={headerGroup.id}
+                      className="hover:bg-transparent"
+                    >
                       <SortableContext
                         items={sortableColumnIds}
                         strategy={horizontalListSortingStrategy}
@@ -1280,7 +1259,7 @@ export function ProductsTable({
                     </TableRow>
                   ))}
                 </TableHeader>
-                <TableBody>
+                <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
                   {table.getRowModel().rows?.length ? (
                     table.getRowModel().rows.map((row) => (
                       <TableRow
@@ -1290,10 +1269,10 @@ export function ProductsTable({
                             `/dashboard/products/${row.original.slug}/edit`
                           )
                         }
-                        className="cursor-pointer transition-colors hover:bg-muted/20"
+                        className="cursor-pointer transition-colors hover:bg-muted/35"
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className="py-2.5">
+                          <TableCell key={cell.id} className="px-4 py-3">
                             {flexRender(
                               cell.column.columnDef.cell,
                               cell.getContext()
@@ -1306,7 +1285,7 @@ export function ProductsTable({
                     <TableRow>
                       <TableCell
                         colSpan={columns.length}
-                        className="h-28 text-center text-xs text-muted-foreground"
+                        className="h-32 text-center text-xs text-muted-foreground"
                       >
                         {t("NO_PRODUCTS_FOUND")}
                       </TableCell>
@@ -1319,7 +1298,7 @@ export function ProductsTable({
         </div>
       )}
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="rows-per-page"
@@ -1339,12 +1318,12 @@ export function ProductsTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-18 shrink-0 text-xs"
+              className="h-8 w-18 shrink-0 rounded-full border-0 bg-muted/60 text-xs shadow-none"
               id="rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {PAGE_SIZE_OPTIONS.map((pageSize) => (
                   <SelectItem
@@ -1358,7 +1337,7 @@ export function ProductsTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap sm:ms-2">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums sm:ms-2">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -1368,8 +1347,8 @@ export function ProductsTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-8 p-0 sm:flex"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
@@ -1378,9 +1357,9 @@ export function ProductsTable({
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
@@ -1389,9 +1368,9 @@ export function ProductsTable({
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
@@ -1400,9 +1379,9 @@ export function ProductsTable({
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
-            className="hidden size-8 sm:flex"
+            variant="ghost"
             size="icon"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}

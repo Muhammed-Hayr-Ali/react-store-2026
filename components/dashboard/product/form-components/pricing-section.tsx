@@ -55,7 +55,10 @@ function MoneyInput({
   onChange: (nextStored: number | null) => void
   onFocusExtra?: (e: React.FocusEvent<HTMLInputElement>) => void
   onBlurExtra?: () => void
-} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "onFocus" | "onBlur">) {
+} & Omit<
+  React.ComponentProps<typeof Input>,
+  "value" | "onChange" | "onFocus" | "onBlur"
+>) {
   const formatted = formatStoredMoneyForInput(value, currency)
   const [draft, setDraft] = React.useState(formatted)
   const [isFocused, setIsFocused] = React.useState(false)
@@ -85,7 +88,6 @@ function MoneyInput({
           return
         }
 
-        // السماح بكتابة الأرقام والفاصلة العشرية دون ارتداد أثناء الطباعة (مثل 13. أو 13.1 أو 13.15)
         const normalized = trimmed.replace(",", ".")
         if (currency === "USD") {
           if (!/^\d*(\.\d{0,2})?$/.test(normalized)) return
@@ -153,9 +155,7 @@ function PricingInfoBar({
   const scale = currency === "USD" ? 100 : 1
 
   const convertedSypPrice =
-    currency === "USD"
-      ? toSypPrice({ price, pricingCurrency: "USD" })
-      : null
+    currency === "USD" ? toSypPrice({ price, pricingCurrency: "USD" }) : null
   const convertedSypCompareAt =
     currency === "USD" && compareAtPrice != null
       ? toSypPrice({
@@ -192,9 +192,9 @@ function PricingInfoBar({
   if (currency !== "USD" && !hasCost) return null
 
   return (
-    <div className="col-span-2 overflow-hidden rounded-xl border border-border/70 bg-muted/30">
+    <div className="col-span-2 overflow-hidden rounded-2xl bg-muted/40">
       {currency === "USD" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/60 px-3.5 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 bg-background/60 px-3.5 py-2 text-xs">
           <div className="flex items-center gap-2">
             <ArrowLeftRightIcon className="size-3.5 text-primary" />
             <span className="text-muted-foreground">
@@ -237,7 +237,7 @@ function PricingInfoBar({
       )}
 
       {hasCost && (
-        <div className="grid grid-cols-3 divide-x divide-border/60 text-xs tabular-nums rtl:divide-x-reverse">
+        <div className="grid grid-cols-3 divide-x divide-border/50 text-xs tabular-nums rtl:divide-x-reverse">
           <div className="flex flex-col gap-0.5 px-3.5 py-2.5">
             <span className="text-[10px] font-medium text-muted-foreground">
               {tPos("QUICK_ADD.UNIT_COST_LABEL")}
@@ -342,12 +342,14 @@ export function PricingSection({
   }
 
   return (
-    <div className="order-3 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <DollarSignIcon className="size-4 text-primary" />
+    <div className="order-3 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <DollarSignIcon className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("PRICING")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -384,7 +386,7 @@ export function PricingSection({
                 currency={productPricingCurrency}
                 emptyValue={null}
                 placeholder={t("OPTIONAL")}
-                className="h-8 text-xs tabular-nums"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs tabular-nums shadow-none focus-visible:ring-1 focus-visible:ring-border"
                 onFocusExtra={() => capturePackFollowers("pack_cost")}
                 onChange={(next) => {
                   field.onChange(next)
@@ -412,7 +414,7 @@ export function PricingSection({
                 step="1"
                 min="1"
                 inputMode="numeric"
-                className="h-8 text-xs tabular-nums"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs tabular-nums shadow-none focus-visible:ring-1 focus-visible:ring-border"
                 value={
                   field.value === null || field.value === undefined
                     ? ""
@@ -451,7 +453,7 @@ export function PricingSection({
                 currency={productPricingCurrency}
                 emptyValue={0}
                 aria-invalid={fieldState.invalid}
-                className="h-8 text-xs tabular-nums"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs tabular-nums shadow-none focus-visible:ring-1 focus-visible:ring-border"
                 onChange={(next) => {
                   field.onChange(next ?? 0)
                   void trigger("compare_at_price")
@@ -486,7 +488,7 @@ export function PricingSection({
                 currency={productPricingCurrency}
                 emptyValue={null}
                 placeholder={t("OPTIONAL")}
-                className="h-8 text-xs tabular-nums"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs tabular-nums shadow-none focus-visible:ring-1 focus-visible:ring-border"
                 onChange={(next) => field.onChange(next)}
               />
               {fieldState.invalid && (

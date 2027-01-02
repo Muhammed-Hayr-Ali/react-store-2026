@@ -65,11 +65,13 @@ export function BasicInfoSection({
   }
 
   return (
-    <div className="order-1 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-      <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-        <PackageIcon className="size-4 text-primary" />
+    <div className="order-1 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+      <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+        <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+          <PackageIcon className="size-4" />
+        </span>
         <div>
-          <h2 className="text-sm font-semibold text-card-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             {t("BASIC_INFORMATION")}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -93,10 +95,13 @@ export function BasicInfoSection({
                   {...field}
                   id="product-name"
                   placeholder={t("PRODUCT_NAME_PLACEHOLDER")}
-                  className="text-xs"
+                  className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                   onChange={(e) => {
                     field.onChange(e)
-                    if (!isEditing && (!isSlugDirty || !isSlugLockedRef.current)) {
+                    if (
+                      !isEditing &&
+                      (!isSlugDirty || !isSlugLockedRef.current)
+                    ) {
                       setValue("slug", generateSlug(e.target.value), {
                         shouldValidate: true,
                         shouldDirty: true,
@@ -124,10 +129,11 @@ export function BasicInfoSection({
                     {...field}
                     id="product-slug"
                     placeholder={t("URL_SLUG_PLACEHOLDER")}
-                    className="pe-9 font-mono text-xs"
+                    className="h-9 rounded-full border-0 bg-muted/60 ps-3.5 pe-10 font-mono text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                     dir="ltr"
                     onChange={(e) => {
-                      isSlugLockedRef.current = isEditing || e.target.value !== ""
+                      isSlugLockedRef.current =
+                        isEditing || e.target.value !== ""
                       field.onChange(e)
                     }}
                     onBlur={() => {
@@ -154,7 +160,7 @@ export function BasicInfoSection({
                           ? "توليد Slug"
                           : "Generate slug"
                       }
-                      className="pointer-events-auto size-7 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                      className="pointer-events-auto size-7 cursor-pointer rounded-full text-muted-foreground transition-none hover:bg-background/80 hover:text-primary"
                     >
                       <Wand2Icon className="size-3.5" />
                     </Button>
@@ -183,7 +189,7 @@ export function BasicInfoSection({
                   {descriptionValue.length}/500
                 </span>
               </div>
-              <InputGroup>
+              <InputGroup className="rounded-2xl border-0 bg-muted/60 shadow-none">
                 <InputGroupTextarea
                   {...field}
                   id="product-description"
@@ -192,7 +198,7 @@ export function BasicInfoSection({
                   placeholder={t("DESCRIPTION_PLACEHOLDER")}
                   rows={4}
                   maxLength={500}
-                  className="resize-y text-xs"
+                  className="resize-y border-0 bg-transparent text-xs shadow-none focus-visible:ring-0"
                 />
               </InputGroup>
               {fieldState.invalid && (

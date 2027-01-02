@@ -92,80 +92,66 @@ interface RoleColorStyle {
 }
 
 const DEFAULT_ROLE_COLOR: RoleColorStyle = {
-  boxClass: "bg-slate-600 border-slate-700/40",
-  badgeClass: "border-border bg-muted/60 text-muted-foreground",
+  boxClass: "bg-slate-600",
+  badgeClass: "bg-muted/70 text-muted-foreground",
 }
 
 const ROLE_COLOR_MAP: Record<string, RoleColorStyle> = {
   admin: {
-    boxClass: "bg-emerald-600 border-emerald-700/40",
-    badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    boxClass: "bg-emerald-600",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   },
   administrator: {
-    boxClass: "bg-emerald-600 border-emerald-700/40",
-    badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    boxClass: "bg-emerald-600",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
   },
   super_admin: {
-    boxClass: "bg-rose-600 border-rose-700/40",
-    badgeClass:
-      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+    boxClass: "bg-rose-600",
+    badgeClass: "bg-rose-500/12 text-rose-700 dark:text-rose-400",
   },
   owner: {
-    boxClass: "bg-amber-600 border-amber-700/40",
-    badgeClass:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    boxClass: "bg-amber-600",
+    badgeClass: "bg-amber-500/12 text-amber-700 dark:text-amber-400",
   },
   manager: {
-    boxClass: "bg-blue-600 border-blue-700/40",
-    badgeClass:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+    boxClass: "bg-blue-600",
+    badgeClass: "bg-blue-500/12 text-blue-700 dark:text-blue-400",
   },
   moderator: {
-    boxClass: "bg-indigo-600 border-indigo-700/40",
-    badgeClass:
-      "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
+    boxClass: "bg-indigo-600",
+    badgeClass: "bg-indigo-500/12 text-indigo-700 dark:text-indigo-400",
   },
   editor: {
-    boxClass: "bg-cyan-600 border-cyan-700/40",
-    badgeClass:
-      "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
+    boxClass: "bg-cyan-600",
+    badgeClass: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-400",
   },
   support: {
-    boxClass: "bg-violet-600 border-violet-700/40",
-    badgeClass:
-      "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400",
+    boxClass: "bg-violet-600",
+    badgeClass: "bg-violet-500/12 text-violet-700 dark:text-violet-400",
   },
   sales: {
-    boxClass: "bg-teal-600 border-teal-700/40",
-    badgeClass:
-      "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-400",
+    boxClass: "bg-teal-600",
+    badgeClass: "bg-teal-500/12 text-teal-700 dark:text-teal-400",
   },
   inventory: {
-    boxClass: "bg-orange-600 border-orange-700/40",
-    badgeClass:
-      "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-400",
+    boxClass: "bg-orange-600",
+    badgeClass: "bg-orange-500/12 text-orange-700 dark:text-orange-400",
   },
   accountant: {
-    boxClass: "bg-lime-600 border-lime-700/40",
-    badgeClass:
-      "border-lime-500/30 bg-lime-500/10 text-lime-700 dark:text-lime-400",
+    boxClass: "bg-lime-600",
+    badgeClass: "bg-lime-500/12 text-lime-700 dark:text-lime-400",
   },
   viewer: {
-    boxClass: "bg-slate-600 border-slate-700/40",
-    badgeClass:
-      "border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-400",
+    boxClass: "bg-slate-600",
+    badgeClass: "bg-slate-500/12 text-slate-700 dark:text-slate-400",
   },
   user: {
-    boxClass: "bg-zinc-600 border-zinc-700/40",
-    badgeClass:
-      "border-zinc-500/30 bg-zinc-500/10 text-zinc-700 dark:text-zinc-400",
+    boxClass: "bg-zinc-600",
+    badgeClass: "bg-zinc-500/12 text-zinc-700 dark:text-zinc-400",
   },
   customer: {
-    boxClass: "bg-pink-600 border-pink-700/40",
-    badgeClass:
-      "border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-400",
+    boxClass: "bg-pink-600",
+    badgeClass: "bg-pink-500/12 text-pink-700 dark:text-pink-400",
   },
 }
 
@@ -190,7 +176,7 @@ function SortableHeader({
     <button
       type="button"
       onClick={() => column.toggleSorting(sorted === "asc")}
-      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
     >
       <span>{label}</span>
       {sorted === "asc" ? (
@@ -207,6 +193,7 @@ function SortableHeader({
 interface RolesTableProps {
   initialRoles: RoleRecord[]
   initialIsMobile?: boolean
+  header?: React.ReactNode
 }
 
 interface RoleRowActionsProps {
@@ -230,14 +217,17 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="flex size-7 text-muted-foreground data-[state=open]:bg-muted"
+                className="flex size-8 rounded-full text-muted-foreground hover:bg-muted/70 data-[state=open]:bg-muted"
               >
                 <MoreHorizontalIcon className="size-4" />
                 <span className="sr-only">{t("ACTIONS_LABEL")}</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              <DropdownMenuItem asChild>
+            <DropdownMenuContent
+              align="end"
+              className="w-40 rounded-2xl text-xs"
+            >
+              <DropdownMenuItem asChild className="rounded-xl">
                 <Link
                   href={`${APP_ROUTES.DASHBOARD.TEAM.ROLES}/${role.id}/edit`}
                   className="flex cursor-pointer items-center"
@@ -246,8 +236,8 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
                   {t("EDIT_ROLE")}
                 </Link>
               </DropdownMenuItem>
-              <AlertDialogTrigger>
-                <DropdownMenuItem className="cursor-pointer text-destructive focus:text-destructive">
+              <AlertDialogTrigger asChild>
+                <DropdownMenuItem className="cursor-pointer rounded-xl text-destructive focus:text-destructive">
                   <Trash2Icon className="me-2 size-3.5" />
                   {t("DELETE_ROLE")}
                 </DropdownMenuItem>
@@ -263,6 +253,7 @@ function RoleRowActions({ role, onDeleted }: RoleRowActionsProps) {
 export function RolesTable({
   initialRoles,
   initialIsMobile = false,
+  header,
 }: RolesTableProps) {
   const t = useTranslations("RolesManagement")
   const isMobile = useIsMobile()
@@ -388,17 +379,17 @@ export function RolesTable({
             <div className="flex items-center gap-2.5">
               <div
                 className={cn(
-                  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[50%] border corner-squircle",
+                  "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full",
                   colorStyle.boxClass
                 )}
               >
-                <ShieldIcon className="size-3.5 text-white" />
+                <ShieldIcon className="size-4 text-white" />
               </div>
-              <div className="flex max-w-xs min-w-0 flex-col sm:max-w-md">
-                <span className="truncate text-sm font-normal text-foreground capitalize">
+              <div className="flex max-w-xs min-w-0 flex-col gap-0.5 sm:max-w-md">
+                <span className="truncate text-sm font-medium text-foreground capitalize">
                   {row.original.name}
                 </span>
-                <span className="truncate font-mono text-[11px] text-muted-foreground hidden md:flex">
+                <span className="hidden truncate font-mono text-[11px] text-muted-foreground md:flex">
                   {row.original.description || t("NO_DESCRIPTION")}
                 </span>
               </div>
@@ -424,12 +415,12 @@ export function RolesTable({
               <Badge
                 variant="outline"
                 className={cn(
-                  "truncate rounded-full px-2 py-0.5 text-xs leading-tight font-normal",
+                  "gap-1.5 truncate rounded-full border-transparent px-2.5 py-1 text-[11px] leading-none font-medium",
                   colorStyle.badgeClass
                 )}
               >
                 <LayersIcon className="size-3 opacity-80" />
-                <span dir="ltr">
+                <span dir="ltr" className="tabular-nums">
                   {row.original.permissions?.length || 0} / {totalPermissions}
                 </span>
               </Badge>
@@ -506,237 +497,203 @@ export function RolesTable({
     permissions: t("COLUMN_PERMISSIONS"),
   }
 
+  const filterTabs = [
+    ["all", t("FILTER_ALL"), data.length],
+    ["active", t("FILTER_ACTIVE"), activeCount],
+    ["empty", t("FILTER_EMPTY"), emptyCount],
+  ] as const
+
   return (
-    <div className="flex w-full flex-col justify-start gap-4">
-      <div className="flex w-full items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="absolute inset-s-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder={t("SEARCH_PLACEHOLDER")}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              table.setPageIndex(0)
-            }}
-            className="h-8 w-full ps-8 pe-8 text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("")
+    <div className="w-full max-w-none space-y-3 rounded-[2rem] bg-muted/60 p-2 sm:p-3 md:p-4">
+      {header && <div className="px-1">{header}</div>}
+
+      <div className="overflow-hidden rounded-3xl bg-background">
+        <div className="flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 sm:px-4">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon className="absolute inset-s-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder={t("SEARCH_PLACEHOLDER")}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
                 table.setPageIndex(0)
               }}
-              className="absolute inset-e-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <XIcon className="size-3.5" />
-              <span className="sr-only">{t("CLEAR_SEARCH")}</span>
-            </button>
-          )}
-        </div>
+              className="h-9 w-full rounded-full border-0 bg-muted/60 ps-9 pe-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("")
+                  table.setPageIndex(0)
+                }}
+                className="absolute inset-e-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <XIcon className="size-3.5" />
+                <span className="sr-only">{t("CLEAR_SEARCH")}</span>
+              </button>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetFilters()
-                table.setPageIndex(0)
-              }}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <RotateCcwIcon className="size-3" />
-              <span className="hidden md:inline">{t("FILTER_ALL")}</span>
-            </Button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  resetFilters()
+                  table.setPageIndex(0)
+                }}
+                className="h-9 gap-1 rounded-full bg-muted/50 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcwIcon className="size-3" />
+                <span className="hidden md:inline">{t("FILTER_ALL")}</span>
+              </Button>
+            )}
 
-          <div className="block sm:hidden">
+            <div className="block sm:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-9 rounded-full border-0 bg-muted/60 shadow-none"
+                    title={t("FILTER_BUTTON")}
+                  >
+                    <FilterIcon className="size-3.5" />
+                    <span className="sr-only">{t("FILTER_BUTTON")}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-40 rounded-2xl text-xs"
+                >
+                  {filterTabs.map(([key, label, count]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      onClick={() => {
+                        setCurrentTab(key)
+                        table.setPageIndex(0)
+                      }}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between rounded-xl",
+                        currentTab === key && "bg-muted font-semibold"
+                      )}
+                    >
+                      <span>{label}</span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full px-1.5 py-0 text-[10px]"
+                      >
+                        {count}
+                      </Badge>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="hidden h-9 items-center rounded-full bg-muted/60 p-1 sm:inline-flex">
+              {filterTabs.map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setCurrentTab(key)
+                    table.setPageIndex(0)
+                  }}
+                  className={cn(
+                    "inline-flex h-full cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium transition-colors",
+                    currentTab === key
+                      ? "bg-foreground font-semibold text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                  <span
+                    className={cn(
+                      "ms-1.5 rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      currentTab === key
+                        ? "bg-background/20 text-background"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="size-8"
-                  title={t("FILTER_BUTTON")}
+                  className="size-9 rounded-full border-0 bg-muted/60 shadow-none hover:bg-muted"
+                  title={t("TOGGLE_COLUMNS")}
                 >
-                  <FilterIcon className="size-3.5" />
-                  <span className="sr-only">{t("FILTER_BUTTON")}</span>
+                  <Columns3Icon className="size-3.5" />
+                  <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-36 text-xs">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("all")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ALL")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {data.length}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("active")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_ACTIVE")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {activeCount}
-                  </Badge>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setCurrentTab("empty")
-                    table.setPageIndex(0)
-                  }}
-                  className="flex cursor-pointer items-center justify-between"
-                >
-                  <span>{t("FILTER_EMPTY")}</span>
-                  <Badge variant="secondary" className="px-1 py-0 text-[10px]">
-                    {emptyCount}
-                  </Badge>
-                </DropdownMenuItem>
+              <DropdownMenuContent
+                align="end"
+                className="w-40 rounded-2xl text-xs"
+              >
+                {table
+                  .getAllColumns()
+                  .filter((col) => col.getCanHide())
+                  .map((col) => (
+                    <DropdownMenuCheckboxItem
+                      key={col.id}
+                      checked={col.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        col.toggleVisibility(Boolean(value))
+                      }
+                      className="rounded-xl"
+                    >
+                      {columnLabelsMap[col.id] || col.id}
+                    </DropdownMenuCheckboxItem>
+                  ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
 
-          <div className="hidden h-8 items-center overflow-hidden rounded-full border border-input bg-background p-0.5 sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("all")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "all"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ALL")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {data.length}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("active")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "active"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_ACTIVE")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {activeCount}
-              </Badge>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentTab("empty")
-                table.setPageIndex(0)
-              }}
-              className={`inline-flex h-full items-center justify-center rounded-full px-2.5 text-xs font-medium transition-colors ${
-                currentTab === "empty"
-                  ? "bg-muted font-semibold text-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              }`}
-            >
-              {t("FILTER_EMPTY")}
-              <Badge
-                variant="secondary"
-                className="ms-1.5 rounded-full px-1.5 py-0 text-[10px]"
-              >
-                {emptyCount}
-              </Badge>
-            </button>
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <Link href={APP_ROUTES.DASHBOARD.TEAM.CREATE_ROLES}>
               <Button
-                variant="outline"
+                variant="default"
                 size="icon"
-                className="size-8"
-                title={t("TOGGLE_COLUMNS")}
+                className="size-9 rounded-full shadow-none sm:hidden"
+                title={t("CREATE_ROLE")}
               >
-                <Columns3Icon className="size-3.5" />
-                <span className="sr-only">{t("TOGGLE_COLUMNS")}</span>
+                <PlusIcon className="size-3.5" />
+                <span className="sr-only">{t("CREATE_ROLE")}</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
-              {table
-                .getAllColumns()
-                .filter((col) => col.getCanHide())
-                .map((col) => (
-                  <DropdownMenuCheckboxItem
-                    key={col.id}
-                    checked={col.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      col.toggleVisibility(Boolean(value))
-                    }
-                  >
-                    {columnLabelsMap[col.id] || col.id}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Link href={APP_ROUTES.DASHBOARD.TEAM.CREATE_ROLES}>
-            <Button
-              variant="default"
-              size="icon"
-              className="size-8 sm:hidden"
-              title={t("CREATE_ROLE")}
-            >
-              <PlusIcon className="size-3.5" />
-              <span className="sr-only">{t("CREATE_ROLE")}</span>
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              className="hidden h-8 gap-1.5 px-3 text-xs sm:inline-flex"
-            >
-              <PlusIcon className="size-3.5" />
-              <span>{t("CREATE_ROLE")}</span>
-            </Button>
-          </Link>
+              <Button
+                variant="default"
+                size="sm"
+                className="hidden h-9 gap-1.5 rounded-full px-4 text-xs shadow-none sm:inline-flex"
+              >
+                <PlusIcon className="size-3.5" />
+                <span>{t("CREATE_ROLE")}</span>
+              </Button>
+            </Link>
+          </div>
         </div>
-      </div>
 
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         <div
           ref={tableScrollRef}
           className="overflow-x-auto [overflow-anchor:none]"
         >
-          <Table className="w-full">
-            <TableHeader className="bg-muted/40">
+          <Table className="w-full border-separate border-spacing-0">
+            <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className="text-xs font-medium text-muted-foreground"
+                      className="h-11 border-b border-border/50 bg-muted/35 px-4 text-xs font-medium text-muted-foreground"
                     >
                       {header.isPlaceholder
                         ? null
@@ -749,7 +706,7 @@ export function RolesTable({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody className="[&_td]:border-b [&_td]:border-border/40 [&_tr:last-child_td]:border-0">
               {table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
@@ -759,10 +716,10 @@ export function RolesTable({
                         `${APP_ROUTES.DASHBOARD.TEAM.ROLES}/${row.original.id}/edit`
                       )
                     }
-                    className="cursor-pointer transition-colors hover:bg-muted/20"
+                    className="cursor-pointer transition-colors hover:bg-muted/35"
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="py-2.5">
+                      <TableCell key={cell.id} className="px-4 py-3">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -775,7 +732,7 @@ export function RolesTable({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length}
-                    className="h-24 text-center text-xs text-muted-foreground"
+                    className="h-28 text-center text-xs text-muted-foreground"
                   >
                     {t("no_roles_found")}
                   </TableCell>
@@ -786,7 +743,7 @@ export function RolesTable({
         </div>
       </div>
 
-      <div className="flex w-full flex-nowrap items-center justify-between gap-2 px-1">
+      <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-3xl bg-background px-4 py-2.5">
         <div className="flex min-w-0 shrink items-center gap-1.5 text-[11px] text-muted-foreground sm:gap-2 sm:text-xs">
           <Label
             htmlFor="rows-per-page"
@@ -800,18 +757,18 @@ export function RolesTable({
           >
             <SelectTrigger
               size="sm"
-              className="h-7 w-15 shrink-0 px-2 text-xs sm:h-8 sm:w-18"
+              className="h-8 w-16 shrink-0 rounded-full border-0 bg-muted/60 px-2.5 text-xs shadow-none sm:w-18"
               id="rows-per-page"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
-            <SelectContent side="top" className="text-xs">
+            <SelectContent side="top" className="rounded-2xl text-xs">
               <SelectGroup>
                 {[10, 20, 30, 40, 50].map((pageSize) => (
                   <SelectItem
                     key={pageSize}
                     value={`${pageSize}`}
-                    className="text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {pageSize}
                   </SelectItem>
@@ -819,7 +776,7 @@ export function RolesTable({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <span className="ms-1.5 shrink-0 whitespace-nowrap">
+          <span className="ms-1.5 shrink-0 whitespace-nowrap tabular-nums">
             {t("PAGE_COUNTER", {
               page: table.getState().pagination.pageIndex + 1,
               total: table.getPageCount() || 1,
@@ -829,46 +786,46 @@ export function RolesTable({
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <Button
-            variant="outline"
-            className="hidden size-7 p-0 sm:flex sm:size-8"
+            variant="ghost"
+            className="hidden size-8 rounded-full bg-muted/50 p-0 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
             title={t("FIRST_PAGE")}
           >
-            <ChevronsLeftIcon className="size-3.5 sm:size-4 rtl:rotate-180" />
+            <ChevronsLeftIcon className="size-4 rtl:rotate-180" />
             <span className="sr-only">{t("FIRST_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-7 sm:size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
             title={t("PREVIOUS_PAGE")}
           >
-            <ChevronLeftIcon className="size-3.5 sm:size-4 rtl:rotate-180" />
+            <ChevronLeftIcon className="size-4 rtl:rotate-180" />
             <span className="sr-only">{t("PREVIOUS_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="size-7 sm:size-8"
+            className="size-8 rounded-full bg-muted/50 hover:bg-muted"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
             title={t("NEXT_PAGE")}
           >
-            <ChevronRightIcon className="size-3.5 sm:size-4 rtl:rotate-180" />
+            <ChevronRightIcon className="size-4 rtl:rotate-180" />
             <span className="sr-only">{t("NEXT_PAGE")}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="hidden size-7 p-0 sm:flex sm:size-8"
+            className="hidden size-8 rounded-full bg-muted/50 hover:bg-muted sm:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
             title={t("LAST_PAGE")}
           >
-            <ChevronsRightIcon className="size-3.5 sm:size-4 rtl:rotate-180" />
+            <ChevronsRightIcon className="size-4 rtl:rotate-180" />
             <span className="sr-only">{t("LAST_PAGE")}</span>
           </Button>
         </div>
