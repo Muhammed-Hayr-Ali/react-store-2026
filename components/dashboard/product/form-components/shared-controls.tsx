@@ -13,6 +13,7 @@ import { ChevronsUpDownIcon, ScanBarcodeIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -118,57 +119,54 @@ export function PricingSummary({
   const format = (value: number, digits = currency === "USD" ? 2 : 1) =>
     String(Number(value.toFixed(digits)))
   const sign = (value: number) => (value > 0 ? "+" : "")
-  const chip =
-    "inline-flex min-h-9 items-center justify-center gap-1 rounded-full px-2 py-2 text-center font-semibold"
+  const cell = "flex flex-col gap-0.5 px-3.5 py-2.5"
+  const label = "text-[10px] font-medium text-muted-foreground"
 
   return (
-    <div className="col-span-2 grid grid-cols-3 gap-2 py-1 text-xs tabular-nums">
-      <span
-        className={cn(
-          chip,
-          "bg-blue-500/12 text-blue-700 dark:text-blue-400"
-        )}
-      >
-        <span>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
-        <bdi dir="ltr">
+    <div className="grid grid-cols-3 divide-x divide-border/50 rounded-2xl bg-background text-xs tabular-nums rtl:divide-x-reverse">
+      <div className={cell}>
+        <span className={label}>{t("QUICK_ADD.UNIT_COST_LABEL")}</span>
+        <bdi dir="ltr" className="font-semibold text-foreground">
           {format(unitCost)} {currency}
         </bdi>
-      </span>
+      </div>
 
       {price > 0 && (
         <>
-          <span
-            className={cn(
-              chip,
-              isLoss
-                ? "bg-destructive/12 text-destructive"
-                : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
-            )}
-          >
-            <span>
+          <div className={cell}>
+            <span className={label}>
               {t(isLoss ? "QUICK_ADD.LOSS_LABEL" : "QUICK_ADD.PROFIT_LABEL")}
             </span>
-            <bdi dir="ltr">
+            <bdi
+              dir="ltr"
+              className={cn(
+                "font-semibold",
+                isLoss
+                  ? "text-destructive"
+                  : "text-emerald-700 dark:text-emerald-400"
+              )}
+            >
               {sign(profit)}
               {format(profit)} {currency}
             </bdi>
-          </span>
+          </div>
 
           {percent !== null && (
-            <span
-              className={cn(
-                chip,
-                isLoss
-                  ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                  : "bg-violet-500/12 text-violet-700 dark:text-violet-400"
-              )}
-            >
-              <span>{t("QUICK_ADD.MARGIN_LABEL")}</span>
-              <bdi dir="ltr">
+            <div className={cell}>
+              <span className={label}>{t("QUICK_ADD.MARGIN_LABEL")}</span>
+              <bdi
+                dir="ltr"
+                className={cn(
+                  "font-semibold",
+                  isLoss
+                    ? "text-amber-700 dark:text-amber-400"
+                    : "text-violet-700 dark:text-violet-400"
+                )}
+              >
                 {sign(percent)}
                 {format(percent, 1)}%
               </bdi>
-            </span>
+            </div>
           )}
         </>
       )}
@@ -194,33 +192,39 @@ export function BarcodeScannerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         dir={isAr ? "rtl" : "ltr"}
-        className="rounded-3xl sm:max-w-lg"
+        className="gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:max-w-lg sm:p-3"
       >
-        <DialogHeader className="text-start">
+        <DialogHeader className="rounded-3xl bg-background px-5 py-4 text-start">
           <div className="flex min-h-8 items-center gap-3 pe-8">
-            <DialogTitle className="flex items-center gap-2 text-sm">
-              <ScanBarcodeIcon className="size-4 text-primary" />
+            <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+                <ScanBarcodeIcon className="size-4" />
+              </span>
               <span>{title}</span>
             </DialogTitle>
             <div ref={setTorchSlot} />
           </div>
           <DialogDescription className="text-xs">
-            
             {isAr
               ? "وجّه الكاميرا نحو الباركود ليتم التقاطه تلقائياً."
               : "Point the camera at the barcode to capture it automatically."}
           </DialogDescription>
         </DialogHeader>
 
-        <InlineScanner
-          active={open}
-          torchSlot={torchSlot}
-          onStop={() => onOpenChange(false)}
-          onDetected={(code) => {
-            onDetected(code)
-            onOpenChange(false)
-          }}
-        />
+        <DialogBody
+          className="rounded-3xl bg-background"
+          contentClassName="p-3"
+        >
+          <InlineScanner
+            active={open}
+            torchSlot={torchSlot}
+            onStop={() => onOpenChange(false)}
+            onDetected={(code) => {
+              onDetected(code)
+              onOpenChange(false)
+            }}
+          />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   )

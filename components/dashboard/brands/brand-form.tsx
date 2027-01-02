@@ -15,9 +15,9 @@ import slugify from "slugify"
 import { LoaderCircleIcon, TagsIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -33,6 +33,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { createBrand, updateBrand } from "@/lib/actions/brands"
 import { getBrandsActionError } from "@/lib/actions/brands/errors"
@@ -250,12 +251,12 @@ export function BrandFormSheet({
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
-        className="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-auto sm:max-h-[88dvh] sm:w-full sm:max-w-2xl"
+        className="w-[calc(100vw-2rem)] max-w-none gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3 sm:max-w-2xl"
       >
-        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6 sm:py-4">
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-              <TagsIcon className="size-4 text-primary" />
+        <DialogHeader className="rounded-3xl bg-background px-5 py-4 pe-12 text-start">
+          <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <TagsIcon className="size-4" />
             </span>
             {isEditing ? t("FORM_EDIT_TITLE") : t("FORM_CREATE_TITLE")}
           </DialogTitle>
@@ -271,9 +272,12 @@ export function BrandFormSheet({
             event.stopPropagation()
             void handleFormSubmit(handleSubmit)(event)
           }}
-          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          className="contents"
         >
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          <DialogBody
+            className="rounded-3xl bg-background"
+            contentClassName="px-5 py-4"
+          >
             <FieldGroup className="space-y-4">
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <Controller
@@ -293,7 +297,7 @@ export function BrandFormSheet({
                         placeholder={t("NAME_PLACEHOLDER")}
                         maxLength={255}
                         disabled={isPending}
-                        className="h-9 text-xs"
+                        className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid && (
@@ -318,7 +322,7 @@ export function BrandFormSheet({
                         placeholder={t("NAME_AR_PLACEHOLDER")}
                         maxLength={255}
                         disabled={isPending}
-                        className="h-9 text-xs"
+                        className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid && (
@@ -348,7 +352,7 @@ export function BrandFormSheet({
                       placeholder={t("SLUG_PLACEHOLDER")}
                       maxLength={255}
                       disabled={isPending}
-                      className="h-9 font-mono text-xs"
+                      className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border font-mono"
                       aria-invalid={fieldState.invalid}
                     />
                     {fieldState.invalid && (
@@ -375,7 +379,7 @@ export function BrandFormSheet({
                         id="brand-description"
                         placeholder={t("DESCRIPTION_PLACEHOLDER")}
                         disabled={isPending}
-                        className="min-h-18 resize-y text-xs"
+                        className="min-h-18 resize-y rounded-2xl border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid && (
@@ -402,7 +406,7 @@ export function BrandFormSheet({
                         dir="rtl"
                         placeholder={t("DESCRIPTION_AR_PLACEHOLDER")}
                         disabled={isPending}
-                        className="min-h-18 resize-y text-xs"
+                        className="min-h-18 resize-y rounded-2xl border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid && (
@@ -429,7 +433,7 @@ export function BrandFormSheet({
                         step="1"
                         placeholder={t("SORT_ORDER_PLACEHOLDER")}
                         disabled={isPending}
-                        className="h-9 text-xs"
+                        className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid && (
@@ -446,24 +450,22 @@ export function BrandFormSheet({
                     <Field>
                       <FieldLabel
                         htmlFor="brand-active"
-                        className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/70 px-3 text-xs sm:mt-5.5"
+                        className="flex h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-full bg-muted/40 px-3.5 text-xs sm:mt-5.5"
                       >
-                        <Checkbox
+                        <span>{t("ACTIVE_LABEL")}</span>
+                        <Switch
                           id="brand-active"
                           checked={field.value}
-                          onCheckedChange={(checked) =>
-                            field.onChange(checked === true)
-                          }
+                          onCheckedChange={field.onChange}
                           disabled={isPending}
                         />
-                        {t("ACTIVE_LABEL")}
                       </FieldLabel>
                     </Field>
                   )}
                 />
               </div>
 
-              <div className="w-full space-y-6">
+              <div className="w-full space-y-3.5 rounded-2xl bg-muted/35 p-3.5">
                 <BucketImagePicker
                   bucket="public"
                   folder="brands"
@@ -499,7 +501,7 @@ export function BrandFormSheet({
                           dir="ltr"
                           placeholder={t("IMAGE_URL_PLACEHOLDER")}
                           disabled={isPending}
-                          className="h-9 text-xs"
+                          className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                           aria-invalid={fieldState.invalid}
                         />
                         {fieldState.invalid && (
@@ -530,7 +532,7 @@ export function BrandFormSheet({
                           placeholder={t("IMAGE_ALT_PLACEHOLDER")}
                           maxLength={255}
                           disabled={isPending}
-                          className="h-9 text-xs"
+                          className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                           aria-invalid={fieldState.invalid}
                         />
                         {fieldState.invalid && (
@@ -542,22 +544,22 @@ export function BrandFormSheet({
                 </div>
               </div>
             </FieldGroup>
-          </div>
+          </DialogBody>
 
-          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => handleOpenChange(false)}
               disabled={isPending}
-              className="h-9 w-full text-xs sm:w-auto"
+              className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted w-full sm:w-auto"
             >
               {t("CANCEL_BUTTON")}
             </Button>
             <Button
               type="submit"
               disabled={isPending}
-              className="h-9 w-full gap-1.5 text-xs sm:w-auto"
+              className="h-9 w-full gap-1.5 rounded-full px-4 text-xs shadow-none sm:w-auto"
             >
               {isPending && (
                 <LoaderCircleIcon className="size-3.5 animate-spin" />

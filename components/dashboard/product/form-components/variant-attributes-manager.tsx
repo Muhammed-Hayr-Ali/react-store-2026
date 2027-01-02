@@ -92,7 +92,7 @@ export function VariantAttributesManager({
   }
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border bg-muted/15 p-3">
+    <div className="space-y-2.5 rounded-2xl bg-background p-3">
       <div className="flex items-center justify-between">
         <FieldLabel className="text-xs font-semibold text-foreground">
           {t("VARIANT_ATTRIBUTES")}
@@ -109,7 +109,7 @@ export function VariantAttributesManager({
           {Object.entries(attributes).map(([key, value]) => (
             <span
               key={key}
-              className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1 text-xs font-medium shadow-xs transition-colors hover:border-muted-foreground/30"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium"
             >
               <span className="text-muted-foreground">
                 {getAttributeLabel(key)}:
@@ -119,7 +119,7 @@ export function VariantAttributesManager({
                 type="button"
                 onClick={() => removeAttribute(key)}
                 aria-label={`${t("REMOVE_ATTRIBUTE")}: ${key}`}
-                className="ms-0.5 cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                className="ms-0.5 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               >
                 <XIcon className="size-3" />
               </button>
@@ -133,17 +133,17 @@ export function VariantAttributesManager({
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               role="combobox"
               aria-expanded={attributeOpen}
-              className="h-8 w-44 justify-between px-3 text-xs font-normal"
+              className="h-9 w-44 justify-between rounded-full bg-muted/60 px-3.5 text-xs font-normal hover:bg-muted"
             >
               <span className="truncate">{selectedAttributeLabel}</span>
               <ChevronsUpDownIcon className="ms-2 size-3.5 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
 
-          <PopoverContent align="start" className="w-56 p-0">
+          <PopoverContent align="start" className="w-56 rounded-2xl p-0">
             <Command>
               <CommandInput
                 placeholder={t("SEARCH_ATTRIBUTE")}
@@ -167,7 +167,7 @@ export function VariantAttributesManager({
                             setSelectedKeyType(key)
                             setAttributeOpen(false)
                           }}
-                          className="text-xs"
+                          className="rounded-xl text-xs"
                         >
                           <Check
                             className={cn(
@@ -188,7 +188,7 @@ export function VariantAttributesManager({
                         setSelectedKeyType("custom")
                         setAttributeOpen(false)
                       }}
-                      className="text-xs"
+                      className="rounded-xl text-xs"
                     >
                       <Check
                         className={cn(
@@ -216,7 +216,7 @@ export function VariantAttributesManager({
                 addAttribute()
               }
             }}
-            className="h-8 w-32 text-xs"
+            className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border w-32"
             autoFocus
           />
         )}
@@ -231,7 +231,7 @@ export function VariantAttributesManager({
               addAttribute()
             }
           }}
-          className="h-8 min-w-30 flex-1 text-xs"
+          className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border min-w-30 flex-1"
         />
 
         <Button
@@ -239,7 +239,7 @@ export function VariantAttributesManager({
           variant="secondary"
           size="sm"
           onClick={addAttribute}
-          className="h-8 shrink-0 cursor-pointer px-3 text-xs"
+          className="h-9 shrink-0 cursor-pointer rounded-full px-4 text-xs shadow-none"
         >
           <PlusIcon className="me-1 size-3.5" />
           {t("ADD")}

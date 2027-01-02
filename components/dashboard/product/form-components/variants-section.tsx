@@ -135,12 +135,14 @@ export function VariantsSection({
     useWatch({ control, name: "track_inventory" }) ?? false
 
   return (
-    <div className="order-5 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-      <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <LayersIcon className="size-4 text-primary" />
+    <div className="order-5 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <LayersIcon className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("VARIANTS_PRICING")} ({t("OPTIONAL")})
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -151,7 +153,7 @@ export function VariantsSection({
 
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={() =>
             appendVariant({
@@ -165,7 +167,7 @@ export function VariantsSection({
               sort_order: variantFields.length + 1,
             })
           }
-          className="h-8 cursor-pointer gap-1.5 text-xs font-medium"
+          className="h-8 cursor-pointer gap-1.5 rounded-full bg-muted/60 px-3.5 text-xs hover:bg-muted"
         >
           <PlusIcon className="size-3.5" />
           {t("ADD_VARIANT")}
@@ -183,7 +185,7 @@ export function VariantsSection({
             items={variantFields.map((field) => field.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="space-y-4">
+            <div className="space-y-3">
               {variantFields.map((field, index) => (
                 <VariantCard
                   key={field.id}
@@ -200,7 +202,7 @@ export function VariantsSection({
           </SortableContext>
         </DndContext>
       ) : (
-        <p className="rounded-lg border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
+        <p className="rounded-2xl border border-dashed border-border/80 bg-muted/35 px-4 py-6 text-center text-xs text-muted-foreground">
           {t("VARIANTS_DESCRIPTION")}
         </p>
       )}

@@ -1,3 +1,4 @@
+// components/dashboard/backups/restore-confirm-dialog.tsx
 
 "use client"
 
@@ -5,7 +6,7 @@ import * as React from "react"
 import { useTranslations } from "next-intl"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { LoaderCircleIcon } from "lucide-react"
+import { LoaderCircleIcon, ShieldAlertIcon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -17,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { DialogBody } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { BACKUP_CONFIRM_PHRASE } from "@/lib/backup/constants"
@@ -112,9 +114,13 @@ export function RestoreConfirmDialog({
         onEscapeKeyDown={(event) => {
           if (isPending) event.preventDefault()
         }}
+        className="w-[calc(100vw-2rem)] flex max-h-[88dvh] max-w-md flex-col gap-2.5 overflow-hidden rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3"
       >
-        <AlertDialogHeader className="text-start">
-          <AlertDialogTitle className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+        <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+          <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+              <ShieldAlertIcon className="size-4" />
+            </span>
             {t("CONFIRM_DIALOG_TITLE")}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-xs text-muted-foreground">
@@ -122,43 +128,52 @@ export function RestoreConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <Controller
-          name="phrase"
-          control={form.control}
-          rules={{
-            required: t("CONFIRM_PHRASE_REQUIRED"),
-            validate: (value) =>
-              value === BACKUP_CONFIRM_PHRASE || t("CONFIRM_PHRASE_MISMATCH"),
-          }}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel
-                htmlFor="confirm-restore-phrase"
-                className="text-xs text-muted-foreground"
-              >
-                {t("TYPE_PHRASE_TO_CONFIRM")}{" "}
-                <span className="font-mono font-semibold text-foreground select-all">
-                  {BACKUP_CONFIRM_PHRASE}
-                </span>
-              </FieldLabel>
-              <Input
-                {...field}
-                id="confirm-restore-phrase"
-                disabled={isPending}
-                placeholder={BACKUP_CONFIRM_PHRASE}
-                autoComplete="off"
-                className="h-9 font-mono text-xs"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && (
-                <FieldError errors={[fieldState.error]} />
-              )}
-            </Field>
-          )}
-        />
+        <DialogBody
+          className="rounded-3xl bg-background"
+          contentClassName="px-5 py-4"
+        >
+          <Controller
+            name="phrase"
+            control={form.control}
+            rules={{
+              required: t("CONFIRM_PHRASE_REQUIRED"),
+              validate: (value) =>
+                value === BACKUP_CONFIRM_PHRASE ||
+                t("CONFIRM_PHRASE_MISMATCH"),
+            }}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel
+                  htmlFor="confirm-restore-phrase"
+                  className="text-xs text-muted-foreground"
+                >
+                  {t("TYPE_PHRASE_TO_CONFIRM")}{" "}
+                  <span className="font-mono font-semibold text-foreground select-all">
+                    {BACKUP_CONFIRM_PHRASE}
+                  </span>
+                </FieldLabel>
+                <Input
+                  {...field}
+                  id="confirm-restore-phrase"
+                  disabled={isPending}
+                  placeholder={BACKUP_CONFIRM_PHRASE}
+                  autoComplete="off"
+                  className="h-9 rounded-full border-0 bg-muted/60 px-3.5 font-mono text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
+                  aria-invalid={fieldState.invalid}
+                />
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+        </DialogBody>
 
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending} className="h-9 text-xs">
+        <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
+          <AlertDialogCancel
+            disabled={isPending}
+            className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted"
+          >
             {t("CANCEL_BUTTON")}
           </AlertDialogCancel>
           <Button
@@ -166,7 +181,7 @@ export function RestoreConfirmDialog({
             variant="destructive"
             onClick={handleConfirm}
             disabled={isPending || !form.formState.isValid}
-            className="h-9 gap-1.5 text-xs"
+            className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
           >
             {isPending && (
               <LoaderCircleIcon className="size-3.5 animate-spin" />

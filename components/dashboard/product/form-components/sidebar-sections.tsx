@@ -25,6 +25,7 @@ import {
   PencilIcon,
   PlusIcon,
   PrinterIcon,
+  SaveIcon,
   TagIcon,
   Trash2Icon,
   Wand2Icon,
@@ -204,12 +205,14 @@ export function SidebarSections({
   }
 
   return (
-    <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6 lg:self-stretch">
-      <div className="order-6 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-        <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-          <BadgeCheck className="size-4 text-primary" />
+    <div className="contents lg:col-span-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-3 lg:self-stretch">
+      <div className="order-6 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+        <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <BadgeCheck className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("PRODUCT_STATUS")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -223,7 +226,7 @@ export function SidebarSections({
             name="is_active"
             control={control}
             render={({ field }) => (
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+              <div className="flex items-center justify-between rounded-2xl bg-muted/40 p-3.5">
                 <div className="space-y-0.5">
                   <span className="text-xs font-semibold">{t("ACTIVE")}</span>
                   <p className="text-[11px] text-muted-foreground">
@@ -242,7 +245,7 @@ export function SidebarSections({
             name="is_featured"
             control={control}
             render={({ field }) => (
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/15 p-3">
+              <div className="flex items-center justify-between rounded-2xl bg-muted/40 p-3.5">
                 <div className="space-y-0.5">
                   <span className="text-xs font-semibold">
                     {t("FEATURED")}
@@ -261,11 +264,13 @@ export function SidebarSections({
         </div>
       </div>
 
-      <div className="order-7 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-        <div className="mb-4 flex items-center gap-2 border-b border-border/60 pb-3">
-          <TagIcon className="size-4 text-primary" />
+      <div className="order-7 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+        <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <TagIcon className="size-4" />
+          </span>
           <div>
-            <h2 className="text-sm font-semibold text-card-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               {t("ORGANIZATION")}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -296,12 +301,12 @@ export function SidebarSections({
                       <PopoverTrigger asChild>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           role="combobox"
                           aria-expanded={categoryOpen}
                           aria-invalid={fieldState.invalid}
                           className={cn(
-                            "min-w-0 flex-1 justify-between px-3 text-xs font-normal",
+                            "h-9 min-w-0 flex-1 justify-between rounded-full bg-muted/60 px-3.5 text-xs font-normal hover:bg-muted",
                             !selectedCategoryObject && "text-muted-foreground"
                           )}
                         >
@@ -310,7 +315,10 @@ export function SidebarSections({
                         </Button>
                       </PopoverTrigger>
 
-                      <PopoverContent align="start" className="w-fit p-0">
+                      <PopoverContent
+                        align="start"
+                        className="w-fit rounded-2xl p-0"
+                      >
                         <Command>
                           <CommandInput
                             placeholder={t("SEARCH_CATEGORY")}
@@ -328,7 +336,7 @@ export function SidebarSections({
                                     field.onChange("")
                                     setCategoryOpen(false)
                                   }}
-                                  className="text-xs text-muted-foreground"
+                                  className="rounded-xl text-xs text-muted-foreground"
                                 >
                                   <Check
                                     className={cn(
@@ -365,7 +373,7 @@ export function SidebarSections({
                                       style={{
                                         paddingInlineStart: `${8 + depth * 16}px`,
                                       }}
-                                      className="text-xs"
+                                      className="rounded-xl text-xs"
                                     >
                                       <Check
                                         className={cn(
@@ -404,20 +412,23 @@ export function SidebarSections({
                         <Button
                           type="button"
                           size="icon"
-                          variant="outline"
+                          variant="ghost"
                           title={t("CATEGORY")}
                           aria-label={t("CATEGORY")}
-                          className="shrink-0 cursor-pointer"
+                          className="size-9 shrink-0 cursor-pointer rounded-full bg-muted/60 hover:bg-muted"
                         >
                           <MoreVerticalIcon className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-36">
+                      <DropdownMenuContent
+                        align="end"
+                        className="min-w-36 rounded-2xl"
+                      >
                         <DropdownMenuItem
                           onSelect={() =>
                             setCategoryModal({ type: "create", data: null })
                           }
-                          className="cursor-pointer gap-2 text-xs"
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
                         >
                           <PlusIcon className="size-3.5" />
                           <span>{t("CREATE_CATEGORY")}</span>
@@ -432,7 +443,7 @@ export function SidebarSections({
                               })
                             }
                           }}
-                          className="cursor-pointer gap-2 text-xs"
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
                         >
                           <PencilIcon className="size-3.5" />
                           <span>{t("EDIT_CATEGORY")}</span>
@@ -448,7 +459,7 @@ export function SidebarSections({
                               })
                             }
                           }}
-                          className="cursor-pointer gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                          className="cursor-pointer gap-2 rounded-xl text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                         >
                           <Trash2Icon className="size-3.5" />
                           <span>{t("DELETE_CATEGORY")}</span>
@@ -562,12 +573,12 @@ export function SidebarSections({
                       <PopoverTrigger asChild>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           role="combobox"
                           aria-expanded={brandOpen}
                           aria-invalid={fieldState.invalid}
                           className={cn(
-                            "min-w-0 flex-1 justify-between px-3 text-xs font-normal",
+                            "h-9 min-w-0 flex-1 justify-between rounded-full bg-muted/60 px-3.5 text-xs font-normal hover:bg-muted",
                             !selectedBrandObject && "text-muted-foreground"
                           )}
                         >
@@ -578,7 +589,7 @@ export function SidebarSections({
 
                       <PopoverContent
                         align="start"
-                        className="w-(--radix-popover-trigger-width) p-0"
+                        className="w-(--radix-popover-trigger-width) rounded-2xl p-0"
                       >
                         <Command>
                           <CommandInput
@@ -611,7 +622,7 @@ export function SidebarSections({
                                         field.onChange(brand.id)
                                         setBrandOpen(false)
                                       }}
-                                      className="text-xs"
+                                      className="rounded-xl text-xs"
                                     >
                                       <Check
                                         className={cn(
@@ -639,20 +650,23 @@ export function SidebarSections({
                         <Button
                           type="button"
                           size="icon"
-                          variant="outline"
+                          variant="ghost"
                           title={t("BRAND")}
                           aria-label={t("BRAND")}
-                          className="shrink-0 cursor-pointer"
+                          className="size-9 shrink-0 cursor-pointer rounded-full bg-muted/60 hover:bg-muted"
                         >
                           <MoreVerticalIcon className="size-3.5" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="min-w-36">
+                      <DropdownMenuContent
+                        align="end"
+                        className="min-w-36 rounded-2xl"
+                      >
                         <DropdownMenuItem
                           onSelect={() =>
                             setBrandModal({ type: "create", data: null })
                           }
-                          className="cursor-pointer gap-2 text-xs"
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
                         >
                           <PlusIcon className="size-3.5" />
                           <span>{t("CREATE_BRAND")}</span>
@@ -667,7 +681,7 @@ export function SidebarSections({
                               })
                             }
                           }}
-                          className="cursor-pointer gap-2 text-xs"
+                          className="cursor-pointer gap-2 rounded-xl text-xs"
                         >
                           <PencilIcon className="size-3.5" />
                           <span>{t("EDIT_BRAND")}</span>
@@ -683,7 +697,7 @@ export function SidebarSections({
                               })
                             }
                           }}
-                          className="cursor-pointer gap-2 text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                          className="cursor-pointer gap-2 rounded-xl text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
                         >
                           <Trash2Icon className="size-3.5" />
                           <span>{t("DELETE_BRAND")}</span>
@@ -769,12 +783,14 @@ export function SidebarSections({
         </FieldGroup>
       </div>
 
-      <div className="order-8 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:order-0">
-        <div className="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
-          <div className="flex items-center gap-2">
-            <GlobeIcon className="size-4 text-primary" />
+      <div className="order-8 min-w-0 rounded-3xl bg-background p-5 lg:order-0">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/50 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <GlobeIcon className="size-4" />
+            </span>
             <div>
-              <h2 className="text-sm font-semibold text-card-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 {t("SEO_DETAILS")}
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -785,10 +801,10 @@ export function SidebarSections({
 
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleGenerateAllSeo}
-            className="h-8 cursor-pointer gap-1.5 px-2.5 text-[11px] font-medium text-primary hover:text-primary"
+            className="h-8 cursor-pointer gap-1.5 rounded-full bg-muted/60 px-3 text-[11px] font-medium text-primary hover:bg-muted hover:text-primary"
           >
             <Wand2Icon className="size-3" />
             {t("GENERATE_SEO")}
@@ -817,7 +833,7 @@ export function SidebarSections({
                   value={field.value ?? ""}
                   placeholder={t("META_TITLE_PLACEHOLDER")}
                   maxLength={70}
-                  className="text-xs"
+                  className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                 />
                 {fieldState.invalid && (
                   <ProductFieldError error={fieldState.error} />
@@ -841,7 +857,7 @@ export function SidebarSections({
                     {(field.value ?? "").length}/160
                   </span>
                 </div>
-                <InputGroup>
+                <InputGroup className="rounded-2xl border-0 bg-muted/60 shadow-none">
                   <InputGroupTextarea
                     {...field}
                     id="meta-description"
@@ -850,7 +866,7 @@ export function SidebarSections({
                     placeholder={t("META_DESCRIPTION_PLACEHOLDER")}
                     rows={3}
                     maxLength={160}
-                    className="resize-y text-xs"
+                    className="resize-y border-0 bg-transparent text-xs shadow-none focus-visible:ring-0"
                   />
                 </InputGroup>
                 {fieldState.invalid && (
@@ -862,20 +878,25 @@ export function SidebarSections({
         </FieldGroup>
       </div>
 
-      <div className="order-9 min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs lg:sticky lg:top-18 lg:z-10 lg:order-0">
-        <div className="mb-4 border-b border-border/60 pb-3">
-          <h2 className="text-sm font-semibold text-card-foreground">
-            {t("ACTIONS")}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {t("ACTIONS_DESCRIPTION")}
-          </p>
+      <div className="order-9 min-w-0 rounded-3xl bg-background p-5 lg:sticky lg:top-18 lg:z-10 lg:order-0">
+        <div className="mb-4 flex items-center gap-2.5 border-b border-border/50 pb-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+            <SaveIcon className="size-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("ACTIONS")}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {t("ACTIONS_DESCRIPTION")}
+            </p>
+          </div>
         </div>
         <div className="flex flex-col gap-2">
           <Button
             type="submit"
             disabled={isBusy}
-            className="w-full cursor-pointer text-xs shadow-xs"
+            className="h-9 w-full cursor-pointer rounded-full text-xs shadow-none"
           >
             {isBusy ? (
               <>
@@ -892,7 +913,7 @@ export function SidebarSections({
             variant="secondary"
             disabled={isBusy || isPrintingLabel}
             onClick={onPrintLabel}
-            className="w-full cursor-pointer text-xs"
+            className="h-9 w-full cursor-pointer rounded-full text-xs shadow-none"
           >
             {isPrintingLabel ? (
               <Spinner className="me-2 size-4" />
@@ -904,10 +925,10 @@ export function SidebarSections({
 
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             disabled={isBusy}
             onClick={onDiscard}
-            className="w-full text-xs"
+            className="h-9 w-full rounded-full bg-muted/60 text-xs hover:bg-muted"
           >
             {t("DISCARD_CHANGES")}
           </Button>

@@ -198,11 +198,11 @@ export function VariantCard({
         transition,
       }}
       className={cn(
-        "relative rounded-lg border border-border bg-muted/10 p-4 transition-colors hover:border-muted-foreground/30",
-        isDragging && "z-20 border-primary/50 bg-card shadow-lg"
+        "relative rounded-2xl bg-muted/35 p-4",
+        isDragging && "z-20 bg-card shadow-lg ring-1 ring-primary/50"
       )}
     >
-      <div className="mb-3 flex items-center justify-between border-b border-border/60 pb-2">
+      <div className="mb-3 flex items-center justify-between border-b border-border/50 pb-2">
         <div className="flex items-center gap-2">
           <Button
             ref={setActivatorNodeRef}
@@ -217,7 +217,7 @@ export function VariantCard({
             aria-label={
               locale.startsWith("ar") ? "اسحب لإعادة الترتيب" : "Drag to reorder"
             }
-            className="size-7 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+            className="size-7 cursor-grab touch-none rounded-full text-muted-foreground active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-4" />
           </Button>
@@ -247,7 +247,7 @@ export function VariantCard({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-7 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          className="size-7 cursor-pointer rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           onClick={onRemove}
           aria-label={t("REMOVE_VARIANT")}
         >
@@ -269,8 +269,8 @@ export function VariantCard({
         />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-md border border-border/70 bg-background/60 p-3 sm:flex-row">
-        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background text-muted-foreground">
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-background text-muted-foreground">
           <AspectRatio
             ratio={1 / 1}
             className="flex w-full items-center justify-center"
@@ -311,7 +311,7 @@ export function VariantCard({
                     field.onChange(e)
                   }}
                   placeholder="https://example.com/images/variant.jpg or /site-assets/products/variant.png"
-                  className="h-8 text-xs"
+                  className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                   dir="ltr"
                 />
                 {fieldState.invalid && (
@@ -330,11 +330,11 @@ export function VariantCard({
         onValueChange={setMoreValue}
         className="mt-3"
       >
-        <AccordionItem value="more">
-          <AccordionTrigger className="cursor-pointer py-2.5 text-xs font-semibold">
+        <AccordionItem value="more" className="border-0">
+          <AccordionTrigger className="cursor-pointer rounded-full bg-background px-4 py-2.5 text-xs font-semibold hover:no-underline">
             {t("MORE_VARIANT_OPTIONS")}
           </AccordionTrigger>
-          <AccordionContent className="overflow-visible px-0.5 pt-1 pb-3 data-[state=closed]:overflow-hidden">
+          <AccordionContent className="overflow-visible px-0.5 pt-3 pb-1 data-[state=closed]:overflow-hidden">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Controller
                 name={`variants.${index}.name`}
@@ -348,7 +348,7 @@ export function VariantCard({
                       {...field}
                       value={field.value ?? ""}
                       placeholder={t("VARIANT_NAME_PLACEHOLDER")}
-                      className="h-8 text-xs"
+                      className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                     />
                     {fieldState.invalid && (
                       <ProductFieldError error={fieldState.error} />
@@ -370,7 +370,7 @@ export function VariantCard({
                         {...field}
                         value={field.value ?? ""}
                         placeholder="6210000000000"
-                        className="h-8 pe-8 font-mono text-xs"
+                        className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border pe-9 font-mono"
                         dir="ltr"
                       />
                       <div className="pointer-events-none absolute inset-y-0 inset-e-0.5 flex items-center">
@@ -389,7 +389,7 @@ export function VariantCard({
                               ? "مسح الباركود بالكاميرا"
                               : "Scan barcode"
                           }
-                          className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                          className="pointer-events-auto size-7 cursor-pointer rounded-full text-muted-foreground transition-none hover:text-primary"
                         >
                           <ScanBarcodeIcon className="size-3.5" />
                         </Button>
@@ -415,7 +415,7 @@ export function VariantCard({
                         {...field}
                         value={field.value ?? ""}
                         placeholder={t("SKU_PLACEHOLDER")}
-                        className="h-8 pr-8 text-xs"
+                        className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border pr-9 font-mono"
                         dir="ltr"
                         onChange={(e) => {
                           const input = e.target
@@ -437,7 +437,7 @@ export function VariantCard({
                           onClick={handleGenerateSku}
                           title={t("GENERATE_SKU")}
                           aria-label={t("GENERATE_SKU")}
-                          className="pointer-events-auto size-6 cursor-pointer text-muted-foreground transition-none hover:text-primary"
+                          className="pointer-events-auto size-7 cursor-pointer rounded-full text-muted-foreground transition-none hover:text-primary"
                         >
                           <Wand2Icon className="size-3.5" />
                         </Button>
@@ -451,7 +451,7 @@ export function VariantCard({
               />
             </div>
 
-            <div className="mt-4 mb-3 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+            <div className="mt-4 mb-3 flex items-center justify-between gap-2 border-t border-border/50 pt-3">
               <h3 className="text-xs font-semibold">{t("PRICING")}</h3>
               <Controller
                 name={`variants.${index}.pricing_currency`}
@@ -480,7 +480,7 @@ export function VariantCard({
                       step={variantMoneyInputProps.step}
                       inputMode={variantMoneyInputProps.inputMode}
                       placeholder={t("OPTIONAL")}
-                      className="h-8 text-xs tabular-nums"
+                      className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                       value={formatStoredMoneyForInput(
                         field.value,
                         variantCurrency
@@ -516,7 +516,7 @@ export function VariantCard({
                       step="1"
                       min="1"
                       inputMode="numeric"
-                      className="h-8 text-xs tabular-nums"
+                      className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                       value={
                         field.value === null || field.value === undefined
                           ? ""
@@ -551,7 +551,7 @@ export function VariantCard({
                       step={variantMoneyInputProps.step}
                       inputMode={variantMoneyInputProps.inputMode}
                       aria-invalid={fieldState.invalid}
-                      className="h-8 text-xs tabular-nums"
+                      className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                       value={formatStoredMoneyForInput(
                         field.value,
                         variantCurrency
@@ -594,7 +594,7 @@ export function VariantCard({
                       step={variantMoneyInputProps.step}
                       inputMode={variantMoneyInputProps.inputMode}
                       placeholder={t("OPTIONAL")}
-                      className="h-8 text-xs tabular-nums"
+                      className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                       value={formatStoredMoneyForInput(
                         field.value,
                         variantCurrency
@@ -633,7 +633,7 @@ export function VariantCard({
                   name={`variants.${index}.track_inventory`}
                   control={control}
                   render={({ field }) => (
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl bg-background px-4 py-3 text-xs font-medium">
                       {t("TRACK_INVENTORY")}
                       <Switch
                         checked={Boolean(field.value)}
@@ -656,7 +656,7 @@ export function VariantCard({
                   name={`variants.${index}.is_active`}
                   control={control}
                   render={({ field }) => (
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-muted/15 px-3 py-2 text-xs font-medium">
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl bg-background px-4 py-3 text-xs font-medium">
                       {t("VARIANT_ACTIVE")}
                       <Switch
                         checked={Boolean(field.value)}
@@ -668,7 +668,7 @@ export function VariantCard({
               </div>
 
               {tracksInventory && (
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-background/60 p-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Controller
                     name={`variants.${index}.stock_quantity`}
                     control={control}
@@ -683,7 +683,7 @@ export function VariantCard({
                           step="1"
                           min="0"
                           inputMode="numeric"
-                          className="h-8 text-xs tabular-nums"
+                          className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                           value={
                             field.value === null || field.value === undefined
                               ? ""
@@ -717,7 +717,7 @@ export function VariantCard({
                           step="1"
                           min="0"
                           inputMode="numeric"
-                          className="h-8 text-xs tabular-nums"
+                          className="h-9 rounded-full border-0 bg-background px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border tabular-nums"
                           value={
                             field.value === null || field.value === undefined
                               ? ""
@@ -754,9 +754,9 @@ export function VariantCard({
                             <PopoverTrigger asChild>
                               <Button
                                 type="button"
-                                variant="outline"
+                                variant="ghost"
                                 aria-invalid={fieldState.invalid}
-                                className={`h-8 w-full justify-start gap-2 px-2 text-xs font-normal ${
+                                className={`h-9 w-full justify-start gap-2 rounded-full bg-background px-3.5 text-xs font-normal ${
                                   field.value ? "pe-8" : "text-muted-foreground"
                                 }`}
                               >
@@ -772,7 +772,7 @@ export function VariantCard({
                                 variant="ghost"
                                 size="icon"
                                 aria-label={t("CLEAR_DATE")}
-                                className="absolute inset-e-1 top-1/2 z-10 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                className="absolute inset-e-1 top-1/2 z-10 size-7 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
                                 onClick={(event) => {
                                   event.stopPropagation()
                                   field.onChange("")
@@ -783,7 +783,7 @@ export function VariantCard({
                               </Button>
                             )}
                           </div>
-                          <PopoverContent align="start" className="w-auto p-0">
+                          <PopoverContent align="start" className="w-auto rounded-3xl p-0">
                             <Calendar
                               mode="single"
                               defaultMonth={

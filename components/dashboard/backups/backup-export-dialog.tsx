@@ -1,3 +1,5 @@
+// components/dashboard/backups/backup-export-dialog.tsx
+
 "use client"
 
 import * as React from "react"
@@ -16,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -153,12 +156,12 @@ export function BackupExportDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md rounded-2xl p-0">
-        <form onSubmit={handleExport}>
-          <DialogHeader className="border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6">
-            <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                <DownloadIcon className="size-4 text-primary" />
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-md gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3">
+        <form onSubmit={handleExport} className="contents">
+          <DialogHeader className="rounded-3xl bg-background px-5 py-4 pe-12 text-start">
+            <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+                <DownloadIcon className="size-4" />
               </span>
               {t("EXPORT_BUTTON")}
             </DialogTitle>
@@ -167,7 +170,10 @@ export function BackupExportDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 px-4 py-4 sm:px-6">
+          <DialogBody
+            className="rounded-3xl bg-background"
+            contentClassName="space-y-3 px-5 py-4"
+          >
             <FieldGroup className="space-y-3.5">
               <Field>
                 <FieldLabel htmlFor="export-format-select" className="text-xs">
@@ -181,23 +187,29 @@ export function BackupExportDialog({
                   }}
                   disabled={isExporting}
                 >
-                  <SelectTrigger id="export-format-select" className="h-9 text-xs">
+                  <SelectTrigger
+                    id="export-format-select"
+                    className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none"
+                  >
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="env">
+                  <SelectContent className="rounded-2xl">
+                    <SelectItem value="env" className="rounded-xl text-xs">
                       <span className="flex items-center gap-2">
                         <ServerIcon className="size-3.5 text-primary" />
                         <span>{t("EXPORT_FORMAT_ENV")}</span>
                       </span>
                     </SelectItem>
-                    <SelectItem value="passphrase">
+                    <SelectItem
+                      value="passphrase"
+                      className="rounded-xl text-xs"
+                    >
                       <span className="flex items-center gap-2">
                         <KeyRoundIcon className="size-3.5 text-primary" />
                         <span>{t("EXPORT_FORMAT_PASSPHRASE")}</span>
                       </span>
                     </SelectItem>
-                    <SelectItem value="plain">
+                    <SelectItem value="plain" className="rounded-xl text-xs">
                       <span className="flex items-center gap-2">
                         <FileJsonIcon className="size-3.5 text-amber-600" />
                         <span>{t("EXPORT_FORMAT_PLAIN")}</span>
@@ -224,7 +236,7 @@ export function BackupExportDialog({
                       disabled={isExporting}
                       autoComplete="new-password"
                       placeholder={t("EXPORT_PASSPHRASE_PLACEHOLDER")}
-                      className="h-9 text-xs"
+                      className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                     />
                   </Field>
 
@@ -246,7 +258,7 @@ export function BackupExportDialog({
                       disabled={isExporting}
                       autoComplete="new-password"
                       placeholder={t("EXPORT_PASSPHRASE_CONFIRM_PLACEHOLDER")}
-                      className="h-9 text-xs"
+                      className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
                     />
                     {errorMessage && (
                       <FieldError errors={[{ message: errorMessage }]} />
@@ -257,34 +269,34 @@ export function BackupExportDialog({
             </FieldGroup>
 
             {format === "env" && (
-              <div className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5 text-[11px] text-muted-foreground">
+              <div className="flex items-start gap-2.5 rounded-2xl bg-muted/45 p-3 text-[11px] text-muted-foreground">
                 <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-primary" />
                 <span>{t("EXPORT_ENV_HINT")}</span>
               </div>
             )}
 
             {format === "passphrase" && (
-              <div className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/30 p-2.5 text-[11px] text-muted-foreground">
+              <div className="flex items-start gap-2.5 rounded-2xl bg-muted/45 p-3 text-[11px] text-muted-foreground">
                 <KeyRoundIcon className="mt-0.5 size-3.5 shrink-0 text-primary" />
                 <span>{t("EXPORT_PASSPHRASE_HINT")}</span>
               </div>
             )}
 
             {format === "plain" && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+              <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/12 p-3 text-[11px] text-amber-700 dark:text-amber-300">
                 <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" />
                 <span>{t("EXPORT_PLAIN_WARNING")}</span>
               </div>
             )}
-          </div>
+          </DialogBody>
 
-          <DialogFooter className="flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+          <DialogFooter className="flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               disabled={isExporting}
               onClick={() => handleOpenChange(false)}
-              className="h-9 text-xs"
+              className="h-9 rounded-full bg-muted/60 px-4 text-xs hover:bg-muted"
             >
               {t("CANCEL_BUTTON")}
             </Button>
@@ -292,7 +304,7 @@ export function BackupExportDialog({
               type="submit"
               variant={format === "plain" ? "destructive" : "default"}
               disabled={isExporting}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 gap-1.5 rounded-full px-4 text-xs shadow-none"
             >
               {isExporting && (
                 <LoaderCircleIcon className="size-3.5 animate-spin" />
@@ -307,3 +319,4 @@ export function BackupExportDialog({
     </Dialog>
   )
 }
+

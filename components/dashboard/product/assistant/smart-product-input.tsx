@@ -19,6 +19,7 @@ import {
 
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
 import { getActionErrorKey } from "@/lib/actions/error-keys"
 import type { Category } from "@/lib/actions/categories"
@@ -41,6 +42,7 @@ import {
   PRODUCT_ASSISTANT_VARIANTS_MAX,
 } from "@/lib/actions/products/assistant/schemas"
 import type { ProductAssistantDraft } from "@/lib/actions/products/types"
+import { cn } from "@/lib/utils"
 
 import {
   ProductDraftPreview,
@@ -667,14 +669,17 @@ export function SmartProductInput({
   }
 
   const chipClassName =
-    "h-7 rounded-lg border-border bg-background px-3 text-xs font-normal hover:bg-muted/40"
+    "h-7 rounded-full border-0 bg-muted/60 px-3.5 text-xs font-normal text-foreground shadow-none hover:bg-muted"
 
-  const renderAvatar = (className = "size-7") => (
+  const renderAvatar = (className = "size-8") => (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ${className}`}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary",
+        className
+      )}
       aria-hidden="true"
     >
-      <SparklesIcon className="size-3.5" />
+      <SparklesIcon className="size-4" />
     </span>
   )
 
@@ -682,45 +687,47 @@ export function SmartProductInput({
     if (pickerParentId === undefined) return null
     const parent = categories.find((category) => category.id === pickerParentId)
     return (
-      <div className="ms-9 space-y-2.5 rounded-lg border border-border bg-card p-3">
-        <p className="text-xs font-semibold text-card-foreground">
+      <div className="ms-9 space-y-2.5 rounded-2xl bg-muted/40 p-3.5">
+        <p className="text-xs font-semibold text-foreground">
           {parent
             ? t("CATEGORY_CHILD_PROMPT", { name: displayName(parent) })
             : t("CATEGORY_ROOT_PROMPT")}
         </p>
-        <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-          {childCategories(pickerParentId).map((category) => (
-            <Button
-              key={category.id}
-              type="button"
-              variant="outline"
-              size="sm"
-              className={chipClassName}
-              disabled={isBusy}
-              onClick={() => chooseCategory(category)}
-            >
-              {displayName(category)}
-            </Button>
-          ))}
-          {parent && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="h-7 rounded-lg px-3 text-xs"
-              disabled={isBusy}
-              onClick={() => chooseCategory(parent, true)}
-            >
-              {t("CATEGORY_USE_PARENT_OPTION", { name: displayName(parent) })}
-            </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
+        <ScrollArea className="flex max-h-40 flex-col [&>[data-slot=scroll-area-viewport]]:min-h-0 [&>[data-slot=scroll-area-viewport]>div]:!block">
+          <div className="flex flex-wrap gap-1.5">
+            {childCategories(pickerParentId).map((category) => (
+              <Button
+                key={category.id}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={cn(chipClassName, "bg-background hover:bg-background/80")}
+                disabled={isBusy}
+                onClick={() => chooseCategory(category)}
+              >
+                {displayName(category)}
+              </Button>
+            ))}
+            {parent && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 rounded-full px-3.5 text-xs shadow-none"
+                disabled={isBusy}
+                onClick={() => chooseCategory(parent, true)}
+              >
+                {t("CATEGORY_USE_PARENT_OPTION", { name: displayName(parent) })}
+              </Button>
+            )}
+          </div>
+        </ScrollArea>
+        <div className="flex flex-wrap gap-1.5 border-t border-border/50 pt-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 text-xs text-primary"
+            className="h-7 rounded-full px-3 text-xs text-primary"
             disabled={isBusy}
             onClick={() => {
               setNewCategoryParentId(pickerParentId)
@@ -735,7 +742,7 @@ export function SmartProductInput({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 text-xs"
+            className="h-7 rounded-full px-3 text-xs"
             onClick={() =>
               setPickerParentId(parent ? (parent.parent_id ?? null) : undefined)
             }
@@ -775,15 +782,15 @@ export function SmartProductInput({
 
   return (
     <section
-      className="flex h-136 max-h-[80dvh] min-h-96 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+      className="flex h-136 max-h-[80dvh] min-h-96 min-w-0 flex-col overflow-hidden rounded-3xl bg-background"
       dir={isRtl ? "rtl" : "ltr"}
       aria-label={t("TITLE")}
     >
       <header className="shrink-0 px-5 pt-4">
-        <div className="relative flex items-center gap-2.5 border-b border-border/60 pb-3">
-          {renderAvatar("size-7")}
+        <div className="relative flex items-center gap-2.5 border-b border-border/50 pb-3">
+          {renderAvatar("size-8")}
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-semibold text-card-foreground">
+            <h2 className="truncate text-sm font-semibold text-foreground">
               {t(mode === "edit" ? "TITLE_EDIT" : "TITLE")}
             </h2>
             <p className="truncate text-xs text-muted-foreground">{status}</p>
@@ -792,7 +799,7 @@ export function SmartProductInput({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 cursor-pointer text-muted-foreground hover:text-foreground"
+            className="size-8 cursor-pointer rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
             onClick={handleUndo}
             disabled={isBusy || undoCount === 0}
             aria-label={t("UNDO")}
@@ -802,9 +809,12 @@ export function SmartProductInput({
           </Button>
           <Button
             type="button"
-            variant={isPreviewOpen ? "secondary" : "outline"}
+            variant={isPreviewOpen ? "default" : "ghost"}
             size="sm"
-            className="h-8 cursor-pointer gap-1.5 text-xs"
+            className={cn(
+              "h-8 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-none",
+              !isPreviewOpen && "bg-muted/60 hover:bg-muted"
+            )}
             onClick={togglePreview}
             aria-expanded={isPreviewOpen}
           >
@@ -816,7 +826,7 @@ export function SmartProductInput({
 
           {mode === "create" && (
             <div
-              className="absolute inset-x-0 -bottom-px h-px overflow-hidden"
+              className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden rounded-full bg-muted/50"
               role="progressbar"
               aria-valuenow={readiness.progress}
               aria-valuemin={0}
@@ -824,7 +834,7 @@ export function SmartProductInput({
               aria-label={t("PREVIEW_PROGRESS")}
             >
               <div
-                className="h-full bg-primary transition-all duration-500"
+                className="h-full rounded-full bg-primary transition-all duration-500"
                 style={{ width: `${readiness.progress}%` }}
               />
             </div>
@@ -835,7 +845,7 @@ export function SmartProductInput({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={historyContainerRef}
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-card px-5 py-4"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-background px-5 py-4"
           role="log"
           aria-live="polite"
           aria-relevant="additions text"
@@ -845,7 +855,7 @@ export function SmartProductInput({
             return (
               <Bubble
                 key={`${index}-${item.role}`}
-                variant={isAssistant ? "outline" : "default"}
+                variant={isAssistant ? "muted" : "default"}
                 align={isAssistant ? "start" : "end"}
               >
                 <BubbleContent dir="auto" className="whitespace-pre-line">
@@ -877,9 +887,9 @@ export function SmartProductInput({
                   {failedMessage && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className={`${chipClassName} gap-1.5`}
+                      className={cn(chipClassName, "gap-1.5")}
                       disabled={isBusy}
                       onClick={handleRetry}
                     >
@@ -890,7 +900,7 @@ export function SmartProductInput({
                   {awaitingNewCategoryName && (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       className={chipClassName}
                       onClick={() => {
@@ -905,7 +915,7 @@ export function SmartProductInput({
                     <Button
                       key={reply}
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       className={chipClassName}
                       disabled={isBusy}
@@ -918,9 +928,12 @@ export function SmartProductInput({
                     <Button
                       key={starter}
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className={`${chipClassName} h-auto py-1 text-start whitespace-normal`}
+                      className={cn(
+                        chipClassName,
+                        "h-auto py-1.5 text-start whitespace-normal"
+                      )}
                       disabled={isBusy}
                       onClick={() => {
                         setMessageText(starter)
@@ -951,7 +964,7 @@ export function SmartProductInput({
 
       {hasPendingChanges && (
         <div className="shrink-0 px-5">
-          <div className="flex items-center gap-2 border-t border-border/60 py-2.5">
+          <div className="mb-2 flex items-center gap-2.5 rounded-2xl bg-muted/45 px-3.5 py-2.5">
             <button
               type="button"
               onClick={togglePreview}
@@ -968,7 +981,7 @@ export function SmartProductInput({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              className="size-8 cursor-pointer rounded-full bg-background/80 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
               onClick={handleDiscardChanges}
               disabled={isBusy}
               aria-label={t("DISCARD_PENDING")}
@@ -979,7 +992,7 @@ export function SmartProductInput({
             <Button
               type="button"
               size="sm"
-              className="h-8 cursor-pointer gap-1.5 text-xs"
+              className="h-8 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-none"
               onClick={handleApply}
               disabled={isBusy}
             >
@@ -991,13 +1004,13 @@ export function SmartProductInput({
       )}
 
       <div className="shrink-0 px-5 pb-4">
-        <div className="space-y-1.5 border-t border-border/60 pt-3">
+        <div className="space-y-1.5 border-t border-border/50 pt-3">
           {variantsLocked && (
             <p className="px-1 text-[11px] text-amber-600 dark:text-amber-500">
               {t("VARIANTS_LOCKED", { max: PRODUCT_ASSISTANT_VARIANTS_MAX })}
             </p>
           )}
-          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl border border-transparent bg-input/50 px-2 py-1.5 pt-2 text-base transition-[color,box-shadow,background-color] outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
+          <div className="flex w-full min-w-0 items-end gap-2 rounded-3xl bg-muted/60 px-2.5 py-1.5 pt-2 text-base transition-[box-shadow,background-color] outline-none focus-within:bg-muted/80 focus-within:ring-1 focus-within:ring-border">
             <Textarea
               ref={composerRef}
               value={messageText}
@@ -1030,7 +1043,7 @@ export function SmartProductInput({
             <Button
               type="button"
               size="icon"
-              className="size-8 shrink-0 cursor-pointer"
+              className="size-8 shrink-0 cursor-pointer rounded-full shadow-none"
               aria-label={t("SEND")}
               title={t("SEND")}
               disabled={isBusy || !messageText.trim()}

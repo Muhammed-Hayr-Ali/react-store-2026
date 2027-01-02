@@ -1,3 +1,5 @@
+// components/dashboard/backups/backup-restore-dialog.tsx
+
 "use client"
 
 import * as React from "react"
@@ -18,6 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -236,11 +239,13 @@ export function BackupRestoreDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="flex max-h-[88dvh] w-[calc(100vw-2rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl p-0">
-        <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3.5 pe-12 text-start sm:px-6">
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary">
-              <DatabaseBackupIcon className="size-4 text-primary" />
+      <DialogContent
+        className="flex w-[calc(100vw-2rem)] max-w-xl flex-col gap-2.5 rounded-[2rem] border-0 bg-muted/60 p-2 sm:p-3"
+      >
+        <DialogHeader className="rounded-3xl bg-background px-5 py-4 text-start">
+          <DialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <DatabaseBackupIcon className="size-4" />
             </span>
             {t("RESTORE_DIALOG_TITLE")}
           </DialogTitle>
@@ -249,7 +254,10 @@ export function BackupRestoreDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <DialogBody
+          className="rounded-3xl bg-background"
+          contentClassName="px-5 py-4"
+        >
           <FieldGroup className="space-y-4">
             <Field>
               <FieldLabel htmlFor="backup-passphrase" className="text-xs">
@@ -262,7 +270,7 @@ export function BackupRestoreDialog({
                 onChange={(e) => onPassphraseChange(e.target.value)}
                 disabled={isLoading}
                 autoComplete="off"
-                className="h-9 text-xs"
+                className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-border"
               />
             </Field>
 
@@ -290,13 +298,13 @@ export function BackupRestoreDialog({
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-6 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                     isDragging
                       ? "border-primary bg-primary/10 ring-2 ring-primary/20"
-                      : "border-border bg-muted/20 hover:border-primary/50 hover:bg-muted/40"
+                      : "border-border/80 bg-muted/35 hover:border-primary/40 hover:bg-muted/55"
                   }`}
                 >
-                  <span className="flex size-10 items-center justify-center rounded-full bg-secondary text-primary">
+                  <span className="flex size-10 items-center justify-center rounded-full bg-background text-primary">
                     {isLoading ? (
                       <LoaderCircleIcon className="size-5 animate-spin" />
                     ) : (
@@ -316,9 +324,9 @@ export function BackupRestoreDialog({
                 </button>
               ) : (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/45 px-3.5 py-2.5">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-primary">
                         {isEncryptedFile ? (
                           <FileKeyIcon className="size-4" />
                         ) : (
@@ -343,22 +351,22 @@ export function BackupRestoreDialog({
                       disabled={isLoading}
                       onClick={resetState}
                       aria-label={t("CANCEL_BUTTON")}
-                      className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                      className="size-8 shrink-0 rounded-full bg-background/80 text-muted-foreground hover:bg-background hover:text-foreground"
                     >
                       <XIcon className="size-4" />
                     </Button>
                   </div>
 
                   {previewError && selectedFile && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-destructive/12 px-3.5 py-2.5 text-[11px] text-destructive">
                       <span>{previewError}</span>
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         disabled={isLoading}
                         onClick={() => processFile(selectedFile)}
-                        className="h-7 gap-1.5 text-[11px]"
+                        className="h-7 gap-1.5 rounded-full bg-background/80 px-3 text-[11px] hover:bg-background"
                       >
                         <RefreshCwIcon className="size-3" />
                         <span>{t("VERIFYING_BUNDLE")}</span>
@@ -380,24 +388,31 @@ export function BackupRestoreDialog({
                 }
                 disabled={isLoading}
               >
-                <SelectTrigger id="restore-mode-select" className="h-9 text-xs">
+                <SelectTrigger
+                  id="restore-mode-select"
+                  className="h-9 rounded-full border-0 bg-muted/60 px-3.5 text-xs shadow-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="upsert">{t("MODE_UPSERT")}</SelectItem>
-                  <SelectItem value="replace">{t("MODE_REPLACE")}</SelectItem>
+                <SelectContent className="rounded-2xl">
+                  <SelectItem value="upsert" className="rounded-xl text-xs">
+                    {t("MODE_UPSERT")}
+                  </SelectItem>
+                  <SelectItem value="replace" className="rounded-xl text-xs">
+                    {t("MODE_REPLACE")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </Field>
 
             {preview && (
-              <div className="space-y-3 rounded-xl border border-border bg-card p-3.5 text-xs">
+              <div className="space-y-3 rounded-2xl bg-muted/40 p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">
                       {t("TOTAL_ROWS")}:
                     </span>
-                    <span className="text-sm font-bold tabular-nums text-foreground">
+                    <span className="text-sm font-bold text-foreground tabular-nums">
                       {preview.total_rows}
                     </span>
                   </div>
@@ -405,14 +420,14 @@ export function BackupRestoreDialog({
                     {preview.encrypted && (
                       <Badge
                         variant="outline"
-                        className="rounded-full text-[11px]"
+                        className="rounded-full border-transparent bg-background px-2.5 py-0.5 text-[11px]"
                       >
                         AES-256-GCM
                       </Badge>
                     )}
                     <Badge
                       variant="secondary"
-                      className="rounded-full px-2 py-0.5 font-mono text-[11px] font-medium"
+                      className="rounded-full bg-background px-2.5 py-0.5 font-mono text-[11px] font-medium"
                     >
                       v{preview.meta.schema_version}
                     </Badge>
@@ -420,7 +435,7 @@ export function BackupRestoreDialog({
                 </div>
 
                 {mode === "replace" && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                  <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/12 p-3 text-[11px] text-amber-700 dark:text-amber-300">
                     <ShieldAlertIcon className="mt-0.5 size-3.5 shrink-0" />
                     <span>{t("REPLACE_MODE_WARNING")}</span>
                   </div>
@@ -428,15 +443,15 @@ export function BackupRestoreDialog({
               </div>
             )}
           </FieldGroup>
-        </div>
+        </DialogBody>
 
-        <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+        <DialogFooter className="flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             disabled={isLoading}
             onClick={() => handleOpenChange(false)}
-            className="h-9 text-xs"
+            className="h-9 rounded-full bg-muted/60 px-4 text-xs hover:bg-muted"
           >
             {t("CANCEL_BUTTON")}
           </Button>
@@ -448,7 +463,7 @@ export function BackupRestoreDialog({
               handleOpenChange(false)
               onRequestConfirmRestore()
             }}
-            className="h-9 text-xs"
+            className="h-9 rounded-full px-4 text-xs shadow-none"
           >
             {t("CONTINUE_TO_CONFIRM")}
           </Button>

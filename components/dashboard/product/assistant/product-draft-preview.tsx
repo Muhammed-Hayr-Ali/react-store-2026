@@ -1,3 +1,4 @@
+
 /**
  * @file components/dashboard/product/assistant/product-draft-preview.tsx
  * @role Read-only sheet shown over the product chat: pending changes as
@@ -9,9 +10,10 @@
 
 import * as React from "react"
 import { useTranslations } from "next-intl"
-import { PencilIcon, XIcon } from "lucide-react"
+import { ClipboardListIcon, PencilIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   diffProductAssistantDrafts,
   getProductAssistantReadiness,
@@ -159,7 +161,7 @@ export function ProductDraftPreview({
           return (
             <li
               key={variant.key ?? index}
-              className="rounded-lg border border-border/60 bg-muted/15 px-3 py-1.5 text-xs"
+              className="rounded-2xl bg-background px-3.5 py-2 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-medium text-foreground">
@@ -167,7 +169,7 @@ export function ProductDraftPreview({
                     t("VARIANT_FALLBACK", { number: index + 1 })}
                 </span>
                 {changed.includes("variants") && (!old || isEdited) && (
-                  <span className="shrink-0 text-[10px] font-medium text-primary">
+                  <span className="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary">
                     {t(old ? "BADGE_EDITED" : "BADGE_NEW")}
                   </span>
                 )}
@@ -184,7 +186,7 @@ export function ProductDraftPreview({
         {removed.map((variant) => (
           <li
             key={`removed-${variant.key}`}
-            className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-1.5 text-xs text-destructive"
+            className="flex items-center justify-between gap-2 rounded-2xl bg-destructive/12 px-3.5 py-2 text-xs text-destructive"
           >
             <span className="min-w-0 truncate line-through">
               {getVariantLabel(variant)}
@@ -207,7 +209,7 @@ export function ProductDraftPreview({
           type="button"
           onClick={() => onEditField(field)}
           disabled={disabled}
-          className="group flex w-full cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 text-start transition-colors hover:bg-muted/30 disabled:cursor-default"
+          className="group flex w-full cursor-pointer items-start gap-3 rounded-2xl px-3 py-2 text-start transition-colors hover:bg-muted/60 disabled:cursor-default"
         >
           <span className="w-24 shrink-0 pt-px text-xs text-muted-foreground">
             {t(`FIELD_${field.toUpperCase()}`)}
@@ -240,7 +242,7 @@ export function ProductDraftPreview({
               </span>
             )}
           </span>
-          <PencilIcon className="mt-0.5 size-3 shrink-0 text-muted-foreground opacity-40 transition-opacity group-hover:opacity-100" />
+          <PencilIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground opacity-45 transition-opacity group-hover:opacity-100" />
         </button>
       </li>
     )
@@ -256,7 +258,7 @@ export function ProductDraftPreview({
 
   return (
     <div
-      className="absolute inset-0 z-10 flex flex-col bg-card"
+      className="absolute inset-0 z-10 flex flex-col rounded-3xl bg-background"
       role="dialog"
       aria-modal="true"
       aria-label={t("PREVIEW_TITLE")}
@@ -284,16 +286,21 @@ export function ProductDraftPreview({
       }}
     >
       <div className="shrink-0 px-5 pt-4">
-        <div className="flex items-center justify-between border-b border-border/60 pb-3">
-          <h3 className="text-xs font-semibold text-card-foreground">
-            {t("PREVIEW_TITLE")}
-          </h3>
+        <div className="flex items-center justify-between border-b border-border/50 pb-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
+              <ClipboardListIcon className="size-4" />
+            </span>
+            <h3 className="truncate text-sm font-semibold text-foreground">
+              {t("PREVIEW_TITLE")}
+            </h3>
+          </div>
           <Button
             ref={closeRef}
             type="button"
             variant="ghost"
             size="icon"
-            className="size-7 cursor-pointer"
+            className="size-8 cursor-pointer rounded-full bg-muted/60 hover:bg-muted"
             onClick={onClose}
             aria-label={t("CLOSE_PREVIEW")}
           >
@@ -302,31 +309,37 @@ export function ProductDraftPreview({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-3">
-        {changed.length > 0 && (
-          <section className="rounded-lg border border-border/70 bg-muted/15 p-1.5">
-            <h4 className="px-2.5 py-1 text-[11px] font-semibold text-primary">
-              {t("SECTION_CHANGES")}
-            </h4>
-            <ul>{changed.map((field) => renderRow(field, true))}</ul>
-            {changed.includes("variants") && renderVariants()}
-          </section>
-        )}
-        {others.length > 0 && (
-          <section>
-            <h4 className="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-              {t("SECTION_DETAILS")}
-            </h4>
-            <ul>{others.map((field) => renderRow(field, false))}</ul>
-            {others.includes("variants") && renderVariants()}
-          </section>
-        )}
-        {changed.length === 0 && others.length === 0 && (
-          <p className="py-8 text-center text-xs text-muted-foreground">
-            {t("PREVIEW_EMPTY")}
-          </p>
-        )}
-      </div>
+      <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:overscroll-contain [&>[data-slot=scroll-area-viewport]>div]:!block">
+        <div className="space-y-3 px-5 py-3">
+          {changed.length > 0 && (
+            <section className="rounded-2xl bg-muted/40 p-2">
+              <h4 className="px-2.5 py-1 text-[11px] font-semibold text-primary">
+                {t("SECTION_CHANGES")}
+              </h4>
+              <ul className="space-y-0.5">
+                {changed.map((field) => renderRow(field, true))}
+              </ul>
+              {changed.includes("variants") && renderVariants()}
+            </section>
+          )}
+          {others.length > 0 && (
+            <section className="rounded-2xl bg-muted/25 p-2">
+              <h4 className="px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                {t("SECTION_DETAILS")}
+              </h4>
+              <ul className="space-y-0.5">
+                {others.map((field) => renderRow(field, false))}
+              </ul>
+              {others.includes("variants") && renderVariants()}
+            </section>
+          )}
+          {changed.length === 0 && others.length === 0 && (
+            <p className="py-8 text-center text-xs text-muted-foreground">
+              {t("PREVIEW_EMPTY")}
+            </p>
+          )}
+        </div>
+      </ScrollArea>
     </div>
   )
 }

@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { AlertCircleIcon, XIcon } from "lucide-react"
+import { AlertCircleIcon, AlertTriangleIcon, XIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -788,24 +788,29 @@ export default function ProductForm({
       >
         <AlertDialogContent
           dir={locale === "ar" ? "rtl" : "ltr"}
-          className="rounded-3xl text-start"
+          className="flex max-h-[88dvh] flex-col gap-2.5 overflow-y-auto rounded-[2rem] border-0 bg-muted/60 p-2 text-start sm:p-3"
         >
-          <AlertDialogHeader className="text-start">
-            <AlertDialogTitle>{t("UNSAVED_CHANGES_TITLE")}</AlertDialogTitle>
-            <AlertDialogDescription className="text-start">
+          <AlertDialogHeader className="shrink-0 rounded-3xl bg-background px-5 py-4 text-start">
+            <AlertDialogTitle className="flex items-center gap-2.5 text-sm font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/12 text-destructive">
+                <AlertTriangleIcon className="size-4" />
+              </span>
+              {t("UNSAVED_CHANGES_TITLE")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-start text-xs text-muted-foreground">
               {t("UNSAVED_CHANGES_DESCRIPTION")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="shrink-0 flex-col-reverse gap-2 rounded-3xl bg-background px-5 py-3.5 sm:flex-row sm:justify-end">
             <AlertDialogCancel
-              className="rounded-full text-xs"
+              className="h-9 rounded-full border-0 bg-muted/60 px-4 text-xs hover:bg-muted"
               onClick={() => setPendingHref(null)}
             >
               {t("KEEP_EDITING")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              className="rounded-full text-xs"
+              className="h-9 rounded-full px-4 text-xs shadow-none"
               onClick={handleConfirmDiscard}
             >
               {t("DISCARD_CHANGES")}
